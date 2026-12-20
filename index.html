@@ -280,7 +280,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
     const list=(first?[first]:[]).concat(rest);
     list.forEach((x,i)=>{ const R=Math.random(); x.cls= x===first?2 : R<0.2?2 : R<0.58?1 : 0; x.fx=Math.random(); x.fy=Math.random(); });
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
-      if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,cls:2}); else if(f) list.push({u:STREAM+f.g+'/thumbnail.jpg',r:1.7778,cls:2}); }
+      if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,cls:2}); else if(f) list.push({u:STREAM+f.g+'/thumbnail.jpg',u2:STREAM+f.g+'/thumbnail_1.jpg',r:1.7778,cls:2}); }
     ORDER[key]=list; }
   const list=ORDER[key], occ=[], big=new Set(), placed=[];
   const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
@@ -299,7 +299,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
   const X=c=>c*(U+G), S=k=>k*U+(k-1)*G;
   let nimg=0;
   placed.forEach(p=>{ const c=el('div','cell'+(p.it.det?' det':'')); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
-    c.dataset.u=p.it.u; if(p.it.det){ c.dataset.fx=p.it.fx; c.dataset.fy=p.it.fy; }
+    c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2; if(p.it.det){ c.dataset.fx=p.it.fx; c.dataset.fy=p.it.fy; }
     c.dataset.alt= altOf(w, p.it.det?'detail':'image', p.it.det?0:(p.it.n||'')); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
   return {h:rows*U+(rows-1)*G, zone:[S(zone[0]),S(zone[1])]}; }
 
@@ -313,7 +313,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; line.style.strokeDashoffset=0; m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); };
   if(clip){ m=document.createElement('video'); m.muted=true; m.loop=true; m.playsInline=true; m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
     m.addEventListener('loadeddata',()=>{ loaded=true; later(fin,1500); },{once:true}); m.addEventListener('error',()=>c.remove(),{once:true}); }
-  else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ if(c.classList.contains('det')) m.style.objectPosition=(+c.dataset.fx*100).toFixed(0)+'% '+(+c.dataset.fy*100).toFixed(0)+'%'; loaded=true; later(fin,1500); }; m.onerror=()=>c.remove(); }
+  else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ if(c.classList.contains('det')) m.style.objectPosition=(+c.dataset.fx*100).toFixed(0)+'% '+(+c.dataset.fy*100).toFixed(0)+'%'; loaded=true; later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   c.appendChild(m); m.src=u; }
 const vidObs=new IntersectionObserver(es=>es.forEach(e=>{ e.isIntersecting? e.target.play().catch(()=>{}) : e.target.pause(); }),{threshold:0.15});
 let cellObs=null;
@@ -378,7 +378,7 @@ function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   const ct=el('div','ctl','<button class="pp paused" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
   s.append(fb,ct);
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null;
-  im.alt=altOf(w); im.src=STREAM+F[0].g+'/thumbnail.jpg'; im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
+  im.alt=altOf(w); im.src=STREAM+F[0].g+'/thumbnail.jpg'; im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/thumbnail_1/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail_1.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
   fetch(STREAM+F[0].g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; if(m) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
   const tc=x=>{ x=Math.max(0,x||0); return pad(Math.floor(x/60))+':'+pad(Math.floor(x%60)); };
   function load(i,t,play){ k=i; const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
