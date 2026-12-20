@@ -1,62 +1,65 @@
-[en]
+TITLE
+EN Winter Time
+KR 세한의 시간
 
-Winter Time
-Immersive video installation — 7mn — 8K — 2020
-How to film isolation? I've long been sick with loneliness. A Korean woman told me: "You know what people fear most? Not death. Loneliness." In 1844, scholar Chusa was exiled nine years in Jeju, cut off from the world. His wife, his friends died without him seeing them again. Only one disciple sent him books. To thank him, Chusa painted cypresses : trees constant in all seasons, symbol of unalterable friendship. I wanted to immerse visitors in this mental state before they see the painting. Two monumental screen walls create a passage: you traverse isolation, bareness, despair before entering to see his work. Shot in 16mm in his exile house and on Jeju Island. At the end, an escape emerges: the liquid element as way out.
+TYPE
+EN Immersive video installation
+FR Installation vidéo immersive
+KR 몰입형 비디오 설치
 
-[fr]
+DURATION
+7mn
 
-Winter Time
-Installation vidéo immersive · 7mn · 8K · 2020
-Comment filmer l'isolement ? J'ai longtemps été malade de solitude. Une Coréenne m'a dit : "Tu sais de quoi les gens ont le plus peur ? Pas de la mort. De la solitude." En 1844, le lettré Chusa fut exilé neuf ans à Jeju, coupé du monde. Sa femme, ses amis moururent sans qu'il les revoie. Seul un disciple lui envoya des livres. Pour le remercier, Chusa peignit des cyprès : arbres constants en toutes saisons, symbole d'amitié inaltérable. J'ai voulu plonger les visiteurs dans cet état mental avant qu'ils voient la peinture. Deux murs d'écrans monumentaux créent un passage : on traverse l'isolement, la nudité, le désespoir avant d'entrer voir son œuvre. Filmé en 16mm dans sa maison d'exil et sur l'île de Jeju. À la fin, une échappatoire se dessine : l'élément liquide comme issue.
+FORMAT
+8K
 
-[kr]
+YEAR
+2020
 
-세한의 시간
-몰입형 비디오 설치 · 7분 · 8K · 2020
-고립을 어떻게 찍을 수 있을까? 나는 오랫동안 외로움을 앓았다. 한 한국인이 내게 말했다. "사람들이 가장 두려워하는 게 뭔지 알아? 죽음이 아니야. 외로움이야." 1844년, 선비 추사는 제주로 유배되어 9년 동안 세상과 단절되었다. 아내와 벗들은 그가 다시 보지 못한 채 세상을 떠났다. 오직 한 제자만이 그에게 책을 보냈다. 고마움을 전하기 위해 추사는 소나무와 잣나무를 그렸다. 사계절 내내 변하지 않는 나무, 변치 않는 우정의 상징이다. 나는 관람객이 그림을 보기 전에 그 마음 상태 속으로 들어가게 하고 싶었다. 거대한 두 개의 스크린 벽이 하나의 통로를 만든다. 고립과 헐벗음과 절망을 지나야 그의 작품을 보러 들어갈 수 있다. 그의 유배지 집과 제주 섬에서 16mm 필름으로 촬영했다. 마지막에 하나의 출구가 그려진다. 물이라는 탈출구.
+TEXT
+FR Comment filmer l'isolement ? J'ai longtemps été malade de solitude. Une Coréenne m'a dit : "Tu sais de quoi les gens ont le plus peur ? Pas de la mort. De la solitude." En 1844, le lettré Chusa fut exilé neuf ans à Jeju, coupé du monde. Sa femme, ses amis moururent sans qu'il les revoie. Seul un disciple lui envoya des livres. Pour le remercier, Chusa peignit des cyprès : arbres constants en toutes saisons, symbole d'amitié inaltérable. J'ai voulu plonger les visiteurs dans cet état mental avant qu'ils voient la peinture. Deux murs d'écrans monumentaux créent un passage : on traverse l'isolement, la nudité, le désespoir avant d'entrer voir son œuvre. Filmé en 16mm dans sa maison d'exil et sur l'île de Jeju. À la fin, une échappatoire se dessine : l'élément liquide comme issue.
 
-[films]
+EN How to film isolation? I've long been sick with loneliness. A Korean woman told me: "You know what people fear most? Not death. Loneliness." In 1844, scholar Chusa was exiled nine years in Jeju, cut off from the world. His wife, his friends died without him seeing them again. Only one disciple sent him books. To thank him, Chusa painted cypresses : trees constant in all seasons, symbol of unalterable friendship. I wanted to immerse visitors in this mental state before they see the painting. Two monumental screen walls create a passage: you traverse isolation, bareness, despair before entering to see his work. Shot in 16mm in his exile house and on Jeju Island. At the end, an escape emerges: the liquid element as way out.
 
+KR 고립을 어떻게 찍을 수 있을까? 나는 오랫동안 외로움을 앓았다. 한 한국인이 내게 말했다. "사람들이 가장 두려워하는 게 뭔지 알아? 죽음이 아니야. 외로움이야." 1844년, 선비 추사는 제주로 유배되어 9년 동안 세상과 단절되었다. 아내와 벗들은 그가 다시 보지 못한 채 세상을 떠났다. 오직 한 제자만이 그에게 책을 보냈다. 고마움을 전하기 위해 추사는 소나무와 잣나무를 그렸다. 사계절 내내 변하지 않는 나무, 변치 않는 우정의 상징이다. 나는 관람객이 그림을 보기 전에 그 마음 상태 속으로 들어가게 하고 싶었다. 거대한 두 개의 스크린 벽이 하나의 통로를 만든다. 고립과 헐벗음과 절망을 지나야 그의 작품을 보러 들어갈 수 있다. 그의 유배지 집과 제주 섬에서 16mm 필름으로 촬영했다. 마지막에 하나의 출구가 그려진다. 물이라는 탈출구.
+
+BUNNY ID
 45b5df4e-2679-4f46-af4c-bc3caadece62
 
-[credits-en]
-
-Cinematography: JJ Walker
-Music: Kayip
-Field recording: Francisco Lopez
-Filmed in Chusa's house of exile, Jeju Island.
-Commissioned by the National Museum of Korea.
-
-[credits-fr]
-
-Image : JJ Walker
-Musique : Kayip
-Prise de son : Francisco Lopez
-Tourné dans la maison d'exil de Chusa, île de Jeju.
+CREDITS
+FR
+JJ Walker - Image
+Kayip - Musique
+Francisco Lopez - Prise de son
+Tourné dans la maison d'exil de Chusa, île de Jeju
 Commande du Musée national de Corée
 
-[credits-kr]
+EN
+JJ Walker - Cinematography
+Kayip - Music
+Francisco Lopez - Field recording
+Filmed in Chusa's house of exile, Jeju Island
+Commissioned by the National Museum of Korea
 
-촬영: JJ Walker
-음악: Kayip
-현장 녹음: Francisco Lopez
-제주 추사 유배지에서 촬영.
-국립중앙박물관 의뢰
+KR
+JJ Walker - 촬영
+Kayip - 음악
+Francisco Lopez - 현장 녹음
+제주 추사 유배지에서 촬영
+국립중앙박물관 제공
 
-[views]
-
+INSTALLATION VIEWS
 files/gimgs/37_scen1-1.jpg
 files/gimgs/37_540abd288b644a2ca4d56ed85152b40b.jpg
 files/gimgs/37_010f4c3ff2877574f30669f9c77c5839.jpg
 files/gimgs/37_134477536_3674866265885188_5023953950085882135_n.jpg
 files/gimgs/37_355202921_167639019625878_4136816339378500414_n.jpg
 
-[images]
-
+IMAGES
 winter-time
-hide: 19, 25, 26, 27, 28
 
-[old]
+HIDE
+19, 25, 26, 27, 28
 
+OLD URL
 installations/winter-time

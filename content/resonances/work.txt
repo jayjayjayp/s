@@ -1,68 +1,60 @@
-[en]
+TITLE
+EN Résonances
 
-Résonances
-Documentary (dual-screen installation) — 29mn — 2016
-Two distant lives, one breath. I filmed the daily routines of haenyeo, Jeju Island divers, and Pyrenees shepherds. Two women in their sixties, strong, active, bearers of disappearing know-how. Their gestures and postures translate years of experience rooted in their land. Materials dialogue. Nourishing white milk, white sheep, white cloud foam crossing the valley resonate with the deep shining black of wet diving suits, dark sea, Jeju's volcanic rocks. Wind, water, trees, wool become earth's skin and breath. My approach seeks where these two worlds converge, and where cultural distance remains unbridgeable. Protagonists' voices resonate as sonic element as much as ethnographic information. Two lives interdependent with nature, breathing as one.
+TYPE
+EN Documentary (dual-screen installation)
+FR Documentaire (installation sur deux écrans)
+KR 다큐멘터리 (2채널 설치)
 
-[fr]
+DURATION
+29mn
 
-Résonances
-Documentaire (installation sur deux écrans) · 29mn · 2016
-Deux vies éloignées, une même respiration. J'ai filmé le quotidien des haenyeo, plongeuses de l'île de Jeju, et celui de bergers des Pyrénées. Deux femmes dans la soixantaine, fortes, actives, porteuses d'un savoir-faire en voie de disparition. Leurs gestes et postures traduisent de longues années d'expérience ancrée à leur terre. Les matières dialoguent. Le lait blanc nourricier, les brebis blanches, la mousse de nuages blancs traversant la vallée entrent en résonance avec le noir profond et luisant de la combinaison de plongée mouillée, la mer sombre, les rochers volcaniques de Jeju. Vent, eau, arbres, laine deviennent la peau et le souffle de la terre. Mon dispositif cherche où ces deux mondes se rapprochent, et où la distance culturelle reste infranchissable. Les voix des protagonistes résonnent comme élément sonore autant qu'information ethnographique. Deux vies interdépendantes avec la nature, respirant comme une seule.
+YEAR
+2016
 
-[kr]
+TEXT
+FR Deux vies éloignées, une même respiration. J'ai filmé le quotidien des haenyeo, plongeuses de l'île de Jeju, et celui de bergers des Pyrénées. Deux femmes dans la soixantaine, fortes, actives, porteuses d'un savoir-faire en voie de disparition. Leurs gestes et postures traduisent de longues années d'expérience ancrée à leur terre. Les matières dialoguent. Le lait blanc nourricier, les brebis blanches, la mousse de nuages blancs traversant la vallée entrent en résonance avec le noir profond et luisant de la combinaison de plongée mouillée, la mer sombre, les rochers volcaniques de Jeju. Vent, eau, arbres, laine deviennent la peau et le souffle de la terre. Mon dispositif cherche où ces deux mondes se rapprochent, et où la distance culturelle reste infranchissable. Les voix des protagonistes résonnent comme élément sonore autant qu'information ethnographique. Deux vies interdépendantes avec la nature, respirant comme une seule.
 
-Résonances
-다큐멘터리 (2채널 설치) · 29분 · 2016
-멀리 떨어진 두 삶, 하나의 숨. 나는 제주의 해녀와 피레네의 양치기, 그들의 일상을 찍었다. 육십대의 두 여성, 강하고 활동적이며, 사라져 가는 앎을 지닌 사람들. 그들의 몸짓과 자세에는 그들의 땅에 뿌리내린 오랜 경험이 담겨 있다. 재료들이 대화한다. 양분이 되는 흰 우유, 흰 양들, 골짜기를 건너는 흰 구름의 거품이, 젖은 잠수복의 깊고 빛나는 검정, 어두운 바다, 제주의 화산암과 공명한다. 바람, 물, 나무, 양털이 땅의 피부이자 숨이 된다. 나의 접근은 이 두 세계가 만나는 곳, 그리고 문화적 거리가 끝내 메워지지 않는 곳을 찾는다. 주인공들의 목소리는 민족지적 정보인 만큼이나 하나의 소리 요소로 울린다. 자연에 기대어 함께 숨 쉬는, 서로에게 기대어 있는 두 삶.
+EN Two distant lives, one breath. I filmed the daily routines of haenyeo, Jeju Island divers, and Pyrenees shepherds. Two women in their sixties, strong, active, bearers of disappearing know-how. Their gestures and postures translate years of experience rooted in their land. Materials dialogue. Nourishing white milk, white sheep, white cloud foam crossing the valley resonate with the deep shining black of wet diving suits, dark sea, Jeju's volcanic rocks. Wind, water, trees, wool become earth's skin and breath. My approach seeks where these two worlds converge, and where cultural distance remains unbridgeable. Protagonists' voices resonate as sonic element as much as ethnographic information. Two lives interdependent with nature, breathing as one.
 
-[films]
+KR 멀리 떨어진 두 삶, 하나의 숨. 나는 제주의 해녀와 피레네의 양치기, 그들의 일상을 찍었다. 육십대의 두 여성, 강하고 활동적이며, 사라져 가는 앎을 지닌 사람들. 그들의 몸짓과 자세에는 그들의 땅에 뿌리내린 오랜 경험이 담겨 있다. 재료들이 대화한다. 양분이 되는 흰 우유, 흰 양들, 골짜기를 건너는 흰 구름의 거품이, 젖은 잠수복의 깊고 빛나는 검정, 어두운 바다, 제주의 화산암과 공명한다. 바람, 물, 나무, 양털이 땅의 피부이자 숨이 된다. 나의 접근은 이 두 세계가 만나는 곳, 그리고 문화적 거리가 끝내 메워지지 않는 곳을 찾는다. 주인공들의 목소리는 민족지적 정보인 만큼이나 하나의 소리 요소로 울린다. 자연에 기대어 함께 숨 쉬는, 서로에게 기대어 있는 두 삶.
 
+BUNNY ID
 3e75217f-f60d-4c5f-811f-dfa502c0a28f
 
-[credits-en]
+CREDITS
+FR
+Haenyeo: Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja, Ko Song-Han, Kim Chun-Ja - Interprètes
+Catherine Gageot, Patrice Carré - Bergers
+Seo Jung-Hee - Production
+Kayip, Loïc Gendry - Musique
+Tourné au Clat (Pyrénées) et à Seogwipo (Jeju, Corée du Sud)
+Avec le soutien de la Fondation culturelle de Gyeonggi
 
-Featuring:
-Haenyeo: Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja,
-Ko Song-Han, Kim Chun-Ja
-Shepherds: Catherine Gageot, Patrice Carré
-Producer: Seo Jung-Hee
-Music: Kayip, Loïc Gendry
-Shot in Le Clat (Pyrenees, France) and Seogwipo (Jeju, South Korea).
-Supported by Gyeonggi Cultural Foundation.
+EN
+Haenyeo: Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja, Ko Song-Han, Kim Chun-Ja - Cast
+Catherine Gageot, Patrice Carré - Shepherds
+Seo Jung-Hee - Producer
+Kayip, Loïc Gendry - Music
+Shot in Le Clat (Pyrenees, France) and Seogwipo (Jeju, South Korea)
+Supported by Gyeonggi Cultural Foundation
 
-[credits-fr]
+KR
+Haenyeo: Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja, Ko Song-Han, Kim Chun-Ja - 출연
+Catherine Gageot, Patrice Carré - 양치기
+Seo Jung-Hee - 프로듀서
+Kayip, Loïc Gendry - 음악
+르클라(프랑스 피레네)와 서귀포(제주)에서 촬영
+경기문화재단 지원
 
-Avec :
-Haenyeo : Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja,
-Ko Song-Han, Kim Chun-Ja
-Bergers : Catherine Gageot, Patrice Carré
-Production : Seo Jung-Hee
-Musique : Kayip, Loïc Gendry
-Tourné au Clat (Pyrénées) et à Seogwipo (Jeju, Corée du Sud).
-Avec le soutien de la Fondation culturelle de Gyeonggi.
-
-[credits-kr]
-
-출연:
-해녀: Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja,
-Ko Song-Han, Kim Chun-Ja
-양치기: Catherine Gageot, Patrice Carré
-프로듀서: Seo Jung-Hee
-음악: Kayip, Loïc Gendry
-르클라(프랑스 피레네)와 서귀포(제주)에서 촬영.
-경기문화재단 지원.
-
-[awards]
-
+AWARDS
 Audience Award, 13th Jeju Film Festival, 2017
 Honorable Mention, Long Rural Category, 12th Arica Nativa, 2017
 Best Short Documentary, 6th Toronto Beaches Film Fest, 2017
 Best Feature, 2nd Be Epic! London International Film Fest, 2017
 Silver Award, Spotlight Documentary Film Awards, 2017
 
-[screenings]
-
+SCREENINGS
 Festival Jean Rouch - Comité du Film Ethnographique, Paris, 2024
 Étonnants Randonneurs, France, 2019
 Festival Francophone du Film Court de Vaulx-en-Velin, 2018
@@ -85,14 +77,11 @@ Troia Teatro Festival, Italy, 2017
 Seoul International NewMedia Festival, 2017
 Seoul Green Film Festival, Korea, 2017
 
-[links]
-
+LINKS
 Watch full film | https://player.mediadelivery.net/play/644842/adc610ab-9d86-4f90-9708-63769d8d1bf3
 
-[images]
-
+IMAGES
 resonances
 
-[old]
-
+OLD URL
 installations/resonances

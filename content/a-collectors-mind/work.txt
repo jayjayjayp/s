@@ -1,54 +1,55 @@
-[en]
+TITLE
+EN A Collector's Mind
 
-A Collector's Mind
-Film — 6mn58 — 2K — 2024
-What happens in a collector's mind? I wanted to enter this experience: living alone with works, in intimacy, before offering them to others. The collector gathers visions of the world, like so many windows. Like the artist, he seeks spiritual connection with the world around him. I filmed this quest as visual meditation. A silhouette wanders through a space both mental and material, extracts elements to sublimate them: pines, cranes, framed landscapes, isolated, transformed into works. Freeing oneself from its body, from reason to reach an ideal through contemplative trance.
+TYPE
+EN Film
+FR Film
+KR 영상
 
-[fr]
+DURATION
+6mn58
 
-A Collector's Mind
-Film · 6mn58 · 2K · 2024
-Que se passe-t-il dans l'esprit d'un collectionneur ? J'ai voulu entrer dans cette expérience : vivre seul face aux œuvres, dans l'intimité, avant de les offrir aux autres. Le collectionneur rassemble des visions du monde, comme autant de fenêtres. Il cherche, comme l'artiste, une connexion spirituelle avec le monde qui l'entoure. J'ai filmé cette quête comme une méditation visuelle. Une silhouette déambule dans un espace à la fois mental et matériel, extrait des éléments pour les sublimer : pins, grues, paysages cadrés, isolés, transformés en œuvres. S'extraire de son cops, se libérer de la raison pour accéder à un idéal dans une forme de transe contemplative.
+FORMAT
+2K
 
-[kr]
+YEAR
+2024
 
-A Collector's Mind
-영상 · 6분 58초 · 2K · 2024
-수집가의 머릿속에서는 무슨 일이 일어날까? 나는 그 경험 안으로 들어가고 싶었다. 작품들을 다른 이들에게 내놓기 전에, 그것들과 홀로, 내밀하게 사는 경험. 수집가는 세계에 대한 시선들을, 수많은 창문처럼 모은다. 예술가처럼, 그는 자신을 둘러싼 세계와의 영적인 연결을 찾는다. 나는 이 탐색을 시각적 명상으로 찍었다. 하나의 실루엣이 정신적이면서 물질적인 공간을 떠돌며, 요소들을 뽑아내 승화시킨다. 소나무, 학, 액자에 담긴 풍경들이 따로 떨어져 작품으로 변한다. 관조의 몰입을 통해, 몸에서, 이성에서 벗어나 하나의 이상에 닿는 것.
+TEXT
+FR Que se passe-t-il dans l'esprit d'un collectionneur ? J'ai voulu entrer dans cette expérience : vivre seul face aux œuvres, dans l'intimité, avant de les offrir aux autres. Le collectionneur rassemble des visions du monde, comme autant de fenêtres. Il cherche, comme l'artiste, une connexion spirituelle avec le monde qui l'entoure. J'ai filmé cette quête comme une méditation visuelle. Une silhouette déambule dans un espace à la fois mental et matériel, extrait des éléments pour les sublimer : pins, grues, paysages cadrés, isolés, transformés en œuvres. S'extraire de son cops, se libérer de la raison pour accéder à un idéal dans une forme de transe contemplative.
+
+EN What happens in a collector's mind? I wanted to enter this experience: living alone with works, in intimacy, before offering them to others. The collector gathers visions of the world, like so many windows. Like the artist, he seeks spiritual connection with the world around him. I filmed this quest as visual meditation. A silhouette wanders through a space both mental and material, extracts elements to sublimate them: pines, cranes, framed landscapes, isolated, transformed into works. Freeing oneself from its body, from reason to reach an ideal through contemplative trance.
+
+KR 수집가의 머릿속에서는 무슨 일이 일어날까? 나는 그 경험 안으로 들어가고 싶었다. 작품들을 다른 이들에게 내놓기 전에, 그것들과 홀로, 내밀하게 사는 경험. 수집가는 세계에 대한 시선들을, 수많은 창문처럼 모은다. 예술가처럼, 그는 자신을 둘러싼 세계와의 영적인 연결을 찾는다. 나는 이 탐색을 시각적 명상으로 찍었다. 하나의 실루엣이 정신적이면서 물질적인 공간을 떠돌며, 요소들을 뽑아내 승화시킨다. 소나무, 학, 액자에 담긴 풍경들이 따로 떨어져 작품으로 변한다. 관조의 몰입을 통해, 몸에서, 이성에서 벗어나 하나의 이상에 닿는 것.
 강진 백운동 원림, 보길도 윤선도 원림, 파주에서 촬영.
 
-[films]
-
+BUNNY ID
 bcb1b705-b0ea-478e-965b-241d0ec371cb
 
-[credits-en]
-
-Lighting: Emmanuel Wolfs
-Actor: Song Hojun
-Music: Kim Dong Myeong
-Shot in Baekundong Garden (Ganjin), Yun Seon-do's Garden (Bogildo Island), Paju.
-Commissioned by Busan Museum.
-
-[credits-fr]
-
-Lumière : Emmanuel Wolfs
-Interprète : Song Hojun
-Musique : Kim Dong Myeong
-Tourné au jardin Baekundong (Gangjin), au jardin de Yun Seon-do (île de Bogildo) et à Paju.
+CREDITS
+FR
+Emmanuel Wolfs - Lumière
+Song Hojun - Interprètes
+Kim Dong Myeong - Musique
+Tourné au jardin Baekundong (Gangjin), au jardin de Yun Seon-do (île de Bogildo) et à Paju
 Commande du Musée de Busan
 
-[credits-kr]
+EN
+Emmanuel Wolfs - Lighting
+Song Hojun - Cast
+Kim Dong Myeong - Music
+Shot in Baekundong Garden (Ganjin), Yun Seon-do's Garden (Bogildo Island), Paju
+Commissioned by Busan Museum
 
-조명: Emmanuel Wolfs
-배우: Song Hojun
-음악: Kim Dong Myeong
-강진 백운동 원림, 보길도 윤선도 원림, 파주에서 촬영.
-부산박물관 의뢰
+KR
+Emmanuel Wolfs - 조명
+Song Hojun - 출연
+Kim Dong Myeong - 음악
+강진 백운동 원림, 보길도 윤선도 원림, 파주에서 촬영
+부산박물관 제공
 
-[images]
-
+IMAGES
 a-collectors-mind
 
-[old]
-
+OLD URL
 installations/a-collectors-mind

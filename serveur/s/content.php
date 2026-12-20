@@ -51,38 +51,60 @@ if ($CFG['repo']) {
   }
 }
 
-/* 2. read a text file: sections that start with a line [name], one item per line, empty lines ignored.
-      Inside [en], [fr], [kr]: the title, then the subtitle ("-" if none), then one paragraph per line. */
+/* 2. read a text file. A line in CAPITALS is a heading (TITLE, TYPE, TEXT, CREDITS…).
+      A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
+      language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
+const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','INDEX','COMMISSIONS','ABOUT','CONTACT'];
 function readtxt($file) {
-  $sec = ['_' => []]; $cur = '_';
+  $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
     $l = trim($l);
     if ($l === '') continue;
-    if (preg_match('/^\[([a-z0-9-]+)\]$/i', $l, $m)) { $cur = strtolower($m[1]); $sec[$cur] = $sec[$cur] ?? []; continue; }
-    $sec[$cur][] = $l;
+    if (in_array($l, KEYS, true)) { $key = $l; $lang = null; $s[$key] = $s[$key] ?? ['' => []]; continue; }
+    if ($key === null) continue;
+    if (preg_match('/^(FR|EN|KR)$/', $l, $m)) { $lang = $m[1]; continue; }
+    /* in TITLE, several languages may share a line: "EN Vessels of Light KR 그릇에 빛난다" */
+    $parts = preg_split('/(?:^|\s+)(FR|EN|KR)\s+/u', $l, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+    if (preg_match('/^(FR|EN|KR)\s+(.*)$/u', $l, $m)) {
+      if ($key === 'TITLE') { for ($i = 0; $i + 1 < count($parts); $i += 2) { $lang = $parts[$i]; $s[$key][$lang][] = trim($parts[$i + 1]); } }
+      else { $lang = $m[1]; $s[$key][$lang][] = trim($m[2]); }
+      continue;
+    }
+    $s[$key][$lang ?? ''][] = $l;
   }
-  return $sec;
+  return $s;
+}
+function pick($s, $key, $lang) {           /* a language, else English, else French, else without language */
+  $x = $s[$key] ?? [];
+  foreach ([$lang, 'EN', 'FR', 'KR', ''] as $l) if (!empty($x[$l])) return $x[$l];
+  return [];
+}
+function plain($s, $key) { $x = $s[$key] ?? []; return array_merge(...array_values($x ?: [[]])); }
+function krtime($d) {                     /* 4mn30 -> 4분 30초, 45s -> 45초 */
+  return preg_replace_callback('/(\d+)mn(\d*)|(\d+)s\b/', function ($m) {
+    if (!empty($m[3])) return $m[3] . '초';
+    return $m[1] . '분' . ($m[2] !== '' ? ' ' . intval($m[2]) . '초' : '');
+  }, $d);
 }
 function work($file) {
   $s = readtxt($file);
+  $dur = implode(' ', plain($s, 'DURATION')); $fmt = implode(' ', plain($s, 'FORMAT')); $year = implode(' ', plain($s, 'YEAR'));
   $w = [];
-  foreach (['en', 'fr', 'kr'] as $l) {
-    $x = $s[$l] ?? [];
-    $t = array_shift($x) ?? '';
-    $sub = array_shift($x) ?? '';
-    $w["title-$l"] = $t;
-    $w["subtitle-$l"] = $sub === '-' ? '' : $sub;
-    $w["text-$l"] = implode("\n\n", $x);
-    $w["credits-$l"] = $s["credits-$l"] ?? [];
+  foreach (['EN' => 'en', 'FR' => 'fr', 'KR' => 'kr'] as $L => $l) {
+    $w["title-$l"] = implode(' ', pick($s, 'TITLE', $L));
+    $parts = array_filter([implode(' ', pick($s, 'TYPE', $L)), $L === 'KR' ? krtime($dur) : $dur, $fmt, $year, implode(' ', pick($s, 'SETUP', $L))], 'strlen');
+    $w["subtitle-$l"] = implode(' · ', $parts);
+    $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
+    $w["credits-$l"] = pick($s, 'CREDITS', $L);
   }
-  $w['title'] = $w['title-en'] ?: ($w['title-fr'] ?: $w['title-kr']);
+  $w['title'] = $w['title-en'];
   $w['credits'] = $w['credits-en'];
-  foreach (['films', 'awards', 'screenings', 'broadcasting', 'links', 'views', 'quote', 'old'] as $k) $w[$k] = $s[$k] ?? [];
-  $w['images'] = ''; $w['exclude'] = [];
-  foreach ($s['images'] ?? [] as $l) {
-    if (preg_match('/^hide\s*:(.*)$/i', $l, $m)) $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', $m[1])), 'strlen'));
-    elseif (!$w['images']) $w['images'] = $l;
-  }
+  $w['films'] = plain($s, 'BUNNY ID');
+  foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
+            'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
+  $w['images'] = plain($s, 'IMAGES')[0] ?? '';
+  $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', implode(',', plain($s, 'HIDE')))), 'strlen'));
   return $w;
 }
 
@@ -112,8 +134,8 @@ function pictures($name, $exclude, $ext) {
 $data = ['site' => [], 'works' => []];
 if (file_exists($src . '/_site/site.txt')) {
   $t = readtxt($src . '/_site/site.txt');
-  $data['site'] = ['index' => $t['index'] ?? [], 'commissions' => $t['commissions'] ?? [], 'contact' => $t['contact'] ?? []];
-  foreach (['fr', 'en', 'kr'] as $l) $data['site']["about-$l"] = implode("\n\n", $t["about-$l"] ?? []);
+  $data['site'] = ['index' => plain($t, 'INDEX'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => plain($t, 'CONTACT')];
+  foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));

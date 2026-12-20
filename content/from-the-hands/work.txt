@@ -1,19 +1,24 @@
-[en]
+TITLE
+EN From the Hands
 
-From the Hands
-Video installation · 3 screens · 6mn03 · National Museum of Korea · 2021
+TYPE
+EN Video installation
+FR Installation vidéo
+KR 비디오 설치
 
-[fr]
+DURATION
+6mn03
 
-From the Hands
-Installation vidéo · 3 écrans · 6mn03 · Musée national de Corée · 2021
+YEAR
+2021
 
-[kr]
+SETUP
+EN 3 screens
+FR 3 écrans
+KR 3채널
 
-From the Hands
-비디오 설치 · 3채널 · 6분 3초 · 국립중앙박물관 · 2021
-
-[images]
-
+IMAGES
 from-the-hands
-hide: 4, 6, 8, 12, 14, 16
+
+HIDE
+4, 6, 8, 12, 14, 16

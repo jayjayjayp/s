@@ -1,59 +1,62 @@
-[en]
+TITLE
+EN Barren Garden
 
-Barren Garden
-Video & 3D animation installation — 11mn15 — 6K — 2022
-As an artist and a father living between France and Korea, I am saturated with the news: war, climate breakdown, pandemics. I spend more and more time in front of screens, cut off from the real world by wireless earbuds. The metaverse and AI promise to replace my human interactions with a world that is always available and always at my service. I would then need nothing but an internet connection. No more time spent with someone close, no more air of a forest, no more feel of water on skin.
+TYPE
+EN Video & 3D animation installation
+FR Installation vidéo et animation 3D
+KR 비디오 및 3D 애니메이션 설치
+
+DURATION
+11mn15
+
+FORMAT
+6K
+
+YEAR
+2022
+
+TEXT
+FR En tant qu'artiste et père vivant entre France et Corée, je suis saturé d'actualités : guerre, dérégulation climatique, pandémies. Je passe toujours plus de temps devant des écrans, coupé du monde réel par des écouteurs sans fil. Le métavers et les IA promettent de remplacer mes interactions humaines par un monde toujours disponible et à mon service. Je n'aurais donc plus besoin de rien qu'une connexion internet. Plus besoin de moment passé avec un proche, de l'air d'une forêtm, du contact de l'eau sur la peau.
+En 2021, j'ai filmé une scène au temple Tongdosa qui m'a profondément ému : un moine rasant lentement, doucement, la tête d'un autre. Un acte simple de tendresse, ce que les Coréens appellent jeong 정. Dans Jardin Stérile, des humains de tous âges errent dans des espaces vides en béton, isolés. Ils ont accès à un monde virtuel qui supplante leur vision, symbolisé par un casque-cube, faisant apparaître un proche qui les caresse et qui les lave sous forme de nuages de points. Un instant de réconfort. Puis la connexion se coupe. Ils se retrouvent seuls, mais ont-ils jamais cessé de l'être ? Au fond, une fenêtre, des escaliers. Une autre voie possible ?
+
+EN As an artist and a father living between France and Korea, I am saturated with the news: war, climate breakdown, pandemics. I spend more and more time in front of screens, cut off from the real world by wireless earbuds. The metaverse and AI promise to replace my human interactions with a world that is always available and always at my service. I would then need nothing but an internet connection. No more time spent with someone close, no more air of a forest, no more feel of water on skin.
 In 2021, I filmed a scene at Tongdosa temple that moved me deeply: a monk slowly, gently shaving another monk's head. A simple act of tenderness — what Koreans call jeong (정).
 In Barren Garden, people of all ages wander alone through empty concrete spaces. They are given access to a virtual world that overrides their sight, embodied in a cube worn over the head, in which someone close to them appears as a point cloud, caressing them, washing them. A moment of comfort. Then the connection cuts out. They find themselves alone — but had they ever stopped being alone? At the far end, a window, stairs. Another way out?
 
-[fr]
-
-Barren Garden
-Installation vidéo et animation 3D · 11mn15 · 6K · 2022
-En tant qu'artiste et père vivant entre France et Corée, je suis saturé d'actualités : guerre, dérégulation climatique, pandémies. Je passe toujours plus de temps devant des écrans, coupé du monde réel par des écouteurs sans fil. Le métavers et les IA promettent de remplacer mes interactions humaines par un monde toujours disponible et à mon service. Je n'aurais donc plus besoin de rien qu'une connexion internet. Plus besoin de moment passé avec un proche, de l'air d'une forêtm, du contact de l'eau sur la peau.
-En 2021, j'ai filmé une scène au temple Tongdosa qui m'a profondément ému : un moine rasant lentement, doucement, la tête d'un autre. Un acte simple de tendresse, ce que les Coréens appellent jeong 정. Dans Jardin Stérile, des humains de tous âges errent dans des espaces vides en béton, isolés. Ils ont accès à un monde virtuel qui supplante leur vision, symbolisé par un casque-cube, faisant apparaître un proche qui les caresse et qui les lave sous forme de nuages de points. Un instant de réconfort. Puis la connexion se coupe. Ils se retrouvent seuls, mais ont-ils jamais cessé de l'être ? Au fond, une fenêtre, des escaliers. Une autre voie possible ?
-
-[kr]
-
-Barren Garden
-비디오 및 3D 애니메이션 설치 · 11분 15초 · 6K · 2022
-프랑스와 한국을 오가며 사는 작가이자 아버지로서, 나는 뉴스에 질식할 듯 잠겨 있다. 전쟁, 기후 붕괴, 팬데믹. 점점 더 많은 시간을 화면 앞에서 보내고, 무선 이어폰으로 현실 세계와 단절된다. 메타버스와 AI는 언제나 곁에 있고 언제나 나를 위해 봉사하는 세계로 나의 인간적인 관계를 대신하겠다고 약속한다. 그러면 나는 인터넷 연결 말고는 아무것도 필요 없게 될 것이다. 가까운 이와 보내는 시간도, 숲의 공기도, 피부에 닿는 물의 감촉도 더는 없다.
+KR 프랑스와 한국을 오가며 사는 작가이자 아버지로서, 나는 뉴스에 질식할 듯 잠겨 있다. 전쟁, 기후 붕괴, 팬데믹. 점점 더 많은 시간을 화면 앞에서 보내고, 무선 이어폰으로 현실 세계와 단절된다. 메타버스와 AI는 언제나 곁에 있고 언제나 나를 위해 봉사하는 세계로 나의 인간적인 관계를 대신하겠다고 약속한다. 그러면 나는 인터넷 연결 말고는 아무것도 필요 없게 될 것이다. 가까운 이와 보내는 시간도, 숲의 공기도, 피부에 닿는 물의 감촉도 더는 없다.
 2021년, 통도사에서 나를 깊이 움직인 장면을 찍었다. 한 스님이 다른 스님의 머리를 천천히, 부드럽게 깎아주는 모습. 한국 사람들이 정이라고 부르는 단순한 다정함의 몸짓.
 Barren Garden에서는 모든 연령의 사람들이 텅 빈 콘크리트 공간을 홀로 떠돈다. 그들에게는 시야를 덮어버리는 가상 세계가 주어지는데, 머리에 쓰는 정육면체로 나타나는 이 세계 안에서 가까운 이가 포인트 클라우드로 나타나 그들을 쓰다듬고, 씻겨준다. 위로의 순간. 그리고 연결이 끊긴다. 그들은 혼자가 된다. 그런데 그들은 한 번이라도 혼자가 아니었던 적이 있을까? 저 끝에는 창문 하나, 계단 하나. 또 다른 출구일까?
 
-[films]
-
+BUNNY ID
 18198cb9-a370-4ab4-bd6c-666c48f1d625
 
-[credits-en]
-
-Actors: Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun
-Director of photography: Emmanuel Wolfs
-3D animation: Thomas Cerigny
-Music: Kim Dong Myeong
-Commissioned by Asia Culture Center, Gwangju.
-
-[credits-fr]
-
-Interprètes : Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun
-Réalisation of photography : Emmanuel Wolfs
-Animation 3D : Thomas Cerigny
-Musique : Kim Dong Myeong
+CREDITS
+FR
+Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun - Interprètes
+Emmanuel Wolfs - Directeur de la photographie
+Thomas Cerigny - Animation 3D
+Kim Dong Myeong - Musique
 Commande de l'Asia Culture Center, Gwangju
 
-[credits-kr]
+EN
+Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun - Cast
+Emmanuel Wolfs - Director of photography
+Thomas Cerigny - 3D animation
+Kim Dong Myeong - Music
+Commissioned by Asia Culture Center, Gwangju
 
-배우: Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun
-연출 of photography: Emmanuel Wolfs
-3D 애니메이션: Thomas Cerigny
-음악: Kim Dong Myeong
-광주 국립아시아문화전당 의뢰
+KR
+Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun - 출연
+Emmanuel Wolfs - 촬영 감독
+Thomas Cerigny - 3D 애니메이션
+Kim Dong Myeong - 음악
+광주 국립아시아문화전당 제공
 
-[images]
-
+IMAGES
 barren-garden
-hide: 4, 11, 14
 
-[old]
+HIDE
+4, 11, 14
 
+OLD URL
 installations/barren-garden

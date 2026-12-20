@@ -1,74 +1,71 @@
-[en]
+TITLE
+EN Millet RSC
 
-Millet RSC
-Web Commercial, 1mn, 2014
-Fashion video and catalog for the Fall/Winter collection of the French mountain clothes brand Millet.
+TYPE
+EN Web Commercial
+FR Publicité web
+KR 웹 광고
 
-[fr]
+DURATION
+1mn
 
-Millet RSC
-Publicité web · 1mn · 2014
-Vidéo de mode et catalogue pour la collection automne/hiver de Millet, marque française de vêtements de montagne.
+YEAR
+2014
 
-[kr]
+TEXT
+FR Vidéo de mode et catalogue pour la collection automne/hiver de Millet, marque française de vêtements de montagne.
 
-Millet RSC
-웹 광고 · 1분 · 2014
-프랑스 산악 의류 브랜드 Millet의 가을/겨울 컬렉션을 위한 패션 영상과 카탈로그.
+EN Fashion video and catalog for the Fall/Winter collection of the French mountain clothes brand Millet.
 
-[films]
+KR 프랑스 산악 의류 브랜드 Millet의 가을/겨울 컬렉션을 위한 패션 영상과 카탈로그.
 
+BUNNY ID
 ca9c0ac4-6029-4b0d-8ed6-1deac4c969db
 
-[credits-en]
+CREDITS
+FR
+Jean-Julien Pous - Réalisation, production, montage, design sonore
+Yves Kohen - Directeur de la photographie
+Alex Huanfa Cheng - Photographie
+Arthur Scotti - Assistant caméra
+Sung Ah Min - Assistante réalisatrice
+Jay Kwan - Maquillage
+Angelo Bonifas - Modèle
+Angélique Hivert - Modèle
+Buffalo Corp - Studio
+Red Epic - Caméras
 
-Director, Producer, Editor, Sound design: Jean-Julien Pous
-Director of Photography: Yves Kohen
-Photographer: Alex Huanfa Cheng
-Camera Assistant: Arthur Scotti
-Assistant Director : Sung Ah Min
-Make up Artist: Jay Kwan
-Male model: Angelo Bonifas
-Female model: Angélique Hivert
-Studio: Buffalo Corp
-Cameras: Red Epic
+EN
+Jean-Julien Pous - Direction, production, editing, sound design
+Yves Kohen - Director of photography
+Alex Huanfa Cheng - Photography
+Arthur Scotti - Camera assistant
+Sung Ah Min - Assistant director
+Jay Kwan - Make-up
+Angelo Bonifas - Model
+Angélique Hivert - Model
+Buffalo Corp - Studio
+Red Epic - Cameras
 
-[credits-fr]
+KR
+Jean-Julien Pous - 연출, 제작, 편집, 사운드 디자인
+Yves Kohen - 촬영 감독
+Alex Huanfa Cheng - 사진
+Arthur Scotti - 촬영 보조
+Sung Ah Min - 조감독
+Jay Kwan - 메이크업
+Angelo Bonifas - 모델
+Angélique Hivert - 모델
+Buffalo Corp - 스튜디오
+Red Epic - 카메라
 
-Réalisation, production, montage, design sonore : Jean-Julien Pous
-Réalisation of Photography : Yves Kohen
-Photographie : Alex Huanfa Cheng
-Assistant caméra : Arthur Scotti
-Assistante réalisatrice : Sung Ah Min
-Maquillage : Jay Kwan
-Modèle : Angelo Bonifas
-Modèle : Angélique Hivert
-Studio : Buffalo Corp
-Caméras : Red Epic
-
-[credits-kr]
-
-연출, 제작, 편집, 사운드 디자인: Jean-Julien Pous
-연출 of Photography: Yves Kohen
-사진: Alex Huanfa Cheng
-촬영 보조: Arthur Scotti
-조감독 : Sung Ah Min
-메이크업: Jay Kwan
-남성 모델: Angelo Bonifas
-여성 모델: Angélique Hivert
-스튜디오: Buffalo Corp
-카메라: Red Epic
-
-[views]
-
+INSTALLATION VIEWS
 files/gimgs/mi1.jpg
 files/gimgs/mi2.jpg
 files/gimgs/mi3.jpg
 
-[images]
-
+IMAGES
 millet-rsc
 
-[old]
-
+OLD URL
 commissions/millet-rsc
