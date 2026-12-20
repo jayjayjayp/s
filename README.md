@@ -71,6 +71,7 @@ HIDE
 
 - Une nouvelle image : la déposer dans `/s/img` sur le serveur, avec le bon nom (`jean-julien-pous-<Images>-NN.jpg`). Le site la trouve et mesure son format tout seul.
 - Un clip pour la planche : même nom, en `.mp4`.
+- Une vue d'installation : `jean-julien-pous-<Images>-view-01.jpg`, `-view-02.jpg`… dans `/s/img`. Elles s'affichent en pleine largeur, après la description, dans l'ordre des numéros.
 - Cacher une image sans la supprimer : ajouter son numéro sous `HIDE`.
 
 ## Le site lui-même

@@ -115,6 +115,7 @@ function pictures($name, $exclude, $ext) {
   $out = [];
   if (!$name) return $out;
   foreach (glob($CFG['img'] . "/jean-julien-pous-$name-*.$ext") ?: [] as $f) {
+    if (strpos(basename($f), "-$name-view-") !== false) continue;          /* installation views are apart */
     if (!preg_match('/-(\d+)\.' . $ext . '$/', $f, $m)) continue;
     $n = (int)$m[1];
     if (in_array($n, $exclude)) continue;
@@ -142,6 +143,14 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'jpg');
   $w['clips'] = array_column(pictures($w['images'], $w['exclude'], 'mp4'), 'n');
+  /* installation views: jean-julien-pous-<images>-view-NN.jpg, shown full width after the description */
+  $w['installation'] = [];
+  foreach (glob($CFG['img'] . "/jean-julien-pous-{$w['images']}-view-*.jpg") ?: [] as $f) {
+    $key = basename($f) . '@' . filemtime($f);
+    if (!isset($ratios[$key])) { $z = @getimagesize($f); $ratios[$key] = $z ? round($z[0] / $z[1], 3) : 1.5; }
+    $w['installation'][] = ['file' => basename($f), 'r' => $ratios[$key]];
+  }
+  sort($w['installation']);
   $w['slug'] = $slug;
   $data['works'][$slug] = $w;
 }
