@@ -51,9 +51,8 @@ if ($CFG['repo']) {
   }
 }
 
-/* 2. read a text file: the title on the first line (the Korean title on the second, if any),
-      then sections that start with a line [name]. Inside [fr], [en], [kr]: the subtitle on the first line
-      ("-" if none), then one paragraph per line. Empty lines are ignored. */
+/* 2. read a text file: sections that start with a line [name], one item per line, empty lines ignored.
+      Inside [en], [fr], [kr]: the title, then the subtitle ("-" if none), then one paragraph per line. */
 function readtxt($file) {
   $sec = ['_' => []]; $cur = '_';
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -66,14 +65,19 @@ function readtxt($file) {
 }
 function work($file) {
   $s = readtxt($file);
-  $w = ['title' => $s['_'][0] ?? '', 'title-kr' => $s['_'][1] ?? ''];
-  foreach (['fr', 'en', 'kr'] as $l) {
+  $w = [];
+  foreach (['en', 'fr', 'kr'] as $l) {
     $x = $s[$l] ?? [];
+    $t = array_shift($x) ?? '';
     $sub = array_shift($x) ?? '';
+    $w["title-$l"] = $t;
     $w["subtitle-$l"] = $sub === '-' ? '' : $sub;
     $w["text-$l"] = implode("\n\n", $x);
+    $w["credits-$l"] = $s["credits-$l"] ?? [];
   }
-  foreach (['films', 'credits', 'awards', 'screenings', 'broadcasting', 'links', 'views', 'quote', 'old'] as $k) $w[$k] = $s[$k] ?? [];
+  $w['title'] = $w['title-en'] ?: ($w['title-fr'] ?: $w['title-kr']);
+  $w['credits'] = $w['credits-en'];
+  foreach (['films', 'awards', 'screenings', 'broadcasting', 'links', 'views', 'quote', 'old'] as $k) $w[$k] = $s[$k] ?? [];
   $w['images'] = ''; $w['exclude'] = [];
   foreach ($s['images'] ?? [] as $l) {
     if (preg_match('/^hide\s*:(.*)$/i', $l, $m)) $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', $m[1])), 'strlen'));

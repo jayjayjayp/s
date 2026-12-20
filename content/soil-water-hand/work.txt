@@ -1,24 +1,33 @@
-Soil, Water, Hand
-[fr]
-Film · 5mn30 · 2K · 2024
-J'ai filmé trois générations de céramistes à Mungyeong comme on filme une alchimie. Eau, terre, feu — les éléments les plus primaires transformés par des gestes peaufinés en formes majestueuses. Des mains dans la glaise deviennent architecture, le quotidien devient rituel. Un bol traverse les siècles, transcende la vie humaine.
-J'explore cette transmission silencieuse où le geste façonne à la fois l'objet et celui qui le crée. De la brutalité du façonnage à l'intimité familiale. Le tournage ancestral n'est pas répétition — c'est transformation vivante : la matière brute devient raffinement, l'utilitaire devient œuvre.
 [en]
+Soil, Water, Hand
 Film — 5mn30 — 2K — 2024
 I filmed three generations of ceramicists in Mungyeong as one films alchemy. Water, earth, fire — the most primal elements transformed by refined gestures into majestic forms. Hands in clay become architecture, the everyday becomes ritual. A bowl crosses centuries, transcends human life.
 I explore this silent transmission where gesture shapes both object and maker. From the brutality of shaping to family intimacy. Ancestral throwing is not repetition — it's living transformation: raw matter becomes refinement, the utilitarian becomes work.
+[fr]
+Soil, Water, Hand
+Film · 5mn30 · 2K · 2024
+J'ai filmé trois générations de céramistes à Mungyeong comme on filme une alchimie. Eau, terre, feu — les éléments les plus primaires transformés par des gestes peaufinés en formes majestueuses. Des mains dans la glaise deviennent architecture, le quotidien devient rituel. Un bol traverse les siècles, transcende la vie humaine.
+J'explore cette transmission silencieuse où le geste façonne à la fois l'objet et celui qui le crée. De la brutalité du façonnage à l'intimité familiale. Le tournage ancestral n'est pas répétition — c'est transformation vivante : la matière brute devient raffinement, l'utilitaire devient œuvre.
 [kr]
+Soil, Water, Hand
 영상 · 5분 30초 · 2K · 2024
 나는 문경의 도예가 삼대를, 연금술을 찍듯이 찍었다. 물, 흙, 불. 가장 근원적인 요소들이 세련된 몸짓을 거쳐 장엄한 형태로 변한다. 흙 속의 손은 건축이 되고, 일상은 의식이 된다. 사발 하나가 수 세기를 건너고, 인간의 삶을 넘어선다.
 몸짓이 사물과 만드는 이를 함께 빚는 이 말없는 전승을 탐구한다. 빚기의 거친 힘에서 가족의 내밀함까지. 대대로 이어진 물레질은 반복이 아니다. 살아 있는 변화다. 날것의 물질이 세련됨이 되고, 쓰임의 것이 작품이 된다.
 [films]
 e94404a8-28d8-4cab-aa0a-c7e002c91d45
-9a0e12ff-7b80-4eb7-89d2-541a1fc9cda3 | Prologue
-[credits]
-Film Installation — 5mn32 — 2K — 2024
+9a0e12ff-7b80-4eb7-89d2-541a1fc9cda3 | Prologue · Film Installation — 5mn32 — 2K — 2024
+[credits-en]
 In collaboration with : Emmanuel Wolfs
 Music : Kim Dong-Myeong
 Commissioned by Jinju National Museum.
+[credits-fr]
+En collaboration avec : Emmanuel Wolfs
+Musique : Kim Dong-Myeong
+Commande du Musée national de Jinju
+[credits-kr]
+협업 : Emmanuel Wolfs
+음악 : Kim Dong-Myeong
+국립진주박물관 의뢰
 [images]
 soil-water-hand
 [old]

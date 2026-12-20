@@ -1,16 +1,18 @@
-Millet RSC
-[fr]
-Publicité web · 1mn · 2014
-Vidéo de mode et catalogue pour la collection automne/hiver de Millet, marque française de vêtements de montagne.
 [en]
+Millet RSC
 Web Commercial, 1mn, 2014
 Fashion video and catalog for the Fall/Winter collection of the French mountain clothes brand Millet.
+[fr]
+Millet RSC
+Publicité web · 1mn · 2014
+Vidéo de mode et catalogue pour la collection automne/hiver de Millet, marque française de vêtements de montagne.
 [kr]
+Millet RSC
 웹 광고 · 1분 · 2014
 프랑스 산악 의류 브랜드 Millet의 가을/겨울 컬렉션을 위한 패션 영상과 카탈로그.
 [films]
 ca9c0ac4-6029-4b0d-8ed6-1deac4c969db
-[credits]
+[credits-en]
 Director, Producer, Editor, Sound design: Jean-Julien Pous
 Director of Photography: Yves Kohen
 Photographer: Alex Huanfa Cheng
@@ -21,6 +23,28 @@ Male model: Angelo Bonifas
 Female model: Angélique Hivert
 Studio: Buffalo Corp
 Cameras: Red Epic
+[credits-fr]
+Réalisation, production, montage, design sonore : Jean-Julien Pous
+Réalisation of Photography : Yves Kohen
+Photographie : Alex Huanfa Cheng
+Assistant caméra : Arthur Scotti
+Assistante réalisatrice : Sung Ah Min
+Maquillage : Jay Kwan
+Modèle : Angelo Bonifas
+Modèle : Angélique Hivert
+Studio : Buffalo Corp
+Caméras : Red Epic
+[credits-kr]
+연출, 제작, 편집, 사운드 디자인: Jean-Julien Pous
+연출 of Photography: Yves Kohen
+사진: Alex Huanfa Cheng
+촬영 보조: Arthur Scotti
+조감독 : Sung Ah Min
+메이크업: Jay Kwan
+남성 모델: Angelo Bonifas
+여성 모델: Angélique Hivert
+스튜디오: Buffalo Corp
+카메라: Red Epic
 [views]
 files/gimgs/mi1.jpg
 files/gimgs/mi2.jpg

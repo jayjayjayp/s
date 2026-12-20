@@ -454,7 +454,7 @@ function mergeSite(q){
     else if(!(cur.d&&cur.d.trim())) cur.d=S.en||S.fr||'';  /* missing language: English, else French */
     const ms= l==='fr'? S.mfr : l==='kr'? S.mkr : null;
     if(ms && (!q[l] || !(q[l].s&&q[l].s.trim()) || q[l].s===(q.en&&q.en.s))) cur.s=ms; else if(!(cur.s&&cur.s.trim())) cur.s=S.m||'';
-    if(l==='kr' && S.tkr) cur.t=S.tkr;   /* the Korean title, from the CMS */
+    const tl= l==='fr'? S.tfr : l==='kr'? S.tkr : null; if(tl) cur.t=tl;   /* the title in each language, from the CMS */
     q[l]=cur;
   });
   return q;
@@ -777,7 +777,7 @@ function fillWork(){ const q=P[cur], T=TX(cur), plan=planEl(); plan.innerHTML=''
   blocks.forEach(bl=>{ const tb=document.createElement('div'); tb.className='tb'; bl.forEach(x=>{ const p=document.createElement('p'); p.textContent=x; tb.appendChild(p); }); plan.appendChild(tb); });
   /* credits, then prizes, then exhibitions and screenings: a section only when it has something */
   const X=EXTRAN[norm(q.en&&q.en.t)]||{}, cr=workEl.querySelector('.cred'), Z=ZL[lang]||ZL.en; cr.innerHTML='';
-  const A=(X.a||[]), secs=[['c',(X.c||[]).map(x=>crTr(x))],['aw',A.filter(x=>AWARD.test(x))],['ex',A.filter(x=>!AWARD.test(x)).map(x=>crTr(x,true))]];
+  const A=(X.a||[]), secs=[['c',(X['c_'+lang]&&X['c_'+lang].length)? X['c_'+lang] : (X.c||[]).map(x=>crTr(x))],['aw',A.filter(x=>AWARD.test(x))],['ex',A.filter(x=>!AWARD.test(x)).map(x=>crTr(x,true))]];
   secs.forEach(([k2,L])=>{ if(!L.length) return; const d=document.createElement('div'), h=document.createElement('h2'), ul=document.createElement('ul'); h.textContent=Z[k2];
     L.forEach(x=>{ const li=document.createElement('li'); li.textContent=x; ul.appendChild(li); }); d.append(h,ul); cr.appendChild(d); });
   const fb=workEl.querySelector('.fbox'), fi=fb.querySelector('img'); fi.src=stillOf(q)||(q.base? CDN+q.base+'.jpg' : ''); fi.alt=altOf(q); fb.style.removeProperty('--fr');
@@ -862,13 +862,13 @@ function applyContent(d){ const W=d&&d.works; if(!W) return;
   Object.values(W).forEach(w=>{ const T=w.title; if(!T) return; const n=norm(T);
     const S=SITEN[n]||(SITE[T]={}); SITEN[n]=S; S.cms=1;
     if(w['text-en']) S.en=w['text-en']; if(w['text-fr']) S.fr=w['text-fr']; if(w['text-kr']) S.kr=w['text-kr'];
-    S.m=w['subtitle-en']||S.m; S.mfr=w['subtitle-fr']||S.mfr; S.mkr=w['subtitle-kr']||S.mkr; if(w['title-kr']) S.tkr=w['title-kr'];
-    EXTRAN[n]={c:w.credits||[], a:(w.awards||[]).concat(w.screenings||[],w.broadcasting||[])};
+    S.m=w['subtitle-en']||S.m; S.mfr=w['subtitle-fr']||S.mfr; S.mkr=w['subtitle-kr']||S.mkr; if(w['title-fr']) S.tfr=w['title-fr']; if(w['title-kr']) S.tkr=w['title-kr'];
+    EXTRAN[n]={c:w.credits||[], c_fr:w['credits-fr'], c_kr:w['credits-kr'], a:(w.awards||[]).concat(w.screenings||[],w.broadcasting||[])};
     if(w.images && w.pictures && w.pictures.length){ IMGS[w.images]=w.pictures.map(p=>p.n); RATIO[w.images]=Object.fromEntries(w.pictures.map(p=>[String(p.n),p.r]));
       [w.images,T,w.slug].forEach(x=>IMG_BYN[nrm(x)]=w.images); }
     if(w.images && w.clips && w.clips.length) CLIPS[w.images]=w.clips; else if(w.images) delete CLIPS[w.images];
   }); }
-const CONTENT= HTTP? fetch((window.CONTENT_URL||'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok? r.json() : null).catch(()=>null) : Promise.resolve(null);
+const CONTENT= /^https?:/.test(location.protocol)? fetch((window.CONTENT_URL||'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok? r.json() : null).catch(()=>null) : Promise.resolve(null);
 const VIDEOS=fetch("https://jjpo.us/ndxzsite/plugin/get_videos.php?cb="+Date.now(),{cache:"no-store"});
 Promise.all([CONTENT,VIDEOS]).then(([c,r])=>{ applyContent(c); return r; })
   .then(r=>r.json()).then(d=>{ const items=Array.isArray(d)?d:(d.videos||d.items||d.data||[]); const out=finalP(buildFromEndpoint(items)); if(out.length<4) throw 0; start(out); })

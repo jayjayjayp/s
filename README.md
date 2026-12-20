@@ -7,26 +7,34 @@ Ce dépôt contient le site (`index.html`) et ses textes (`content/`). Le site l
 Chaque œuvre a son dossier dans `content/`, avec un fichier `work.txt`. Sur github.com ou dans l'application GitHub : ouvrir le fichier, toucher le crayon, modifier, enregistrer (« Commit changes »). Le site est à jour dans la minute. Dans le Bloc-notes, activer Format > Retour automatique à la ligne.
 
 ```
+[en]
 Winter Time
-세한의 시간
+Immersive video installation — 7mn — 8K — 2020
+First paragraph, on a single line.
+Second paragraph.
 [fr]
+Winter Time
 Installation vidéo immersive · 7mn · 8K · 2020
 Premier paragraphe, sur une seule ligne.
-Deuxième paragraphe.
-[en]
-Immersive video installation — 7mn — 8K — 2020
-First paragraph.
-[credits]
+[kr]
+세한의 시간
+몰입형 비디오 설치 · 7분 · 8K · 2020
+첫 문단.
+[credits-en]
 Music: Tony Hayère
+[credits-fr]
+Musique : Tony Hayère
+[credits-kr]
+음악: Tony Hayère
 [images]
 winter-time
 hide: 19, 25
 ```
 
-- Ligne 1 : le titre. Ligne 2, s'il existe : le titre coréen officiel.
-- `[fr]`, `[en]`, `[kr]` : le sous-titre sur la première ligne (un tiret `-` s'il n'y en a pas), puis un paragraphe par ligne.
+- `[en]`, `[fr]`, `[kr]` : le titre dans cette langue, puis le sous-titre (un tiret `-` s'il n'y en a pas), puis un paragraphe par ligne.
+- `[credits-en]`, `[credits-fr]`, `[credits-kr]` : les crédits dans chaque langue, un par ligne.
 - `[films]` : un film Bunny par ligne, `identifiant` ou `identifiant | légende`.
-- `[credits]`, `[awards]`, `[screenings]`, `[broadcasting]` : un élément par ligne.
+- `[awards]`, `[screenings]`, `[broadcasting]` : un élément par ligne (noms de festivals et de lieux, non traduits).
 - `[quote]` : une citation, `[links]` : `texte | adresse`, `[views]` : anciennes vues d'installation, `[old]` : adresse sur l'ancien site.
 - `[images]` : le nom des images dans `/files/img` (`jean-julien-pous-<nom>-01.jpg`…), et `hide:` pour cacher des numéros.
 
