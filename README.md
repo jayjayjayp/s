@@ -1,6 +1,6 @@
 # jjpo.us : le site et ses contenus
 
-Ce dépôt contient le site (`index.html`) et ses textes (`content/`). Le site lit les textes ici ; les images et les clips restent sur le serveur, dans `/files/img`.
+Ce dépôt contient le site (`index.html`) et ses textes (`content/`). Le site lit les textes ici ; les images et les clips restent sur le serveur, dans `/s/img`.
 
 ## Modifier un texte
 
@@ -65,11 +65,11 @@ HIDE
 - `BUNNY ID` : un film par ligne, `identifiant` ou `identifiant | légende`.
 - `CREDITS` : `FR`, `EN`, `KR` sur une ligne seule, puis un crédit par ligne (`Nom - Rôle`).
 - `AWARDS`, `SCREENINGS`, `BROADCASTING` : un élément par ligne. `QUOTE`, `LINKS` (`texte | adresse`), `INSTALLATION VIEWS`, `OLD URL` : facultatifs.
-- `IMAGES` : le nom des images dans `/files/img` (`jean-julien-pous-<nom>-01.jpg`…). `HIDE` : les numéros à cacher.
+- `IMAGES` : le nom des images dans `/s/img` (`jean-julien-pous-<nom>-01.jpg`…). `HIDE` : les numéros à cacher.
 
 ## Images et clips
 
-- Une nouvelle image : la déposer dans `/files/img` sur le serveur, avec le bon nom (`jean-julien-pous-<Images>-NN.jpg`). Le site la trouve et mesure son format tout seul.
+- Une nouvelle image : la déposer dans `/s/img` sur le serveur, avec le bon nom (`jean-julien-pous-<Images>-NN.jpg`). Le site la trouve et mesure son format tout seul.
 - Un clip pour la planche : même nom, en `.mp4`.
 - Cacher une image sans la supprimer : ajouter son numéro sous `HIDE`.
 

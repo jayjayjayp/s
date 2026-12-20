@@ -2,14 +2,14 @@
 /* jjpo.us : the content of the site, from plain text files.
    Each work is a folder content/<slug>/ with a work.txt (Field: value, fields separated by a line "----").
    The texts live in the GitHub repository; this script keeps a copy here and refreshes it every minute,
-   then adds what only the server knows: the pictures in /files/img and their shapes.
+   then adds what only the server knows: the pictures in /s/img and their shapes.
    Nothing to edit in this file. */
 
 $CFG = [
   'repo'   => 'jayjayjayp/s',   // the GitHub repository with the texts
   'branch' => 'main',
   'ttl'    => 60,            // seconds between two checks of GitHub
-  'img'    => dirname(__DIR__) . '/files/img',   // where the pictures are on the server
+  'img'    => __DIR__ . '/img',                 // the pictures, in the site's own img/ folder
 ];
 $HERE  = __DIR__;
 $CACHE = $HERE . '/cache';
@@ -108,7 +108,7 @@ function work($file) {
   return $w;
 }
 
-/* 3. the pictures of a work: /files/img/jean-julien-pous-<images>-NN.jpg, minus the excluded ones, with their shape */
+/* 3. the pictures of a work: /s/img/jean-julien-pous-<images>-NN.jpg, minus the excluded ones, with their shape */
 $ratios = @json_decode(@file_get_contents($CACHE . '/ratios.json'), true) ?: [];
 function pictures($name, $exclude, $ext) {
   global $CFG, $ratios;
