@@ -1,41 +1,56 @@
 [en]
+
 Concept Korea
 3d animation, 45s, 2022
 Teasers for Korean fashion brands Besfxxk, Cahiers & Ulkin. Made for multiple screens in Times Square, during the New York Fashion Week.
 This multiscreen video teases clothes collections in Times Square. I decided to depict the model, clothes and nature through point clouds, a look that I pursue since last year.
+
 [fr]
+
 Concept Korea
 Teasers multi-écrans · Times Square, New York Fashion Week · 2022
 Cette vidéo multi-écrans présente des collections de vêtements à Times Square. J'ai décidé de figurer le mannequin, ses vêtements et la nature à travers des nuages ​​de points, un style que je poursuis depuis l'année dernière.
+
 [kr]
+
 Concept Korea
 멀티스크린 티저 · 타임스스퀘어, 뉴욕 패션위크 · 2022
 이 멀티스크린 비디오는 타임스퀘어에서 패션컬렉션을 보여줍니다. 작년부터 계속 시도하고있는 포인트 클라우드를 통해 모델과 의상, 자연을 표현했습니다.
+
 [films]
+
 676b5da7-f81b-40fe-b93c-080ddae03074
 af8adf38-f2be-440f-a128-bb7456a7717c
 af634379-f56b-4a0e-bce2-6ec57651628d
 9f39576a-d0b7-462e-8081-95a36509544c
 a11d7404-ea5e-47ca-8ead-c0d6ef6cdce0 | Tests
+
 [credits-en]
+
 Model: Jung Sohyun
 Director : Jean-Julien Pous & Jang Minseung
 Editor : Stone Johnston
 Photographer : Lee Wooheon
 3d animation : Jean-Julien Pous
+
 [credits-fr]
+
 Mannequin : Jung Sohyun
 Réalisation : Jean-Julien Pous & Jang Minseung
 Montage : Stone Johnston
 Photographie : Lee Wooheon
 Animation 3D : Jean-Julien Pous
+
 [credits-kr]
+
 모델: Jung Sohyun
 연출 : Jean-Julien Pous & Jang Minseung
 편집 : Stone Johnston
 사진 : Lee Wooheon
 3D 애니메이션 : Jean-Julien Pous
+
 [views]
+
 files/gimgs/46_test.jpg
 files/gimgs/46_test3_v2.jpg
 files/gimgs/46_Screenshot 2022-12-30 194212.jpg
@@ -46,7 +61,11 @@ files/gimgs/46_Screenshot 2022-12-31 005903.jpg
 files/gimgs/46_Screenshot 2022-12-31 005802.jpg
 files/gimgs/46_vlcsnap-2022-12-31-00h34m11s767.jpg
 files/gimgs/46_vlcsnap-2022-12-31-00h34m55s720.jpg
+
 [images]
+
 concept-korea
+
 [old]
+
 commissions/concept-korea

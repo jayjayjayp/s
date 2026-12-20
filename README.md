@@ -38,7 +38,7 @@ hide: 19, 25
 - `[quote]` : une citation, `[links]` : `texte | adresse`, `[views]` : anciennes vues d'installation, `[old]` : adresse sur l'ancien site.
 - `[images]` : le nom des images dans `/files/img` (`jean-julien-pous-<nom>-01.jpg`…), et `hide:` pour cacher des numéros.
 
-Les lignes vides ne comptent pas, et une section absente ou vide est simplement ignorée.
+Une ligne vide avant et après chaque `[rubrique]` aère la lecture ; les lignes vides ne comptent pas pour le site. Une rubrique absente ou vide est simplement ignorée.
 
 ## Images et clips
 

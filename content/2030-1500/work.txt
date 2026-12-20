@@ -1,4 +1,5 @@
 [en]
+
 2030-1500
 Video Triptych - 2D-3D animation, cartography, photogrammetry. Floor 3.5K 12×6m, Wall 2K 6x3m, Drain 2K 7×2m - Quadraphonic sound, black and white - 4min 30sec - 2026
 This work is a journey backwards through time, showing the evolution of the Gongpyeong district in Seoul and its surroundings, inspired by the Samildaero alleyway, the ancient pimatgil or commoners' street, shown simultaneously from above (floor projection A), in lateral cross-section (wall projection B), and through its drainage canal (floor projection C), as a single space and time.
@@ -13,7 +14,9 @@ This is something I learned through Korean history and through my wife's account
 Then the curators of the Seoul Museum of History sent me archive photographs of the neighbourhood. I saw young girls carrying their little brothers on their backs, children playing on see-saws, stray dogs, musicians, makers of straw sandals, vendors of gat hats, people of every age crossing paths and jostling one another. A window so detailed, so alive onto a vanished world, one that seems almost within reach. These images shook me. They are what the funnel of time allowed to pass through.
 The impermanence of things, their constant evolution, reaches beyond Buddhism to become universal. We know this, but we feel it with particular lucidity in Seoul and in Gongpyeong-dong. Between 2017 and 2022 alone, the neighbourhood changed entirely. The ephemeral grows ever more ephemeral. And is impermanence not rendered even more tangible by video art, which does not remain, which vanishes like a mirage, which escapes us, immaterial, intangible ?
 And then, while making the film, a thought came to me, not entirely true perhaps : what if, at the moment when visitors stand before this work, the only thing that remained of all of this, of all these centuries, all the things that make up a life, objects, memories, encounters, all these lives of labour, construction, exchange, sacrifice, erased, forgotten, replaced, burned, buried, swallowed by the rolling weight of time, what if all that remained were a digital mirage, made of small flickering white dots on a black screen with sound. A distorted, imprecise image, impermanent because projected for a moment before going dark. A false image, fantasised, impure, misread because reinterpreted by a stranger. Something of infinite distance, of the uncrossable, of the ephemeral.
+
 [fr]
+
 2030-1500
 Triptyque vidéo · animation 2D-3D, cartographie, photogrammétrie · sol 3.5K 12×6m, mur 2K 6×3m, caniveau 2K 7×2m · son quadriphonique, noir et blanc · 4mn30 · 2026
 Il s’agit d’un voyage à rebours du temps, montrant l’évolution du quartier de Gongpyeong à Séoul et ses environs, inspirée de la ruelle samildaero, l'ancienne pigmatgil (rue des roturiers), montrée simultanément de dessus (projection au sol A), en  coupe tranversale de côté (projection murale, B), et son canal de drainage (projection au sol D), comme un espace-temps unique.
@@ -28,7 +31,9 @@ C'est quelque chose que j'ai appris à travers l'histoire de la Corée et à tra
 Puis les conservatrices du Musée d'Histoire de Séoul m'ont transmis des photographies d'archives du quartier. J'y ai vu des jeunes filles portant leur petit frère sur le dos, des enfants jouant avec des balançoires à bascule, des chiens errants, des musiciens, des fabricants de sandales de paille, des vendeurs de chapeaux gat, des gens de tout âge qui se croisent et se bousculent. Une fenêtre si détaillée, si vivante sur un monde disparu, qui a l'air presque à portée de main. Ces images m'ont bouleversé. Elles sont ce que l'entonnoir du temps a laissé passer.
 L'impermanence des choses, leur constante évolution, dépasse le bouddhisme pour être universelle. On le sait, mais on le vit de manière d'autant plus lucide à Séoul et à Gongpyeong-dong. Rien qu'entre 2017 et 2022, le quartier a totalement changé. L'éphémère devient de plus en plus éphémère. Et l'impermanence des choses n'est-elle pas encore mieux matérialisée par l'art vidéo, qui ne reste pas, qui s'évanouit comme un mirage, qui nous échappe, immatériel, impalpable ?
 Et puis il m'est venu cette réflexion en faisant le film, bien qu’elle ne soit pas tout à fait vraie : et si, à l'instant où les visiteurs regarderont le film, la seule chose qui resterait de tout ça — de tous ces siècles, toutes les choses qui font une vie, objets, souvenirs, rencontres, toutes ces vies de labeur, de construction, d'échanges, de sacrifices effacés, oubliés, remplacés, brûlés, ensevelis, engloutis par le rouleau compresseur du temps — ne serait qu’un mirage numérique, fait de petits points blancs vacillants sur une toile noire avec du son. Une image distordue, imprécise, impermanente car projetée momentanément avant de s'éteindre. Une image fausse, fantasmée, impure, incomprise car réinterprétée par un étranger. Quelque chose de la distance infinie, de l'infranchissable, de l'éphémère.
+
 [kr]
+
 2030-1500
 3채널 비디오 · 2D-3D 애니메이션, 지도, 사진측량 · 바닥 3.5K 12×6m, 벽 2K 6×3m, 배수로 2K 7×2m · 4채널 사운드, 흑백 · 4분 30초 · 2026
 이 작품은 시간을 거슬러 오르는 여정이다. 서울 공평동과 그 주변의 변화를, 옛 서민의 길인 피맛길, 곧 삼일대로의 골목에서 출발해 위에서 내려다본 모습(바닥 프로젝션 A), 옆으로 자른 단면(벽 프로젝션 B), 그리고 그 아래 배수로(바닥 프로젝션 C)를 통해 하나의 공간, 하나의 시간으로 동시에 보여준다.
@@ -43,11 +48,15 @@ Et puis il m'est venu cette réflexion en faisant le film, bien qu’elle ne soi
 그러던 중 서울역사박물관의 학예사들이 이 동네의 옛 사진들을 보내주었다. 어린 동생을 업은 소녀들, 널뛰기를 하는 아이들, 떠돌이 개들, 악사들, 짚신 만드는 사람들, 갓 장수들, 서로 스치고 부딪치는 온갖 나이의 사람들이 보였다. 사라진 세계를 향해 열린, 너무나 섬세하고 생생해서 손을 뻗으면 닿을 것 같은 창이었다. 이 사진들은 나를 뒤흔들었다. 시간의 깔때기가 흘려보내 준 것들이다.
 사물의 무상함, 끊임없는 변화는 불교를 넘어 보편적인 것이다. 우리는 그것을 알지만, 서울과 공평동에서는 유난히 또렷하게 그것을 겪는다. 2017년에서 2022년 사이에만 이 동네는 완전히 바뀌었다. 덧없는 것은 점점 더 덧없어진다. 그리고 무상함은, 남지 않고, 신기루처럼 사라지고, 우리에게서 빠져나가는, 비물질적이고 만질 수 없는 영상 예술을 통해 더욱 손에 잡히게 되지 않을까?
 그리고 영상을 만드는 동안 한 가지 생각이 떠올랐다. 어쩌면 꼭 맞는 생각은 아닐지도 모른다. 관람객이 이 작품 앞에 서는 그 순간, 이 모든 것, 이 모든 세기들, 한 사람의 삶을 이루는 모든 것들, 사물과 기억과 만남, 노동과 건설과 교환과 희생으로 채워진 그 모든 삶이, 지워지고, 잊히고, 대체되고, 불타고, 묻히고, 시간의 무거운 바퀴에 삼켜진 뒤, 남은 것이 오직 디지털 신기루뿐이라면 어떨까. 소리와 함께 검은 화면 위에서 깜빡이는 작은 흰 점들로 이루어진 신기루. 잠시 투사되었다가 꺼지기에 무상한, 일그러지고 부정확한 이미지. 한 이방인이 다시 해석했기에 거짓되고, 상상되고, 불순하고, 오해된 이미지. 무한한 거리, 건널 수 없는 것, 덧없는 것의 무언가.
+
 [films]
+
 33c7ace9-cf45-406e-b84a-ebb767f04783 | In Space at the Insa Historic Sites Museum
 a278d61a-c6e7-4129-9dd9-9e77037a357d | Floor
 c5cd367e-c69f-468d-9723-378d79c95c0d | Wall
+
 [credits-en]
+
 With Tony Hayère : Music
 In Vitro : Procedural Animation
 Ronan Polcri : Character Animation
@@ -55,7 +64,9 @@ Damien Hautefaye, Lou Francastel, Lee Bomin : CG Artists
 Bak Jowon : Sound Recording
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon : Vocals
 Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat : Procedural City
+
 [credits-fr]
+
 Avec Tony Hayère : Musique
 In Vitro : Animation procédurale
 Ronan Polcri : Animation des personnages
@@ -63,7 +74,9 @@ Damien Hautefaye, Lou Francastel, Lee Bomin : Graphistes 3D
 Bak Jowon : Prise de son
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon : Voix
 Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat : Ville procédurale
+
 [credits-kr]
+
 함께: Tony Hayère : 음악
 In Vitro : 절차적 애니메이션
 Ronan Polcri : 캐릭터 애니메이션
@@ -71,7 +84,11 @@ Damien Hautefaye, Lou Francastel, Lee Bomin : CG 아티스트
 Bak Jowon : 녹음
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon : 목소리
 Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat : 절차적 도시
+
 [images]
+
 2030-1500
+
 [old]
+
 installations/2030-1500

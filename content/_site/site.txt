@@ -1,4 +1,5 @@
 [index]
+
 2030-1500
 afterimage
 breath
@@ -18,12 +19,16 @@ winter-time
 resonances
 aurore
 seeking-you
+
 [commissions]
+
 concept-korea
 chine-usa-la-bataille-de-l-oms
 le-piege-des-kims
 millet-rsc
+
 [about-fr]
+
 J'ai toujours essayé de m'intégrer dans des endroits auxquels je n'appartiens pas.
 Wuhan, quittée à six ans, m'a laissé des sensations floues : la nature en contrebas d'une route, des éclats de lumière, les sourires de ma nourrice.
 Adolescent à Hong Kong, je fuyais les fêtes pour les toits de l'école, au-dessus de la baie, la même chanson en boucle, avec le désir violent de partager cette vue avec quelqu'un.
@@ -32,7 +37,9 @@ Et je fais subir la même chose à l'image : héritier de Mind Game et de In the
 Ce que je cherche, dans la vie comme dans mes films, ce sont des rencontres humaines fortes et sincères : le moment où les gens cessent de se protéger. Vers vingt ans, quelqu'un m'a dit de mes photos de soirée : « sur tes photos, on est tous beaux ». Je suis passionné par le réel, mais mû par l'envie de le sublimer. Nous sommes entourés de beauté, dans les gens et dans le monde, et j'ai envie de la montrer telle que je la vois.
 Depuis 2016, la Corée me confie ce que son histoire a laissé sans images : l'exil intérieur du calligraphe Chusa devenu blizzard mental, le souffle d'un trait d'encre, quatre siècles de Séoul. On m'ouvre le coffre-fort d'un musée, les palais les jours de fermeture au public. La commande me libère parce qu'elle est une porte ouverte de l'intérieur : quelqu'un m'attend.
 Je porte souvent cette image : j'avance dans un noir sans bord en tenant mes enfants par la main, sans voir moi-même le chemin. Alors je construis le noir.
+
 [about-en]
+
 I have always tried to fit into places I do not belong to.
 Wuhan, which I left at six, left me with blurred sensations: nature below a road, flashes of light, my nanny's smiles.
 As a teenager in Hong Kong, I ran away from parties to the school rooftops above the bay, the same song on repeat, with a violent desire to share that view with someone.
@@ -41,7 +48,9 @@ And I put the image through the same process: heir to Mind Game and In the Mood 
 What I look for, in life as in my films, is strong and sincere human encounters: the moment people stop protecting themselves. Around twenty, someone told me about my party photos: "on your pictures, we are all beautiful." I am passionate about the real, but driven by the desire to sublimate it. We are surrounded by beauty, in people and in the world, and I want to show it as I see it.
 Since 2016, Korea has entrusted me with what its history left without images: the inner exile of the calligrapher Chusa turned into a mental blizzard, the breath of a stroke of ink, four centuries of Seoul. A museum opens its vault to me, the palaces on the days they are closed to the public. The commission frees me because it is a door opened from the inside: someone is waiting for me.
 I often carry this image: I walk through a darkness without edges, holding my children's hands, without seeing the path myself. So I build the darkness.
+
 [about-kr]
+
 나는 늘 내가 속하지 않은 곳에 스며들려고 애써왔다.
 여섯 살에 떠난 우한은 내게 흐릿한 감각들만 남겼다. 길 아래로 펼쳐진 자연, 빛의 조각들, 유모의 미소.
 홍콩에서 보낸 십대 시절, 나는 파티를 빠져나와 만(灣)이 내려다보이는 학교 옥상으로 가곤 했다. 같은 노래를 반복해서 들으며, 그 풍경을 누군가와 나누고 싶다는 격렬한 바람을 품고.
@@ -50,6 +59,8 @@ I often carry this image: I walk through a darkness without edges, holding my ch
 삶에서도 영화에서도 내가 찾는 것은 강하고 진실한 인간의 만남이다. 사람들이 스스로를 지키기를 멈추는 순간. 스무 살 무렵, 누군가 파티에서 찍은 내 사진들을 두고 이렇게 말했다. "네 사진 속에서는 우리 모두가 아름다워." 나는 실재에 매혹되지만, 그것을 승화하고 싶은 마음에 이끌린다. 우리는 사람들 속에, 세상 속에 아름다움으로 둘러싸여 있고, 나는 그것을 내가 보는 대로 보여주고 싶다.
 2016년부터 한국은 자신의 역사가 이미지 없이 남겨둔 것들을 내게 맡겨왔다. 마음속 눈보라가 된 서예가 추사의 내면의 유배, 먹 한 획의 숨, 서울의 사백 년. 박물관은 내게 수장고를 열어주고, 궁궐은 문을 닫은 날 나를 들여보낸다. 커미션은 나를 자유롭게 한다. 안에서 열어주는 문이기 때문이다. 누군가 나를 기다리고 있다.
 나는 자주 이 이미지를 품고 다닌다. 아이들의 손을 잡고, 나 자신도 길을 보지 못한 채, 끝이 없는 어둠 속을 걸어간다. 그래서 나는 어둠을 짓는다.
+
 [contact]
+
 hello@jjpo.us
 https://www.instagram.com/jjpous
