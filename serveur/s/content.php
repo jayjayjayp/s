@@ -51,16 +51,36 @@ if ($CFG['repo']) {
   }
 }
 
-/* 2. read a text file: "Field: value" blocks separated by "----" */
+/* 2. read a text file: the title on the first line (the Korean title on the second, if any),
+      then sections that start with a line [name]. Inside [fr], [en], [kr]: the subtitle on the first line
+      ("-" if none), then one paragraph per line. Empty lines are ignored. */
 function readtxt($file) {
-  $out = [];
-  foreach (preg_split('/\R-{4,}\R/', file_get_contents($file)) as $block) {
-    if (!preg_match('/^\s*([A-Za-z0-9_-]+)\s*:(.*)$/s', $block, $m)) continue;
-    $out[strtolower($m[1])] = trim($m[2]);
+  $sec = ['_' => []]; $cur = '_';
+  foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
+    $l = trim($l);
+    if ($l === '') continue;
+    if (preg_match('/^\[([a-z0-9-]+)\]$/i', $l, $m)) { $cur = strtolower($m[1]); $sec[$cur] = $sec[$cur] ?? []; continue; }
+    $sec[$cur][] = $l;
   }
-  return $out;
+  return $sec;
 }
-function lines($s) { return array_values(array_filter(array_map('trim', preg_split('/\R/', $s ?? '')), 'strlen')); }
+function work($file) {
+  $s = readtxt($file);
+  $w = ['title' => $s['_'][0] ?? '', 'title-kr' => $s['_'][1] ?? ''];
+  foreach (['fr', 'en', 'kr'] as $l) {
+    $x = $s[$l] ?? [];
+    $sub = array_shift($x) ?? '';
+    $w["subtitle-$l"] = $sub === '-' ? '' : $sub;
+    $w["text-$l"] = implode("\n\n", $x);
+  }
+  foreach (['films', 'credits', 'awards', 'screenings', 'broadcasting', 'links', 'views', 'quote', 'old'] as $k) $w[$k] = $s[$k] ?? [];
+  $w['images'] = ''; $w['exclude'] = [];
+  foreach ($s['images'] ?? [] as $l) {
+    if (preg_match('/^hide\s*:(.*)$/i', $l, $m)) $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', $m[1])), 'strlen'));
+    elseif (!$w['images']) $w['images'] = $l;
+  }
+  return $w;
+}
 
 /* 3. the pictures of a work: /files/img/jean-julien-pous-<images>-NN.jpg, minus the excluded ones, with their shape */
 $ratios = @json_decode(@file_get_contents($CACHE . '/ratios.json'), true) ?: [];
@@ -87,17 +107,15 @@ function pictures($name, $exclude, $ext) {
 /* 4. everything together */
 $data = ['site' => [], 'works' => []];
 if (file_exists($src . '/_site/site.txt')) {
-  $data['site'] = readtxt($src . '/_site/site.txt');
-  foreach (['index', 'commissions'] as $k) $data['site'][$k] = lines($data['site'][$k] ?? '');
+  $t = readtxt($src . '/_site/site.txt');
+  $data['site'] = ['index' => $t['index'] ?? [], 'commissions' => $t['commissions'] ?? [], 'contact' => $t['contact'] ?? []];
+  foreach (['fr', 'en', 'kr'] as $l) $data['site']["about-$l"] = implode("\n\n", $t["about-$l"] ?? []);
 }
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
-  $w = readtxt($file);
-  $ex = array_map('intval', array_filter(array_map('trim', explode(',', $w['exclude'] ?? ''))));
-  foreach (['films', 'credits', 'awards', 'screenings', 'broadcasting', 'links', 'views', 'quote'] as $k) $w[$k] = lines($w[$k] ?? '');
-  $w['images'] = $w['images'] ?? '';
-  $w['pictures'] = pictures($w['images'], $ex, 'jpg');
-  $w['clips'] = array_column(pictures($w['images'], $ex, 'mp4'), 'n');
+  $w = work($file);
+  $w['pictures'] = pictures($w['images'], $w['exclude'], 'jpg');
+  $w['clips'] = array_column(pictures($w['images'], $w['exclude'], 'mp4'), 'n');
   $w['slug'] = $slug;
   $data['works'][$slug] = $w;
 }

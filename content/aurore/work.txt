@@ -1,71 +1,31 @@
-Title: Aurore
-
-----
-
-Category: work
-
-----
-
-Year: 2009
-
-----
-
-Subtitle-en: Short film — 1mn44 — 2009
-
-----
-
-Subtitle-fr: Court métrage · 1mn44 · 2009
-
-----
-
-Subtitle-kr: 단편 영화 · 1분 44초 · 2009
-
-----
-
-Films: b527b916-b5e0-414d-a860-b73234c6797d
-
-----
-
-Images: aurore
-
-----
-
-Text-fr:
+Aurore
+[fr]
+Court métrage · 1mn44 · 2009
 Un homme voyage à travers ses sens, découvre son propre corps à travers celui de l'autre. J'ai voulu filmer l'érotisme comme exploration sensorielle : peau, toucher, lumière sur les courbes. Le corps devient paysage, territoire à parcourir. Un court métrage sensuel sur la découverte de soi par le désir.
-
-----
-
-Text-en:
+[en]
+Short film — 1mn44 — 2009
 A man travels through his senses, discovers his own body through the other's. I wanted to film eroticism as sensory exploration: skin, touch, light on curves. The body becomes landscape, territory to traverse. A sensual short film about self-discovery through desire.
-
-----
-
-Text-kr:
+[kr]
+단편 영화 · 1분 44초 · 2009
 한 남자가 감각을 따라 여행하며, 타인의 몸을 통해 자신의 몸을 발견한다. 나는 에로티시즘을 감각의 탐험으로 찍고 싶었다. 피부, 촉감, 곡선 위의 빛. 몸은 풍경이 되고, 가로지르는 영토가 된다. 욕망을 통한 자기 발견에 관한 관능적인 단편.
-
-----
-
-Credits:
+[films]
+b527b916-b5e0-414d-a860-b73234c6797d
+[credits]
 Co-directed with Denis Huneau
 Starring: Kim Captein, Sam Azami
 Director of Photography: Gregg Telussa
 Body painting: Ferry Zeeman
 Producer: Raymond van der Kaaij
-
-----
-
-Awards: Jury Prize, 3mn Film Festival, Seoul, 2016
-
-----
-
-Screenings:
+[awards]
+Jury Prize, 3mn Film Festival, Seoul, 2016
+[screenings]
 Sabina Art Museum, Seoul, 2016
 3mn Film Festival, Seoul, 2016
 Finisterra Arrábida Film Art & Tourism Festival
 Kunsthaus Tacheles, Berlin, Germany
 Culture Unplugged, Spirit Enlightened, We Speak Here
 Spectrum shorts, Rotterdam International Film Festival 2011
-
-----
-
-Old-url: installations/aurore
+[images]
+aurore
+[old]
+installations/aurore

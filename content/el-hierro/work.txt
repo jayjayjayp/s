@@ -1,25 +1,9 @@
-Title: El Hierro
-
-----
-
-Category: work
-
-----
-
-Year: 2013
-
-----
-
-Subtitle-en: Commercial · 3mn · 2013
-
-----
-
-Subtitle-fr: Film commercial · 3mn · 2013
-
-----
-
-Subtitle-kr: 광고 영상 · 3분 · 2013
-
-----
-
-Images: el-hierro
+El Hierro
+[fr]
+Film commercial · 3mn · 2013
+[en]
+Commercial · 3mn · 2013
+[kr]
+광고 영상 · 3분 · 2013
+[images]
+el-hierro

@@ -1,30 +1,10 @@
-Title: From the Hands
-
-----
-
-Category: work
-
-----
-
-Year: 2021
-
-----
-
-Subtitle-en:
+From the Hands
+[fr]
+Installation vidéo · 3 écrans · 6mn03 · Musée national de Corée · 2021
+[en]
 Video installation · 3 screens · 6mn03 · National Museum of Korea · 2021
-
-----
-
-Subtitle-fr: Installation vidéo · 3 écrans · 6mn03 · Musée national de Corée · 2021
-
-----
-
-Subtitle-kr: 비디오 설치 · 3채널 · 6분 3초 · 국립중앙박물관 · 2021
-
-----
-
-Images: from-the-hands
-
-----
-
-Exclude: 4, 6, 8, 12, 14, 16
+[kr]
+비디오 설치 · 3채널 · 6분 3초 · 국립중앙박물관 · 2021
+[images]
+from-the-hands
+hide: 4, 6, 8, 12, 14, 16

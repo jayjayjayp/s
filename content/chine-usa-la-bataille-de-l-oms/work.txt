@@ -1,36 +1,26 @@
-Title: Chine-USA, la bataille de l'OMS
-
-----
-
-Category: commission
-
-----
-
-Year: 2020
-
-----
-
-Subtitle-en: Documentary opening, 2mn, 2020
-
-----
-
-Subtitle-fr: Générique de documentaire · 2mn · 2020
-
-----
-
-Subtitle-kr: 다큐멘터리 오프닝 · 2분 · 2020
-
-----
-
-Films: f61ecf0e-59da-4bcd-bfc3-043d448d6aa2
-
-----
-
-Images: chine-usa-la-bataille-de-l-oms
-
-----
-
-Views:
+Chine-USA, la bataille de l'OMS
+[fr]
+Générique de documentaire · 2mn · 2020
+Générique réalisé pour le documentaire Chine-USA, la bataille de l'OMS, qui analyse l'histoire géopolitique de l'OMS.
+Le documentaire est réalisé par Pierre Haski, produit par Anthony Dufour (Hikari) et diffusé sur Arte.
+[en]
+Documentary opening, 2mn, 2020
+The documentary is directed by Pierre Haski, produced by Anthony Dufour from Hikari, and broadcasted on Arte.
+It was done under a tight schedule with several iterations using Blender and Eevee as well as Tyflow.
+[kr]
+다큐멘터리 오프닝 · 2분 · 2020
+세계보건기구(WHO)의 지정학적 역사를 분석한 다큐멘터리 〈중국-미국, WHO 전쟁〉을 위해 만든 오프닝.
+다큐멘터리는 피에르 하스키가 연출하고, Hikari의 앤서니 뒤푸르가 제작했으며, Arte에서 방송되었다.
+[films]
+f61ecf0e-59da-4bcd-bfc3-043d448d6aa2
+[credits]
+Director of the opening: Jean-Julien Pous
+3d artists: Antoine Delacharlery, Jean Delaunay
+Editing: Mathias Lavergne
+Music: Jochris Gomez
+[links]
+Opening made for the documentary Chine-USA, la bataille de l'OMS | https://www.arte.tv/fr/videos/097687-000-A/chine-usa-la-bataille-de-l-oms/
+[views]
 files/gimgs/35_vlcsnap-2020-06-19-23h18m44s625.png
 files/gimgs/35_vlcsnap-2020-06-19-23h23m00s007.png
 files/gimgs/35_vlcsnap-2020-06-19-23h22m35s648.png
@@ -44,41 +34,7 @@ files/gimgs/35_vlcsnap-2020-06-19-23h25m07s099.png
 files/gimgs/35_vlcsnap-2020-06-19-23h25m21s396.png
 files/gimgs/35_covid.jpg
 files/gimgs/35_trump2.jpg
-
-----
-
-Text-fr:
-Générique réalisé pour le documentaire Chine-USA, la bataille de l'OMS, qui analyse l'histoire géopolitique de l'OMS.
-
-Le documentaire est réalisé par Pierre Haski, produit par Anthony Dufour (Hikari) et diffusé sur Arte.
-
-----
-
-Text-en:
-The documentary is directed by Pierre Haski, produced by Anthony Dufour from Hikari, and broadcasted on Arte.
-
-It was done under a tight schedule with several iterations using Blender and Eevee as well as Tyflow.
-
-----
-
-Text-kr:
-세계보건기구(WHO)의 지정학적 역사를 분석한 다큐멘터리 〈중국-미국, WHO 전쟁〉을 위해 만든 오프닝.
-
-다큐멘터리는 피에르 하스키가 연출하고, Hikari의 앤서니 뒤푸르가 제작했으며, Arte에서 방송되었다.
-
-----
-
-Credits:
-Director of the opening: Jean-Julien Pous
-3d artists: Antoine Delacharlery, Jean Delaunay
-Editing: Mathias Lavergne
-Music: Jochris Gomez
-
-----
-
-Links:
-Opening made for the documentary Chine-USA, la bataille de l'OMS | https://www.arte.tv/fr/videos/097687-000-A/chine-usa-la-bataille-de-l-oms/
-
-----
-
-Old-url: commissions/chine-usa-la-bataille-de-loms
+[images]
+chine-usa-la-bataille-de-l-oms
+[old]
+commissions/chine-usa-la-bataille-de-loms

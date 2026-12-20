@@ -4,52 +4,43 @@ Ce dépôt contient le site (`index.html`) et ses textes (`content/`). Le site l
 
 ## Modifier un texte
 
-Chaque œuvre a son dossier dans `content/`, avec un fichier `work.txt`. Sur github.com ou dans l'application GitHub : ouvrir le fichier, toucher le crayon, modifier, enregistrer (« Commit changes »). Le site est à jour dans la minute.
-
-Le fichier est découpé en rubriques, séparées par une ligne `----` :
+Chaque œuvre a son dossier dans `content/`, avec un fichier `work.txt`. Sur github.com ou dans l'application GitHub : ouvrir le fichier, toucher le crayon, modifier, enregistrer (« Commit changes »). Le site est à jour dans la minute. Dans le Bloc-notes, activer Format > Retour automatique à la ligne.
 
 ```
-Title: Winter Time
-
-----
-
-Text-fr:
-Un paragraphe.
-
-Un autre paragraphe.
+Winter Time
+세한의 시간
+[fr]
+Installation vidéo immersive · 7mn · 8K · 2020
+Premier paragraphe, sur une seule ligne.
+Deuxième paragraphe.
+[en]
+Immersive video installation — 7mn — 8K — 2020
+First paragraph.
+[credits]
+Music: Tony Hayère
+[images]
+winter-time
+hide: 19, 25
 ```
 
-### Les rubriques
+- Ligne 1 : le titre. Ligne 2, s'il existe : le titre coréen officiel.
+- `[fr]`, `[en]`, `[kr]` : le sous-titre sur la première ligne (un tiret `-` s'il n'y en a pas), puis un paragraphe par ligne.
+- `[films]` : un film Bunny par ligne, `identifiant` ou `identifiant | légende`.
+- `[credits]`, `[awards]`, `[screenings]`, `[broadcasting]` : un élément par ligne.
+- `[quote]` : une citation, `[links]` : `texte | adresse`, `[views]` : anciennes vues d'installation, `[old]` : adresse sur l'ancien site.
+- `[images]` : le nom des images dans `/files/img` (`jean-julien-pous-<nom>-01.jpg`…), et `hide:` pour cacher des numéros.
 
-| Rubrique | Contenu |
-|---|---|
-| `Title`, `Title-kr` | titre ; titre coréen officiel s'il existe |
-| `Category` | `work` ou `commission` |
-| `Year` | année |
-| `Subtitle-en`, `Subtitle-fr`, `Subtitle-kr` | ligne technique sous le titre |
-| `Films` | un film Bunny par ligne : `identifiant` ou `identifiant \| légende` |
-| `Images` | nom des images dans `/files/img` : `jean-julien-pous-<Images>-01.jpg`, `-02.jpg`… |
-| `Exclude` | numéros d'images à ne pas montrer, séparés par des virgules |
-| `Text-fr`, `Text-en`, `Text-kr` | description, paragraphes séparés par une ligne vide |
-| `Quote` | citation |
-| `Credits` | un crédit par ligne |
-| `Awards` | un prix par ligne |
-| `Screenings`, `Broadcasting` | une projection ou une diffusion par ligne |
-| `Links` | `texte \| adresse`, un par ligne |
-| `Views` | anciennes vues d'installation (Indexhibit) |
-| `Old-url` | adresse sur l'ancien site |
-
-Une rubrique vide peut être supprimée. Une rubrique inconnue est simplement ignorée.
+Les lignes vides ne comptent pas, et une section absente ou vide est simplement ignorée.
 
 ## Images et clips
 
 - Une nouvelle image : la déposer dans `/files/img` sur le serveur, avec le bon nom (`jean-julien-pous-<Images>-NN.jpg`). Le site la trouve et mesure son format tout seul.
 - Un clip pour la planche : même nom, en `.mp4`.
-- Cacher une image sans la supprimer : ajouter son numéro dans `Exclude`.
+- Cacher une image sans la supprimer : ajouter son numéro après `hide:` dans `[images]`.
 
 ## Le site lui-même
 
-`content/_site/site.txt` : nom, rôle, contact, ordre de l'index, textes de la page À propos.
+`content/_site/site.txt` : `[index]` (l'ordre des œuvres), `[commissions]`, `[about-fr]`, `[about-en]`, `[about-kr]` (un paragraphe par ligne) et `[contact]`.
 
 ## Sur le serveur (installé une seule fois)
 
