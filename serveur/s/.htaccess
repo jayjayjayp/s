@@ -1,0 +1,4 @@
+# the test page stays out of search engines, and its working copy is not readable from outside
+Header set X-Robots-Tag "noindex, nofollow"
+RedirectMatch 403 ^/s/cache/
+RedirectMatch 403 ^/s/content/

@@ -1,0 +1,80 @@
+Title: Le Piège des Kims
+
+----
+
+Category: commission
+
+----
+
+Year: 2018
+
+----
+
+Subtitle-en: Documentary opening, 1mn30, 2018
+
+----
+
+Subtitle-fr: Générique de documentaire · 1mn30 · 2018
+
+----
+
+Subtitle-kr: 다큐멘터리 오프닝 · 1분 30초 · 2018
+
+----
+
+Films: e8f2856d-25a8-4c7c-a84b-25c157d19b5a
+
+----
+
+Images: le-piege-des-kims
+
+----
+
+Views:
+files/gimgs/le1.jpg
+files/gimgs/le2.jpg
+files/gimgs/le3.jpg
+files/gimgs/le4.jpg
+files/gimgs/le5.jpg
+files/gimgs/le6.jpg
+files/gimgs/le7.jpg
+files/gimgs/le8.jpg
+files/gimgs/le9.jpg
+
+----
+
+Text-fr:
+Générique réalisé pour le documentaire Le Piège des Kims, qui analyse les stratégies géopolitiques de la Corée du Nord face aux États-Unis et à la Chine dans son programme de développement nucléaire.
+
+Le documentaire est réalisé par Anthony Dufour et Minju Song, coproduit par Hikari, Arte et Pictanovo, avec la participation de la RTBF et de LCP-AN.
+
+----
+
+Text-en:
+The documentary is directed by Anthony Dufour and Minju Song, co-produced by Hikari, Arte and Pictanovo with the participation of RTBF and LCP-AN.
+
+Contains portions of 3d objects by Jerry Fisher, Martin Jario, Lumoize, Hoahluke, Weareprintlab
+
+----
+
+Text-kr:
+핵 개발 프로그램을 둘러싼 북한의 대미, 대중 지정학 전략을 분석한 다큐멘터리 〈김씨 일가의 덫〉을 위해 만든 오프닝.
+
+다큐멘터리는 앤서니 뒤푸르와 송민주가 연출하고, Hikari, Arte, Pictanovo가 공동 제작했으며, RTBF와 LCP-AN이 참여했다.
+
+----
+
+Credits:
+Director of the opening: Jean-Julien Pous
+3d artists: Kim Cho-Rong, Li Ji-Hyeon, Jean-Julien Pous
+2d artists: Bak Seo-Hee, Lee Bo-Min
+Special thanks to Kim Jun-Ha and the Kookmin University.
+
+----
+
+Links:
+Opening made for the documentary Le Piege des Kims | https://tinyurl.com/y7jh4ykj
+
+----
+
+Old-url: commissions/le-piege-des-kims

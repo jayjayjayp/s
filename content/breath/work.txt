@@ -1,0 +1,65 @@
+Title: Breath
+
+----
+
+Title-kr: 숨
+
+----
+
+Category: work
+
+----
+
+Year: 2026
+
+----
+
+Subtitle-en: Video Diptych - 4mn30 + 3mn15 — 3.5K — 2026
+
+----
+
+Subtitle-fr: Diptyque vidéo · 4mn30 + 3mn15 · 3.5K · 2026
+
+----
+
+Subtitle-kr: 2채널 비디오 · 4분 30초 + 3분 15초 · 3.5K · 2026
+
+----
+
+Films:
+05d6d5be-0da7-4ef7-9d50-3ad84cf00980
+845d5ea8-c0bf-41e7-ac08-aed557dfec51
+
+----
+
+Images: breath
+
+----
+
+Text-fr:
+Pour la réouverture de la galerie de calligraphie du Musée National de Corée, j'ai cherché à m'approprier l'état d'esprit du calligraphe à travers le concept de souffle, la vie insufflée à travers un pinceau et figée en une trace. En m'appuyant sur les éléments bruts qui fondent cet art (pierre, eau, encre, pinceau) et en échangeant avec des calligraphes rencontrés en Chine, France et Corée, j'ai voulu capter le souffle des artisans, des matières et de la nature. Un moment de tournage a cristallisé ma démarche : la suie récoltée dans le four d'un fabricant d'encre, tamisée sur du papier coréen, dessinait spontanément des paysages. Comme la calligraphie elle-même, qui matérialise d'un souffle des mondes abstraits. Pour ce projet, je me suis entouré du duo Wolfs+Jung pour l'expérimentation plastique et de Tony Hayère pour la création sonore.
+
+----
+
+Text-en:
+For the reopening of the calligraphy gallery at the National Museum of Korea, I sought to inhabit the state of mind of the calligrapher through the concept of breath — life breathed through a brush and fixed into a trace. Drawing on the raw elements at the heart of this art (stone, water, ink, brush) and through exchanges with calligraphers I have met in China, France and Korea, I wanted to capture the breath of the craftsmen, the materials and the natural world. One moment during filming crystallised my approach: soot collected from the kiln of an ink stone maker, sifted onto a sheet of Korean paper, spontaneously drew landscapes. Much like calligraphy itself, which conjures abstract worlds from a single breath. For this project, I worked alongside the duo Wolfs+Jung for the material experimentation, and Tony Hayère for the sound composition.
+
+----
+
+Text-kr:
+국립중앙박물관 서예실 재개관을 위해, 나는 숨이라는 개념을 통해 서예가의 마음 상태 안에 머물고자 했다. 붓을 통해 불어넣어지고 하나의 흔적으로 고정되는 생명. 이 예술의 중심에 있는 날것의 재료들(돌, 물, 먹, 붓)에서 출발해, 중국과 프랑스, 한국에서 만난 서예가들과의 대화를 거치며, 장인들과 재료와 자연의 숨을 담고 싶었다. 촬영 중 한 순간이 나의 접근을 결정지었다. 벼루 장인의 가마에서 모은 그을음을 한지 위에 체로 쳐 뿌리자, 저절로 풍경이 그려졌다. 단 한 번의 숨으로 추상의 세계를 불러내는 서예 그 자체처럼. 이 프로젝트에서 재료 실험은 Wolfs+Jung 듀오와, 사운드 작곡은 Tony Hayère와 함께했다.
+
+----
+
+Credits:
+Jean-Julien Pous
+With :
+Emmanuel Wolfs  ̶  Cinematography & Production
+Tony Hayère  ̶  Music
+Jung Boyoung  ̶  Calligraphy
+Yu Pilmu, Han Sangmuk  ̶  Artisans
+Commissioned by the National Museum of Korea
+
+----
+
+Old-url: installations/breath

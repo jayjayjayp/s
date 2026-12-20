@@ -1,0 +1,68 @@
+Title: Millet RSC
+
+----
+
+Category: commission
+
+----
+
+Year: 2014
+
+----
+
+Subtitle-en: Web Commercial, 1mn, 2014
+
+----
+
+Subtitle-fr: Publicité web · 1mn · 2014
+
+----
+
+Subtitle-kr: 웹 광고 · 1분 · 2014
+
+----
+
+Films: ca9c0ac4-6029-4b0d-8ed6-1deac4c969db
+
+----
+
+Images: millet-rsc
+
+----
+
+Views:
+files/gimgs/mi1.jpg
+files/gimgs/mi2.jpg
+files/gimgs/mi3.jpg
+
+----
+
+Text-fr:
+Vidéo de mode et catalogue pour la collection automne/hiver de Millet, marque française de vêtements de montagne.
+
+----
+
+Text-en:
+Fashion video and catalog for the Fall/Winter collection of the French mountain clothes brand Millet.
+
+----
+
+Text-kr: 프랑스 산악 의류 브랜드 Millet의 가을/겨울 컬렉션을 위한 패션 영상과 카탈로그.
+
+----
+
+Credits:
+Director, Producer, Editor, Sound design: Jean-Julien Pous
+Director of Photography: Yves Kohen
+Photographer: Alex Huanfa Cheng
+Camera Assistant: Arthur Scotti
+Assistant Director : Sung Ah Min
+Make up Artist: Jay Kwan
+Male model: Angelo Bonifas
+Female model: Angélique Hivert
+Studio: Buffalo Corp
+Cameras: Red Epic
+
+----
+
+Old-url: commissions/millet-rsc

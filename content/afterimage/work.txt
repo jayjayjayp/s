@@ -1,0 +1,59 @@
+Title: Afterimage
+
+----
+
+Category: work
+
+----
+
+Year: 2026
+
+----
+
+Subtitle-en:
+Video Installation - 3 synched square screens of 3x3m - 6mn37 — 2K — 2026
+
+----
+
+Subtitle-fr:
+Installation vidéo · 3 écrans carrés synchronisés de 3x3m · 6mn37 · 2K · 2026
+
+----
+
+Subtitle-kr: 비디오 설치 · 3x3m 정사각 스크린 3면 동기화 · 6분 37초 · 2K · 2026
+
+----
+
+Films: ce9cf6a6-b8e4-4bda-a02d-81527bc102c2
+
+----
+
+Text-fr:
+Le musée de Busan m'a commandé cette oeuvre dans le cadre du sommet mondial de l'Unesco, dans l'idée de présenter le patrimoine coréen sous un autre regard. L'œuvre montre deux lieux emblématiques de Séoul : le palais de Changdeokgung et le sanctuaire Jongmyo. Ces lieux sont remarquables par la relation que l'architecture entretient avec la nature environnante. Arbres centenaires, jardin et plans d'eau se mêlent aux palais et sanctuaires, dans un silence végétal en plein cœur de Séoul.
+
+J'ai longtemps voulu filmer en couleur, filmer les frontières. Car si ces lieux sont étonnamment calmes, ils se trouvent au cœur de Séoul, à proximité immédiate avec cette mer de béton, bruyante et chaotique. En me concentrant sur les lieux mêmes, j'ai évacué ce qui les ramenait dans le présent : la couleur, l'arrière-plan urbain. Le noir et blanc, associé à l'isolation du fond, libère les lieux de leur époque. Il amène à réfléchir en termes de masses d'ombre et de lumière. En m'inspirant des natures mortes traditionnelles d'étagères et de livres, ou Chaekgeori, j'ai cherché une forme de minimalisme, en limitant détails et points de fuite.
+
+----
+
+Text-en:
+Busan Museum commissioned this work for the UNESCO World Heritage Committee session, with the idea of presenting Korean heritage through a different gaze. The work shows two emblematic sites in Seoul: Changdeokgung Palace and Jongmyo Shrine. What makes these places remarkable is the relationship the architecture maintains with the surrounding nature. Centuries-old trees, gardens and ponds mingle with the palace and the shrine, in a green silence at the very heart of Seoul.
+
+For a long time I wanted to film in colour, to film the boundaries. Because while these places are strikingly calm, they sit in the middle of Seoul, right up against that sea of concrete, noisy and chaotic. By concentrating on the sites themselves, I removed whatever brought them back into the present: colour, the urban background. Black and white, combined with the isolation of the background, releases these places from their own time. It leads one to think in terms of masses of shadow and light. Drawing on the traditional still lifes of shelves and books, or Chaekgeori, I looked for a form of minimalism, limiting detail and vanishing points.
+
+----
+
+Text-kr:
+부산박물관이 유네스코 세계유산위원회 회의를 위해 의뢰한 작품으로, 한국의 유산을 다른 시선으로 보여주자는 생각에서 출발했다. 작품은 서울의 상징적인 두 장소, 창덕궁과 종묘를 담는다. 이 장소들이 특별한 이유는 건축이 주변의 자연과 맺고 있는 관계에 있다. 수백 년 된 나무와 정원, 연못이 궁궐과 사당에 스며들어, 서울 한복판에 푸른 고요를 이룬다.
+
+오랫동안 나는 컬러로, 경계를 찍고 싶었다. 이 장소들은 놀라울 만큼 고요하지만, 시끄럽고 혼란스러운 콘크리트의 바다 바로 옆, 서울 한가운데에 있기 때문이다. 장소 그 자체에 집중하면서, 이곳을 현재로 되돌리는 것들, 곧 색과 도시의 배경을 걷어냈다. 흑백과 배경의 고립이 이 장소들을 그들의 시간에서 풀어놓는다. 그림자와 빛의 덩어리로 생각하게 만든다. 서가와 책을 그린 전통 정물화, 책거리에서 출발해, 디테일과 소실점을 줄인 미니멀리즘을 찾고자 했다.
+
+----
+
+Credits:
+Music Dongmyeong Kim
+With  Emmanuel Wolfs
+Production Support Busan Museum, Royal Palaces and Tombs Center
+
+----
+
+Old-url: installations/afterimage

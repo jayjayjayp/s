@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Jean-Julien Pous</title>
+<style>html,body{margin:0;background:#000;color:#fff;font:15px Georgia,serif}p{position:fixed;left:6vw;top:6vw;opacity:.5}</style></head>
+<body><p>…</p>
+<script>
+/* This page never changes: it fetches the latest version of the site from GitHub and shows it here, on jjpo.us.
+   The texts and pictures come from content.php, next to this file. */
+const REPO='jayjayjayp/s', BRANCH='main';
+const api='https://api.github.com/repos/'+REPO+'/contents/index.html?ref='+BRANCH+'&t='+Date.now();
+const raw='https://raw.githubusercontent.com/'+REPO+'/'+BRANCH+'/index.html?t='+Date.now();
+fetch(api,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'})
+  .then(r=>r.ok? r.text() : Promise.reject())
+  .catch(()=>fetch(raw,{cache:'no-store'}).then(r=>r.ok? r.text() : Promise.reject()))
+  .then(h=>{ h=h.replace(/<head>/i,'<head><script>window.HASHROUTE=1<\/script><meta name="robots" content="noindex,nofollow">'); document.open(); document.write(h); document.close(); })
+  .catch(()=>{ document.querySelector('p').textContent='Le prototype ne répond pas. Rechargez dans un instant.'; });
+</script></body></html>

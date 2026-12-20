@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jean-Julien Pous · video installations, films, animation</title>
+<meta name="description" content="Jean-Julien Pous, French video artist and filmmaker based between France and Korea: video installations, films and animation for museums, including the National Museum of Korea.">
+<meta name="author" content="Jean-Julien Pous">
+<link rel="canonical" href="https://jjpo.us/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jean-Julien Pous">
+<meta property="og:title" content="Jean-Julien Pous · video installations, films, animation">
+<meta property="og:description" content="Video installations, films and animation by Jean-Julien Pous, between France and Korea.">
+<meta property="og:url" content="https://jjpo.us/">
+<meta property="og:image" content="https://jjpo.us/files/img/jean-julien-pous-a-collectors-mind-01.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://jjpo.us/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Jean-Julien Pous","url":"https://jjpo.us/","jobTitle":"Video artist and filmmaker","nationality":"French","knowsLanguage":["fr","en","ko","zh"]}</script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<style>
+  :root{--dim:rgba(255,255,255,.55)}
+  html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  /* level 0: the reel */
+  #reel{position:fixed;inset:0;z-index:2;overflow:hidden;cursor:pointer;will-change:transform}
+  #track{position:absolute;inset:0}
+  .sl{position:absolute;inset:0;background:#000}
+  .sl video{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .4s}
+  .sl.live video{opacity:1}
+  /* level −1: the whole */
+  #idx{position:fixed;inset:0;z-index:1;overflow-y:auto;opacity:0;visibility:hidden;scrollbar-width:none}
+  #idx.on{visibility:visible}
+  #grid{display:flex;flex-direction:column;align-items:center;gap:max(8px,.9vw);padding:50vh 0}
+  .tile{position:relative;display:block;flex:none;width:clamp(150px,13vw,260px);aspect-ratio:16/9;background:#000;text-decoration:none}
+  .tile img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1);transition:opacity 1.2s ease}
+  .tile:hover img{opacity:0;transition:opacity .25s}
+  .tile .tt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:72vw;text-align:center;z-index:2;pointer-events:none;opacity:0;transition:opacity .25s}
+  .tile .tt b{display:block;font-weight:400;font-size:clamp(26px,3.2vw,60px);line-height:1.06} .tile .tt i{display:block;font-style:normal;margin-top:.6em;font-size:clamp(13px,.95vw,17px);opacity:.75}
+  .tile:hover .tt{opacity:1}
+  /* level +1: the work */
+  #work{position:fixed;inset:0;z-index:3;background:#000;overflow-y:auto;overscroll-behavior:contain;visibility:hidden;scrollbar-width:none;will-change:transform}
+  #work.on{visibility:visible}
+  #work .sheet{padding:var(--top) var(--m) 40vh}
+  #work .plan{position:relative;margin-bottom:max(140px,22vh)}
+  #work .plan .cell{position:absolute;overflow:hidden;background:#000}
+  #work .plan img,#work .plan video{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;opacity:0;transition:opacity .6s}
+  #work .plan .tb{position:absolute;font-size:clamp(15px,1.05vw,19px);line-height:1.62;color:rgba(255,255,255,.9);margin-top:-.32em}
+  #work .plan .tb p{margin:0 0 1.1em}
+  #work .plan img.ok,#work .plan video.ok{opacity:1}
+  #work .plan .ol{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .5s}
+  #work .plan .ol polyline{fill:none;stroke:#fff;stroke-width:1;stroke-linecap:square}
+  #work .plan .cell.done .ol{opacity:0}
+  #work .cred{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2em max(6px,.6vw);margin-top:12vh;font-size:14px;line-height:1.7;color:var(--dim)}
+  #work .cred h2{font-size:14px;color:#fff;margin:0 0 1.2em;font-weight:400}
+  #work .cred ul{list-style:none;margin:0;padding:0}
+  /* always there */
+  #name{position:fixed;left:var(--m);top:max(20px,3.6vw);z-index:9;font-size:15px;line-height:1}
+  #lang{position:fixed;right:calc(var(--m) - 5px);top:max(17px,calc(3.6vw - 3px));z-index:9;display:flex}
+  #lang button{all:unset;cursor:pointer;padding:3px 5px;font-size:13px;color:var(--dim);transition:color .4s}
+  #lang button.on{color:#fff}
+  #rt{position:fixed;left:0;top:0;z-index:8;pointer-events:none;max-width:42vw;opacity:0;transition:opacity .35s}
+  #rt.on{opacity:1}
+  #rt .t{font-size:clamp(26px,3.2vw,60px);line-height:1.06} #rt .s{margin-top:.6em;font-size:clamp(13px,.95vw,17px);opacity:.75}
+  #rt.drop .t{animation:rtDrop .6s cubic-bezier(.2,.7,.2,1) both} #rt.drop .s{animation:rtDrop .6s .09s cubic-bezier(.2,.7,.2,1) both}
+  #rt.rise .t{animation:rtRise .6s cubic-bezier(.2,.7,.2,1) both} #rt.rise .s{animation:rtRise .6s .09s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes rtDrop{from{transform:translateY(-.8em);opacity:0}to{transform:none;opacity:1}}
+  @keyframes rtRise{from{transform:translateY(.8em);opacity:0}to{transform:none;opacity:1}}
+  body[data-level="-1"] #rt{opacity:0}
+  /* − and +, hairlines, at the centre */
+  #pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:10;transition:opacity .4s}
+  #pm.busy{opacity:0;pointer-events:none}
+  #pm button{all:unset;cursor:pointer;position:absolute;top:0;padding:9px;transform:translateY(-50%);line-height:0}
+  #pm .minus{right:-2px} #pm .plus{left:-2px}
+  body[data-level="1"] #pm .minus{right:auto;left:0;transform:translate(-50%,-50%)}
+  #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1);filter:drop-shadow(0 0 4px rgba(0,0,0,.4))}
+  #pm button:hover svg{width:110px;height:110px}
+  #pm line{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
+  body[data-level="-1"] #pm{opacity:0;pointer-events:none}
+  body.lswap #rt,body.lswap #work .tb,body.lswap #work .cred,body.lswap .tile .tt{opacity:0 !important}
+  #ctl{display:flex;align-items:center;gap:18px;margin-top:14px;opacity:0;transition:opacity .4s;font-size:13px}
+  #ctl.on{opacity:1}
+  #ctl button{all:unset;cursor:pointer;color:#fff;opacity:.85;width:16px;height:16px;display:block}
+  #ctl svg{width:16px;height:16px;display:block;fill:currentColor}
+  #ctl .pp .i-play, #ctl .pp.paused .i-pause{display:none}
+  #ctl .pp.paused .i-play{display:inline}
+  #ctl .snd .i-off, #ctl .snd.muted .i-on{display:none}
+  #ctl .snd.muted .i-off{display:inline}
+  #ctl button:hover{opacity:1}
+  #ctl .fs svg{fill:none;stroke:currentColor;stroke-width:1}
+  #ctl .fs{margin-left:auto}
+  #ctl .bar{flex:1;height:14px;position:relative;cursor:pointer}
+  #ctl .bar i{position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.28)}
+  #ctl .bar b{position:absolute;left:0;top:50%;height:1px;background:#fff;width:0}
+  #ctl .tc{color:var(--dim);min-width:96px;text-align:right}
+  #work .fbox{position:relative;width:100%;aspect-ratio:var(--fr,1.7778);background:#000;cursor:pointer;overflow:hidden}
+  #work .fbox img{object-fit:cover !important;transition:opacity .5s} #work .fbox.on img{opacity:0}
+  /* full screen: the film alone on black; the controls and a − show when the mouse moves, then fade */
+  #work .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh}
+  #work .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
+  #work .film:fullscreen .fbox img{display:none}
+  #work .film:fullscreen #ctl{position:absolute;left:4vw;right:4vw;bottom:3.5vh;opacity:1;transition:opacity 1.4s;margin:0}
+  #work .film .fsx{display:none}
+  #work .film:fullscreen .fsx{display:block;position:absolute;left:50%;top:50%;width:80px;height:40px;margin:-20px 0 0 -40px;cursor:pointer;transition:opacity 1.4s;z-index:3;transform:translateY(38vh)}
+  #work .film .fsx line{stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke}
+  #work .film:fullscreen.idle #ctl,#work .film:fullscreen.idle .fsx{opacity:0;pointer-events:none}
+  #work .film:fullscreen.idle{cursor:none}
+  #work .fbox img,#work .fbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #work .fbox video{opacity:0;transition:opacity .4s} #work .fbox.on video{opacity:1}
+  #work .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s}
+  #work .fbox.ink svg.go polygon{stroke:#000}
+  #work .fbox svg.go polygon{fill:none;stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke}
+  #work .fbox.on svg.go{opacity:0} #work .fbox.on.paused svg.go{opacity:1}
+  #work .fbox svg.pz{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;opacity:0;transition:opacity .3s}
+  #work .fbox svg.pz line{stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke}
+  #work .fbox.ink svg.pz line{stroke:#000}
+  #work .fbox.on:not(.paused):hover svg.pz{opacity:1}
+  #ctl{opacity:0;transition:opacity .4s} #ctl.on{opacity:1}
+</style>
+</head>
+<body data-level="0">
+<div id="idx"><div id="grid"></div></div>
+<div id="reel"><div id="track"></div></div>
+<div id="work"><div class="sheet">
+  <div class="plan"></div>
+  <div class="film"><svg class="fsx" viewBox="-40 -20 80 40"><line x1="-18" y1="0" x2="18" y2="0"/></svg><div class="fbox"><img alt=""><video playsinline preload="none" crossorigin="anonymous"></video><svg class="go" viewBox="0 0 84 84"><polygon points="30,22 62,42 30,62"/></svg><svg class="pz" viewBox="0 0 84 84"><line x1="35" y1="24" x2="35" y2="60"/><line x1="49" y1="24" x2="49" y2="60"/></svg></div>
+  <div id="ctl"><button class="pp" aria-label="Play / pause"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button>
+  <div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span>
+  <button class="snd" aria-label="Sound"><svg viewBox="0 0 16 16"><polygon points="1.5,6 4.5,6 8.5,2.5 8.5,13.5 4.5,10 1.5,10"/><g class="i-on" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M10.8 5.6a3.3 3.3 0 0 1 0 4.8"/><path d="M12.6 3.8a5.8 5.8 0 0 1 0 8.4"/></g><g class="i-off" stroke="currentColor" stroke-width="1.3"><line x1="10.5" y1="5.5" x2="15" y2="10.5"/><line x1="15" y1="5.5" x2="10.5" y2="10.5"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><polyline points="1.5,5.5 1.5,1.5 5.5,1.5"/><polyline points="10.5,1.5 14.5,1.5 14.5,5.5"/><polyline points="14.5,10.5 14.5,14.5 10.5,14.5"/><polyline points="5.5,14.5 1.5,14.5 1.5,10.5"/></svg></button></div></div>
+  <div class="cred"></div></div></div>
+<div id="name">Jean-Julien Pous</div>
+<div id="lang"><button data-l="en" class="on">EN</button><button data-l="fr">FR</button><button data-l="kr">한</button></div>
+<div id="rt"><div class="t"></div><div class="s"></div></div>
+<div id="pm"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
+<script>
+/* the contact sheets: files/img on jjpo.us, one name per picture: jean-julien-pous-<work>-<nn>.jpg
+   (the numbers left out are near-identical doubles) */
+const IMGDIR="https://jjpo.us/files/img/";
+const IMGS={"2030-1500":[1,2,3],"a-collectors-gaze":[1,2,3,4,5,7,8,9],"a-collectors-mind":[1,2,4,5,6,7,8,9,10,12,13,14,15,16,17,18],"a-room-of-quiet-contemplation":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25],"aurora-the-secret-of-colors":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29,30,31,32,33,34,35,36,37,38,40],"aurore":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,26],"barren-garden":[1,2,3,5,6,7,8,10,12,13,15,16],"belgian-days":[1,2,3,4,5],"beneath-breath-toward-light":[1,3,4,5,6,7,8,9,10,11,12,13,14],"boriyat":[2,3,4,5,6,7,8,9,10,11],"breath":[1,2],"chine-usa-la-bataille-de-l-oms":[1,2,3,4,6,7,8,9,10,11,12,13,14],"concept-korea":[1,2,3,4,5,6,7,8,9,10,12,13],"de-pierre-et-de-lumiere":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22],"drift-away":[1,2,3,4,5,6,7,8],"el-hierro":[1,2,3,4,5,6,7,8,9],"faces-of-hyangnam":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34],"from-the-hands":[1,3,5,7,9,10,11,13,15],"instant-karma":[1,2,3,4,5,6],"le-piege-des-kims":[1,2,3,4,5,6,7,8,9,11,12],"m-limited":[1,2,3,4,5],"millet-rsc":[1,2,3],"mouvement":[1,2,3,4],"nuri-hangeul":[1,2],"preni-estate":[1,2,3,5],"resonances":[1,2,3,4,5,6,7,8,9,10,11,13],"retablir-la-communication-par-la-confiance":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18],"saudade":[1,3,4,5],"seeking-you":[1,2,3,4,5,6,7,8,10],"soil-water-hand":[2,3,4,5,6,7,8,9,10],"song-of-the-stones":[2,3,4,5,6,7,8,9,10,11],"sous-l-eau":[1,2,3,4,5,6,7,8,9,10,12],"spaced-out":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27],"switch":[1,2,3,4,5,7],"time-machine-king-helu":[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47],"tirages-photo":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"une-nuit-a-akamagaseki":[1,2,3,4,5,6,7],"voyage-et-rencontre-de-la-delegation-diplomatique":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"winter-time":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21,22]};
+const IMG_ALIAS={timemachinehowgreatkinghelais:'time-machine-king-helu',timemachinehowgreatkinghelus:'time-machine-king-helu',timemachinehowgreatkinghelu:'time-machine-king-helu',timemachinehowgreatkingheluis:'time-machine-king-helu',
+  chineusalabatailledeloms:'chine-usa-la-bataille-de-l-oms',elhierro:'el-hierro'};
+const nrm=x=>(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const IMG_BYN={}; Object.keys(IMGS).forEach(k=>IMG_BYN[nrm(k)]=k);
+/* works whose only picture is their thumbnail (files/img/thumbs) */
+const THUMBS={'afterimage':[1],'vessels-of-light':[1]};
+Object.keys(THUMBS).forEach(k=>IMG_BYN[nrm(k)]=k);
+const RATIO={"2030-1500":{"1":1.776,"2":1.877,"3":0.882,"4":1.778,"5":1.778,"6":1.778},"a-collectors-gaze":{"1":1.778,"2":1.6,"3":1.6,"4":1.6,"5":1.6,"6":1.6,"7":1.6,"8":1.6,"9":1.6},"a-collectors-mind":{"1":1.778,"2":1.6,"3":1.6,"4":1.6,"5":1.6,"6":1.6,"7":1.6,"8":1.6,"9":1.6,"10":1.6,"11":1.6,"12":1.6,"13":1.6,"14":1.6,"15":1.6,"16":1.6,"17":1.6,"18":1.6},"a-room-of-quiet-contemplation":{"1":0.668,"2":0.668,"3":0.668,"4":0.668,"5":0.668,"6":1.498,"7":0.667,"8":0.667,"9":0.667,"10":0.667,"11":0.667,"12":0.667,"13":0.668,"14":0.668,"15":0.668,"16":0.668,"17":1.778,"18":1.778,"19":0.667,"20":0.667,"21":0.668,"22":0.668,"23":0.668,"24":0.667,"25":0.667},"aurora-the-secret-of-colors":{"1":1.0,"2":0.707,"3":2.032,"4":1.501,"5":1.501,"6":1.501,"7":1.501,"8":1.501,"9":1.501,"10":1.778,"11":1.778,"12":1.778,"13":1.778,"14":1.778,"15":1.778,"16":1.778,"17":1.778,"18":1.778,"19":1.778,"20":1.778,"21":1.778,"22":1.778,"23":1.778,"24":1.778,"25":1.778,"26":1.778,"27":1.778,"28":1.778,"29":1.778,"30":1.778,"31":1.778,"32":0.522,"33":0.361,"34":0.354,"35":0.371,"36":1.778,"37":1.778,"38":1.778,"40":2.08,"41":2.032},"aurore":{"1":0.701,"2":1.778,"3":1.778,"4":1.778,"5":1.778,"6":1.778,"7":1.778,"8":1.778,"9":1.778,"10":1.778,"11":1.778,"12":1.778,"13":1.778,"14":1.504,"15":1.504,"16":1.504,"17":1.504,"18":1.504,"19":1.504,"20":0.666,"21":0.666,"22":0.666,"23":0.666,"24":0.381,"26":3.724},"barren-garden":{"1":1.333,"2":1.0,"3":1.864,"4":1.864,"5":1.864,"6":1.864,"7":1.864,"8":1.505,"10":1.778,"11":1.778,"12":1.778,"13":1.778,"14":1.778,"15":2.021,"16":2.021},"belgian-days":{"1":1.778,"2":1.778,"3":1.778,"4":1.778,"5":1.778},"beneath-breath-toward-light":{"1":1.776,"3":1.45,"4":1.45,"5":1.45,"6":1.45,"7":1.45,"8":1.45,"9":1.45,"10":1.45,"11":1.45,"12":1.45,"13":1.45,"14":1.45},"boriyat":{"2":1.852,"3":1.852,"4":1.852,"5":1.852,"6":1.852,"7":1.852,"8":1.852,"9":1.852,"10":1.852,"11":1.852},"breath":{"1":1.776,"2":1.776},"chine-usa-la-bataille-de-l-oms":{"1":1.785,"2":1.778,"3":1.778,"4":1.778,"6":1.778,"7":1.778,"8":1.778,"9":1.778,"10":1.778,"11":1.778,"12":1.778,"13":1.778,"14":1.778},"concept-korea":{"1":1.0,"2":1.002,"3":1.78,"4":0.936,"5":1.815,"6":1.001,"7":1.001,"8":0.995,"9":1.849,"10":1.847,"12":1.92,"13":1.0},"de-pierre-et-de-lumiere":{"1":1.0,"2":1.0,"3":1.0,"4":1.0,"5":1.0,"6":1.0,"7":1.0,"8":1.0,"9":1.0,"10":1.0,"11":1.0,"12":1.0,"13":1.0,"14":1.0,"15":1.0,"16":1.0,"17":1.0,"18":1.0,"19":1.0,"20":1.0,"21":1.0,"22":1.0},"drift-away":{"1":0.7,"2":1.778,"3":1.778,"4":1.507,"5":1.507,"6":1.507,"7":1.507,"8":1.507},"el-hierro":{"1":1.501,"2":1.501,"3":1.501,"4":1.262,"5":1.501,"6":1.501,"7":1.501,"8":1.501,"9":1.501},"faces-of-hyangnam":{"1":2.222},"from-the-hands":{"1":0.736,"3":1.005,"4":1.005,"5":1.005,"6":1.005,"7":1.005,"8":1.005,"9":1.005,"10":1.623,"11":1.005,"12":1.005,"13":1.005,"14":1.005,"15":1.005,"16":1.005},"instant-karma":{"1":2.078,"2":1.802,"3":2.623,"4":2.623,"5":1.78,"6":1.946},"le-piege-des-kims":{"1":1.778,"12":3.724},"m-limited":{"1":0.6,"2":1.501,"3":0.667,"4":1.956,"5":1.501},"millet-rsc":{"1":0.8,"2":0.8,"3":0.8},"mouvement":{"1":1.41,"2":1.392,"3":1.383,"4":1.333},"nuri-hangeul":{"1":0.684,"2":0.666},"preni-estate":{"1":1.413,"2":1.413,"3":1.413,"5":3.724},"resonances":{"1":0.708,"2":3.556,"3":3.556,"4":3.556,"5":3.556,"6":3.556,"7":3.556,"8":3.333,"9":0.665,"10":0.708,"11":0.708,"13":3.724},"retablir-la-communication-par-la-confiance":{"1":1.776,"_":1.6},"saudade":{"1":1.778,"3":0.49,"4":0.49,"5":1.0},"seeking-you":{"1":1.778,"2":0.658,"7":1.786,"10":3.724},"soil-water-hand":{"2":1.6},"song-of-the-stones":{"2":1.778},"sous-l-eau":{"1":0.707,"2":1.758,"12":3.724,"_":1.758},"spaced-out":{"1":1.504,"2":1.504,"3":0.666,"9":1.507,"10":1.452,"11":1.53,"13":1.0,"15":0.666,"17":0.666,"20":0.666,"21":0.666,"22":0.666,"23":0.666,"24":0.666},"switch":{"1":0.707,"2":1.416,"3":1.413,"4":0.707,"5":1.413,"7":3.724},"time-machine-king-helu":{"2":1.501,"3":1.501,"4":1.61,"5":1.501,"6":1.59,"7":1.501,"8":1.774,"9":1.774,"10":1.774,"11":1.79,"12":4.278,"13":4.278,"14":4.255,"15":4.255,"16":4.278,"17":1.778,"18":1.778,"19":3.333,"20":4.469,"21":3.239,"22":1.413,"23":2.985,"24":2.941,"25":1.413,"26":1.413,"27":2.083,"28":1.572,"29":2.417,"30":2.094,"31":2.388,"32":2.847,"33":0.667,"34":1.603,"35":1.606,"36":3.265,"37":3.265,"38":3.265,"39":3.265,"40":3.265,"41":3.265,"42":3.265,"43":3.265,"44":3.265,"45":3.265,"46":3.265,"47":3.265},"tirages-photo":{"1":0.352,"2":0.707,"3":3.333,"4":2.122,"5":2.122,"6":1.507,"7":2.122,"8":2.122,"9":2.122,"10":2.122,"11":2.122,"12":0.664,"13":0.666,"14":0.707,"15":0.707,"16":1.507},"voyage-et-rencontre-de-la-delegation-diplomatique":{"1":3.774,"2":3.774,"3":3.774,"4":3.774,"5":3.774,"6":3.774,"7":3.774,"8":3.774,"9":3.774,"10":3.774,"11":4.0,"12":4.0,"13":4.0,"14":4.0,"15":4.0},"winter-time":{"1":3.724,"2":3.724,"3":3.724,"4":3.724,"5":3.724,"6":3.724,"7":3.724,"8":3.724,"9":3.724,"10":3.724,"11":1.189,"12":3.724,"13":3.724,"14":1.482,"15":1.333,"16":1.0,"17":1.505,"18":1.333,"19":1.481,"20":1.641,"21":1.667,"22":1.639,"25":3.724,"26":3.724,"27":3.724,"28":3.724},"une-nuit-a-akamagaseki":{"1":1.6},"T:afterimage":{"1":0.483},"T:vessels-of-light":{"1":0.483}};
+const ratioOf=u=>{ const m=u.match(/jean-julien-pous-(.+)-(\d+)\.(?:jpg|mp4)$/); if(!m) return 1.6; const R=RATIO[m[1]]||RATIO['T:'+m[1]]; if(!R) return 1.6; const n=String(+m[2]); return R[n]||R._||R[Object.keys(R)[0]]||1.6; };
+const imgURLs=k=> k&&THUMBS[k]&&!IMGS[k]? THUMBS[k].map(n=>IMGDIR+'thumbs/jean-julien-pous-'+k+'-'+String(n).padStart(2,'0')+'.jpg') : k&&IMGS[k]? IMGS[k].map(n=>IMGDIR+'jean-julien-pous-'+k+'-'+String(n).padStart(2,'0')+'.jpg') : null;
+</script>
+<script>
+/* ============ data ============ */
+const CDN="https://jjpous.b-cdn.net/", STREAM="https://vz-50877253-d2a.b-cdn.net/";
+const clipURL=b=>CDN+b+".mp4", posterURL=b=>CDN+b+".jpg";
+/* alt text, written from the work's own data: title, what it is, where, when; and which picture of the series */
+const ALTW={en:['by Jean-Julien Pous','image','of'],fr:['de Jean-Julien Pous','image','sur'],kr:['장-쥘리앵 푸스 작품','이미지','/']};
+function altOf(q,k,n){ const T=(q&&(q[typeof lang!=='undefined'?lang:'en']||q.en))||{t:''}, W=ALTW[typeof lang!=='undefined'?lang:'en']||ALTW.en;
+  let a=(T.t||'')+', '+W[0]; if(T.s) a+=' · '+T.s; if(k!=null && n>1) a+=' · '+W[1]+' '+(k+1)+' '+W[2]+' '+n; return a; }
+const hlsURL=g=>STREAM+g+"/playlist.m3u8", mp4URL=g=>STREAM+g+"/play_720p.mp4";
+const PAL=["linear-gradient(135deg,#1c2b2b,#3f5a52,#0e1716)","linear-gradient(135deg,#2a1f17,#7a5a3a,#1a120b)","linear-gradient(135deg,#16202b,#46647e,#0c121a)","linear-gradient(135deg,#241420,#6b3556,#120a10)","linear-gradient(135deg,#1b2417,#566b3a,#0d120a)","linear-gradient(135deg,#2b211a,#8a6b4a,#16100b)","linear-gradient(135deg,#101a26,#345067,#0a1018)","linear-gradient(135deg,#231a12,#6e5128,#140d07)"];
+const RAW=[
+ {b:"0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-1",g:"e219835b-6ce1-4e92-a41b-14d40f7dc13b",
+  en:{t:"Rétablir la communication par la confiance",s:"Film · 5mn10 · Seoul Museum of History · 2025",
+   d:"A mental journey filmed as a wandering. For months, I searched for how to film the State in action, embodied. How to make diplomatic doubt tangible? I chose to materialize the inner space of officials facing deadlock. They walk through freezing fog, searching for an exit that doesn't exist. The cold is not metaphor — it's their paralysis made landscape, their anguish transformed into blizzard.\n\nFreely inspired by the Joseon Security Council (Bibyeonsa) in 1606: restoring dialogue with Japan after war, without knowing its intentions."},
+  fr:{t:"Rétablir la communication par la confiance",s:"Film · 5mn10 · Musée d'Histoire de Séoul · 2025",
+   d:"Un voyage mental filmé comme une errance. Pendant des mois, j'ai cherché comment filmer l'État en action, incarné. Comment rendre sensible le doute diplomatique ? J'ai choisi de matérialiser l'espace intérieur des hauts fonctionnaires face à l'impasse. Ils marchent dans le brouillard glacial, cherchent une issue qui n'existe pas. Le froid n'est pas métaphore — c'est leur paralysie devenue paysage, leur angoisse transformée en blizzard.\n\nLibrement inspiré du conseil de sécurité de Joseon (Bibyeonsa) en 1606 : rétablir le dialogue avec le Japon après la guerre, sans connaître ses intentions."},
+  kr:{t:"신뢰로 소통을 회복하다",s:"필름 · 5분10초 · 서울역사박물관 · 2025",
+   d:"방황처럼 촬영한 정신의 여정. 몇 달 동안 저는 '행동하는 국가'를 어떻게 육화된 모습으로 담을지 고민했습니다. 외교적 의심을 어떻게 만질 수 있는 것으로 만들 수 있을까요? 저는 막다른 길에 선 고위 관료들의 내면 공간을 구현하기로 했습니다. 그들은 얼어붙은 안개 속을 걸으며 존재하지 않는 출구를 찾습니다. 추위는 은유가 아닙니다 — 그것은 풍경이 된 마비이며, 눈보라로 변한 불안입니다.\n\n1606년 조선 비변사에서 자유롭게 영감을 받았습니다: 일본의 의도를 알지 못한 채, 전쟁 후 대화를 회복해야 했던 순간."}},
+ {b:"1-installations-ACollector'sMind-VideoInstallation,BusanMuseum-2",g:"bcb1b705-b0ea-478e-965b-241d0ec371cb",
+  en:{t:"A Collector's Mind",s:"Film · 6mn58 · Busan Museum · 2024",
+   d:"What happens in a collector's mind? I wanted to enter this experience: living alone with works, in intimacy, before offering them to others. The collector gathers visions of the world, like so many windows. Like the artist, he seeks spiritual connection with the world around him.\n\nI filmed this quest as visual meditation. A silhouette wanders through a space both mental and material, extracts elements to sublimate them: pines, cranes, framed landscapes, isolated, transformed into works."},
+  fr:{t:"A Collector's Mind",s:"Film · 6mn58 · Musée de Busan · 2024",
+   d:"Que se passe-t-il dans l'esprit d'un collectionneur ? J'ai voulu entrer dans cette expérience : vivre seul face aux œuvres, dans l'intimité, avant de les offrir aux autres. Le collectionneur rassemble des visions du monde, comme autant de fenêtres. Il cherche, comme l'artiste, une connexion spirituelle avec le monde qui l'entoure.\n\nJ'ai filmé cette quête comme une méditation visuelle. Une silhouette déambule dans un espace à la fois mental et matériel, extrait des éléments pour les sublimer : pins, grues, paysages cadrés, isolés, transformés en œuvres."},
+  kr:{t:"수집가의 마음",s:"필름 · 6분58초 · 부산박물관 · 2024",
+   d:"수집가의 마음속에서는 무슨 일이 일어날까요? 저는 이 경험 속으로 들어가고 싶었습니다: 작품을 타인에게 내어놓기 전, 홀로 작품과 함께 친밀하게 사는 것. 수집가는 수많은 창문처럼 세계에 대한 시선들을 모읍니다. 예술가처럼, 그는 자신을 둘러싼 세계와의 영적 연결을 찾습니다.\n\n저는 이 탐구를 시각적 명상으로 촬영했습니다. 한 실루엣이 정신적이면서도 물질적인 공간을 거닐며, 요소들을 추출하여 승화시킵니다: 소나무, 학, 프레임에 담긴 풍경들이 분리되어 작품으로 변모합니다."}},
+ {b:"1-installations-SeekingYou-AnimationShort-2",g:"ad70f72e-45b0-4abd-b6d8-6213483e7be4",
+  en:{t:"Seeking You",s:"Animated short · 3mn17 · 2008",
+   d:"The film I'm most attached to, because it tells my true story: I fell desperately in love with Hong Kong. I wanted to make an erotic poem out of it, a hymn to the city. To explore Hong Kong the way you explore a body and its scent: a jungle of flora and concrete, intoxicating fragrances and the stench of the \u201cFragrant Harbour\u201d.\n\nIt gave me much, took much, then threw me out: denied permanent residency, I left like a spurned lover — without ever erasing its memory."},
+  fr:{t:"Seeking You",s:"Court-métrage d'animation · 3mn17 · 2008",
+   d:"Le film auquel je suis le plus attaché, parce qu'il raconte ma vraie histoire : je suis tombé éperdument amoureux de Hong Kong. J'ai voulu en faire un poème érotique, un hymne à la ville. Explorer Hong Kong comme on explore un corps et son odeur : jungle de flore et de béton, effluves enivrants et remugles du « port parfumé ».\n\nElle m'a beaucoup donné, beaucoup pris, puis m'a jeté : on m'a refusé la résidence permanente. Comme un amant éconduit, je suis parti — sans jamais effacer son souvenir."},
+  kr:{t:"그대를 찾아서",s:"단편 애니메이션 · 3분17초 · 2008",
+   d:"제가 가장 애착을 갖는 작품입니다. 저의 진짜 이야기이기 때문입니다: 저는 홍콩과 절망적인 사랑에 빠졌습니다. 저는 이 도시에 바치는 에로틱한 시, 찬가를 만들고 싶었습니다. 몸과 그 향기를 탐험하듯 홍콩을 탐험하는 것: 꽃과 콘크리트의 정글, '향기로운 항구'의 취하게 하는 향과 악취.\n\n홍콩은 제게 많은 것을 주었고, 많은 것을 가져갔으며, 그리고 저를 내쳤습니다: 영주권이 거부되어, 버림받은 연인처럼 저는 떠났습니다 — 그 기억을 지우지 못한 채."}},
+ {b:"0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-4",g:"5b84d59c-b0f0-4e37-b72c-0ad31e14af03",
+  en:{t:"Voyage et rencontre de la délégation diplomatique",s:"Animation · 6mn01 · Seoul Museum of History · 2025",
+   d:"A 300-diplomat caravan crosses seas and mountains, from Busan to Edo. I created this journey as a tapestry of memory and motion: ink-wash landscapes, bustling Edo streets, awestruck Japanese crowds become spectral presences in temporal in-between.\n\nMy approach does not reconstruct history — it converses with timelessness itself. A voyage not bound by time, but in dialogue with what endures."},
+  fr:{t:"Voyage et rencontre de la délégation diplomatique",s:"Animation · 6mn01 · Musée d'Histoire de Séoul · 2025",
+   d:"Une caravane de 300 diplomates traverse mers et montagnes, de Busan à Edo. J'ai créé ce périple comme une tapisserie de mémoire et de mouvement : paysages à l'encre de Chine, rues d'Edo grouillantes, foules japonaises émerveillées deviennent présences spectrales dans un entre-deux temporel.\n\nMon dispositif ne reconstitue pas l'histoire — il dialogue avec l'intemporalité elle-même."},
+  kr:{t:"통신사의 여정과 만남",s:"애니메이션 · 6분01초 · 서울역사박물관 · 2025",
+   d:"300명의 외교 사절단이 부산에서 에도까지 바다와 산을 건넙니다. 저는 이 여정을 기억과 움직임의 태피스트리로 만들었습니다: 수묵 풍경, 북적이는 에도의 거리, 경탄하는 일본 군중들이 시간의 틈새 속 유령 같은 존재가 됩니다.\n\n저의 접근은 역사를 재구성하지 않습니다 — 시간을 초월한 것 자체와 대화합니다. 시간에 묶이지 않은 여정, 지속되는 것과의 대화입니다."}},
+ {b:"2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-1",g:"6311de08-ef4a-444d-b923-785dea01b682",
+  en:{t:"El Hierro",s:"Commercial · 3mn · Tourism Chamber of Spain · 2013",
+   d:"Short film made for promoting the island of El Hierro, for the Tourism Chamber of Spain — sung by the Tejeguate band, premiered at the Premios Canarias opening ceremony in Tenerife."},
+  fr:{t:"El Hierro",s:"Film de commande · 3mn · Office du tourisme d'Espagne · 2013",
+   d:"Court film réalisé pour promouvoir l'île d'El Hierro, pour l'office du tourisme espagnol — chanté par le groupe Tejeguate, présenté à la cérémonie d'ouverture des Premios Canarias à Tenerife."},
+  kr:{t:"엘 이에로",s:"커머셜 · 3분 · 스페인 관광청 · 2013",
+   d:"스페인 관광청을 위해 엘 이에로 섬을 홍보하고자 만든 단편 영상입니다 — 테헤구아테 밴드가 노래했으며, 테네리페의 프레미오스 카나리아스 개막식에서 처음 상영되었습니다."}},
+ {b:"1-installations-Soil,Water,Hand-VideoInstallation,JinjuNationalMuseum-2",g:"9c2ff410-1c83-45b6-b7b0-bdec9b80c71a",
+  en:{t:"Soil, Water, Hand",s:"Film · 9mn28 · Jinju National Museum · 2024",
+   d:"I filmed three generations of ceramicists in Mungyeong as one films alchemy. Water, earth, fire — the most primal elements transformed by refined gestures into majestic forms. Hands in clay become architecture, the everyday becomes ritual. A bowl crosses centuries, transcends human life.\n\nI explore this silent transmission where gesture shapes both object and maker. Ancestral throwing is not repetition — it's living transformation."},
+  fr:{t:"Soil, Water, Hand",s:"Film · 9mn28 · Musée National de Jinju · 2024",
+   d:"J'ai filmé trois générations de céramistes à Mungyeong comme on filme une alchimie. Eau, terre, feu — les éléments les plus primaires transformés par des gestes peaufinés en formes majestueuses. Des mains dans la glaise deviennent architecture, le quotidien devient rituel. Un bol traverse les siècles, transcende la vie humaine.\n\nJ'explore cette transmission silencieuse où le geste façonne à la fois l'objet et celui qui le crée."},
+  kr:{t:"흙, 물, 손",s:"필름 · 9분28초 · 국립진주박물관 · 2024",
+   d:"저는 문경의 3대에 걸친 도예가들을 연금술을 찍듯 촬영했습니다. 물, 흙, 불 — 가장 원초적인 원소들이 다듬어진 손짓으로 장엄한 형태로 변모합니다. 진흙 속의 손은 건축이 되고, 일상은 의례가 됩니다. 하나의 그릇이 세기를 건너 인간의 삶을 초월합니다.\n\n저는 손짓이 사물과 만드는 이를 동시에 빚어내는 이 침묵의 전승을 탐구합니다. 대대로 이어진 물레질은 반복이 아닙니다 — 살아있는 변형입니다."}},
+ {b:"3-commissions-SpacedOut-MusicVideo,HongKong-1",g:"bb82f77c-063f-41c0-9bc6-076a2a7263a2",
+  en:{t:"Spaced Out",s:"Music video · 4mn · Gedda Headz · Hong Kong · 2009",
+   d:"Music video for Gedda Headz, shot in the streets of Hong Kong — skateboards, BMX and rollerblades cutting through the city. Broadcast on MTV Pulse France and GameOne; screened at Pictoplasma Berlin."},
+  fr:{t:"Spaced Out",s:"Clip musical · 4mn · Gedda Headz · Hong Kong · 2009",
+   d:"Clip pour Gedda Headz, tourné dans les rues de Hong Kong — skateboards, BMX et rollers traversant la ville. Diffusé sur MTV Pulse France et GameOne ; projeté à Pictoplasma Berlin."},
+  kr:{t:"스페이스드 아웃",s:"뮤직비디오 · 4분 · Gedda Headz · 홍콩 · 2009",
+   d:"홍콩 거리에서 촬영한 Gedda Headz의 뮤직비디오 — 스케이트보드, BMX, 롤러블레이드가 도시를 가로지릅니다. MTV Pulse France와 GameOne에서 방영되었고, 베를린 픽토플라스마에서 상영되었습니다."}},
+ {b:"2-installations-ACollector'sGaze-AnimationInstallation,BusanMuseum-1",g:"a60601b7-00d7-448f-9168-64d8f9554af8",
+  en:{t:"A Collector's Gaze",s:"Video installation · 3mn52 · Busan Museum · 2024",
+   d:"A collector, sitting among his works of art, enters into deep meditation. Little by little, he frees his mind, enters a trance and plunges into a waking dream, floating through valleys and mountains populated by immortals, fantastic animals, through the clouds and the seas."},
+  fr:{t:"A Collector's Gaze",s:"Installation vidéo · 3mn52 · Musée de Busan · 2024",
+   d:"Un collectionneur, assis au milieu de ses œuvres d'art, entre dans une méditation profonde. Peu à peu, il libère son esprit, entre en transe et plonge dans un rêve éveillé, flottant à travers vallées et montagnes peuplées d'immortels, d'animaux fantastiques, à travers les nuages et les mers."},
+  kr:{t:"수집가의 시선",s:"영상 설치 · 3분52초 · 부산박물관 · 2024",
+   d:"미술품 사이에 앉아 있는 한 수집가는 깊은 명상 상태에 들어갑니다. 그는 점차 마음을 놓고 황홀경에 빠져 산과 계곡 사이를 헤매는 몽환적인 꿈에 빠져들며 불사조와 환상적인 동물들로 가득 찬 구름과 바다를 헤엄칩니다."}},
+ {b:"1-installations-FromTheHands-VideoInstallation,NationalMuseumOfKorea-4",g:"ec76fbf3-cc71-426e-9d39-7e5d7a47d2ca",
+  en:{t:"From the Hands",s:"Video installation · 3 screens · 6mn03 · National Museum of Korea · 2021",
+   d:"Part of the special exhibition Monk Artisans of the Joseon Dynasty (조선의 승려장인). Filmed with the abbot and monks of Tongdosa temple, and Jeon Giman — sculptor of Buddhist statues, Korean national treasure 108 — with his son.\n\nThe most moving moment was seeing how each gesture carries centuries: the living caring for the relics of their own ancestors."},
+  fr:{t:"From the Hands",s:"Installation vidéo · 3 écrans · 6mn03 · Musée National de Corée · 2021",
+   d:"Partie de l'exposition Monk Artisans of the Joseon Dynasty (조선의 승려장인). Filmé avec l'abbé et les moines du temple Tongdosa, et Jeon Giman — sculpteur de statues bouddhistes, trésor national coréen 108 — avec son fils.\n\nLe moment le plus émouvant : voir comment chaque geste porte des siècles — les vivants prenant soin des reliques de leurs propres ancêtres."},
+  kr:{t:"손으로부터",s:"영상 설치 · 3면 · 6분03초 · 국립중앙박물관 · 2021",
+   d:"특별전 «조선의 승려장인»의 일부입니다. 통도사의 주지스님과 스님들, 그리고 국가지정문화재 108호 불상 조각가 전기만 선생과 그의 아들과 함께 촬영했습니다.\n\n가장 감동적인 순간은 각각의 손짓이 세기를 품고 있음을 보는 것이었습니다: 살아있는 이들이 자신들의 선조의 유물을 보살피는 모습."}},
+ {b:"3-installations-SousL'Eau-ShortFilm-1",g:"3118a84d-730d-43fa-8ffb-0d5164358e44",
+  en:{t:"Sous l'Eau",s:"Short film · 6mn32 · 2010",
+   d:"An experimental journey through the urban sea of Seoul. Seen through a foreigner's eyes, the city is an abstract ink painting: people become a flow, the river at night turns into geometric glitters, the colors of the fish market bleed on the screen.\n\nA raw expression of a traveler losing balance, at the frontier between wet kaleidoscopic landscapes and distinguishable shapes."},
+  fr:{t:"Sous l'Eau",s:"Court-métrage · 6mn32 · 2010",
+   d:"Un voyage expérimental à travers la mer urbaine de Séoul. Vue à travers des yeux étrangers, la ville est une peinture à l'encre abstraite : les gens deviennent un flux, le fleuve la nuit se change en scintillements géométriques, les couleurs du marché aux poissons saignent sur l'écran."},
+  kr:{t:"물 아래",s:"단편 영화 · 6분32초 · 2010",
+   d:"서울이라는 도시의 바다를 가로지르는 실험적 여정입니다. 이방인의 눈에 비친 도시는 추상적인 수묵화입니다: 사람들은 흐름이 되고, 밤의 강은 기하학적 반짝임으로 변하며, 수산시장의 색채가 화면 위로 번집니다.\n\n균형을 잃어가는 여행자의 날것의 표현 — 젖은 만화경 같은 풍경과 식별 가능한 형상 사이의 경계에서."}}
+];
+const LOOKUP=RAW.map(r=>({base:r.b,guid:r.g,en:r.en,fr:r.fr||r.en,kr:r.kr||r.en}));
+const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const BYBASE={}; LOOKUP.forEach(r=>{ BYBASE[r.base]=r; });
+/* key the correspondence table by normalised project name (robust to -1/-2 suffixes) */
+const BYNAME={}; LOOKUP.forEach(r=>{ BYNAME[norm(r.en.t)]=r; });
+/* complete Bunny Stream map (from the Indexhibit DB export) — title → GUID, for projects beyond the 10 texted ones */
+const GUIDS={};
+[["A Collector's Gaze","a60601b7-00d7-448f-9168-64d8f9554af8"],["A Collector's Mind","bcb1b705-b0ea-478e-965b-241d0ec371cb"],
+ ["A Room of Quiet Contem-plation","248ccdbb-4c4f-4d2b-8163-4e34a879833d"],["Aurora, The Secret of Colors","a9038cce-705c-46b1-984a-bc8ac3868f6e"],
+ ["Aurore","b527b916-b5e0-414d-a860-b73234c6797d"],["Barren Garden","18198cb9-a370-4ab4-bd6c-666c48f1d625"],
+ ["Belgian Days","efd67ca2-6a68-4242-8874-efdca60f2a2b"],["Beneath Breath, Toward Light","292eed3f-a1b8-4acc-87c7-794ed74f2217"],
+ ["Bird Letter","371fdeaf-78dd-4de6-a50c-7b92287bb4bf"],["Boriya","d025852f-07d1-44c6-a6d4-a99d796bb14f"],
+ ["Breath","05d6d5be-0da7-4ef7-9d50-3ad84cf00980"],["Chine-USA, la bataille de l'OMS","f61ecf0e-59da-4bcd-bfc3-043d448d6aa2"],
+ ["Chollo Chollo","4bdd9a01-2a80-4c5b-8035-be5e744563a6"],["Concept Korea","676b5da7-f81b-40fe-b93c-080ddae03074"],
+ ["De Pierre et de lumière","3ca0a6db-6947-463e-a808-751827ffb8c3"],["Drift Away","568ed438-a8f0-4eec-9c41-82cfbefa10cc"],
+ ["El Hierro","6311de08-ef4a-444d-b923-785dea01b682"],["Faces of Hyangnam","1a4502b3-cb39-4129-b562-5f965b3bbabf"],
+ ["From the hands","ec76fbf3-cc71-426e-9d39-7e5d7a47d2ca"],
+ ["Instant Karma","1223797a-6bab-4700-9df6-421d7f531d86"],
+ ["Le Piège des Kims","e8f2856d-25a8-4c7c-a84b-25c157d19b5a"],["M Limited","40573692-7f4d-4ea9-a01a-7b29ec6c8d29"],
+ ["Millet RSC","ca9c0ac4-6029-4b0d-8ed6-1deac4c969db"],["Mouvement","9da944a8-3ca3-4101-a6b9-2fe1d18e486b"],
+ ["Preni Estate","13dce41c-7765-4328-9461-f0c4cc07c757"],["Résonances","3e75217f-f60d-4c5f-811f-dfa502c0a28f"],
+ ["Rétablir la communication par la confiance","e219835b-6ce1-4e92-a41b-14d40f7dc13b"],["Saudade","232c29e3-e7df-4d1c-9432-43acf1e0d37e"],
+ ["Seeking You","ad70f72e-45b0-4abd-b6d8-6213483e7be4"],["Soil, Water, Hand","9c2ff410-1c83-45b6-b7b0-bdec9b80c71a"],
+ ["Song of the Stones","481ab37c-3d4d-4b76-ab88-034315ff95bf"],["Sous L'Eau","3118a84d-730d-43fa-8ffb-0d5164358e44"],
+ ["Spaced Out","bb82f77c-063f-41c0-9bc6-076a2a7263a2"],["Switch","dcb8a308-4964-45fd-ad88-1f485cf33b59"],
+ ["Une Nuit à Akamagaseki","23a4d457-d508-4913-864a-a45f267229f6"],["Vessels of Light","c1acfc09-5617-4491-88ee-502365a35cb4"],
+ ["Voyage et rencontre de la délégation diplomatique","5b84d59c-b0f0-4e37-b72c-0ad31e14af03"],["Winter Time","45b5df4e-2679-4f46-af4c-bc3caadece62"],
+ ["Wuxi Museum","9f640a96-3474-4c48-b174-713132ecd193"]].forEach(p=>{ GUIDS[norm(p[0])]=p[1]; });
+/* derive a project name from an endpoint filename if projectName is absent */
+function nameFromFilename(fn){ const m=fn.replace(/\.mp4$/i,'').match(/^\d+-[^-]+-([^-]+)-/); return m?m[1]:fn; }
+
+const NAMES={en:"Jean-Julien Pous",kr:"장줄리앙 푸스",fr:"Jean-Julien Pous"};
+const ROLE={en:"Video Artist",kr:"비디오 아티스트",fr:"Artiste Vidéo"};
+const BIOTXT={
+ en:["I have always tried to fit into places where I don't belong.", "Wuhan, left behind at six, gave me only blurred sensations: greenery below a road, flashes of light, my nanny's smiles. An origin without documentation. I think my entire work consists in making images for what has none.", "As a teenager in Hong Kong, I would escape parties for the school rooftops, above the bay, the same song on repeat, with a violent desire to share that view with someone. A few years later, Mongkok: hiding in a bathroom because a girl's parents had just come home. She was waiting for me in her room, above the flower market; the smell of the flowers rising with the smell of skin. I was nothing but desire. These two scenes contain my whole practice: being inside a world that isn't mine, desiring it all the more because I will have to leave it, and wanting to show it to someone.", "As a child in France, a woman who painted had me copy Turner, the bay of Venice, those islands half dissolved into the atmosphere. As a young adult, I made Seeking You, awarded at Rotterdam, showing Hong Kong as a body: rain on the plastic of umbrellas, the red bodywork of taxis, hands on fruit at the market. Since then I have filmed the transitory: ice, water, vapour, ink, mist, breath, matter caught at the moment it changes state. And I put the image itself through the same thing: heir to Mind Game and In the Mood for Love, I carry a shot from photograph to drawing, from drawing to 3D, from the real to the reconstructed, the way water passes from ice to vapour. Nothing in my images is allowed to stay in its state.", "Since 2016, Korea has entrusted me with what its history left without images: the inner exile of the calligrapher Chusa turned into a mental blizzard, the breath of a single ink stroke, four centuries of Seoul. A museum vault is opened for me, palaces before dawn. Commissioned work sets me free because it is a door opened from the inside: someone is waiting for me. It is the exact opposite of the Mongkok bathroom, and it is the same man walking in. Cycle, Lighthouse and Breath are permanent installations at the National Museum of Korea; Instant Karma covered the façade of the Paris Centre city hall for the length of a Nuit Blanche.", "I often carry this image: walking into a darkness without edges, holding my children by the hand, unable to see the path myself. So I build the darkness."].join("\n\n"),
+ fr:["J’ai toujours essayé de m’intégrer dans des endroits auxquels je n’appartiens pas.", "Wuhan, quittée à six ans, m'a laissé des sensations floues : la nature en contrebas d'une route, des éclats de lumière, les sourires de ma nourrice. Une origine sans documentation. Je crois que tout mon travail consiste à fabriquer des images pour ce qui n'en a pas.", "Adolescent à Hong Kong, je fuyais les fêtes pour les toits de l'école, au-dessus de la baie, la même chanson en boucle, avec le désir violent de partager cette vue avec quelqu'un. Quelques années plus tard, Mongkok : caché dans une salle de bain parce que les parents d’une fille venaient de rentrer. Elle m'attendait dans sa chambre, au-dessus du marché aux fleurs ; l'odeur des fleurs montant avec celle de la peau. Je n'étais que désir. Ces deux scènes contiennent ma démarche entière : être dans un monde qui ne m'appartient pas, le désirer d'autant plus fort que je devrai en sortir, et vouloir le faire voir à quelqu'un.", "Enfant en France, une dame peintre m'a fait copier Turner, la baie de Venise, ces îles à moitié dissoutes dans l'atmosphère. Jeune adulte, j'ai fait Seeking You, primé à Rotterdam, montrant Hong Kong comme un corps : la pluie sur le plastique des parapluies, la carrosserie rouge des taxis, les mains sur les fruits du marché. Depuis, je filme le transitoire : la glace, l'eau, la vapeur, l'encre, la brume, le souffle, la matière saisie au moment où elle change d'état. Et je fais subir la même chose à l'image : héritier de Mind Game et de In the Mood for Love, je fais passer un plan de la photographie au dessin, du dessin à la 3D, du réel au reconstruit, comme l'eau passe de la glace à la vapeur. Rien, dans mes images, ne doit rester dans son état.", "Depuis 2016, la Corée me confie ce que son histoire a laissé sans images : l'exil intérieur du calligraphe Chusa devenu blizzard mental, le souffle d'un trait d'encre, quatre siècles de Séoul. On m'ouvre le coffre-fort d'un musée, les palais avant l'aube. La commande me libère parce qu'elle est une porte ouverte de l'intérieur : quelqu'un m'attend. C'est le contraire exact de la salle de bain de Mongkok, et c'est le même homme qui entre. Cycle, Lighthouse et Breath sont des installations permanentes du Musée national de Corée ; Instant Karma a couvert la façade de la mairie de Paris Centre le temps d'une Nuit Blanche.", "Je porte souvent cette image : j'avance dans un noir sans bord en tenant mes enfants par la main, sans voir moi-même le chemin. Alors je construis le noir."].join("\n\n"),
+ kr:["저는 우한에서 태어나 프랑스와 중국을 오가며 자랐고, 베이징, 베를린, 홍콩, 서울에서 살았습니다. 지금은 보르도와 한국을 오갑니다. 이것은 뿌리 뽑힘이 아니라, 서로 너무 멀리 떨어져 함께 묶이지 못하는 여러 개의 애착입니다.",
+   "평생 저는 제가 속하지 못하는 곳에 속하려 애썼습니다. 결국 저는 이 긴장 — 모든 곳에 속하기에 어디에도 온전히 속하지 못함 — 이 저의 유일한 자리임을 깨달았습니다. 저는 그곳에서 작업합니다.",
+   "저는 늘 '사이'에 있기에, 타인의 닫힌 세계로 들어갑니다: 유배된 서예가의 내적 망명, 외교적 만남의 침묵하는 불안, 결코 소유할 수 없는 도시에 대한 갈망.",
+   "저는 기록하지 않습니다. 저는 살아보지 않았으나 알아보는 상태들을 번역합니다. 3D 애니메이션, 16mm 필름, 모션캡처: 저의 설치는 보여주지 않고, 느끼게 합니다.",
+   "국립중앙박물관 상설 소장. 파리 뉘 블랑슈, 뉴욕 타임스스퀘어, 니스 OVNi, 광주 아시아문화전당 전시."].join("\n\n")
+};
+const ABOUT={ about:true, base:null, guid:null,
+  en:{t:NAMES.en, s:ROLE.en, d:BIOTXT.en}, fr:{t:NAMES.fr, s:ROLE.fr, d:BIOTXT.fr}, kr:{t:NAMES.kr, s:ROLE.kr, d:BIOTXT.kr} };
+
+/* build the ordered list ENTIRELY from endpoint JSON (no fallback order) */
+/* read on jjpo.us (Dec. 2026): the film each project page plays (first Bunny player on the page),
+   and the file name of the thumbnail JJ chose for each film in Bunny Stream */
+const PAGEGUID={"commissions/chine-usa-la-bataille-de-loms": "f61ecf0e-59da-4bcd-bfc3-043d448d6aa2", "commissions/concept-korea": "676b5da7-f81b-40fe-b93c-080ddae03074", "commissions/le-piege-des-kims": "e8f2856d-25a8-4c7c-a84b-25c157d19b5a", "commissions/millet-rsc": "ca9c0ac4-6029-4b0d-8ed6-1deac4c969db", "commissions/spaced-out": "bb82f77c-063f-41c0-9bc6-076a2a7263a2", "installations/2030-1500": "33c7ace9-cf45-406e-b84a-ebb767f04783", "installations/a-collectors-mind": "bcb1b705-b0ea-478e-965b-241d0ec371cb", "installations/a-room-of-quiet-contem-plation": "248ccdbb-4c4f-4d2b-8163-4e34a879833d", "installations/afterimage": "ce9cf6a6-b8e4-4bda-a02d-81527bc102c2", "installations/aurore": "b527b916-b5e0-414d-a860-b73234c6797d", "installations/barren-garden": "18198cb9-a370-4ab4-bd6c-666c48f1d625", "installations/beneath-breath-toward-light": "51b05a5d-3056-4983-b3aa-01b73ca8fe87", "installations/breath": "05d6d5be-0da7-4ef7-9d50-3ad84cf00980", "installations/instant-karma": "1223797a-6bab-4700-9df6-421d7f531d86", "installations/mouvement": "9da944a8-3ca3-4101-a6b9-2fe1d18e486b", "installations/resonances": "3e75217f-f60d-4c5f-811f-dfa502c0a28f", "installations/retablir-la-communication-par-la-confiance": "e219835b-6ce1-4e92-a41b-14d40f7dc13b", "installations/seeking-you": "ad70f72e-45b0-4abd-b6d8-6213483e7be4", "installations/soil-water-hand": "e94404a8-28d8-4cab-aa0a-c7e002c91d45", "installations/song-of-the-stones": "481ab37c-3d4d-4b76-ab88-034315ff95bf", "installations/une-nuit-a-akamagaseki": "23a4d457-d508-4913-864a-a45f267229f6", "installations/vessels-of-light": "c1acfc09-5617-4491-88ee-502365a35cb4", "installations/voyage-et-rencontre-de-la-delegation-diplomatique": "5b84d59c-b0f0-4e37-b72c-0ad31e14af03", "installations/winter-time": "45b5df4e-2679-4f46-af4c-bc3caadece62"};
+const THUMB={"05d6d5be-0da7-4ef7-9d50-3ad84cf00980": "thumbnail_57648226.jpg", "1223797a-6bab-4700-9df6-421d7f531d86": "thumbnail_8f30867b.jpg", "13dce41c-7765-4328-9461-f0c4cc07c757": "thumbnail_f0cde584.jpg", "18198cb9-a370-4ab4-bd6c-666c48f1d625": "thumbnail_28c56e44.jpg", "1a4502b3-cb39-4129-b562-5f965b3bbabf": "thumbnail_5c184bf6.jpg", "232c29e3-e7df-4d1c-9432-43acf1e0d37e": "thumbnail_6ceb48f8.jpg", "23a4d457-d508-4913-864a-a45f267229f6": "thumbnail_53073a95.jpg", "248ccdbb-4c4f-4d2b-8163-4e34a879833d": "thumbnail_c0bb2d59.jpg", "3118a84d-730d-43fa-8ffb-0d5164358e44": "thumbnail_fb564834.jpg", "371fdeaf-78dd-4de6-a50c-7b92287bb4bf": "thumbnail_fb52ff9d.jpg", "374ffd10-2772-4b49-b204-1d20c4d42c69": "thumbnail_3482408c.jpg", "3ca0a6db-6947-463e-a808-751827ffb8c3": "thumbnail_f637e682.jpg", "3e75217f-f60d-4c5f-811f-dfa502c0a28f": "thumbnail_a3d0c036.jpg", "40573692-7f4d-4ea9-a01a-7b29ec6c8d29": "thumbnail_8fa75c00.jpg", "45b5df4e-2679-4f46-af4c-bc3caadece62": "thumbnail_02b55169.jpg", "481ab37c-3d4d-4b76-ab88-034315ff95bf": "thumbnail_71ef6b23.jpg", "4bdd9a01-2a80-4c5b-8035-be5e744563a6": "thumbnail_fe623ca0.jpg", "568ed438-a8f0-4eec-9c41-82cfbefa10cc": "thumbnail_63808a3e.jpg", "5b84d59c-b0f0-4e37-b72c-0ad31e14af03": "thumbnail_b7d5c381.jpg", "6311de08-ef4a-444d-b923-785dea01b682": "thumbnail_ecb47044.jpg", "676b5da7-f81b-40fe-b93c-080ddae03074": "thumbnail_7409345c.jpg", "9da944a8-3ca3-4101-a6b9-2fe1d18e486b": "thumbnail_e7e864d2.jpg", "9f640a96-3474-4c48-b174-713132ecd193": "thumbnail_02c534d8.jpg", "a60601b7-00d7-448f-9168-64d8f9554af8": "thumbnail_a1028127.jpg", "a9038cce-705c-46b1-984a-bc8ac3868f6e": "thumbnail_42f42a38.jpg", "ad70f72e-45b0-4abd-b6d8-6213483e7be4": "thumbnail_5e8dd318.jpg", "b527b916-b5e0-414d-a860-b73234c6797d": "thumbnail_b26e8962.jpg", "bb82f77c-063f-41c0-9bc6-076a2a7263a2": "thumbnail_8a28a2d2.jpg", "bcb1b705-b0ea-478e-965b-241d0ec371cb": "thumbnail_2f22d81b.jpg", "bded5249-0a42-456e-b92b-df9c401034c3": "thumbnail_92df8256.jpg", "c1acfc09-5617-4491-88ee-502365a35cb4": "thumbnail_cfd757ae.jpg", "ca9c0ac4-6029-4b0d-8ed6-1deac4c969db": "thumbnail_67df78ef.jpg", "d025852f-07d1-44c6-a6d4-a99d796bb14f": "thumbnail_a0a0222d.jpg", "dcb8a308-4964-45fd-ad88-1f485cf33b59": "thumbnail_6dab712e.jpg", "e219835b-6ce1-4e92-a41b-14d40f7dc13b": "thumbnail_3fef0782.jpg", "e8f2856d-25a8-4c7c-a84b-25c157d19b5a": "thumbnail_a755b177.jpg", "ec76fbf3-cc71-426e-9d39-7e5d7a47d2ca": "thumbnail_2b0d160b.jpg", "efd67ca2-6a68-4242-8874-efdca60f2a2b": "thumbnail_1c719880.jpg", "f61ecf0e-59da-4bcd-bfc3-043d448d6aa2": "thumbnail_3a586dbd.jpg", "ce9cf6a6-b8e4-4bda-a02d-81527bc102c2": "thumbnail_ab631128.jpg", "51b05a5d-3056-4983-b3aa-01b73ca8fe87": "thumbnail_2aa135ab.jpg", "33c7ace9-cf45-406e-b84a-ebb767f04783": "thumbnail_c5de38b6.jpg", "e94404a8-28d8-4cab-aa0a-c7e002c91d45": "thumbnail_c22002e8.jpg"};
+const thumbURL=g=>STREAM+g+'/'+(THUMB[g]||'thumbnail.jpg');
+/* stills chosen by hand for a work (by title): they replace the Bunny thumbnail everywhere */
+const STILL={"20301500":"https://jjpo.us/files/img/jean-julien-pous-2030-1500-01.jpg"};
+/* works whose page shows several films (a triptych…): the site plays their clip, which holds them together */
+const CLIPONLY=new Set(["20301500"]);
+const stillOf=q=> STILL[norm(q.en&&q.en.t)] || (q.guid? thumbURL(q.guid) : null);
+const guidFromLink=l=>{ try{ const p=new URL(l,'https://jjpo.us/').pathname.replace(/^\/|\/$/g,''); return PAGEGUID[p]||null; }catch(e){ return null; } };
+function buildFromEndpoint(items){
+  const out=[], seen={};
+  items.forEach(it=>{
+    if(!it) return;
+    const fn = it.base_filename || it.filename || it.file || '';
+    if(!fn) return;
+    const base=String(fn).replace(/\.mp4$/i,'');
+    const pname=it.projectName||'';
+    const key=norm(pname)||norm(nameFromFilename(String(fn)));
+    if(seen[key]) return;                                  /* one project = one strip entry, even with clip1/clip2/clip3 */
+    seen[key]=1;
+    const rec = BYBASE[base]
+             || BYNAME[norm(nameFromFilename(String(fn)))]
+             || BYNAME[norm(pname)];
+    const guid = guidFromLink(it.link) || (rec&&rec.guid) || GUIDS[norm(pname)] || GUIDS[norm(nameFromFilename(String(fn)))] || null;   /* the project page decides */
+    let link=null; try{ if(it.link) link=new URL(it.link,'https://jjpo.us/').href; }catch(e){}
+    if(rec){ out.push({base, guid, link, en:rec.en, fr:rec.fr, kr:rec.kr}); }
+    else { const t={t:pname||base, s:it.subtitle||'', d:''}; out.push({base, guid, link, en:t, fr:{...t}, kr:{...t}}); }
+  });
+  return out;
+}
+/* texts read on jjpo.us (Dec. 2026), word for word; awards, festival lists and credits left on the site */
+const SITE={
+"2030-1500":{m:"Video triptych · 4mn30 · 2026",
+ en:"This work is a journey backwards through time, showing the evolution of the Gongpyeong district in Seoul and its surroundings, inspired by the Samildaero alleyway, the ancient pimatgil or commoners' street, shown simultaneously from above (floor projection A), in lateral cross-section (wall projection B), and through its drainage canal (floor projection C), as a single space and time.\n\nIt is a work about cartographic and architectural palimpsest : different periods coexist, influence one another, interweave, each new layer building itself on the traces of the previous one. The successive layers never fully disappear, each one haunted by the one before.",
+ fr:"Il s’agit d’un voyage à rebours du temps, montrant l’évolution du quartier de Gongpyeong à Séoul et ses environs, inspirée de la ruelle samildaero, l'ancienne pigmatgil (rue des roturiers), montrée simultanément de dessus (projection au sol A), en coupe tranversale de côté (projection murale, B), et son canal de drainage (projection au sol D), comme un espace-temps unique.\n\nC’est un travail autour du palimpseste cartographique et architectural : différentes périodes cohexistent, s’influencent, s’entremêlent, la suivante se bâtissant avec les traces de la précédente. Les couches successives ne disparaissent jamais tout à fait, chacune hantée par la précédente."},
+"Afterimage":{m:"Video installation · 3 synched square screens of 3x3m · 6mn37 · 2K · 2026",
+ en:"Busan Museum commissioned this work for the UNESCO World Heritage Committee session, with the idea of presenting Korean heritage through a different gaze. The work shows two emblematic sites in Seoul: Changdeokgung Palace and Jongmyo Shrine. What makes these places remarkable is the relationship the architecture maintains with the surrounding nature. Centuries-old trees, gardens and ponds mingle with the palace and the shrine, in a green silence at the very heart of Seoul.\n\nFor a long time I wanted to film in colour, to film the boundaries. Because while these places are strikingly calm, they sit in the middle of Seoul, right up against that sea of concrete, noisy and chaotic. By concentrating on the sites themselves, I removed whatever brought them back into the present: colour, the urban background. Black and white, combined with the isolation of the background, releases these places from their own time. It leads one to think in terms of masses of shadow and light. Drawing on the traditional still lifes of shelves and books, or Chaekgeori, I looked for a form of minimalism, limiting detail and vanishing points.",
+ fr:"Le musée de Busan m'a commandé cette oeuvre dans le cadre du sommet mondial de l'Unesco, dans l'idée de présenter le patrimoine coréen sous un autre regard. L'œuvre montre deux lieux emblématiques de Séoul : le palais de Changdeokgung et le sanctuaire Jongmyo. Ces lieux sont remarquables par la relation que l'architecture entretient avec la nature environnante. Arbres centenaires, jardin et plans d'eau se mêlent aux palais et sanctuaires, dans un silence végétal en plein cœur de Séoul.\n\nJ'ai longtemps voulu filmer en couleur, filmer les frontières. Car si ces lieux sont étonnamment calmes, ils se trouvent au cœur de Séoul, à proximité immédiate avec cette mer de béton, bruyante et chaotique. En me concentrant sur les lieux mêmes, j'ai évacué ce qui les ramenait dans le présent : la couleur, l'arrière-plan urbain. Le noir et blanc, associé à l'isolation du fond, libère les lieux de leur époque. Il amène à réfléchir en termes de masses d'ombre et de lumière. En m'inspirant des natures mortes traditionnelles d'étagères et de livres, ou Chaekgeori, j'ai cherché une forme de minimalisme, en limitant détails et points de fuite."},
+"Breath":{m:"Video dyptich · 4mn30 + 3mn15 · 3.5K · 2026",
+ en:"For the reopening of the calligraphy gallery at the National Museum of Korea, I sought to inhabit the state of mind of the calligrapher through the concept of breath — life breathed through a brush and fixed into a trace. Drawing on the raw elements at the heart of this art (stone, water, ink, brush) and through exchanges with calligraphers I have met in China, France and Korea, I wanted to capture the breath of the craftsmen, the materials and the natural world. One moment during filming crystallised my approach: soot collected from the kiln of an ink stone maker, sifted onto a sheet of Korean paper, spontaneously drew landscapes. Much like calligraphy itself, which conjures abstract worlds from a single breath. For this project, I worked alongside the duo Wolfs+Jung for the material experimentation, and Tony Hayère for the sound composition.",
+ fr:"Pour la réouverture de la galerie de calligraphie du Musée National de Corée, j'ai cherché à m'approprier l'état d'esprit du calligraphe à travers le concept de souffle, la vie insufflée à travers un pinceau et figée en une trace. En m'appuyant sur les éléments bruts qui fondent cet art (pierre, eau, encre, pinceau) et en échangeant avec des calligraphes rencontrés en Chine, France et Corée, j'ai voulu capter le souffle des artisans, des matières et de la nature. Un moment de tournage a cristallisé ma démarche : la suie récoltée dans le four d'un fabricant d'encre, tamisée sur du papier coréen, dessinait spontanément des paysages. Comme la calligraphie elle-même, qui matérialise d'un souffle des mondes abstraits. Pour ce projet, je me suis entouré du duo Wolfs+Jung pour l'expérimentation plastique et de Tony Hayère pour la création sonore."},
+"Vessels of Light":{m:"Immersive video installation · 4mn21 · 2K+1K · 2025",
+ en:"I wanted to approach ceramics through its primal elements—water, earth, fire—and plunge the visitor into the visceral process of creation. The installation plays on a dual dimension. At the center, a circular screen captures the hypnotic motion of the potter’s wheel: matter is endlessly shaped and transformed. Around it, the horizon opens onto natural elements in their pure abstraction. Floor and ceiling mirrors multiply this space infinitely. I explore the impermanence of things through an undulating movement—at times chaotic, at times controlled—carried by an electroacoustic soundscape that bridges past, present, and future.",
+ fr:"J'ai voulu approcher la céramique par ses éléments primitifs — eau, terre, feu — et plonger le visiteur dans le processus viscéral de la création. L'installation joue sur une double dimension. Au centre, un écran circulaire capte l'hypnose du tour de potier : la matière se modèle et se transforme sans cesse. Autour, l'horizon s'ouvre sur les éléments naturels dans leur abstraction pure. Les miroirs au sol et au plafond démultiplient cet espace à l'infini. J'explore ici l'impermanence des choses, dans un mouvement ondulatoire tantôt chaotique, tantôt maîtrisé, porté par une création sonore électroacoustique qui relie passé, présent et futur."},
+"Beneath Breath, Toward Light":{m:"Film · 6mn08 · 2K · 2025",
+ en:"Ghostly images traverse an ancient temple. I filmed Beomeosa as a palimpsest: beneath Buddhist serenity appear subliminal traces, buried wounds, silent resistance. Contemporary elements create leaps in time, connect past and present, disturb historical linearity. I explore a way to film unspoken memory: spectral presences, echoes of occupation, resilience inscribed in stone and the monks' gestures.\n\nBeomeosa Buddhist Temple, participant in the resistance against Japanese occupation until liberation in 1945.",
+ fr:"Des images fantomatiques traversent un temple ancien. J'ai filmé Beomeosa comme un palimpseste : sous la sérénité bouddhiste apparaissent des traces subliminales, des blessures enfouies, une résistance silencieuse. Des éléments contemporains créent des sauts dans le temps, relient passé et présent, troublent la linéarité historique. J'explore une manière de filmer la mémoire qui ne se dit pas : des présences spectrales, des échos d'une occupation, une résilience inscrite dans la pierre et les gestes des moines.\n\nTemple bouddhiste Beomeosa, acteur de la résistance contre l'occupation japonaise jusqu'à la libération en 1945."},
+"Rétablir la communication par la confiance":{m:"Film · 5mn10 · HD · 2025",
+ en:"A mental journey filmed as a wandering. For months, I searched for how to film the State in action, embodied. How to make diplomatic doubt tangible? I chose to materialize the inner space of officials facing deadlock. They walk through freezing fog, searching for an exit that doesn't exist. The cold is not metaphor — it's their paralysis made landscape, their anguish transformed into blizzard. Bodies moving without destination, time suspended in diplomatic night.\n\nFreely inspired by the Joseon Security Council (Bibyeonsa) in 1606: restoring dialogue with Japan after war, without knowing its intentions.",
+ fr:"Un voyage mental filmé comme une errance. Pendant des mois, j'ai cherché comment filmer l'État en action, incarné. Comment rendre sensible le doute diplomatique ? J'ai choisi de matérialiser l'espace intérieur des hauts fonctionnaires face à l'impasse. Ils marchent dans le brouillard glacial, cherchent une issue qui n'existe pas. Le froid n'est pas métaphore — c'est leur paralysie devenue paysage, leur angoisse transformée en blizzard. Des corps qui avancent sans destination, un temps suspendu dans la nuit diplomatique.\n\nLibrement inspiré du conseil de sécurité de Joseon (Bibyeonsa) en 1606 : rétablir le dialogue avec le Japon après la guerre, sans connaître ses intentions."},
+"Voyage et rencontre de la délégation diplomatique":{m:"Animation · 6mn01 · 4.5K · 2025",
+ en:"A 300-diplomat caravan crosses seas and mountains, from Busan to Edo. I created this journey as a tapestry of memory and motion: ink-wash landscapes, bustling Edo streets, awestruck Japanese crowds become spectral presences in temporal in-between.\n\nMy approach does not reconstruct history — it converses with timelessness itself. 3D animation renders tangible what is virtual, resurrects what was. A voyage not bound by time, but in dialogue with what endures.\n\nFreely inspired by Joseon delegations sent to Japan in the early 18th century, acclaimed by crowds and commemorated to this day.",
+ fr:"Une caravane de 300 diplomates traverse mers et montagnes, de Busan à Edo. J'ai créé ce périple comme une tapisserie de mémoire et de mouvement : paysages à l'encre de Chine, rues d'Edo grouillantes, foules japonaises émerveillées deviennent présences spectrales dans un entre-deux temporel.\n\nMon dispositif ne reconstitue pas l'histoire — il dialogue avec l'intemporalité elle-même. L'animation 3D rend tangible ce qui est virtuel, ressuscite ce qui fut. Un voyage non contraint par le temps, mais en conversation avec ce qui perdure.\n\nLibrement inspiré des délégations de Joseon envoyées au Japon au début du 18ᵉ siècle, acclamées par des foules et commémorées encore aujourd'hui."},
+"Une Nuit à Akamagaseki":{m:"Film · 4mn38 · 2K · 2025",
+ en:"I filmed this calligraphy duel as Wong Kar-Wai films desire: dimmed lights, slowed gestures, palpable tension. The musical contrast of tango against the calligraphers' movements amplifies this unexpected sensuality. My approach reveals the eroticism of thought: brush curves, relaxed poses, contained effervescence. Diplomacy becomes dance, intellect becomes body.\n\nFreely inspired by an encounter between Korean and Japanese delegations in 1763.",
+ fr:"J'ai filmé cette joute de calligraphes comme Wong Kar-Wai filme le désir : lumières tamisées, gestes ralentis, tension palpable. Le contraste musical du tango sur la gestuelle des calligraphes amplifie cette sensualité inattendue. Mon dispositif révèle l'érotisme de la pensée : courbes du pinceau, poses relâchées, effervescence contenue. La diplomatie devient danse, l'intellect devient corps.\n\nLibrement inspiré d'une rencontre entre délégations coréenne et japonaise en 1763."},
+"Soil, Water, Hand":{m:"Film · 5mn30 · 2K · 2024",
+ en:"I filmed three generations of ceramicists in Mungyeong as one films alchemy. Water, earth, fire — the most primal elements transformed by refined gestures into majestic forms. Hands in clay become architecture, the everyday becomes ritual. A bowl crosses centuries, transcends human life.\n\nI explore this silent transmission where gesture shapes both object and maker. From the brutality of shaping to family intimacy. Ancestral throwing is not repetition — it's living transformation: raw matter becomes refinement, the utilitarian becomes work.",
+ fr:"J'ai filmé trois générations de céramistes à Mungyeong comme on filme une alchimie. Eau, terre, feu — les éléments les plus primaires transformés par des gestes peaufinés en formes majestueuses. Des mains dans la glaise deviennent architecture, le quotidien devient rituel. Un bol traverse les siècles, transcende la vie humaine.\n\nJ'explore cette transmission silencieuse où le geste façonne à la fois l'objet et celui qui le crée. De la brutalité du façonnage à l'intimité familiale. Le tournage ancestral n'est pas répétition — c'est transformation vivante : la matière brute devient raffinement, l'utilitaire devient œuvre."},
+"Mouvement":{m:"Immersive animation installation · 9mn17 · 8K · 2024",
+ en:"I wanted to make visible what cannot be seen: Ki 기 (氣), the vital energy circulating through the body according to Korean medicine. Acupuncture works, heals, yet Western science refutes it. Another world, inaccessible to our rationality. We mistake the limits of our knowledge for the limits of the world — but in Korea exists another belief, another way of conceiving body, life, force.\n\nI transcended athletes' physical envelope (ssireum, taekwondo, taekkyeon, archery) to imagine what happens inside. From cosmic void emerges Ki. Lines and curves become elements — water, air, fire, earth — then bodies spring into motion. An attempt to make visible the invisible, to film a worldview opposed to Cartesianism.\n\nPresented at the Korean Cultural Center, Paris.",
+ fr:"J'ai voulu rendre visible ce qu'on ne peut pas voir : le Ki 기 (氣), cette énergie vitale qui circule dans le corps selon la médecine coréenne. L'acupuncture fonctionne, guérit, mais la science occidentale la réfute. Un autre monde, inaccessible à notre rationalité. Nous prenons les limites de notre connaissance pour les limites du monde — mais en Corée existe une autre croyance, une autre façon de concevoir le corps, la vie, la force.\n\nJ'ai transcendé l'enveloppe corporelle des athlètes (ssireum, taekwondo, taekkyeon, tir à l'arc) pour imaginer ce qui se passe à l'intérieur. Du vide cosmique naît le Ki. Lignes et courbes deviennent éléments — eau, air, feu, terre — puis jaillissent les corps en mouvement. Une tentative de rendre visible l'invisible, de filmer une vision du monde opposée au cartésianisme."},
+"A Collector's Mind":{m:"Film · 6mn58 · 2K · 2024",
+ en:"What happens in a collector's mind? I wanted to enter this experience: living alone with works, in intimacy, before offering them to others. The collector gathers visions of the world, like so many windows. Like the artist, he seeks spiritual connection with the world around him. I filmed this quest as visual meditation. A silhouette wanders through a space both mental and material, extracts elements to sublimate them: pines, cranes, framed landscapes, isolated, transformed into works. Freeing oneself from its body, from reason to reach an ideal through contemplative trance.\n\nShot in Baekundong Garden (Ganjin), Yun Seon-do's Garden (Bogildo Island), Paju.",
+ fr:"Que se passe-t-il dans l'esprit d'un collectionneur ? J'ai voulu entrer dans cette expérience : vivre seul face aux œuvres, dans l'intimité, avant de les offrir aux autres. Le collectionneur rassemble des visions du monde, comme autant de fenêtres. Il cherche, comme l'artiste, une connexion spirituelle avec le monde qui l'entoure. J'ai filmé cette quête comme une méditation visuelle. Une silhouette déambule dans un espace à la fois mental et matériel, extrait des éléments pour les sublimer : pins, grues, paysages cadrés, isolés, transformés en œuvres. S'extraire de son corps, se libérer de la raison pour accéder à un idéal dans une forme de transe contemplative."},
+"Barren Garden":{m:"Video & 3D animation installation · 11mn15 · 6K · 2022",
+ en:"As an artist and a father living between France and Korea, I am saturated with the news: war, climate breakdown, pandemics. I spend more and more time in front of screens, cut off from the real world by wireless earbuds. The metaverse and AI promise to replace my human interactions with a world that is always available and always at my service. I would then need nothing but an internet connection. No more time spent with someone close, no more air of a forest, no more feel of water on skin.\n\nIn 2021, I filmed a scene at Tongdosa temple that moved me deeply: a monk slowly, gently shaving another monk's head. A simple act of tenderness — what Koreans call jeong (정).\n\nIn Barren Garden, people of all ages wander alone through empty concrete spaces. They are given access to a virtual world that overrides their sight, embodied in a cube worn over the head, in which someone close to them appears as a point cloud, caressing them, washing them. A moment of comfort. Then the connection cuts out. They find themselves alone — but had they ever stopped being alone? At the far end, a window, stairs. Another way out?",
+ fr:"En tant qu'artiste et père vivant entre France et Corée, je suis saturé d'actualités : guerre, dérégulation climatique, pandémies. Je passe toujours plus de temps devant des écrans, coupé du monde réel par des écouteurs sans fil. Le métavers et les IA promettent de remplacer mes interactions humaines par un monde toujours disponible et à mon service. Je n'aurais donc plus besoin de rien qu'une connexion internet. Plus besoin de moment passé avec un proche, de l'air d'une forêt, du contact de l'eau sur la peau.\n\nEn 2021, j'ai filmé une scène au temple Tongdosa qui m'a profondément ému : un moine rasant lentement, doucement, la tête d'un autre. Un acte simple de tendresse, ce que les Coréens appellent jeong 정. Dans Jardin Stérile, des humains de tous âges errent dans des espaces vides en béton, isolés. Ils ont accès à un monde virtuel qui supplante leur vision, symbolisé par un casque-cube, faisant apparaître un proche qui les caresse et qui les lave sous forme de nuages de points. Un instant de réconfort. Puis la connexion se coupe. Ils se retrouvent seuls, mais ont-ils jamais cessé de l'être ? Au fond, une fenêtre, des escaliers. Une autre voie possible ?"},
+"Song of the Stones":{m:"Video installation · 6mn17 · 2K · 2021",
+ fr:"Peindre avec la lumière dans la nuit absolue. Pour révéler les pagodes en pierre et les tombes de Gyeongju, j'ai voulu partir d'une toile vide — l'obscurité totale — et peindre avec la liberté d'un artiste : lumière montée sur drone, faisceaux découpant le paysage tranche par tranche comme un laser. Plus de 30 prises pour le premier plan, des drones cassés, des pilotes refusant la mission — mais je voulais cette sculpture lumineuse de l'espace.\n\nJ'ai été époustouflé par la sensualité de ces tombes arrondies géantes, vues dix ans auparavant, retrouvées lors de longs repérages. Animer ces pierres inertes, les faire surgir du néant. Quelque chose d'intemporel : aucun élément moderne, juste la pierre et la lumière dialoguant dans la nuit."},
+"A Room of Quiet Contemplation":{m:"Triptych: media façade (10K, 2mn54) + video installation (3K, 9mn21) + photography series · 2021",
+ en:"How to prepare the mind to contemplate Korea's national treasure, the Gilt-bronze Maitreya in Meditation (반가사유상)? I created a meditative cycle on impermanence: flowing water, changing light, settling emptiness. A passage to empty visitors' minds before entering the hall.\n\nBuddhism teaches the concept of Void (空) — not absence, but absence of permanence. No eternal substance. Facing the statue immersed in darkness, receiving a single ray of light, I felt this spiritual presence. Its expression changes with viewing angle: seen from above, it contemplates the world's void. Kneeling below, it smiles with delicate warmth.\n\nPart of the permanent exhibition A Room of Quiet Contemplation.",
+ fr:"Comment préparer l'esprit à contempler le trésor national de la Corée, la Statue en bronze doré de Maitreya méditant (반가사유상) ? J'ai créé un cycle méditatif sur l'impermanence : l'eau qui coule, la lumière qui change, le vide qui s'installe. Un passage pour vider l'esprit des visiteurs avant qu'ils entrent dans la salle.\n\nLe bouddhisme enseigne le concept de Vide (空) — non pas l'absence, mais l'absence de permanence. Aucune substance éternelle. Face à la statue plongée dans l'obscurité, recevant un seul rayon de lumière, j'ai ressenti cette présence spirituelle. Son expression change selon l'angle : vue d'en haut, elle contemple le vide du monde. À genoux en contrebas, elle sourit avec une chaleur délicate."},
+"Instant Karma":{m:"Monumental projection · 8K · 2021",
+ en:"A giant banyan tree projected onto Paris city hall. Its roots — thousands of wrinkled, carnal fingers — evoke the interconnected and painful history of a billion-strong population. Symbol of longevity in Hinduism and Buddhism, this tree comes alive: crested ibises, bronzed starlings, bats inhabit it.\n\nI wanted to evoke my visceral attachment to China and Hong Kong: summer humidity, smells of flowers and rot exalted by the port's warmth. A window onto the other side of the mirror: the swan song of wild nature we dried up and that bites us back.\n\nIn continuity with Square du Temple, the tree dialogues with surrounding Parisian nature, reminding us what we've lost.",
+ fr:"Un arbre banyan géant projeté sur la mairie de Paris Centre. Ses racines — milliers de doigts ridés, carnels — évoquent l'histoire interconnectée et douloureuse d'une population de milliards. Symbole de longévité dans l'hindouisme et le bouddhisme, cet arbre prend vie : ibis huppés, stournes bronzés, chauves-souris l'habitent.\n\nJ'ai voulu évoquer mon attachement viscéral à la Chine et Hong Kong : l'humidité de l'été, les odeurs de fleurs et de pourriture exaltées par la chaleur du port. Une fenêtre ouverte sur l'autre côté du miroir : le chant du cygne d'une nature sauvage que nous avons asséchée et qui nous mord à nouveau.\n\nEn continuité avec le Square du Temple, l'arbre dialogue avec la nature parisienne environnante, rappelant ce que nous avons perdu."},
+"Winter Time":{m:"Immersive video installation · 7mn · 8K · 2020",
+ en:"How to film isolation? I've long been sick with loneliness. A Korean woman told me: \"You know what people fear most? Not death. Loneliness.\" In 1844, scholar Chusa was exiled nine years in Jeju, cut off from the world. His wife, his friends died without him seeing them again. Only one disciple sent him books. To thank him, Chusa painted cypresses : trees constant in all seasons, symbol of unalterable friendship. I wanted to immerse visitors in this mental state before they see the painting. Two monumental screen walls create a passage: you traverse isolation, bareness, despair before entering to see his work. Shot in 16mm in his exile house and on Jeju Island. At the end, an escape emerges: the liquid element as way out.",
+ fr:"Comment filmer l'isolement ? J'ai longtemps été malade de solitude. Une Coréenne m'a dit : \"Tu sais de quoi les gens ont le plus peur ? Pas de la mort. De la solitude.\" En 1844, le lettré Chusa fut exilé neuf ans à Jeju, coupé du monde. Sa femme, ses amis moururent sans qu'il les revoie. Seul un disciple lui envoya des livres. Pour le remercier, Chusa peignit des cyprès : arbres constants en toutes saisons, symbole d'amitié inaltérable. J'ai voulu plonger les visiteurs dans cet état mental avant qu'ils voient la peinture. Deux murs d'écrans monumentaux créent un passage : on traverse l'isolement, la nudité, le désespoir avant d'entrer voir son œuvre. Filmé en 16mm dans sa maison d'exil et sur l'île de Jeju. À la fin, une échappatoire se dessine : l'élément liquide comme issue.",
+ kr:"한국, 1844년. 김종희 또는 추사로 알려진 그는 유명한 학자였다. 정치적 쿠데타 후, 그는 제주도의 집에서 나갈 수 없는 9년간의 유배를 당했다. 그 동안 그의 아내와 친구들은 그가 다시 볼 수 없도록 세상을 떠났다. 많은 사람들이 그를 외면했지만, 그의 제자 중 한 명은 그에게 책을 보내며 그가 이 고난을 극복하도록 도와주었다. 추사는 그에게 감사의 편지와 함께 사이프러스 그림을 보냈다. 모든 계절에 사이프러스가 유지하는 끊임없는 모습은 그들을 하나로 묶어준 불변의 우정의 상징이다.\n\n비디오 설치물은 그림을 보기 전에 서문으로 상영되도록 제작되었으며, 8x4미터와 5x4미터의 두 개의 화면 벽에 상영됩니다. 방문객들은 화면을 보고 그 사이에 남겨진 통로를 통해 실제 그림을 보러 들어갑니다. 비디오 설치물은 방문객들이 추사가 그림을 그린 정신 상태에 몰입하도록 도와줍니다. 그것은 격리, 벌거벗음, 절망, 그리고 끝에는 약간의 희망을 담고 있습니다."},
+"Résonances":{m:"Documentary (dual-screen installation) · 29mn · 2016",
+ en:"Two distant lives, one breath. I filmed the daily routines of haenyeo, Jeju Island divers, and Pyrenees shepherds. Two women in their sixties, strong, active, bearers of disappearing know-how. Their gestures and postures translate years of experience rooted in their land. Materials dialogue. Nourishing white milk, white sheep, white cloud foam crossing the valley resonate with the deep shining black of wet diving suits, dark sea, Jeju's volcanic rocks. Wind, water, trees, wool become earth's skin and breath. My approach seeks where these two worlds converge, and where cultural distance remains unbridgeable. Protagonists' voices resonate as sonic element as much as ethnographic information. Two lives interdependent with nature, breathing as one.",
+ fr:"Deux vies éloignées, une même respiration. J'ai filmé le quotidien des haenyeo, plongeuses de l'île de Jeju, et celui de bergers des Pyrénées. Deux femmes dans la soixantaine, fortes, actives, porteuses d'un savoir-faire en voie de disparition. Leurs gestes et postures traduisent de longues années d'expérience ancrée à leur terre. Les matières dialoguent. Le lait blanc nourricier, les brebis blanches, la mousse de nuages blancs traversant la vallée entrent en résonance avec le noir profond et luisant de la combinaison de plongée mouillée, la mer sombre, les rochers volcaniques de Jeju. Vent, eau, arbres, laine deviennent la peau et le souffle de la terre. Mon dispositif cherche où ces deux mondes se rapprochent, et où la distance culturelle reste infranchissable. Les voix des protagonistes résonnent comme élément sonore autant qu'information ethnographique. Deux vies interdépendantes avec la nature, respirant comme une seule."},
+"Aurore":{m:"Short film · 1mn44 · 2009",
+ en:"A man travels through his senses, discovers his own body through the other's. I wanted to film eroticism as sensory exploration: skin, touch, light on curves. The body becomes landscape, territory to traverse. A sensual short film about self-discovery through desire.",
+ fr:"Un homme voyage à travers ses sens, découvre son propre corps à travers celui de l'autre. J'ai voulu filmer l'érotisme comme exploration sensorielle : peau, toucher, lumière sur les courbes. Le corps devient paysage, territoire à parcourir. Un court métrage sensuel sur la découverte de soi par le désir."},
+"Seeking You":{m:"Animated short film · 3mn17 · 2008",
+ en:"The film I'm most attached to, because it tells my true story: I fell desperately in love with Hong Kong. This city sets my skin on edge. Alcohol, sleepless nights, clubs, suffocating heat. First loves, first passions. I wanted to make an erotic poem out of it, a hymn to the city. To explore Hong Kong the way you explore a body and its scent: a jungle of flora and concrete, intoxicating fragrances and the stench of the \"Fragrant Harbour\". Senses heightened, I knew immense solitudes there, and brief embraces. I walked it, rode it — bus, taxi, ferry — for years. It gave me much, took much, then threw me out: I was denied permanent residency, though I was the only one in my family who wanted to stay. Like a spurned lover, I left — without ever erasing its memory.",
+ fr:"Le film auquel je suis le plus attaché, parce qu'il raconte ma vraie histoire : je suis tombé éperdument amoureux de Hong Kong. Cette ville me met à fleur de peau. Alcool, nuits blanches, clubs, chaleur étouffante. Premières amours, premières passions. J'ai voulu en faire un poème érotique, un hymne à la ville. Explorer Hong Kong comme on explore un corps et son odeur : jungle de flore et de béton, effluves enivrants et remugles du « port parfumé ». Les sens décuplés, j'y ai connu des solitudes immenses et des étreintes brèves. Je l'ai arpentée à pied, en bus, en taxi, en bateau, pendant des années. Elle m'a beaucoup donné, beaucoup pris, puis m'a jeté : on m'a refusé la résidence permanente, alors que j'étais le seul de ma famille à vouloir y rester. Comme un amant éconduit, je suis parti — sans jamais effacer son souvenir."},
+"Chollo Chollo":{m:"Modern adaptation of an ancient poem of the Joseon dynasty (가곡) · 4mn · 2017",
+ en:"Made for the song Chollo Chollo, sung by Park Min Hee for the Hangeul Museum of Seoul."},
+"From the Hands":{m:"Video installation · 3 screens · 6mn03 · National Museum of Korea · 2021"},
+"Switch":{m:"Animated short film · 2007",
+ en:"Welcome into a world where people are born with a clock on their back. Humanity, through the eyes of a business-calibrated mannequin, has a fight with itself against time and the choices it has to make, which materializes by doubles of itself. A metaphysical thought on the pressure of time on our society."},
+"El Hierro":{m:"Commercial · 3mn · 2013"},
+"Concept Korea":{m:"Multiscreen teasers · Times Square, New York Fashion Week · 2022",
+ en:"This multiscreen video teases clothes collections in Times Square. I decided to depict the model, clothes and nature through point clouds, a look that I pursue since last year.",
+ fr:"Cette vidéo multi-écrans présente des collections de vêtements à Times Square. J'ai décidé de figurer le mannequin, ses vêtements et la nature à travers des nuages de points, un style que je poursuis depuis l'année dernière.",
+ kr:"이 멀티스크린 비디오는 타임스퀘어에서 패션컬렉션을 보여줍니다. 작년부터 계속 시도하고있는 포인트 클라우드를 통해 모델과 의상, 자연을 표현했습니다."},
+"Chine-USA, la bataille de l'OMS":{m:"Documentary opening · 2mn · 2020",
+ en:"Opening made for the documentary Chine-USA, la bataille de l'OMS, analysing the geopolitical history of the WHO.\n\nThe documentary is directed by Pierre Haski, produced by Anthony Dufour from Hikari, and broadcasted on Arte."},
+"Le Piège des Kims":{m:"Documentary opening · 1mn30 · 2018",
+ en:"Opening made for the documentary Le Piege des Kims, analysing the geopolitcal strategies of North Korea vs US and China in its nuclear development program.\n\nThe documentary is directed by Anthony Dufour and Minju Song, co-produced by Hikari, Arte and Pictanovo with the participation of RTBF and LCP-AN."},
+"Millet RSC":{m:"Web commercial · 1mn · 2014",
+ en:"Fashion video and catalog for the Fall/Winter collection of the French mountain clothes brand Millet."}
+};
+
+/* translations: subtitles (m) and descriptions in the languages the site did not have yet */
+const TR={
+"2030-1500":{mfr:"Triptyque vidéo · 4mn30 · 2026",mkr:"3채널 비디오 · 4분 30초 · 2026",
+kr:"이 작품은 시간을 거슬러 오르는 여정이다. 서울 공평동과 그 주변의 변화를, 삼일대로의 골목과 옛 서민의 길인 피맛길에서 출발해, 위에서 내려다본 모습(바닥 프로젝션 A), 옆으로 자른 단면(벽 프로젝션 B), 그리고 그 아래 배수로(바닥 프로젝션 C)를 통해 하나의 공간, 하나의 시간으로 동시에 보여준다.\n\n지도와 건축의 팔림프세스트에 관한 작업이다. 서로 다른 시대가 공존하고, 서로에게 영향을 주고, 뒤섞이며, 새로운 층은 언제나 이전 층의 흔적 위에 세워진다. 지나간 층은 결코 완전히 사라지지 않고, 각각의 층에는 그 이전의 층이 깃들어 있다."},
+"Afterimage":{mfr:"Installation vidéo · 3 écrans carrés synchronisés de 3x3m · 6mn37 · 2K · 2026",mkr:"비디오 설치 · 3x3m 정사각 스크린 3면 동기화 · 6분 37초 · 2K · 2026",
+kr:"부산박물관이 유네스코 세계유산위원회 회의를 위해 의뢰한 작품으로, 한국의 유산을 다른 시선으로 보여주자는 생각에서 출발했다. 작품은 서울의 상징적인 두 장소, 창덕궁과 종묘를 담는다. 이 장소들이 특별한 이유는 건축이 주변의 자연과 맺고 있는 관계에 있다. 수백 년 된 나무와 정원, 연못이 궁궐과 사당에 스며들어, 서울 한복판에 푸른 고요를 이룬다.\n\n오랫동안 나는 컬러로, 경계를 찍고 싶었다. 이 장소들은 놀라울 만큼 고요하지만, 시끄럽고 혼란스러운 콘크리트의 바다 바로 옆, 서울 한가운데에 있기 때문이다. 장소 그 자체에 집중하면서, 이곳을 현재로 되돌리는 것들, 곧 색과 도시의 배경을 걷어냈다. 흑백과 배경의 고립이 이 장소들을 그들의 시간에서 풀어놓는다. 그림자와 빛의 덩어리로 생각하게 만든다. 서가와 책을 그린 전통 정물화, 책거리에서 출발해, 디테일과 소실점을 줄인 미니멀리즘을 찾고자 했다."},
+"Breath":{mfr:"Diptyque vidéo · 4mn30 + 3mn15 · 3.5K · 2026",mkr:"2채널 비디오 · 4분 30초 + 3분 15초 · 3.5K · 2026",
+kr:"국립중앙박물관 서예실 재개관을 위해, 나는 숨이라는 개념을 통해 서예가의 마음 상태 안에 머물고자 했다. 붓을 통해 불어넣어지고 하나의 흔적으로 고정되는 생명. 이 예술의 중심에 있는 날것의 재료들(돌, 물, 먹, 붓)에서 출발해, 중국과 프랑스, 한국에서 만난 서예가들과의 대화를 거치며, 장인들과 재료와 자연의 숨을 담고 싶었다. 촬영 중 한 순간이 나의 접근을 결정지었다. 벼루 장인의 가마에서 모은 그을음을 한지 위에 체로 쳐 뿌리자, 저절로 풍경이 그려졌다. 단 한 번의 숨으로 추상의 세계를 불러내는 서예 그 자체처럼. 이 프로젝트에서 재료 실험은 Wolfs+Jung 듀오와, 사운드 작곡은 Tony Hayère와 함께했다."},
+"Vessels of Light":{mfr:"Installation vidéo immersive · 4mn21 · 2K+1K · 2025",mkr:"몰입형 비디오 설치 · 4분 21초 · 2K+1K · 2025",
+kr:"도자기를 그 근원적인 요소들, 물과 흙과 불을 통해 다가가고, 관객을 창작의 본능적인 과정 속으로 끌어들이고 싶었다. 설치는 이중의 차원 위에서 작동한다. 중앙의 원형 스크린은 물레의 최면적인 움직임을 담는다. 물질은 끝없이 빚어지고 변한다. 그 둘레로, 지평선이 순수한 추상 속의 자연 요소들을 향해 열린다. 바닥과 천장의 거울이 이 공간을 끝없이 증식시킨다. 때로는 혼돈스럽고 때로는 통제된 물결 같은 움직임으로 사물의 무상함을 탐구하며, 과거와 현재와 미래를 잇는 전자음향의 사운드스케이프가 이를 이끈다."},
+"Beneath Breath, Toward Light":{mfr:"Film · 6mn08 · 2K · 2025",mkr:"영상 · 6분 8초 · 2K · 2025",
+kr:"유령 같은 이미지들이 오래된 사찰을 가로지른다. 나는 범어사를 하나의 팔림프세스트로 찍었다. 불교의 평온 아래로 잠재의식 같은 흔적들, 묻힌 상처들, 말없는 저항이 드러난다. 동시대의 요소들이 시간의 도약을 만들고, 과거와 현재를 잇고, 역사의 선형성을 흔든다. 말해지지 않은 기억을 찍는 방법을 탐구한다. 유령 같은 존재들, 점령의 메아리, 돌과 스님들의 몸짓에 새겨진 회복의 힘.\n\n범어사는 1945년 광복에 이르기까지 일제 강점에 맞선 저항에 참여한 사찰이다."},
+"Rétablir la communication par la confiance":{mfr:"Film · 5mn10 · HD · 2025",mkr:"영상 · 5분 10초 · HD · 2025",
+kr:"방황으로 찍은 정신의 여정. 몇 달 동안, 움직이는 국가를, 몸을 가진 국가를 어떻게 찍을 수 있을지 찾았다. 외교의 의심을 어떻게 손에 잡히게 만들 수 있을까? 나는 교착 상태 앞에 선 관리들의 내면 공간을 물질화하기로 했다. 그들은 얼어붙은 안개 속을 걸으며, 존재하지 않는 출구를 찾는다. 추위는 은유가 아니다. 풍경이 된 그들의 마비이고, 눈보라로 변한 그들의 불안이다. 목적지 없이 움직이는 몸들, 외교의 밤 속에 멈춘 시간.\n\n1606년 조선의 비변사에서 자유롭게 영감을 받았다. 전쟁 이후, 그 의도를 알지 못한 채 일본과의 대화를 되살리는 일."},
+"Voyage et rencontre de la délégation diplomatique":{mfr:"Animation · 6mn01 · 4.5K · 2025",mkr:"애니메이션 · 6분 1초 · 4.5K · 2025",
+kr:"300명의 외교관 행렬이 부산에서 에도까지 바다와 산을 건넌다. 나는 이 여정을 기억과 움직임의 태피스트리로 만들었다. 수묵 풍경, 북적이는 에도의 거리, 경탄하는 일본의 군중이 시간의 틈새에 놓인 유령 같은 존재가 된다.\n\n나의 접근은 역사를 재구성하지 않는다. 시간을 넘어선 것 그 자체와 대화한다. 3D 애니메이션은 가상의 것을 손에 잡히게 하고, 있었던 것을 되살린다. 시간에 묶이지 않고, 남아 있는 것과 대화하는 여행.\n\n18세기 초 일본에 파견되어 군중의 환호를 받았고 오늘날까지 기려지는 조선통신사에서 자유롭게 영감을 받았다."},
+"Une Nuit à Akamagaseki":{mfr:"Film · 4mn38 · 2K · 2025",mkr:"영상 · 4분 38초 · 2K · 2025",
+kr:"나는 이 서예 대결을 왕가위가 욕망을 찍듯이 찍었다. 낮춘 조명, 느려진 몸짓, 손에 잡힐 듯한 긴장. 서예가들의 움직임에 맞선 탱고의 음악적 대비가 이 뜻밖의 관능을 키운다. 나의 접근은 사유의 에로티시즘을 드러낸다. 붓의 곡선, 느슨한 자세, 억눌린 들끓음. 외교는 춤이 되고, 지성은 몸이 된다.\n\n1763년 조선과 일본 사절단의 만남에서 자유롭게 영감을 받았다."},
+"Soil, Water, Hand":{mfr:"Film · 5mn30 · 2K · 2024",mkr:"영상 · 5분 30초 · 2K · 2024",
+kr:"나는 문경의 도예가 삼대를, 연금술을 찍듯이 찍었다. 물, 흙, 불. 가장 근원적인 요소들이 세련된 몸짓을 거쳐 장엄한 형태로 변한다. 흙 속의 손은 건축이 되고, 일상은 의식이 된다. 사발 하나가 수 세기를 건너고, 인간의 삶을 넘어선다.\n\n몸짓이 사물과 만드는 이를 함께 빚는 이 말없는 전승을 탐구한다. 빚기의 거친 힘에서 가족의 내밀함까지. 대대로 이어진 물레질은 반복이 아니다. 살아 있는 변화다. 날것의 물질이 세련됨이 되고, 쓰임의 것이 작품이 된다."},
+"Mouvement":{mfr:"Installation d'animation immersive · 9mn17 · 8K · 2024",mkr:"몰입형 애니메이션 설치 · 9분 17초 · 8K · 2024",
+kr:"보이지 않는 것을 보이게 하고 싶었다. 한의학에서 몸 안을 순환한다고 보는 생명의 에너지, 기(氣). 침술은 효과가 있고 치유하지만, 서양 과학은 이를 부정한다. 우리의 합리성으로는 닿을 수 없는 또 다른 세계. 우리는 우리 지식의 한계를 세계의 한계로 착각한다. 그러나 한국에는 또 다른 믿음, 몸과 삶과 힘을 생각하는 또 다른 방식이 있다.\n\n나는 운동선수들(씨름, 태권도, 택견, 국궁)의 육체를 넘어, 그 안에서 일어나는 일을 상상했다. 우주의 빈 공간에서 기가 나온다. 선과 곡선이 물, 공기, 불, 흙이 되고, 이어 몸들이 움직이기 시작한다. 보이지 않는 것을 보이게 하려는, 데카르트적 사고와 대립하는 하나의 세계관을 찍으려는 시도.\n\n파리 한국문화원에서 상영."},
+"A Collector's Mind":{mfr:"Film · 6mn58 · 2K · 2024",mkr:"영상 · 6분 58초 · 2K · 2024",
+kr:"수집가의 머릿속에서는 무슨 일이 일어날까? 나는 그 경험 안으로 들어가고 싶었다. 작품들을 다른 이들에게 내놓기 전에, 그것들과 홀로, 내밀하게 사는 경험. 수집가는 세계에 대한 시선들을, 수많은 창문처럼 모은다. 예술가처럼, 그는 자신을 둘러싼 세계와의 영적인 연결을 찾는다. 나는 이 탐색을 시각적 명상으로 찍었다. 하나의 실루엣이 정신적이면서 물질적인 공간을 떠돌며, 요소들을 뽑아내 승화시킨다. 소나무, 학, 액자에 담긴 풍경들이 따로 떨어져 작품으로 변한다. 관조의 몰입을 통해, 몸에서, 이성에서 벗어나 하나의 이상에 닿는 것.\n\n강진 백운동 원림, 보길도 윤선도 원림, 파주에서 촬영."},
+"Barren Garden":{mfr:"Installation vidéo et animation 3D · 11mn15 · 6K · 2022",mkr:"비디오 및 3D 애니메이션 설치 · 11분 15초 · 6K · 2022",
+kr:"프랑스와 한국을 오가며 사는 작가이자 아버지로서, 나는 뉴스에 질식할 듯 잠겨 있다. 전쟁, 기후 붕괴, 팬데믹. 점점 더 많은 시간을 화면 앞에서 보내고, 무선 이어폰으로 현실 세계와 단절된다. 메타버스와 AI는 언제나 곁에 있고 언제나 나를 위해 봉사하는 세계로 나의 인간적인 관계를 대신하겠다고 약속한다. 그러면 나는 인터넷 연결 말고는 아무것도 필요 없게 될 것이다. 가까운 이와 보내는 시간도, 숲의 공기도, 피부에 닿는 물의 감촉도 더는 없다.\n\n2021년, 통도사에서 나를 깊이 움직인 장면을 찍었다. 한 스님이 다른 스님의 머리를 천천히, 부드럽게 깎아주는 모습. 한국 사람들이 정이라고 부르는 단순한 다정함의 몸짓.\n\nBarren Garden에서는 모든 연령의 사람들이 텅 빈 콘크리트 공간을 홀로 떠돈다. 그들에게는 시야를 덮어버리는 가상 세계가 주어지는데, 머리에 쓰는 정육면체로 나타나는 이 세계 안에서 가까운 이가 포인트 클라우드로 나타나 그들을 쓰다듬고, 씻겨준다. 위로의 순간. 그리고 연결이 끊긴다. 그들은 혼자가 된다. 그런데 그들은 한 번이라도 혼자가 아니었던 적이 있을까? 저 끝에는 창문 하나, 계단 하나. 또 다른 출구일까?"},
+"Song of the Stones":{mfr:"Installation vidéo · 6mn17 · 2K · 2021",mkr:"비디오 설치 · 6분 17초 · 2K · 2021",
+en:"Painting with light in absolute night. To reveal the stone pagodas and tombs of Gyeongju, I wanted to start from an empty canvas, total darkness, and paint with an artist's freedom: light mounted on drones, beams slicing the landscape layer by layer like a laser. More than 30 takes for the first shot, broken drones, pilots refusing the mission, but I wanted this luminous sculpture of space.\n\nI was overwhelmed by the sensuality of these giant rounded tombs, seen ten years earlier and found again during long location scouts. To bring these inert stones to life, to make them rise out of nothingness. Something timeless: no modern element, only stone and light in dialogue in the night.",
+kr:"절대적인 밤 속에서 빛으로 그리기. 경주의 석탑과 고분을 드러내기 위해, 나는 빈 캔버스, 곧 완전한 어둠에서 출발해 예술가의 자유로 그리고 싶었다. 드론에 단 빛, 레이저처럼 풍경을 한 겹씩 잘라내는 빛줄기. 첫 장면에만 30번 넘는 테이크, 부서진 드론들, 임무를 거절하는 조종사들. 그래도 나는 이 공간의 빛 조각을 원했다.\n\n십 년 전에 보았고, 긴 로케이션 헌팅 중에 다시 찾은 이 거대하고 둥근 고분들의 관능에 숨이 멎었다. 움직이지 않는 이 돌들에 생명을 불어넣고, 무에서 솟아오르게 하는 것. 시간을 넘어선 무언가. 현대적인 요소 하나 없이, 오직 돌과 빛이 밤 속에서 나누는 대화."},
+"A Room of Quiet Contemplation":{mfr:"Triptyque : façade média (10K, 2mn54) + installation vidéo (3K, 9mn21) + série photographique · 2021",mkr:"3부작: 미디어 파사드 (10K, 2분 54초) + 비디오 설치 (3K, 9분 21초) + 사진 연작 · 2021",
+kr:"한국의 국보, 금동 반가사유상을 마주하기 위해 마음을 어떻게 준비할 수 있을까? 나는 무상함에 관한 명상의 순환을 만들었다. 흐르는 물, 변하는 빛, 가라앉는 비움. 전시실에 들어서기 전 관람객의 마음을 비워주는 통로.\n\n불교는 공(空)을 가르친다. 없음이 아니라, 영원함이 없음. 영원한 실체는 없다. 어둠 속에 잠겨 한 줄기 빛만을 받는 불상 앞에서, 나는 그 영적인 존재를 느꼈다. 그 표정은 보는 각도에 따라 달라진다. 위에서 보면 세계의 공을 관조하고, 아래에서 무릎 꿇고 보면 섬세하고 따뜻하게 미소 짓는다.\n\n상설 전시 〈사유의 방〉의 일부."},
+"Instant Karma":{mfr:"Projection monumentale · 8K · 2021",mkr:"대형 프로젝션 · 8K · 2021",
+kr:"파리 시청 위에 투사된 거대한 반얀나무. 수천 개의 주름지고 살아 있는 손가락 같은 뿌리들은, 십억이 넘는 사람들의 서로 얽히고 고통스러운 역사를 떠올리게 한다. 힌두교와 불교에서 장수의 상징인 이 나무가 살아난다. 따오기, 붉은어깨찌르레기, 박쥐들이 깃든다.\n\n중국과 홍콩에 대한 나의 본능적인 애착을 불러내고 싶었다. 여름의 습기, 항구의 열기에 짙어지는 꽃과 부패의 냄새. 거울 저편으로 열린 창. 우리가 말려버렸고 이제 우리를 되무는 야생 자연의 마지막 노래.\n\n탕플 광장과 이어지며, 이 나무는 주변 파리의 자연과 대화하고, 우리가 잃어버린 것을 일깨운다."},
+"Winter Time":{mfr:"Installation vidéo immersive · 7mn · 8K · 2020",mkr:"몰입형 비디오 설치 · 7분 · 8K · 2020"},
+"Résonances":{mfr:"Documentaire (installation sur deux écrans) · 29mn · 2016",mkr:"다큐멘터리 (2채널 설치) · 29분 · 2016",
+kr:"멀리 떨어진 두 삶, 하나의 숨. 나는 제주의 해녀와 피레네의 양치기, 그들의 일상을 찍었다. 육십대의 두 여성, 강하고 활동적이며, 사라져 가는 앎을 지닌 사람들. 그들의 몸짓과 자세에는 그들의 땅에 뿌리내린 오랜 경험이 담겨 있다. 재료들이 대화한다. 양분이 되는 흰 우유, 흰 양들, 골짜기를 건너는 흰 구름의 거품이, 젖은 잠수복의 깊고 빛나는 검정, 어두운 바다, 제주의 화산암과 공명한다. 바람, 물, 나무, 양털이 땅의 피부이자 숨이 된다. 나의 접근은 이 두 세계가 만나는 곳, 그리고 문화적 거리가 끝내 메워지지 않는 곳을 찾는다. 주인공들의 목소리는 민족지적 정보인 만큼이나 하나의 소리 요소로 울린다. 자연에 기대어 함께 숨 쉬는, 서로에게 기대어 있는 두 삶."},
+"Aurore":{mfr:"Court métrage · 1mn44 · 2009",mkr:"단편 영화 · 1분 44초 · 2009",
+kr:"한 남자가 감각을 따라 여행하며, 타인의 몸을 통해 자신의 몸을 발견한다. 나는 에로티시즘을 감각의 탐험으로 찍고 싶었다. 피부, 촉감, 곡선 위의 빛. 몸은 풍경이 되고, 가로지르는 영토가 된다. 욕망을 통한 자기 발견에 관한 관능적인 단편."},
+"Seeking You":{mfr:"Court métrage d'animation · 3mn17 · 2008",mkr:"단편 애니메이션 · 3분 17초 · 2008",
+kr:"내가 가장 아끼는 영화. 나의 진짜 이야기이기 때문이다. 나는 홍콩과 절망적인 사랑에 빠졌다. 이 도시는 내 살갗을 곤두서게 한다. 술, 잠 못 드는 밤, 클럽, 숨 막히는 더위. 첫사랑들, 첫 열정들. 나는 거기서 하나의 에로틱한 시를, 도시에 바치는 찬가를 만들고 싶었다. 몸과 그 냄새를 탐험하듯 홍콩을 탐험하는 것. 식물과 콘크리트의 정글, 취하게 하는 향기와 '향기로운 항구'의 악취. 감각이 곤두선 채, 나는 그곳에서 거대한 고독과 짧은 포옹들을 겪었다. 몇 년 동안 걷고, 버스와 택시와 페리를 타고 누볐다. 홍콩은 내게 많은 것을 주었고, 많은 것을 가져갔고, 그리고 나를 내쫓았다. 가족 중 유일하게 남고 싶어 했던 나에게 영주권이 거부되었다. 버림받은 연인처럼 나는 떠났다. 그 기억을 지운 적은 한 번도 없다."},
+"Chollo Chollo":{mfr:"Adaptation moderne d'un poème ancien de la dynastie Joseon (가곡) · 4mn · 2017",mkr:"조선시대 가곡의 현대적 재해석 · 4분 · 2017",
+fr:"Réalisé pour la chanson Chollo Chollo, chantée par Park Min Hee pour le Musée Hangeul de Séoul.",
+kr:"국립한글박물관을 위해 박민희가 부른 노래 〈촐로 촐로〉를 위해 만든 영상."},
+"From the Hands":{mfr:"Installation vidéo · 3 écrans · 6mn03 · Musée national de Corée · 2021",mkr:"비디오 설치 · 3채널 · 6분 3초 · 국립중앙박물관 · 2021"},
+"Switch":{mfr:"Court métrage d'animation · 2007",mkr:"단편 애니메이션 · 2007",
+fr:"Bienvenue dans un monde où l'on naît avec une horloge dans le dos. L'humanité, vue à travers les yeux d'un mannequin calibré pour les affaires, se bat contre elle-même, contre le temps et les choix qu'elle doit faire, qui se matérialisent en doubles d'elle-même. Une réflexion métaphysique sur la pression du temps dans notre société.",
+kr:"등에 시계를 달고 태어나는 세계에 오신 것을 환영한다. 비즈니스에 맞춰진 마네킹의 눈으로 본 인류는, 시간과, 그리고 내려야 하는 선택들과 맞서 스스로와 싸우며, 그 선택들은 자신의 분신들로 나타난다. 우리 사회를 짓누르는 시간의 압박에 관한 형이상학적 사유."},
+"El Hierro":{mfr:"Film commercial · 3mn · 2013",mkr:"광고 영상 · 3분 · 2013"},
+"Concept Korea":{mfr:"Teasers multi-écrans · Times Square, New York Fashion Week · 2022",mkr:"멀티스크린 티저 · 타임스스퀘어, 뉴욕 패션위크 · 2022"},
+"Chine-USA, la bataille de l'OMS":{mfr:"Générique de documentaire · 2mn · 2020",mkr:"다큐멘터리 오프닝 · 2분 · 2020",
+fr:"Générique réalisé pour le documentaire Chine-USA, la bataille de l'OMS, qui analyse l'histoire géopolitique de l'OMS.\n\nLe documentaire est réalisé par Pierre Haski, produit par Anthony Dufour (Hikari) et diffusé sur Arte.",
+kr:"세계보건기구(WHO)의 지정학적 역사를 분석한 다큐멘터리 〈중국-미국, WHO 전쟁〉을 위해 만든 오프닝.\n\n다큐멘터리는 피에르 하스키가 연출하고, Hikari의 앤서니 뒤푸르가 제작했으며, Arte에서 방송되었다."},
+"Le Piège des Kims":{mfr:"Générique de documentaire · 1mn30 · 2018",mkr:"다큐멘터리 오프닝 · 1분 30초 · 2018",
+fr:"Générique réalisé pour le documentaire Le Piège des Kims, qui analyse les stratégies géopolitiques de la Corée du Nord face aux États-Unis et à la Chine dans son programme de développement nucléaire.\n\nLe documentaire est réalisé par Anthony Dufour et Minju Song, coproduit par Hikari, Arte et Pictanovo, avec la participation de la RTBF et de LCP-AN.",
+kr:"핵 개발 프로그램을 둘러싼 북한의 대미, 대중 지정학 전략을 분석한 다큐멘터리 〈김씨 일가의 덫〉을 위해 만든 오프닝.\n\n다큐멘터리는 앤서니 뒤푸르와 송민주가 연출하고, Hikari, Arte, Pictanovo가 공동 제작했으며, RTBF와 LCP-AN이 참여했다."},
+"Millet RSC":{mfr:"Publicité web · 1mn · 2014",mkr:"웹 광고 · 1분 · 2014",
+fr:"Vidéo de mode et catalogue pour la collection automne/hiver de Millet, marque française de vêtements de montagne.",
+kr:"프랑스 산악 의류 브랜드 Millet의 가을/겨울 컬렉션을 위한 패션 영상과 카탈로그."}
+};
+Object.keys(TR).forEach(k=>{ const S=SITE[k], T=TR[k]; if(!S) return; ['en','fr','kr'].forEach(l=>{ if(T[l] && !S[l]) S[l]=T[l]; }); S.mfr=T.mfr; S.mkr=T.mkr; });
+
+const SITEN={}; Object.keys(SITE).forEach(k=>SITEN[norm(k)]=SITE[k]);
+function mergeSite(q){
+  const S=SITEN[norm(q.en&&q.en.t)]; if(!S) return q;
+  ['en','fr','kr'].forEach(l=>{
+    const cur=Object.assign({},q[l]||q.en);
+    if(S[l]) cur.d=S[l];                                   /* the site's text is the latest version */
+    else if(!(cur.d&&cur.d.trim())) cur.d=S.en||S.fr||'';  /* missing language: English, else French */
+    const ms= l==='fr'? S.mfr : l==='kr'? S.mkr : null;
+    if(ms && (!q[l] || !(q[l].s&&q[l].s.trim()) || q[l].s===(q.en&&q.en.s))) cur.s=ms; else if(!(cur.s&&cur.s.trim())) cur.s=S.m||'';
+    if(l==='kr' && S.tkr) cur.t=S.tkr;   /* the Korean title, from the CMS */
+    q[l]=cur;
+  });
+  return q;
+}
+function assignColors(list){ return list.map((q,i)=>Object.assign({g:PAL[i%PAL.length]},q)); }
+function finalP(list){ return assignColors(list.map(mergeSite)); }       /* no about card in the strip; bio is the pinned name */
+const EXTRA={
+"2030-1500":{c:["With Tony Hayère : Music","In Vitro : Procedural Animation","Ronan Polcri : Character Animation","Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat : Procedural City","Damien Hautefaye, Lou Francastel, Lee Bomin : CG Artists","Bak Jowon : Sound Recording","Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon : Vocals"]},
+"Afterimage":{c:["Production Support Busan Museum, Royal Palaces and Tombs Center"]},
+"Breath":{c:["Emmanuel Wolfs : Cinematography & Production","Tony Hayère : Music","Jung Boyoung : Calligraphy","Yu Pilmu, Han Sangmuk : Artisans","Commissioned by the National Museum of Korea"]},
+"Vessels of Light":{c:["Creative Collaborator : Emmanuel Wolfs","Music : Tony Hayere","Featuring: Baeksan (ceramist)","Commissioned by Gwangju National Museum for the Ceramic Culture Center."]},
+"Beneath Breath, Toward Light":{c:["Creative Collaborator : Emmanuel Wolfs","Music : Kim Dong-Myeong","Monk : Hyocheon"]},
+"Rétablir la communication par la confiance":{c:["Creative collaborators : Emmanuel Wolfs, Sung Hojun","Cast : Kang Taeyung, Sung Hojun, Kang Insung, Kim Bogyum","3d Animation : Ronan Polcri"]},
+"Voyage et rencontre de la délégation diplomatique":{c:["Music : Kayip","3D Animator : Ronan Polcri","Preproduction : TRIC","Commissioned by the Seoul Museum of History."]},
+"Soil, Water, Hand":{c:["In collaboration with : Emmanuel Wolfs","Music : Kim Dong-Myeong","Commissioned by Jinju National Museum."]},
+"Mouvement":{c:["3D animation: Hyunji","Music: Kayip"]},
+"A Collector's Mind":{c:["Lighting: Emmanuel Wolfs","Actor: Song Hojun","Music: Kim Dong Myeong","Commissioned by Busan Museum."]},
+"Barren Garden":{c:["Actors: Kim Eunjin, Shin Woojin, Chae Minjin, Sung Hojun, Nam Jonghyun","Director of photography: Emmanuel Wolfs","3D animation: Thomas Cerigny","Music: Kim Dong Myeong","Commissioned by Asia Culture Center, Gwangju."]},
+"A Room of Quiet Contemplation":{c:["Photography collaboration: Emmanuel Wolfs","Commissioned by the National Museum of Korea."],a:["Part of the permanent exhibition A Room of Quiet Contemplation."]},
+"Instant Karma":{c:["Paintings: Line Oshin","Animation: Maria Blowers","Music: Audrey Poujoula"]},
+"Winter Time":{c:["Cinematography: JJ Walker","Music: Kayip","Field recording: Francisco Lopez","Commissioned by the National Museum of Korea."]},
+"Résonances":{c:["Haenyeo: Ryu Mee-Hyeon, Kang Suk-Ja, Kang Moo-Ok, Kong Gyeon-Ja","Shepherds: Catherine Gageot, Patrice Carré","Producer: Seo Jung-Hee","Music: Kayip, Loïc Gendry"],
+ a:["Audience Award, 13th Jeju Film Festival, 2017","Honorable Mention, Long Rural Category, 12th Arica Nativa, 2017","Best Short Documentary, 6th Toronto Beaches Film Fest, 2017","Best Feature, 2nd Be Epic! London International Film Fest, 2017","Silver Award, Spotlight Documentary Film Awards, 2017","Festival Jean Rouch - Comité du Film Ethnographique, Paris, 2024","Festival Francophone du Film Court de Vaulx-en-Velin, 2018","Jeju French Film Festival, 2018","Jecheon International Music & Film Festival, 2018","Barcelona Asian Film Festival, 2017","Jeju Film Festival, 2017","Bosphorus International Film Festival, Turkey, 2017","Women Over 50 Film Festival, Brighton, 2017","International Film Festival Ekofilm, 2017","Casa Asia Film Festival, Italy, 2017","International Documentary festival of Ierapetra, Greece, 2017","Troia Teatro Festival, Italy, 2017","Seoul International NewMedia Festival, 2017","Seoul Green Film Festival, Korea, 2017"]},
+"Aurore":{c:["Starring: Kim Captein, Sam Azami","Director of Photography: Gregg Telussa","Body painting: Ferry Zeeman","Producer: Raymond van der Kaaij"],
+ a:["Jury Prize, 3mn Film Festival, Seoul, 2016","Finisterra Arrábida Film Art & Tourism Festival","Spectrum shorts, Rotterdam International Film Festival 2011"]},
+"Seeking You":{c:["Music: Carmen (Georges Bizet), Grace Chang (葛蘭)"],
+ a:["Best Animation, Zuma Film Festival","Platinum Remi Awards, WorldFest Huston","Laureate, Young Directors Forum, Meribel","Best New Arrival, Rotterdam International Film Festival","Finisterra Arrábida Film Art & Tourism Festival","Urban Film Festival, 104, Paris","Cyber Sousa-Xiamen International Animation Festival","Culture Unplugged Festival, Spirit Enlightened and We speak here","Festival Int. du Film d'Environnement","Cancun Film Festival","China Cristal Awards, Dubai & Saõ Paulo","Cannes Film Festival, ShortfilmCorner, France","Kan Film Festival, Poland","Breda International Film Festival, the Netherlands","Future Film Festival, Italy","Galerie Chappe, France","Animated Dreams - Tallin Black Nights Film Festival, Estonia","Take-2 International Student Film Festival, Ireland","Corona Cork Film Festival, Ireland","Passau Film festival, Germany","Raindance Film Festival, UK","Montreal World Film Festival"]},
+"Chollo Chollo":{c:["Part of the exhibition: Scenery of Moments in Life: Hangeul Lyrics from Cheongguyeongeon","Singer: Park Min-Hee","Actress: Kwon Mi-Na","Producers: Kwon Mi-Na, Moon Soo-Hong, Sim Myeong-Seob","Calligraphy: Lee Yeong Yeon","Assistant Editors: Moon Soo-Hong, Kim Hyeong-Jin","Special thanks to Nils Clauss"]},
+"From the Hands":{c:["Featuring : the abbot and the monks of Tonddosa temple","Special thanks to the wonderful curators Lee Aeryung, Yoo Suran, Choe Huni and Kang Samhye from the National Museum of Korea"],a:["Part of the special exhibition Monk Artisans of the Choseon Dynasty (조선의 승려장인)."]},
+"Switch":{a:["Grand Jury Prize, Folie-Ô-skop, Québec","Prix Ars Electronica 2008 - International Competition for Cyberarts, Linz, Austria","Web Flash Festival, Centre Georges Pompidou, Paris","New Zealand International Film Festival 2013","Finisterra Arrábida Film Art & Tourism Festival 2014","Tehran International Shortfilm Festival","Finalist, Babelgum Online Film Festival","Melbourne International Animation Festival","Australian International Animation Festival","Australian Premiere, Byron Bay Film Festival","US Premiere, San Francisco Independent Film Festival","Future Film Festival, Italy","Festival du film court de Villeurbanne, France","Galerie Chappe / Les Producers, Paris, France"]},
+"El Hierro":{c:["Singers: Tejeguate band","Producer: 28 y medio","Fixer: Daniel Padròn"]},
+"Concept Korea":{c:["Model: Jung Sohyun","Directors: Jean-Julien Pous & Jang Minseung","Editor: Stone Johnston","Photographer: Lee Wooheon"]}
+};
+
+const EXTRAN={}; Object.keys(EXTRA).forEach(k=>EXTRAN[norm(k)]=EXTRA[k]);
+const ZL={en:{d:'Description',c:'Credits',aw:'Awards',ex:'Exhibitions & screenings'},fr:{d:'Description',c:'Crédits',aw:'Prix',ex:'Expositions et projections'},kr:{d:'작품 설명',c:'크레딧',aw:'수상',ex:'전시 및 상영'}};
+/* credits and screenings in French and Korean: the roles and institutions are translated, the names stay as they are */
+const CRT=[
+[/Commissioned by the National Museum of Korea\.?/,"Commande du Musée national de Corée","국립중앙박물관 의뢰"],
+[/Commissioned by Gwangju National Museum for the Ceramic Culture Center\.?/,"Commande du Musée national de Gwangju pour le Centre de la culture céramique","국립광주박물관 도자문화관 의뢰"],
+[/Commissioned by the Seoul Museum of History\.?/,"Commande du Musée d'histoire de Séoul","서울역사박물관 의뢰"],
+[/Commissioned by Jinju National Museum\.?/,"Commande du Musée national de Jinju","국립진주박물관 의뢰"],
+[/Commissioned by Busan Museum\.?/,"Commande du Musée de Busan","부산박물관 의뢰"],
+[/Commissioned by Asia Culture Center, Gwangju\.?/,"Commande de l'Asia Culture Center, Gwangju","광주 국립아시아문화전당 의뢰"],
+[/Production Support Busan Museum, Royal Palaces and Tombs Center/,"Soutien à la production : Musée de Busan, Centre des palais et tombes royaux","제작 지원: 부산박물관, 궁능유적본부"],
+[/Part of the permanent exhibition A Room of Quiet Contemplation\.?/,"Dans le cadre de l'exposition permanente A Room of Quiet Contemplation","상설 전시 〈사유의 방〉"],
+[/Part of the special exhibition Monk Artisans of the Choseon Dynasty \(조선의 승려장인\)\.?/,"Dans le cadre de l'exposition spéciale Monk Artisans of the Choseon Dynasty (조선의 승려장인)","특별전 〈조선의 승려장인〉"],
+[/Part of the exhibition:/,"Dans le cadre de l'exposition :","전시:"],
+[/Special thanks to the wonderful curators (.+) from the National Museum of Korea/,"Merci aux merveilleuses commissaires $1 du Musée national de Corée","국립중앙박물관의 훌륭한 큐레이터 $1 님께 감사드립니다"],
+[/Special thanks to/,"Remerciements à","감사:"],
+[/Featuring : the abbot and the monks of Tonddosa temple/,"Avec l'abbé et les moines du temple Tongdosa","출연: 통도사 주지 스님과 스님들"],
+[/\(ceramist\)/,"(céramiste)","(도예가)"],
+[/With (.+?) : Music/,"$1 : Musique","$1 : 음악"],
+[/Cinematography & Production/,"Image et production","촬영 및 제작"],
+[/Director of [Pp]hotography/,"Directeur de la photographie","촬영 감독"],
+[/Photography collaboration/,"Collaboration photographique","사진 협업"],
+[/Creative [Cc]ollaborators/,"Collaborateurs","공동 작업"],
+[/Creative [Cc]ollaborator/,"Collaborateur","공동 작업"],
+[/In collaboration with/,"En collaboration avec","협업"],
+[/Procedural Animation/,"Animation procédurale","절차적 애니메이션"],
+[/Character Animation/,"Animation des personnages","캐릭터 애니메이션"],
+[/Procedural City/,"Ville procédurale","절차적 도시"],
+[/CG Artists/,"Graphistes 3D","CG 아티스트"],
+[/Sound Recording/,"Prise de son","녹음"],
+[/Field recording/,"Prise de son","현장 녹음"],
+[/Vocals/,"Voix","목소리"],
+[/3[dD] [Aa]nimator/,"Animation 3D","3D 애니메이션"],
+[/3[dD] [Aa]nimation/,"Animation 3D","3D 애니메이션"],
+[/Assistant Editors/,"Assistants monteurs","편집 보조"],
+[/Cinematography/,"Image","촬영"],
+[/Calligraphy/,"Calligraphie","서예"],
+[/Artisans/,"Artisans","장인"],
+[/Featuring/,"Avec","출연"],
+[/Starring/,"Avec","출연"],
+[/Monk/,"Moine","스님"],
+[/Cast/,"Interprètes","출연"],
+[/Preproduction/,"Préproduction","프리프로덕션"],
+[/Lighting/,"Lumière","조명"],
+[/Actors/,"Interprètes","배우"],
+[/Actor/,"Interprète","배우"],
+[/Actress/,"Interprète","배우"],
+[/Paintings/,"Peintures","회화"],
+[/^Animation/,"Animation","애니메이션"],
+[/Haenyeo/,"Haenyeo","해녀"],
+[/Shepherds/,"Bergers","양치기"],
+[/Producers/,"Production","프로듀서"],
+[/Producer/,"Production","프로듀서"],
+[/Body painting/,"Body painting","바디 페인팅"],
+[/Singers/,"Chant","노래"],
+[/Singer/,"Chant","노래"],
+[/Fixer/,"Fixeur","코디네이터"],
+[/Model/,"Mannequin","모델"],
+[/Directors/,"Réalisation","감독"],
+[/Editor/,"Montage","편집"],
+[/Photographer/,"Photographie","사진"],
+[/Music/,"Musique","음악"]];
+function crTr(x,onlyLong){ if(lang==='en') return x; const k= lang==='fr'? 1 : 2; let done=false;
+  for(const r of CRT){ if(onlyLong && r[0].source.length<=30) continue; if(r[0].test(x)){ x=x.replace(r[0],r[k]); if(r[0].source.length>30) done=true; } if(done) break; }
+  return lang==='fr' && !onlyLong? x.replace(/\s*:\s*/g,' : ') : x; }
+/* prizes apart from exhibitions and screenings; a section only shows when it has something */
+const AWARD=/\b(award|awards|prize|prix|mention|best\b|laureate|finalist|winner|nominee|grand jury)/i;
+
+let P=[], lang='en';
+const fake=n=>Array.from({length:n},(_,i)=>{ const t={t:['Barren Garden','Seeking You','Winter Time','Vessels of Light','Breath','Afterimage','A Room of Quiet Contemplation','Tongsinsa','Saudade','El Hierro','Résonances','Aurore','Switch','Drift Away'][i%14],s:'Video installation · 3 screens · 6mn37 · 2K · 2026',d:'A paragraph of description.\n\nA second paragraph.'};
+  return {base:null,hue:(i*47)%360,guid:null,en:t,fr:t,kr:t}; });
+const TX=i=>P[i][lang]||P[i].en;
+/* ============ helpers ============ */
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const lerpR=(a,b,t)=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),w:lerp(a.w,b.w,t),h:lerp(a.h,b.h,t)});
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const eout=t=>1-Math.pow(1-t,3);
+const wrap=(d,n)=>((d%n)+n+n/2)%n-n/2;              /* infinite strip: every index sits within half a loop of the view */
+
+function loadFull(v,q){
+  const hls=STREAM+q.guid+'/playlist.m3u8', mp4=STREAM+q.guid+'/play_720p.mp4', clip=q.base? CDN+q.base+'.mp4' : null;
+  const toClip=()=>{ v.onerror=null; if(clip){ v.src=clip; v.play().catch(()=>{}); } };
+  const toMp4=()=>{ if(v._hls){ v._hls.destroy(); v._hls=null; } v.onerror=toClip; v.src=mp4; v.play().catch(()=>{}); };
+  if(window.Hls && Hls.isSupported()){ const h=new Hls({startLevel:-1}); v._hls=h; h.loadSource(hls); h.attachMedia(v);
+    h.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) toMp4(); }); }
+  else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.onerror=toMp4; v.src=hls; }
+  else toMp4(); }
+const CLIPS={"2030-1500":[4,5,6]};
+function clipsOf(q){ const k=Object.keys(CLIPS).find(k=>plancheOf(q).some(u=>u.includes('jean-julien-pous-'+k+'-'))); return k? CLIPS[k].map(n=>IMGDIR+'jean-julien-pous-'+k+'-'+String(n).padStart(2,'0')+'.mp4') : []; }
+function plancheOf(q){ let p=''; try{ if(q.link) p=new URL(q.link,'https://jjpo.us/').pathname.replace(/^\/|\/$/g,'').split('/').pop(); }catch(e){}
+  const t=nrm(q.en&&q.en.t), k= IMG_BYN[nrm(p)] || IMG_BYN[t] || IMG_ALIAS[t] || IMG_ALIAS[nrm(p)];
+  return imgURLs(k) || []; }
+function rng(seed){ let h=2166136261; for(const ch of seed) h=Math.imul(h^ch.charCodeAt(0),16777619); return ()=>{ h^=h<<13; h^=h>>>17; h^=h<<5; return ((h>>>0)%10000)/10000; }; }
+/* ===================== the contact sheet: a Swiss grid =====================
+   After Josef Müller-Brockmann: few columns, wide gutters, everything hangs from the same top lines.
+   Pictures keep their whole frame (no crop): their width is a number of columns, their height follows.
+   The air is in the columns left empty and in the space between rows, never in leftovers.
+   Text takes two columns, always with an empty column between it and a picture. */
+const BOX={"a-collectors-mind":{"8":[0.0,0.0,0.95,0.933],"9":[0.0,0.1,1.0,0.893],"10":[0.183,0.02,0.825,1.0]},"a-room-of-quiet-contemplation":{"1":[0.05,0.094,0.98,1.0],"2":[0.02,0.081,0.98,1.0],"6":[0.0,0.0,0.84,1.0],"8":[0.0,0.107,0.91,1.0],"9":[0.0,0.121,1.0,1.0],"21":[0.21,0.128,0.8,0.98],"22":[0.0,0.074,0.96,1.0],"23":[0.13,0.074,0.87,0.792],"24":[0.13,0.0,0.94,1.0]},"aurora-the-secret-of-colors":{"3":[0.0,0.0,1.0,0.671],"31":[0.34,0.054,0.75,0.732],"41":[0.0,0.0,1.0,0.671]},"aurore":{"5":[0.18,0.071,0.86,0.804],"6":[0.25,0.125,0.78,0.839],"7":[0.0,0.0,0.89,1.0],"11":[0.0,0.0,0.88,1.0],"12":[0.0,0.107,0.95,1.0],"13":[0.04,0.0,1.0,0.911],"15":[0.0,0.0,0.81,0.985],"16":[0.2,0.0,1.0,1.0],"18":[0.0,0.0,0.65,1.0],"19":[0.0,0.121,1.0,1.0]},"barren-garden":{"8":[0.179,0.24,0.855,0.958],"10":[0.192,0.178,0.717,1.0],"11":[0.192,0.193,0.708,0.956],"12":[0.15,0.0,0.588,0.926],"13":[0.467,0.607,0.642,1.0],"14":[0.471,0.696,0.529,0.948],"15":[0.358,0.373,0.879,0.966],"16":[0.096,0.042,0.808,0.941]},"beneath-breath-toward-light":{"4":[0.0,0.113,1.0,0.987],"8":[0.235,0.087,0.622,1.0],"12":[0.161,0.24,1.0,1.0]},"chine-usa-la-bataille-de-l-oms":{"3":[0.1,0.0,0.917,0.844],"4":[0.0,0.0,0.821,0.933],"6":[0.25,0.0,0.871,0.785],"10":[0.233,0.0,0.904,0.993],"13":[0.075,0.0,0.946,0.911]},"de-pierre-et-de-lumiere":{"1":[0.29,0.08,0.69,0.42],"2":[0.17,0.18,0.77,0.72],"3":[0.06,0.08,0.69,1.0],"4":[0.16,0.0,1.0,1.0],"5":[0.29,0.07,0.69,0.82],"6":[0.23,0.08,0.79,0.8],"7":[0.29,0.13,0.94,1.0],"8":[0.3,0.11,0.69,0.87],"10":[0.25,0.12,0.74,0.77],"11":[0.13,0.12,0.78,0.84],"13":[0.19,0.05,0.92,0.69],"14":[0.0,0.0,0.91,0.98],"15":[0.0,0.0,1.0,0.83],"16":[0.33,0.04,0.74,0.74],"17":[0.04,0.0,0.84,0.92],"18":[0.23,0.03,0.65,0.85],"19":[0.0,0.0,0.98,0.91],"22":[0.0,0.0,1.0,0.6]},"drift-away":{"7":[0.16,0.0,1.0,1.0]},"from-the-hands":{"1":[0.091,0.0,0.868,0.943],"3":[0.11,0.02,1.0,1.0],"4":[0.11,0.02,0.99,1.0],"5":[0.0,0.0,0.62,1.0],"6":[0.0,0.0,0.62,1.0],"7":[0.03,0.303,0.62,1.0],"8":[0.03,0.303,0.62,1.0],"9":[0.05,0.051,1.0,0.566],"10":[0.05,0.082,1.0,0.902],"11":[0.01,0.04,1.0,0.919],"12":[0.01,0.04,1.0,0.919],"13":[0.1,0.152,0.96,1.0],"14":[0.1,0.152,0.96,1.0],"15":[0.15,0.01,0.51,1.0],"16":[0.15,0.01,0.51,1.0]},"le-piege-des-kims":{"1":[0.3,0.054,0.7,0.804],"2":[0.03,0.196,0.94,0.964],"4":[0.11,0.125,0.85,0.821],"8":[0.08,0.071,1.0,1.0]},"m-limited":{"1":[0.05,0.108,1.0,1.0],"2":[0.2,0.197,1.0,1.0],"3":[0.0,0.14,1.0,1.0],"4":[0.0,0.118,0.89,1.0]},"mouvement":{"3":[0.06,0.167,0.92,0.861]},"retablir-la-communication-par-la-confiance":{"3":[0.075,0.087,0.963,0.98],"4":[0.192,0.0,0.983,0.793],"6":[0.0,0.0,1.0,0.887],"8":[0.029,0.3,0.979,1.0],"11":[0.0,0.153,1.0,1.0],"18":[0.0,0.193,1.0,1.0]},"song-of-the-stones":{"2":[0.0,0.185,1.0,0.896],"3":[0.179,0.444,1.0,0.756],"4":[0.0,0.096,0.879,0.63],"5":[0.087,0.126,0.8,1.0],"9":[0.138,0.0,0.854,0.659],"11":[0.246,0.259,0.804,1.0]},"sous-l-eau":{"5":[0.23,0.0,1.0,0.946],"6":[0.0,0.0,1.0,0.875],"7":[0.0,0.0,1.0,0.643],"8":[0.0,0.0,0.88,1.0]},"spaced-out":{"19":[0.0,0.212,1.0,1.0],"23":[0.03,0.0,0.9,1.0],"24":[0.14,0.033,0.83,0.98],"27":[0.11,0.0,1.0,0.894]},"switch":{"3":[0.0,0.0,0.98,0.843]},"time-machine-king-helu":{"19":[0.0,0.2,1.0,1.0],"21":[0.0,0.0,1.0,0.833],"24":[0.0,0.0,1.0,0.824],"25":[0.0,0.0,1.0,0.8]},"voyage-et-rencontre-de-la-delegation-diplomatique":{"3":[0.047,0.266,1.0,1.0]},"winter-time":{"15":[0.079,0.067,0.988,0.778],"16":[0.0,0.006,0.906,0.928],"18":[0.0,0.0,1.0,0.84]}};
+const boxOf=u=>{ const m=(u||'').match(/jean-julien-pous-(.+)-(\d+)\.jpg$/); if(!m) return null; const B=BOX[m[1]], b=B&&B[String(+m[2])]; if(!b) return null;
+  const e=0.05; return [Math.max(0,b[0]-e),Math.max(0,b[1]-e),Math.min(1,b[2]+e),Math.min(1,b[3]+e)]; };
+let planSeed=(Math.random()*1e9)|0;
+function rnd(seed){ let h=(seed>>>0)||1; return ()=>{ h^=h<<13; h^=h>>>17; h^=h<<5; return ((h>>>0)%100000)/100000; }; }
+function planCols(){ const w=(planEl()&&planEl().clientWidth)||VW; return w>1000? 6 : w>640? 4 : 2; }
+/* row patterns: [x,w] in columns; 't' marks the text */
+const PAT={
+  6:{img:[[[0,4]],[[2,4]],[[1,4]],[[0,3],[3,3]],[[0,2],[4,2]],[[3,3]],[[0,3]],[[0,2],[2,4]],[[0,4],[4,2]],[[1,2],[3,3]],[[4,2]],[[0,2],[2,2],[4,2]],[[0,4]],[[2,4]],[[1,3],[4,2]]],
+     txt:[[['t',0,2],[3,3]],[['t',4,2],[0,3]],[['t',0,2],[3,2]],[['t',4,2],[1,2]],[['t',0,2],[4,2]],[['t',4,2],[0,2]]],pano:[[0,6]]},
+  4:{img:[[[0,3]],[[1,3]],[[0,2],[2,2]],[[0,2]],[[2,2]],[[1,2]]],txt:[[['t',0,2],[3,1]],[['t',2,2],[0,1]],[['t',0,2]],[['t',2,2]]],pano:[[0,4]]},
+  2:{img:[[[0,2]],[[0,2]],[[0,2]],[[0,1],[1,1]],[[1,1]]],txt:[[['t',0,2]]],pano:[[0,2]]}};
+function planLayout(){ const pl=planEl(); if(!pl) return; const C=planCols(), W=pl.clientWidth;
+  const g=Math.max(14,Math.round(0.018*VW)), U=(W-(C-1)*g)/C, X=c=>c*(U+g), Wc=w=>w*U+(w-1)*g;
+  const R=rnd(planSeed+cur*7919), cells=[...pl.querySelectorAll('.cell')], q=cells.slice(), paras=[...pl.querySelectorAll('.tb')];
+  const lead=Math.round(U*0.36), maxH=VH*0.78; const P6=PAT[C];
+  const put=(el,x,y,w,h)=>{ Object.assign(el.style,{left:X(x)+'px',top:y+'px',width:Wc(w)+'px',height:h+'px'}); };
+  /* a picture in a slot: its whole frame; a portrait gets fewer columns rather than a giant height */
+  function place(el,x,w,y){ const det=!!el.dataset.dfix, r= det? 1 : (+el.dataset.r||1.6);
+    if(det) w=Math.min(w,C>=6?2:1);
+    while(w>1 && Wc(w)/r>maxH) w--;
+    const h=Wc(w)/r; put(el,x,y,w,h); return h; }
+  let y=0, last=-1, band=0;
+  /* first row: the title on the left, at its place on screen; pictures to its right */
+  const tR=TPOS.x+rt.offsetWidth-G.m, tB=TPOS.y+rt.offsetHeight-G.fy;
+  const tc=Math.min(C,Math.ceil((tR+g)/(U+g)));
+  if(C>=4 && tc<C){ let x0=Math.min(C-1,tc+(C-tc>=4? 1 : 0)), w=C-x0; if(C===6 && w>4){ w=4; } let bh=0;
+    if(q.length) bh=Math.max(bh,place(q.shift(),x0,w,0));
+    y=Math.max(bh,tB)+lead*(2+Math.floor(R()*2)); }
+  else y=Math.max(0,tB)+lead*2;
+  let sinceText=1;
+  while(q.length || paras.length){
+    let pat, isText=false;
+    if(paras.length && (sinceText>=2 || !q.length)){ pat=P6.txt[Math.floor(R()*P6.txt.length)]; isText=true; }
+    else if(C>=4 && q.length && !q[0].dataset.dfix && +q[0].dataset.r>2.3 && R()<0.6) pat=[P6.pano[0]];
+    else { let k; do{ k=Math.floor(R()*P6.img.length); }while(k===last && P6.img.length>1); last=k; pat=P6.img[k]; }
+    let bh=0;
+    pat.forEach(s=>{ if(s[0]==='t'){ const tb=paras.shift(); tb.style.width=Wc(s[2])+'px'; tb.style.left=X(s[1])+'px'; tb.style.top=y+'px'; tb.style.height='auto'; bh=Math.max(bh,tb.offsetHeight); }
+      else if(q.length) bh=Math.max(bh,place(q.shift(),s[0],s[1],y)); });
+    if(!bh){ break; }
+    y+=bh+lead*(R()<0.25? 3 : 2); sinceText= isText? 0 : sinceText+1; band++; }
+  pl.style.height=Math.max(0,y-lead*2)+'px';
+  requestAnimationFrame(()=>cells.forEach(c=>{ shapeCell(c); placeImg(c); })); }
+/* the picture fills its cell (the cell has its shape); a detail is the picture at 100%, around a point */
+function placeImg(c){ const im=c.querySelector('img,video'); if(!im) return; const cw=c.clientWidth, ch=c.clientHeight; if(!cw||!ch) return;
+  const r=+c.dataset.r0||+c.dataset.r||1.6, det=!!c.dataset.dfix, cover=Math.max(cw/r, ch);
+  let k=cover; if(det){ const nat=im.naturalHeight? im.naturalHeight/(devicePixelRatio||1) : cover*2.4; k=Math.max(cover*1.6, nat); }
+  const W=r*k, H=k, fx= det? 0.15+0.7*(+c.dataset.fx) : 0.5, fy= det? 0.15+0.7*(+c.dataset.fy) : 0.5;
+  let left=cw/2-fx*W, top=ch/2-fy*H; left=Math.min(0,Math.max(cw-W,left)); top=Math.min(0,Math.max(ch-H,top));
+  Object.assign(im.style,{width:W.toFixed(1)+'px',height:H.toFixed(1)+'px',left:left.toFixed(1)+'px',top:top.toFixed(1)+'px'}); }
+
+const HOLD=900;                                               /* the top line alone, for a moment */
+function shapeCell(c){ const w=c.clientWidth, h=c.clientHeight, l=c.querySelector('polyline'); if(!l||!w) return;
+  const a=0.5, b=w-0.5, d=h-0.5; l.setAttribute('points',`${a},${a} ${b},${a} ${b},${d} ${a},${d} ${a},${a}`);   /* clockwise from the top left */
+  c._per=2*(w+h); c._top=w/c._per; l.style.strokeDasharray=c._per+' '+c._per; l.style.strokeDashoffset=(c._per*(1-(c._f||c._top))).toFixed(1); }
+const vidObs=new IntersectionObserver(es=>es.forEach(en=>{ const v=en.target; if(en.isIntersecting) v.play().catch(()=>{}); else v.pause(); }),{threshold:0.15});
+function loadCell(cell){ if(/\.mp4$/.test(cell.dataset.u)) return loadClip(cell); const u=cell.dataset.u, line=cell.querySelector('polyline'); let target=0, shown=0, loaded=false, real=false; const t0=performance.now();
+  const im=new Image(); im.alt=cell.dataset.alt||''; cell.appendChild(im); placeImg(cell);
+  (function tick(now){
+    const held=now-t0>HOLD;
+    if(!real && !loaded) target=Math.max(target, 0.85*(1-Math.exp(-(now-t0)/2500)));
+    const want= held? (loaded? 1 : target) : 0;
+    shown+=Math.max(0,(want-shown))*0.06;                       /* it only ever moves forward */
+    if(loaded && held && want-shown<0.004) shown=1;
+    if(!cell._per) shapeCell(cell); const top=cell._top||0.25, f=top+(1-top)*shown; cell._f=f;
+    line.style.strokeDashoffset=((cell._per||0)*(1-f)).toFixed(1);
+    if(shown>=1){ im.classList.add('ok'); cell.classList.add('done'); return; }
+    requestAnimationFrame(tick); })(t0);
+  im.onload=()=>{ loaded=true; placeImg(cell); };
+  const plain=()=>{ im.onerror=()=>{ cell.remove(); }; im.src=u; };
+  fetch(u,{mode:'cors'}).then(async r=>{ if(!r.ok||!r.body) throw 0; const n=+r.headers.get('content-length')||0; if(n) real=true;
+    const rd=r.body.getReader(), parts=[]; let got=0;
+    for(;;){ const {done:d,value}=await rd.read(); if(d) break; parts.push(value); got+=value.length; if(n) target=Math.max(target, 0.97*got/n); }
+    im.onerror=plain; im.src=URL.createObjectURL(new Blob(parts,{type:r.headers.get('content-type')||'image/jpeg'})); })
+   .catch(plain); }
+function loadClip(cell){ const line=cell.querySelector('polyline'); let shown=0, loaded=false; const t0=performance.now();
+  const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; v.preload='auto'; v.setAttribute('aria-label',cell.dataset.alt||''); cell.appendChild(v); placeImg(cell);
+  (function tick(now){ const held=now-t0>HOLD, want= held? (loaded? 1 : 0.85*(1-Math.exp(-(now-t0)/2500))) : 0;
+    shown+=Math.max(0,want-shown)*0.06; if(loaded && held && want-shown<0.004) shown=1;
+    if(!cell._per) shapeCell(cell); const top=cell._top||0.25, f=top+(1-top)*shown; line.style.strokeDashoffset=((cell._per||0)*(1-f)).toFixed(1);
+    if(shown>=1){ v.classList.add('ok'); cell.classList.add('done'); vidObs.observe(v); return; } requestAnimationFrame(tick); })(t0);
+  v.addEventListener('loadeddata',()=>{ loaded=true; placeImg(cell); },{once:true});
+  v.addEventListener('error',()=>cell.remove(),{once:true});
+  v.src=cell.dataset.u; }
+/* the way forward inside a work: contact sheet → text → film → credits */
+
+/* ===================== three levels on one axis =====================
+   −1  the whole: every work at once, black and white, in its context
+    0  the reel: one work, full screen, moving; the scroll goes from work to work
+   +1  the work: its page (contact sheet with the title, description, film, credits)
+   −  goes up a level, + goes down. Each level has its own address. */
+const SLUG=q=>{ let p=''; try{ if(q.link) p=new URL(q.link,'https://jjpo.us/').pathname.replace(/^\/|\/$/g,'').split('/').pop(); }catch(e){}
+  return p || ((q.en&&q.en.t)||'work').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); };
+const $=s=>document.querySelector(s);
+const reelEl=$('#reel'), trackEl=$('#track'), idxEl=$('#idx'), gridEl=$('#grid'), workEl=$('#work'), rt=$('#rt'), pm=$('#pm');
+const pageEl=workEl;                                   /* the player code reads pageEl */
+let level=0, cur=0, busy=false, VW=innerWidth, VH=innerHeight;
+const G={m:0,pad:0,fy:0}; const TPOS={x:0,y:0};
+const n=()=>P.length, mod=i=>((i%n())+n())%n();
+const DUR=850, EZ='cubic-bezier(.65,0,.35,1)';
+
+function measure(){ VW=innerWidth; VH=innerHeight; G.m=Math.max(22,0.06*VW); G.pad=Math.max(14,0.012*VW); G.fy=Math.max(90,0.11*VH);
+  document.documentElement.style.setProperty('--m',G.m+'px'); document.documentElement.style.setProperty('--top',G.fy+'px'); placeTitle(); }
+
+/* ---------- the reel ---------- */
+const slides=[];
+function buildReel(){ trackEl.innerHTML=''; P.forEach((q,i)=>{ const d=document.createElement('div'); d.className='sl'; d.dataset.i=i;
+  const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; v.crossOrigin='anonymous';
+  v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(level===0 && i===cur && !busy) step(1); });
+  d.appendChild(v); trackEl.appendChild(d); slides.push(d); }); }
+function arm(i){ const v=slides[mod(i)].querySelector('video'), q=P[mod(i)]; if(!v._src && q.base){ v._src=1; v.src=CDN+q.base+'.mp4'; v.preload='auto'; } return v; }
+function layReel(anim){ P.forEach((q,i)=>{ const d=wrap(i-cur,n()), el=slides[i];
+  el.style.transition= anim && Math.abs(d)<=1? `transform ${DUR*0.8}ms ${EZ}` : 'none';
+  el.style.transform=`translateY(${d*100}%)`; el.style.visibility= Math.abs(d)<=1? 'visible' : 'hidden'; }); }
+function playCur(){ slides.forEach((el,i)=>{ const v=el.querySelector('video'); if(i!==cur && v._src){ v.pause(); } });
+  const v=arm(cur); try{ v.currentTime=0; }catch(e){} v.play().catch(()=>{}); arm(cur+1); arm(cur-1); }
+let stepLock=false;
+function step(d){ if(stepLock||busy) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); setTitle(d); setTimeout(()=>stepLock=false, DUR*0.8); }
+
+/* ---------- the title: one spot, middle left ---------- */
+function placeTitle(){ TPOS.x=G.m; TPOS.y=VH/2-rt.offsetHeight/2; let y=TPOS.y; if(level===1) y-=workEl.scrollTop;
+  rt.style.transform=`translate(${TPOS.x}px,${y}px)`; }
+function setTitle(dir){ const T=TX(cur); rt.classList.remove('on');
+  setTimeout(()=>{ rt.querySelector('.t').textContent=T.t||''; rt.querySelector('.s').textContent=T.s||''; placeTitle();
+    rt.classList.remove('drop','rise'); void rt.offsetWidth; rt.classList.add(dir<0?'rise':'drop','on'); if(level===1) planLayout(); },220); }
+
+/* ---------- the whole (−1) ---------- */
+function setTT(a,i){ const T=TX(i); a.querySelector('.tt b').textContent=T.t||''; a.querySelector('.tt i').textContent=T.s||''; }
+function buildIndex(){ gridEl.innerHTML=''; P.forEach((q,i)=>{ const a=document.createElement('a'); a.className='tile'; a.dataset.i=i; a.href=href(i);
+  const im=new Image(); im.alt=altOf(q); im.loading='lazy'; if(q.base) im.src=CDN+q.base+'.jpg'; a.appendChild(im);
+  const t=document.createElement('span'); t.className='tt'; t.innerHTML='<b></b><i></i>'; a.appendChild(t); setTT(a,i);
+  a.addEventListener('click',e=>{ e.preventDefault(); toReel(i); }); gridEl.appendChild(a); }); }
+const tileRect=i=>gridEl.children[i].getBoundingClientRect();
+function toIndex(){ if(busy||level!==0) return; busy=true; level=-1; nav('index');
+  idxEl.classList.add('on'); const t=gridEl.children[cur]; idxEl.scrollTop=Math.max(0,t.offsetTop-(VH-t.offsetHeight)/2);
+  [...gridEl.children].forEach((c,i)=>c.classList.toggle('here',i===cur));
+  const r=tileRect(cur); rt.classList.remove('on');
+  reelEl.style.transition=`transform ${DUR}ms ${EZ}`; reelEl.style.transformOrigin='0 0';
+  reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
+  idxEl.style.transition=`opacity ${DUR*0.6}ms ease ${DUR*0.35}ms`; idxEl.style.opacity=1;
+  setTimeout(()=>{ reelEl.style.visibility='hidden'; reelEl.style.opacity=0; slides[cur].querySelector('video').pause(); busy=false; ui(); },DUR); ui(); }
+function toReel(i){ if(busy) return; busy=true; const from=level; level=0; nav('');
+  if(from===-1){ cur=i; layReel(false); const r=tileRect(i);
+    reelEl.style.transition='none'; reelEl.style.transformOrigin='0 0'; reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
+    reelEl.style.visibility='visible'; reelEl.style.opacity=1; playCur(); void reelEl.offsetWidth;
+    reelEl.style.transition=`transform ${DUR}ms ${EZ}`; reelEl.style.transform='none';
+    idxEl.style.transition=`opacity ${DUR*0.5}ms ease`; idxEl.style.opacity=0;
+    setTimeout(()=>{ idxEl.classList.remove('on'); setTitle(1); busy=false; ui(); },DUR); }
+  ui(); }
+
+/* ---------- the work (+1): it comes in from the right ---------- */
+function openWork(i, instant){ if(busy && !instant) return; busy=true; cur=mod(i); level=1; nav(SLUG(P[cur]));
+  if(rt.querySelector('.t').textContent!==(TX(cur).t||'')) setTitle(0);
+  fillWork(); workEl.scrollTop=0; placeTitle();
+  const t= instant? 'none' : `transform ${DUR}ms ${EZ}`;
+  workEl.style.transition='none'; workEl.style.transform='translateX(100%)'; workEl.classList.add('on'); void workEl.offsetWidth;
+  workEl.style.transition=t; workEl.style.transform='none';
+  reelEl.style.transition=t; reelEl.style.transformOrigin='0 0'; reelEl.style.transform='translateX(-100%)';
+  setTimeout(()=>{ slides[cur].querySelector('video').pause(); armPlan(); busy=false; ui(); }, instant?0:DUR); ui(); }
+function closeWork(toNext){ if(busy||level!==1) return; busy=true; stopFilm(); level=0;
+  const scrolled=workEl.scrollTop>4; if(scrolled) rt.classList.remove('on');
+  if(toNext){                                                    /* the end of the page: the next work, from below */
+    reelEl.style.transition='none'; reelEl.style.transform='none'; cur=mod(cur+1); layReel(false); playCur(); nav('');
+    workEl.style.transition=`transform ${DUR}ms ${EZ}`; workEl.style.transform='translateY(-100%)'; setTitle(1);
+  } else {                                                       /* − : the page goes back out to the right, from where it is */
+    nav(''); workEl.style.transition=`transform ${DUR}ms ${EZ}`; workEl.style.transform='translateX(100%)';
+    reelEl.style.transition=`transform ${DUR}ms ${EZ}`; reelEl.style.transform='none'; playCur(); if(scrolled) setTimeout(()=>setTitle(0),DUR*0.6); }
+  setTimeout(()=>{ workEl.classList.remove('on'); workEl.scrollTop=0; placeTitle(); busy=false; ui(); },DUR); ui(); }
+
+/* the page of a work */
+const planEl=()=>workEl.querySelector('.plan');
+const ORDER={};
+function fillWork(){ const q=P[cur], T=TX(cur), plan=planEl(); plan.innerHTML='';
+  const key=SLUG(q); if(!ORDER[key]){ const l=plancheOf(q).concat(clipsOf(q)); for(let i=l.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [l[i],l[j]]=[l[j],l[i]]; }
+    /* a few details: a picture seen close, in a square, put among the others */
+    const nst=l.filter(u=>!/\.mp4$/.test(u)).length, nd= nst>=4? Math.min(5,Math.max(2,Math.round(l.length/5))) : 0, src=l.filter(u=>!boxOf(u) && !/\.mp4$/.test(u)).sort(()=>Math.random()-0.5).slice(0,nd);   /* never a detail of a picture on black (a circle would be cut) */
+    const items=l.map(u=>({u})); src.forEach(u=>{ const at=1+Math.floor(Math.random()*items.length); items.splice(at,0,{u,det:1,fx:0.2+Math.random()*0.6,fy:0.2+Math.random()*0.6}); });
+    ORDER[key]=items; }
+  const list=ORDER[key], nimg=list.filter(x=>!x.det).length; let k=0;
+  list.forEach(it=>{ const c=document.createElement('div'); c.className='cell'+(it.det?' det':''); c.dataset.u=it.u; c.dataset.alt=altOf(q,it.det? 0 : k,nimg)+(it.det? ' (detail)' : '');
+    const r=ratioOf(it.u); if(it.det){ c.dataset.dfix=1; c.dataset.r=1; c.dataset.r0=r; c.dataset.fx=it.fx; c.dataset.fy=it.fy; } else { c.dataset.r=r; k++; }
+    c.innerHTML='<svg class="ol"><polyline points=""/></svg>'; plan.appendChild(c); });
+  /* the description, in blocks inside the grid */
+  const paras=(T.d||'').split('\n\n').map(x=>x.trim()).filter(Boolean), blocks=[]; let b=[], n=0;
+  paras.forEach(p=>{ if(b.length && n+p.length>560){ blocks.push(b); b=[]; n=0; } b.push(p); n+=p.length; }); if(b.length) blocks.push(b);
+  blocks.forEach(bl=>{ const tb=document.createElement('div'); tb.className='tb'; bl.forEach(x=>{ const p=document.createElement('p'); p.textContent=x; tb.appendChild(p); }); plan.appendChild(tb); });
+  /* credits, then prizes, then exhibitions and screenings: a section only when it has something */
+  const X=EXTRAN[norm(q.en&&q.en.t)]||{}, cr=workEl.querySelector('.cred'), Z=ZL[lang]||ZL.en; cr.innerHTML='';
+  const A=(X.a||[]), secs=[['c',(X.c||[]).map(x=>crTr(x))],['aw',A.filter(x=>AWARD.test(x))],['ex',A.filter(x=>!AWARD.test(x)).map(x=>crTr(x,true))]];
+  secs.forEach(([k2,L])=>{ if(!L.length) return; const d=document.createElement('div'), h=document.createElement('h2'), ul=document.createElement('ul'); h.textContent=Z[k2];
+    L.forEach(x=>{ const li=document.createElement('li'); li.textContent=x; ul.appendChild(li); }); d.append(h,ul); cr.appendChild(d); });
+  const fb=workEl.querySelector('.fbox'), fi=fb.querySelector('img'); fi.src=stillOf(q)||(q.base? CDN+q.base+'.jpg' : ''); fi.alt=altOf(q); fb.style.removeProperty('--fr');
+  if(q.guid) fetch(STREAM+q.guid+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0];
+    if(m && P[cur]===q) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
+  document.title=(T.t||'')+' · Jean-Julien Pous';
+  requestAnimationFrame(()=>{ planLayout(); if(level===1 && !busy) armPlan(); }); }
+function armPlan(){ workEl.querySelectorAll('.plan .cell:not(.armed)').forEach(c=>{ c.classList.add('armed'); plObs.observe(c); }); }
+const plObs=new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ plObs.unobserve(en.target); loadCell(en.target); } }),{root:workEl,rootMargin:'400px 0px'});
+
+/* ---------- the player ---------- */
+let muted=false;
+const ctl=$('#ctl'), PV=()=>workEl.querySelector('.fbox video');
+const tc=x=>{ x=Math.max(0,x||0); return String(Math.floor(x/60)).padStart(2,'0')+':'+String(Math.floor(x%60)).padStart(2,'0'); };
+function playPage(){ const v=PV(), q=P[cur]; if(!v||!q) return;
+  if(!v._go){ v._go=1; if(q.guid && !CLIPONLY.has(norm(q.en&&q.en.t))) loadFull(v,q); else if(q.base) v.src=CDN+q.base+'.mp4';
+    if(!v._ev){ v._ev=1;
+      v.addEventListener('loadedmetadata',()=>{ if(v.videoWidth) v.parentNode.style.setProperty('--fr',(v.videoWidth/v.videoHeight).toFixed(4)); });
+      v.addEventListener('playing',()=>{ v.parentNode.classList.add('on'); v.parentNode.classList.remove('paused'); });
+      v.addEventListener('pause',()=>v.parentNode.classList.add('paused'));
+      v.addEventListener('timeupdate',()=>{ ctl.querySelector('.bar b').style.width=(v.duration? v.currentTime/v.duration*100:0)+'%'; ctl.querySelector('.tc').textContent=tc(v.currentTime)+' / '+tc(v.duration); }); } }
+  v.muted=muted; v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); }); ctl.classList.add('on'); }
+function togglePlay(){ const v=PV(); if(!v) return; (!v._go||v.paused)? playPage() : v.pause(); setTimeout(()=>ctl.querySelector('.pp').classList.toggle('paused',v.paused),30); }
+function stopFilm(){ const v=PV(); if(!v) return; v.pause(); if(v._hls){ v._hls.destroy(); v._hls=null; } v.removeAttribute('src'); v.load(); v._go=0; v.parentNode.classList.remove('on','paused'); ctl.classList.remove('on'); }
+workEl.querySelector('.fbox').addEventListener('click',e=>{ e.stopPropagation(); togglePlay(); });
+ctl.querySelector('.pp').addEventListener('click',e=>{ e.stopPropagation(); togglePlay(); });
+ctl.querySelector('.snd').addEventListener('click',e=>{ e.stopPropagation(); const v=PV(); muted=!muted; if(v) v.muted=muted; ctl.querySelector('.snd').classList.toggle('muted',muted); });
+ctl.querySelector('.bar').addEventListener('click',e=>{ e.stopPropagation(); const v=PV(); if(!v||!v.duration) return; const r=e.currentTarget.getBoundingClientRect(); v.currentTime=clamp((e.clientX-r.left)/r.width)*v.duration; });
+const filmEl=workEl.querySelector('.film'); let idleT=null;
+ctl.querySelector('.fs').addEventListener('click',e=>{ e.stopPropagation(); const v=PV(); if(document.fullscreenElement){ document.exitFullscreen(); return; }
+  if(filmEl.requestFullscreen) filmEl.requestFullscreen(); else if(v&&v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+filmEl.querySelector('.fsx').addEventListener('click',e=>{ e.stopPropagation(); if(document.fullscreenElement) document.exitFullscreen(); });
+const wake=()=>{ filmEl.classList.remove('idle'); clearTimeout(idleT); idleT=setTimeout(()=>{ if(document.fullscreenElement===filmEl) filmEl.classList.add('idle'); },1000); };
+filmEl.addEventListener('mousemove',wake); document.addEventListener('fullscreenchange',()=>{ document.fullscreenElement===filmEl? wake() : filmEl.classList.remove('idle'); });
+
+/* ---------- − and + ---------- */
+function ui(){ document.body.dataset.level=level; pm.querySelector('.minus').style.display= level>=0? '' : 'none'; pm.querySelector('.plus').style.display= level<=0? '' : 'none';
+  pm.classList.toggle('busy',busy); }
+pm.querySelector('.minus').addEventListener('click',e=>{ e.stopPropagation(); level===1? closeWork(false) : toIndex(); });
+pm.querySelector('.plus').addEventListener('click',e=>{ e.stopPropagation(); level===0? openWork(cur) : toReel(cur); });
+reelEl.addEventListener('click',()=>{ if(level===0 && !busy) openWork(cur); });
+pm.querySelector('.plus').addEventListener('mouseenter',()=>{ if(level===0){ const v=slides[cur]&&slides[cur].querySelector('video'); if(v){ v.pause(); v._held=1; } } });
+pm.querySelector('.plus').addEventListener('mouseleave',()=>{ const v=slides[cur]&&slides[cur].querySelector('video'); if(v&&v._held){ v._held=0; if(level===0 && !busy) v.play().catch(()=>{}); } });
+
+/* ---------- scroll ---------- */
+let acc=0, accT=null, endAcc=0;
+addEventListener('wheel',e=>{
+  if(level===0){ e.preventDefault(); acc+=e.deltaY; clearTimeout(accT); accT=setTimeout(()=>acc=0,180); if(Math.abs(acc)>50){ step(Math.sign(acc)); acc=0; } return; }
+  if(level===1){ const atEnd=workEl.scrollTop+workEl.clientHeight>=workEl.scrollHeight-2;
+    if(atEnd && e.deltaY>0){ endAcc+=e.deltaY; if(endAcc>380){ endAcc=0; closeWork(true); } } else endAcc=0; }
+},{passive:false});
+workEl.addEventListener('scroll',()=>{ if(level===1) placeTitle(); });
+let ty0=null; addEventListener('touchstart',e=>{ ty0=e.touches[0].clientY; },{passive:true});
+addEventListener('touchend',e=>{ if(ty0==null||level!==0) return; const dy=ty0-e.changedTouches[0].clientY; if(Math.abs(dy)>50) step(Math.sign(dy)); ty0=null; },{passive:true});
+addEventListener('keydown',e=>{ if(e.key==='Escape'){ level===1? closeWork(false) : level===0? toIndex() : null; }
+  if(level===0 && (e.key==='ArrowDown'||e.key==='ArrowUp')){ e.preventDefault(); step(e.key==='ArrowDown'?1:-1); }
+  if(level===0 && e.key==='Enter') openWork(cur); });
+
+/* ---------- addresses: jjpo.us/<work>, jjpo.us/index, jjpo.us ---------- */
+const HTTP=/^https?:/.test(location.protocol) && !window.HASHROUTE;   /* a test page under /proto/ keeps #/ addresses */
+function href(i){ const s= i==null? '' : SLUG(P[i]); return HTTP? '/'+s : '#/'+s; }
+function nav(path){ const u= HTTP? '/'+path : '#/'+path; if((HTTP? location.pathname : location.hash)!==u) try{ history.pushState({p:path},'',u); }catch(e){} }
+function route(path, first){ path=(path||'').replace(/^\/|\/$/g,'');
+  if(path==='index'){ if(level===1) closeWork(false); setTimeout(()=>{ if(level===0) toIndex(); }, level===1? DUR+40 : 0); return; }
+  const i=P.findIndex(q=>SLUG(q)===path);
+  if(i>=0){ if(level===-1){ toReel(i); setTimeout(()=>openWork(i),DUR+40); } else if(level===0) openWork(i, first); return; }
+  if(level===1) closeWork(false); else if(level===-1) toReel(cur); }
+addEventListener('popstate',()=>route(HTTP? location.pathname : location.hash.replace(/^#/,'')));
+if(!HTTP) addEventListener('hashchange',()=>route(location.hash.replace(/^#/,'')));
+
+/* ---------- languages ---------- */
+document.querySelectorAll('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); if(b.dataset.l===lang) return;
+  document.body.classList.add('lswap'); setTimeout(()=>{ lang=b.dataset.l; document.querySelectorAll('#lang button').forEach(x=>x.classList.toggle('on',x.dataset.l===lang));
+    setTitle(0); if(level===1) fillWork(); [...gridEl.children].forEach((a,i)=>setTT(a,i)); setTimeout(()=>document.body.classList.remove('lswap'),40); },280); }));
+
+/* ---------- start: the order is get_videos.php's ---------- */
+function start(list){ P=list; measure(); buildReel(); buildIndex(); cur=0; layReel(false); playCur(); setTitle(1); ui();
+  const path= HTTP? location.pathname : location.hash.replace(/^#/,''); if(path.replace(/\//g,'')) route(path,true); }
+addEventListener('resize',()=>{ measure(); if(level===1) planLayout(); });
+/* ---------- the content: texts and pictures from content.php (the work.txt files), when the page is on the server ---------- */
+function applyContent(d){ const W=d&&d.works; if(!W) return;
+  Object.values(W).forEach(w=>{ const T=w.title; if(!T) return; const n=norm(T);
+    const S=SITEN[n]||(SITE[T]={}); SITEN[n]=S; S.cms=1;
+    if(w['text-en']) S.en=w['text-en']; if(w['text-fr']) S.fr=w['text-fr']; if(w['text-kr']) S.kr=w['text-kr'];
+    S.m=w['subtitle-en']||S.m; S.mfr=w['subtitle-fr']||S.mfr; S.mkr=w['subtitle-kr']||S.mkr; if(w['title-kr']) S.tkr=w['title-kr'];
+    EXTRAN[n]={c:w.credits||[], a:(w.awards||[]).concat(w.screenings||[],w.broadcasting||[])};
+    if(w.images && w.pictures && w.pictures.length){ IMGS[w.images]=w.pictures.map(p=>p.n); RATIO[w.images]=Object.fromEntries(w.pictures.map(p=>[String(p.n),p.r]));
+      [w.images,T,w.slug].forEach(x=>IMG_BYN[nrm(x)]=w.images); }
+    if(w.images && w.clips && w.clips.length) CLIPS[w.images]=w.clips; else if(w.images) delete CLIPS[w.images];
+  }); }
+const CONTENT= HTTP? fetch((window.CONTENT_URL||'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok? r.json() : null).catch(()=>null) : Promise.resolve(null);
+const VIDEOS=fetch("https://jjpo.us/ndxzsite/plugin/get_videos.php?cb="+Date.now(),{cache:"no-store"});
+Promise.all([CONTENT,VIDEOS]).then(([c,r])=>{ applyContent(c); return r; })
+  .then(r=>r.json()).then(d=>{ const items=Array.isArray(d)?d:(d.videos||d.items||d.data||[]); const out=finalP(buildFromEndpoint(items)); if(out.length<4) throw 0; start(out); })
+  .catch(()=>start(fake(14)));
+
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+Title: Mouvement
+
+----
+
+Category: work
+
+----
+
+Year: 2024
+
+----
+
+Subtitle-en: Immersive animation installation — 9mn17 — 8K — 2024
+
+----
+
+Subtitle-fr: Installation d'animation immersive · 9mn17 · 8K · 2024
+
+----
+
+Subtitle-kr: 몰입형 애니메이션 설치 · 9분 17초 · 8K · 2024
+
+----
+
+Films: 9da944a8-3ca3-4101-a6b9-2fe1d18e486b
+
+----
+
+Images: mouvement
+
+----
+
+Text-fr:
+J'ai voulu rendre visible ce qu'on ne peut pas voir : le Ki 기 (氣), cette énergie vitale qui circule dans le corps selon la médecine coréenne. L'acupuncture fonctionne, guérit, mais la science occidentale la réfute. Un autre monde, inaccessible à notre rationalité. Nous prenons les limites de notre connaissance pour les limites du monde — mais en Corée existe une autre croyance, une autre façon de concevoir le corps, la vie, la force.
+
+J'ai transcendé l'enveloppe corporelle des athlètes (ssireum, taekwondo, taekkyeon, tir à l'arc) pour imaginer ce qui se passe à l'intérieur. Du vide cosmique naît le Ki. Lignes et courbes deviennent éléments — eau, air, feu, terre — puis jaillissent les corps en mouvement. Une tentative de rendre visible l'invisible, de filmer une vision du monde opposée au cartésianisme.
+
+----
+
+Text-en:
+I wanted to make visible what cannot be seen: Ki 기 (氣), the vital energy circulating through the body according to Korean medicine. Acupuncture works, heals, yet Western science refutes it. Another world, inaccessible to our rationality. We mistake the limits of our knowledge for the limits of the world — but in Korea exists another belief, another way of conceiving body, life, force.
+
+I transcended athletes' physical envelope (ssireum, taekwondo, taekkyeon, archery) to imagine what happens inside. From cosmic void emerges Ki. Lines and curves become elements — water, air, fire, earth — then bodies spring into motion. An attempt to make visible the invisible, to film a worldview opposed to Cartesianism.
+
+----
+
+Text-kr:
+보이지 않는 것을 보이게 하고 싶었다. 한의학에서 몸 안을 순환한다고 보는 생명의 에너지, 기(氣). 침술은 효과가 있고 치유하지만, 서양 과학은 이를 부정한다. 우리의 합리성으로는 닿을 수 없는 또 다른 세계. 우리는 우리 지식의 한계를 세계의 한계로 착각한다. 그러나 한국에는 또 다른 믿음, 몸과 삶과 힘을 생각하는 또 다른 방식이 있다.
+
+나는 운동선수들(씨름, 태권도, 택견, 국궁)의 육체를 넘어, 그 안에서 일어나는 일을 상상했다. 우주의 빈 공간에서 기가 나온다. 선과 곡선이 물, 공기, 불, 흙이 되고, 이어 몸들이 움직이기 시작한다. 보이지 않는 것을 보이게 하려는, 데카르트적 사고와 대립하는 하나의 세계관을 찍으려는 시도.
+
+파리 한국문화원에서 상영.
+
+----
+
+Credits:
+3D animation: Hyunji
+Music: Kayip
+Presented at the Korean Cultural Center, Paris.
+
+----
+
+Old-url: installations/mouvement
