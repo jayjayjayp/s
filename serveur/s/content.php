@@ -115,7 +115,7 @@ function pictures($name, $exclude, $ext) {
   $out = [];
   if (!$name) return $out;
   foreach (glob($CFG['img'] . "/jean-julien-pous-$name-*.$ext") ?: [] as $f) {
-    if (preg_match("/-$name-(view|making)-/", basename($f))) continue;    /* installation views and making-of are apart */
+    if (preg_match("/-$name-(space|view|making)-/", basename($f))) continue;    /* installation views and making-of are apart */
     if (!preg_match('/-(\d+)\.' . $ext . '$/', $f, $m)) continue;
     $n = (int)$m[1];
     if (in_array($n, $exclude)) continue;
@@ -143,9 +143,9 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'jpg');
   $w['clips'] = array_column(pictures($w['images'], $w['exclude'], 'mp4'), 'n');
-  /* installation views: -view-NN.jpg, full width after the description.
+  /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
-  foreach (['installation' => ['view', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
+  foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
     foreach (glob($CFG['img'] . "/jean-julien-pous-{$w['images']}-$tag-*.$ext", GLOB_BRACE) ?: [] as $f) {
       $e = ['file' => basename($f)];
