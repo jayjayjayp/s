@@ -150,6 +150,13 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 .about h3{font-size:clamp(22px,1.9vw,32px);font-weight:400;margin:0 0 .5em}
 .about .contact{font-size:clamp(16px,1.12vw,20px);line-height:1.8}
 .about .contact a{border-bottom:1px solid rgba(20,20,20,.3)}
+/* the newsletter: a hairline to write on, a word to click */
+.nl form{display:flex;gap:1.4em;align-items:flex-end;max-width:30em;font-size:clamp(16px,1.12vw,20px)}
+.nl input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid rgba(20,20,20,.35);padding:.3em 0;outline:none;border-radius:0}
+.nl input:focus{border-bottom-color:var(--ink)}
+.nl input::placeholder{color:rgba(20,20,20,.35)}
+.nl button{padding:.3em 0;border-bottom:1px solid transparent;transition:border-color .3s} .nl button:hover{border-bottom-color:var(--ink)}
+.nl .msg{margin-top:.8em;font-size:14px;opacity:.7;min-height:1.4em}
 /* the scrollbar of a page: a hairline, and a thin line that thickens under the hand */
 #sb{position:fixed;z-index:19;right:calc(var(--m)/2 - 5px);top:calc(var(--m)*1.9);bottom:calc(var(--m)*1.2);width:11px;opacity:0;transition:opacity .5s;cursor:pointer}
 body[data-level="page"] #sb.has{opacity:1}
@@ -198,9 +205,9 @@ const BASE=window.SITE_BASE||(location.hostname==='jjpo.us'?(location.pathname.s
 const IMG=BASE+'img/';
 const pad=n=>String(n).padStart(2,'0');
 const L={
- en:{about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
- fr:{about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
- kr:{about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
+ en:{about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. A confirmation email is on its way.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
+ fr:{about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:'Merci. Un e-mail de confirmation vient de partir.',badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
+ kr:{about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인 메일을 보냈습니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
@@ -487,6 +494,16 @@ function aboutPage(p,inn){ p.classList.add('about');
     else { a.textContent=x.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''); a.href=x; a.target='_blank'; a.rel='noopener'; }
     dv.appendChild(a); c.appendChild(dv); });
   inn.appendChild(c);
+  /* the newsletter, sent to the same Mailchimp list as the old site, without leaving the page */
+  const nl=section('nl'), nh=el('h3'), fm=el('form'), inp=el('input'), bt=el('button'), msg=el('div','msg');
+  nh.textContent=T('news'); inp.type='email'; inp.name='EMAIL'; inp.placeholder=T('mailph'); inp.required=true; bt.type='submit'; bt.textContent=T('subscribe');
+  fm.append(inp,bt); nl.append(nh,fm,msg); inn.appendChild(nl);
+  fm.addEventListener('submit',e=>{ e.preventDefault(); const m=inp.value.trim(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){ msg.textContent=T('badmail'); return; }
+    const cb='mc'+Date.now(), sc=document.createElement('script'); bt.disabled=true; msg.textContent='…';
+    window[cb]=r=>{ bt.disabled=false; delete window[cb]; sc.remove(); if(r&&r.result==='success'){ msg.textContent=T('thanks'); inp.value=''; } else { const t=document.createElement('div'); t.innerHTML=(r&&r.msg)||''; msg.textContent=(t.textContent||'').replace(/^\d+ - /,'')||T('badmail'); } };
+    sc.onerror=()=>{ bt.disabled=false; msg.textContent=T('badmail'); };
+    sc.src='https://jjpous.us2.list-manage.com/subscribe/post-json?u=05b4a8f6915554d52a2902ef6&id=dce265cc18&EMAIL='+encodeURIComponent(m)+'&b_05b4a8f6915554d52a2902ef6_dce265cc18=&c='+cb;
+    document.body.appendChild(sc); });
   const rg=section('rights'); rg.style.cssText='font-size:12px;line-height:1.6;opacity:.5;max-width:44em'; rg.textContent=T('rights'); inn.appendChild(rg);
   p._title=null; return p; }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
