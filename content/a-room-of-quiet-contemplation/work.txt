@@ -31,6 +31,7 @@ KR 한국의 국보, 금동 반가사유상을 마주하기 위해 마음을 어
 
 BUNNY ID
 248ccdbb-4c4f-4d2b-8163-4e34a879833d | Cycle
+d152ba78-d349-4e2f-84d9-13b70a24fbab | Cycle G
 85827f8e-ad46-45a8-a59e-db2d0fdfdb2d | Lighthouse
 
 CREDITS
