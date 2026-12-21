@@ -89,8 +89,8 @@ body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 #rail .die:hover,#rail .die.roll{opacity:1}
 #rail .die canvas{display:block;width:150px;height:60px}
 /* the frames appear one after the other from the top, and leave from the bottom */
-#rail .tile{transition:opacity .55s ease calc(var(--i,0)*75ms),transform .8s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*75ms)}   /* each frame follows the one above it */
-#rail.hide .tile{opacity:0;transform:translateY(16px);transition:opacity .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms),transform .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms)}
+#rail .tile{transition:opacity .7s ease calc(var(--i,0)*150ms),transform 1s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*150ms)}   /* each frame follows the one above it */
+#rail.hide .tile{opacity:0;transform:translateY(30px);transition:opacity .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms),transform .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms)}
 #rail.now .tile{transition:none}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
@@ -790,17 +790,19 @@ function dieHover(cv,to){ cancelAnimationFrame(HOV.raf); const h0=HOV.h, t0=perf
   (function f(now){ if(DIEBTN&&DIEBTN.classList.contains('roll')) return; const t=Math.min(1,(now-t0)/340), e=1-Math.pow(1-t,3); HOV.h=h0+(to-h0)*e;
     const M=mm(qM(leanQ(HOV.h)),DIE.O); dieDraw(cv,v=>mv(M,v),n=>mv(M,n),LIFT*HOV.h); if(t<1) HOV.raf=requestAnimationFrame(f); })(t0); }
 function dieThrow(cv,done){ cancelAnimationFrame(HOV.raf);
-  /* it falls from its height and, as it lands, rolls over once or twice on the table, slowing, and settles on the next face: no spin in the air */
-  const h=HOV.h||.4, k=1+Math.floor(Math.random()*2), dirs=[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0]], ax=dirs[Math.floor(Math.random()*4)];
-  const lean0=leanQ(HOV.h), O0=DIE.O, T=1150, t0=performance.now(), A=k*Math.PI/2;
+  /* it falls from its height and tumbles on its three axes at once, each turning its own quarter turns, slowing until it lies flat on a face */
+  const h=HOV.h||.4, sg=()=>Math.random()<.5?-1:1, Q=Math.PI/2;
+  const qx=sg()*(1+Math.floor(Math.random()*2))*Q, qy=sg()*Q, qz=(Math.random()<.6?sg():0)*Q;   /* quarter turns: it ends square */
+  const lean0=leanQ(HOV.h), O0=DIE.O, T=1300, t0=performance.now();
+  const out=(u,d)=>{ u=Math.min(1,Math.max(0,(u-d)/(1-d))); return 1-Math.pow(1-u,3); };          /* each axis starts a little after the other */
   (function f(now){ const t=Math.min(1,(now-t0)/T);
-    const fall=Math.min(1,t/.28), y=LIFT*h*(1-fall*fall);                                        /* gravity: slow at the top, fast at the bottom */
-    let a; if(t<.28){ a=.12*A*fall*fall; }                                                        /* it starts to tip while falling */
-    else { const u=(t-.28)/.72, e=1-Math.pow(1-u,3); a=.12*A+.88*A*e+A*.035*Math.sin(u*Math.PI*2)*Math.pow(1-u,2.5); }   /* the roll, slowing, a small settle */
-    const y2= t<.28? y : 2.5*Math.abs(Math.sin((t-.28)/.72*Math.PI*2.2))*Math.exp(-(t-.28)*10);   /* it rocks up a hair on each edge */
-    const M=mm(qM(qm(slerp(lean0,[1,0,0,0],Math.min(1,t/.4)),qa(ax,a))),O0);
-    dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y2);
-    if(t<1) requestAnimationFrame(f); else { DIE.O=mm(qM(qa(ax,A)),O0).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
+    const fall=Math.min(1,t/.3), y= t<.3? LIFT*h*(1-fall*fall) : 2.2*Math.abs(Math.sin((t-.3)/.7*Math.PI*2))*Math.exp(-(t-.3)*9);   /* it falls, then rocks up a hair on its edges */
+    const g=t<.3? .15*fall*fall : .15+.85*out((t-.3)/.7,0);                                       /* slow at first, it gathers speed falling, then rolls and slows */
+    const ex=g, ey=Math.max(0,Math.min(1,(g-.08)/.92)), ez=Math.max(0,Math.min(1,(g-.18)/.82));
+    const R=mm(qM(qa([0,0,1],qz*ez)),mm(qM(qa([0,1,0],qy*ey)),qM(qa([1,0,0],qx*ex))));
+    const M=mm(mm(qM(slerp(lean0,[1,0,0,0],Math.min(1,t/.35))),R),O0);
+    dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y);
+    if(t<1) requestAnimationFrame(f); else { DIE.O=mm(mm(qM(qa([0,0,1],qz)),mm(qM(qa([0,1,0],qy)),qM(qa([1,0,0],qx)))),O0).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
 function dieBtn(){ DIE.O=qM(targetOf(1+Math.floor(Math.random()*6))).map(r=>r.map(Math.round));   /* a face at random from the start */
   const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
   requestAnimationFrame(()=>dieRest(cv));
