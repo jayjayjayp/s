@@ -746,10 +746,12 @@ function dieDraw(cv,ax,ay,lift,squash){ const d=window.devicePixelRatio||1, W=cv
   const S=8.5, f=60, ox=W/2, oy=H-14-lift;
   const pr=([x,y,z])=>{ const k=f/(f-z*S); return [ox+x*S*k*(1+squash*.25), oy-y*S*k*(1-squash*.3)+squash*S*.3]; };
   const vis=FACES.map(F=>rot(F.n)[2]>0.02);
-  g.strokeStyle='#fff'; g.lineWidth=1; g.lineCap='round';
+  /* an opaque die: its visible faces are filled with the black of the page, and only their edges are drawn */
+  g.fillStyle='#000'; FACES.forEach((F,i)=>{ if(!vis[i]) return; const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>pr(rot([0,1,2].map(j=>F.n[j]+u*F.u[j]+v*F.v[j])))); g.beginPath(); pts.forEach((q,k)=>k?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])); g.closePath(); g.fill(); });
+  g.strokeStyle='#fff'; g.lineWidth=1; g.lineCap='round'; g.lineJoin='round';
   for(let a=0;a<3;a++) for(const s1 of [-1,1]) for(const s2 of [-1,1]){ const p=[0,0,0], q=[0,0,0], b=(a+1)%3, c=(a+2)%3; p[a]=-1; q[a]=1; p[b]=q[b]=s1; p[c]=q[c]=s2;
     const fb=FACES.findIndex(F=>F.n[b]===s1), fc=FACES.findIndex(F=>F.n[c]===s2), front=vis[fb]||vis[fc];
-    g.globalAlpha=front?.95:.18; const P=pr(rot(p)), Q=pr(rot(q)); g.beginPath(); g.moveTo(P[0],P[1]); g.lineTo(Q[0],Q[1]); g.stroke(); }
+    if(!front) continue; g.globalAlpha=.95; const P=pr(rot(p)), Q=pr(rot(q)); g.beginPath(); g.moveTo(P[0],P[1]); g.lineTo(Q[0],Q[1]); g.stroke(); }
   g.fillStyle='#fff';
   FACES.forEach((F,i)=>{ if(!vis[i]) return; const lit=rot(F.n)[2]; g.globalAlpha=Math.min(1,lit*1.3);
     PIP[F.k].forEach(([u,v])=>{ const P=[0,1,2].map(j=>F.n[j]+(u*F.u[j]+v*F.v[j])*.5), Q=pr(rot(P)); g.beginPath(); g.arc(Q[0],Q[1],.95,0,7); g.fill(); }); });
