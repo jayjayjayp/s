@@ -104,12 +104,14 @@ body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
 body:not(.portrait) .tile .cap .ct{opacity:.5;transition:opacity .45s}
-body:not(.portrait) .tile .cap i{opacity:0}
+body:not(.portrait) .tile .cap i{opacity:.65}
+body:not(.portrait) .tile .cap i span{opacity:0;transition:opacity .5s ease}
 body:not(.portrait) .tile:hover .cap .ct,body:not(.portrait) .tile.here .cap .ct{opacity:1}
-body:not(.portrait) .tile:hover .cap i,body:not(.portrait) .tile.here .cap i{opacity:.65}
-body:not(.portrait) .tile .cap i{transition:opacity .5s ease}
-body:not(.portrait) .tile:hover .cap i{transition:opacity 1.1s ease .12s}   /* type and place come slowly, after the title has lit */
-body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap i{opacity:0}
+body:not(.portrait) .tile:hover .cap i span,body:not(.portrait) .tile.here .cap i span{opacity:1}
+/* type, then place: one line after the other, slowly, once the title has lit */
+body:not(.portrait) .tile:hover .cap i span:nth-child(1){transition:opacity 1s ease .15s}
+body:not(.portrait) .tile:hover .cap i span:nth-child(2){transition:opacity 1s ease .55s}
+body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
 body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.5}
 }
 body[data-level="strip"] #pm{display:none}
