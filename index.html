@@ -233,7 +233,7 @@ function playCur(){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
 function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
-function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); $('.s',t).textContent=tx(w,'subtitle'); }); placeTitle(); }
+function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); $('.s',t).textContent=REEL[i].sub||''; }); placeTitle(); }   /* on the reel, the line under the title is the subtitle given by get_videos.php, as it is */
 function placeTitle(){ slides.forEach(s=>{ const t=$('.ttl',s); t.style.top=Math.round(VH/2-t.offsetHeight/2)+'px'; }); }
 
 /* ============================== the strip: the reel from afar ============================== */
@@ -546,7 +546,7 @@ function start(content,videos){
   WK=content.works; SITE=content.site||{}; Object.entries(WK).forEach(([k,w])=>w.slug=w.slug||k);
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[];
   /* the reel: the clips the server drew, in the order it drew them */
-  const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename}); } });
+  const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')) route(path,true); }
