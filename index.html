@@ -84,15 +84,10 @@ body.light #hd{color:var(--ink)}
 body:not(.portrait) .tile{width:var(--tw);position:relative}
 body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
-/* the die, above the strip: thin lines; it tumbles while a new draw comes */
-#rail .die{flex:none;align-self:center;padding:10px;margin-bottom:calc(var(--g)*1.5);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer}
+/* Shuffle, above the strip: a word in the type of the menu */
+#rail .die{flex:none;align-self:center;margin-bottom:calc(var(--g)*2);font-size:15px;line-height:1;color:#fff;opacity:.55;transition:opacity .3s;cursor:pointer;padding:8px 10px;letter-spacing:.02em}
+body.portrait #rail .die{font-size:13px}
 #rail .die:hover{opacity:1}
-#rail .die svg{width:22px;height:22px;display:block;overflow:visible;transition:transform .3s ease}
-#rail .die rect{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}
-#rail .die circle{fill:#fff}
-#rail .die:hover svg{transform:rotate(-12deg)}
-#rail .die.roll svg{animation:tumble .95s cubic-bezier(.3,.6,.25,1)}
-@keyframes tumble{0%{transform:rotate(0) translateY(0)}35%{transform:rotate(200deg) translateY(-10px)}70%{transform:rotate(330deg) translateY(0)}85%{transform:rotate(350deg) translateY(-3px)}100%{transform:rotate(360deg) translateY(0)}}
 #rail .tile{transition:opacity .45s ease}
 #rail.fading .tile{opacity:0}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
@@ -249,9 +244,9 @@ const BASE=window.SITE_BASE||(location.hostname==='jjpo.us'?(location.pathname.s
 const IMG=BASE+'img/';
 const pad=n=>String(n).padStart(2,'0');
 const L={
- en:{about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. A confirmation email is on its way.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
- fr:{about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:'Merci. Un e-mail de confirmation vient de partir.',badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
- kr:{about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인 메일을 보냈습니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
+ en:{shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. A confirmation email is on its way.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
+ fr:{shuffle:'Mélanger',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:'Merci. Un e-mail de confirmation vient de partir.',badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
+ kr:{shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인 메일을 보냈습니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
@@ -352,7 +347,7 @@ function buildStrip(){ rail.innerHTML='';
 /* the clips of the strip show a still frame, in grey; they play only under the hand */
 const stripObs=new IntersectionObserver(es=>es.forEach(e=>{ const v=e.target; if(e.isIntersecting&&level==='strip'&&!v.src){ v.preload='auto'; v.src=v.dataset.src; } }),{root:stripEl,rootMargin:'0px 300px'});
 function stripPlay(on){ $$('.tile video',rail).forEach(v=>{ if(on) stripObs.observe(v); else { stripObs.unobserve(v); v.pause(); } }); }
-function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug); $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); if(sub){ const i=el('i'); putSub(i,sub); $('.cap',a).appendChild(i); } });
+function stripText(){ const d=$('.die',rail); if(d&&!d.classList.contains('roll')) d.textContent=T('shuffle'); $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug); $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); if(sub){ const i=el('i'); putSub(i,sub); $('.cap',a).appendChild(i); } });
 }
 const tileOf=slug=>$(`.tile[data-slug="${CSS.escape(slug)}"]`,rail);
 function frameRect(slug){ const t=tileOf(slug); return t? $('.fr',t).getBoundingClientRect() : {left:VW/2,top:VH/2,width:1,height:1}; }
@@ -738,16 +733,17 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 /* a new draw of the reel: the die rolls, the strip fades, the new clips come */
 const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
   .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
-const PIPS={1:[[12,12]],2:[[7,7],[17,17]],3:[[7,7],[12,12],[17,17]],4:[[7,7],[17,7],[7,17],[17,17]],5:[[7,7],[17,7],[12,12],[7,17],[17,17]],6:[[7,6],[17,6],[7,12],[17,12],[7,18],[17,18]]};
-let face=5; const putFace=(svg,n)=>{ $('g',svg).innerHTML=PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.1"/>`).join(''); };
-function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label','Shuffle'); b.innerHTML='<svg viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="3.5"/><g></g></svg>'; putFace($('svg',b),face);
-  b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return; const sv=$('svg',b);
-    b.classList.add('roll'); rail.classList.add('fading');
-    let k=0; const fl=setInterval(()=>{ let f; do f=1+Math.floor(Math.random()*6); while(f===face); face=f; putFace(sv,f); if(++k>7) clearInterval(fl); },110);
-    Promise.all([drawAgain(), new Promise(r=>setTimeout(r,950))]).then(([v])=>{ clearInterval(fl);
+/* the word Shuffle above the strip: its letters mix while a new draw comes, then settle */
+function scramble(b,ms){ const w=b.textContent, ch=[...w]; const t0=performance.now();
+  (function f(){ const k=(performance.now()-t0)/ms; if(k>=1){ b.textContent=w; return; }
+    const fix=Math.floor(k*k*ch.length); const rest=ch.slice(fix).sort(()=>Math.random()-.5); b.textContent=ch.slice(0,fix).join('')+rest.join(''); setTimeout(f,70); })(); }
+function dieBtn(){ const b=el('button','die'); b.textContent=T('shuffle');
+  b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
+    b.classList.add('roll'); rail.classList.add('fading'); scramble(b,950);
+    Promise.all([drawAgain(), new Promise(r=>setTimeout(r,950))]).then(([v])=>{
       const old=REEL.slice(); makeReel(v); if(!REEL.length) REEL.push(...old);
       stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true);
-      requestAnimationFrame(()=>{ rail.classList.remove('fading'); b.classList.remove('roll'); }); }); });
+      requestAnimationFrame(()=>{ rail.classList.remove('fading'); }); }); });
   return b; }
 function start(content,videos){
   if(!content||!content.works) return;
