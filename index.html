@@ -89,8 +89,8 @@ body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 #rail .die:hover,#rail .die.roll{opacity:1}
 #rail .die canvas{display:block;width:150px;height:60px}
 /* the frames appear one after the other from the top, and leave from the bottom */
-#rail .tile{transition:opacity .32s ease calc(var(--i,0)*45ms)}
-#rail.hide .tile{opacity:0;transition:opacity .22s ease calc((var(--n,1) - 1 - var(--i,0))*28ms)}
+#rail .tile{transition:opacity .55s ease calc(var(--i,0)*75ms),transform .8s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*75ms)}   /* each frame follows the one above it */
+#rail.hide .tile{opacity:0;transform:translateY(16px);transition:opacity .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms),transform .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms)}
 #rail.now .tile{transition:none}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
@@ -364,7 +364,7 @@ function toStrip(){ if(busy||level==='strip') return;
   reelEl.style.transformOrigin='0 0'; reelEl.style.transition=`transform ${DUR}ms ${EZ}`;
   reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
   rail.classList.add('now','hide'); void rail.offsetWidth; rail.classList.remove('now');
-  stripEl.style.transition=`opacity ${DUR*0.3}ms ease ${DUR*0.4}ms`; stripEl.style.opacity=1; later(()=>rail.classList.remove('hide'),DUR*0.45);
+  stripEl.style.transition='none'; stripEl.style.opacity=1; later(()=>rail.classList.remove('hide'),DUR*0.35);   /* the strip is there; its frames come one after another */
   later(()=>{ reelEl.style.visibility='hidden'; reelEl.style.transform='none'; pauseReel(); busy=false; ui(); },DUR); }
 function backToReel(then){ if(busy) return; busy=true; level='reel'; ui(); stripPlay(false);
   const slug=(REEL[cur]||{}).slug; centreStrip(slug); const r=frameRect(slug); layReel(false);
