@@ -88,8 +88,10 @@ body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 #rail .die{flex:none;align-self:center;margin-bottom:calc(var(--m)*1.1);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer;padding:0}
 #rail .die:hover,#rail .die.roll{opacity:1}
 #rail .die canvas{display:block;width:150px;height:60px}
-#rail .tile{transition:opacity .45s ease}
-#rail.fading .tile{opacity:0}
+/* the frames appear one after the other from the top, and leave from the bottom */
+#rail .tile{transition:opacity .32s ease calc(var(--i,0)*45ms)}
+#rail.hide .tile{opacity:0;transition:opacity .22s ease calc((var(--n,1) - 1 - var(--i,0))*28ms)}
+#rail.now .tile{transition:none}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
 body:not(.portrait) .tile .cap .ct{opacity:.5;transition:opacity .45s}
@@ -333,14 +335,14 @@ function placeTitle(){ slides.forEach(s=>{ const t=$('.ttl',s); t.style.top=Math
 /* ============================== the strip: the reel from afar ============================== */
 function buildStrip(){ rail.innerHTML='';
   const add=(slug)=>{ const w=WK[slug]; if(!w) return; const ri=REEL.findIndex(r=>r.slug===slug), r=REEL[ri];
-    const a=el('a','tile'+(ri>=0?' drawn':'')); a.href=href(slug); a.dataset.slug=slug;
+    const a=el('a','tile'+(ri>=0?' drawn':'')); a.href=href(slug); a.dataset.slug=slug; a.style.setProperty('--i',rail.querySelectorAll('.tile').length);
     const fr=el('div','fr'); a.appendChild(fr);
     if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; v.preload='none'; v.setAttribute('aria-label',altOf(w));
       v.addEventListener('loadeddata',()=>v.classList.add('ok')); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
       a.addEventListener('mouseenter',()=>{ if(level==='strip') v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>v.pause()); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
     a.addEventListener('click',e=>{ e.preventDefault(); fromStrip(slug); }); };
-  rail.appendChild(DIEBTN||(DIEBTN=dieBtn()));   /* one die for the whole visit: it keeps its face */
+  rail.appendChild(DIEBTN||(DIEBTN=dieBtn())); rail.style.setProperty('--n',REEL.length);   /* one die for the whole visit: it keeps its face */
   REEL.forEach(r=>add(r.slug));
   stripText(); }
 /* in the strip, the drawn works play their little clip */
@@ -361,7 +363,8 @@ function toStrip(){ if(busy||level==='strip') return;
   const r=frameRect(slug); reelEl.classList.add('nott'); stripPlay(true);
   reelEl.style.transformOrigin='0 0'; reelEl.style.transition=`transform ${DUR}ms ${EZ}`;
   reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
-  stripEl.style.transition=`opacity ${DUR*0.55}ms ease ${DUR*0.4}ms`; stripEl.style.opacity=1;
+  rail.classList.add('now','hide'); void rail.offsetWidth; rail.classList.remove('now');
+  stripEl.style.transition=`opacity ${DUR*0.3}ms ease ${DUR*0.4}ms`; stripEl.style.opacity=1; later(()=>rail.classList.remove('hide'),DUR*0.45);
   later(()=>{ reelEl.style.visibility='hidden'; reelEl.style.transform='none'; pauseReel(); busy=false; ui(); },DUR); }
 function backToReel(then){ if(busy) return; busy=true; level='reel'; ui(); stripPlay(false);
   const slug=(REEL[cur]||{}).slug; centreStrip(slug); const r=frameRect(slug); layReel(false);
@@ -774,23 +777,45 @@ const FRONT={1:[0,0,0],6:[0,1,0],2:[1,0,0],5:[-1,0,0],3:[0,-1,0],4:[0,1,0]};
 function targetOf(n){ const F=FACES.find(F=>F.k===n); let q=[1,0,0,0];
   if(F.n[2]===-1) q=qa([0,1,0],Math.PI); else if(F.n[1]) q=qa([1,0,0],F.n[1]*Math.PI/2); else if(F.n[0]) q=qa([0,1,0],-F.n[0]*Math.PI/2);
   return qm(qa([0,0,1],(Math.floor(Math.random()*4))*Math.PI/2),q); }
-function dieThrow(cv,done){ const cur=Mq(DIE.O), faceNow=FACES.find(F=>Math.round(mv(DIE.O,F.n)[2])===1); let n; do n=1+Math.floor(Math.random()*6); while(faceNow&&n===faceNow.k);
-  const q1=targetOf(n), th=Math.random()*Math.PI*2, ax=[Math.cos(th),Math.sin(th),.35+Math.random()*.4];   /* the tumble turns mostly around an axis lying in the table, a little around the others */
-  const T=1500, t0=performance.now();
-  const ease=t=>1-Math.pow(1-t,3.2)*(1+1.2*t);                     /* a soft launch, then a long slowing down, as in the hand */
-  (function f(now){ const t=Math.min(1,(now-t0)/T), e=ease(t);
-    const q=qm(qa(ax,Math.PI*2*(1-e)),slerp(cur,q1,e));           /* one extra turn that unwinds while the die finds its face */
-    const hop= t<.42? 1.15*Math.sin(Math.PI*t/.42) : t<.62? .22*Math.sin(Math.PI*(t-.42)/.2) : 0;   /* a small hop toward us, a tiny rebound */
-    const M=qM(q);
-    dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),1+hop*.2);
-    if(t<1) requestAnimationFrame(f); else { DIE.O=qM(q1).map(r=>r.map(Math.round)); dieRest(cv); done&&done(); } })(t0); }
-function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
+/* the die rests flat on the table. Under the hand it rises a little and leans; a click lets it fall:
+   it lands on an edge, tips over, knocks the table, tips again, slower each time, and rocks to rest on a face */
+const ROLL={x:[0,1,0],'-x':[0,1,0],y:[1,0,0],'-y':[1,0,0]}, RSIGN={x:1,'-x':-1,y:-1,'-y':1}, PIV={x:[1,0,-1],'-x':[-1,0,-1],y:[0,1,-1],'-y':[0,-1,-1]};
+const HOV={h:0,raf:0}, LEAN=[.8,.6,0];
+const leanQ=h=>qa(LEAN,h*.2);
+function dieHover(cv,to){ cancelAnimationFrame(HOV.raf); const h0=HOV.h, t0=performance.now();
+  (function f(now){ if(DIEBTN&&DIEBTN.classList.contains('roll')) return; const t=Math.min(1,(now-t0)/320), e=1-Math.pow(1-t,3); HOV.h=h0+(to-h0)*e;
+    const M=mm(qM(leanQ(HOV.h)),DIE.O); dieDraw(cv,v=>mv(M,v),n=>mv(M,n),1+.12*HOV.h); if(t<1) HOV.raf=requestAnimationFrame(f); })(t0); }
+function dieThrow(cv,done){ cancelAnimationFrame(HOV.raf);
+  const front=O=>FACES.find(F=>Math.round(mv(O,F.n)[2])===1).k, start=front(DIE.O);
+  /* the path: 2 to 4 tips, never straight back, ending on another face */
+  let path, O; do { path=[]; O=DIE.O; const n=2+Math.floor(Math.random()*3); let last=null;
+    for(let i=0;i<n;i++){ const opts=['x','-x','y','-y'].filter(d=>!last||d!==(last[0]==='-'?last.slice(1):'-'+last)); const d=opts[Math.floor(Math.random()*opts.length)]; path.push(d); last=d;
+      O=mm(qM(qa(ROLL[d],RSIGN[d]*Math.PI/2)),O).map(r=>r.map(Math.round)); } } while(front(O)===start);
+  const steps=[{kind:'drop',T:200}].concat(path.map((d,i)=>({kind:'tip',d,T:[210,260,330,420][i]}))).concat([{kind:'rock',T:420}]);
+  let si=0, t0=performance.now(), Ob=DIE.O, h=HOV.h, last=path[path.length-1], knock=0;
+  const draw=(M,z)=>dieDraw(cv,v=>mv(M,v),n=>mv(M,n),z);
+  (function f(now){ const st=steps[si]; let t=Math.min(1,(now-t0)/st.T);
+    const kz=knock*Math.exp(-(now-t0)/45)*Math.cos((now-t0)/18);   /* the knock on the table, a short shiver of scale */
+    if(st.kind==='drop'){ const e=t*t; draw(mm(qM(leanQ(h*(1-e))),Ob),1+.12*h*(1-e)+kz); }
+    else if(st.kind==='tip'){ const e=t*t*(.35+.65*t)+.35*t*(1-t);   /* it tips slowly over the edge, then falls faster: gravity */
+      const R=qM(qa(ROLL[st.d],RSIGN[st.d]*e*Math.PI/2)), pv=PIV[st.d], rise=Math.SQRT2*Math.cos(Math.PI/4-e*Math.PI/2)-1;
+      draw(mm(R,Ob),1+rise*.22+kz); }
+    else { const a=.09*Math.sin(t*Math.PI*2.5)*Math.pow(1-t,2);   /* it rocks back on its edge and settles */
+      draw(mm(qM(qa(ROLL[last],-RSIGN[last]*a)),Ob),1+kz); }
+    if(t>=1){ if(st.kind==='tip') Ob=mm(qM(qa(ROLL[st.d],RSIGN[st.d]*Math.PI/2)),Ob).map(r=>r.map(Math.round));
+      if(st.kind!=='rock'){ knock=st.kind==='drop'?.05:.035*Math.pow(.75,si); }
+      si++; t0=now; if(si>=steps.length){ DIE.O=Ob; HOV.h=0; dieRest(cv); done&&done(); return; } }
+    requestAnimationFrame(f); })(t0); }
+function dieBtn(){ DIE.O=qM(targetOf(1+Math.floor(Math.random()*6))).map(r=>r.map(Math.round));   /* a face at random from the start */
+  const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
   requestAnimationFrame(()=>dieRest(cv));
+  b.addEventListener('mouseenter',()=>{ if(!b.classList.contains('roll')) dieHover(cv,1); });
+  b.addEventListener('mouseleave',()=>{ if(!b.classList.contains('roll')) dieHover(cv,0); });
   b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
-    b.classList.add('roll'); rail.classList.add('fading'); let got=null, rolled=false;
+    b.classList.add('roll'); rail.classList.add('hide'); let got=null, rolled=false;
     const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
-      stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true);
-      b.classList.remove('roll'); requestAnimationFrame(()=>rail.classList.remove('fading')); };
+      stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll');
+      void rail.offsetWidth; requestAnimationFrame(()=>requestAnimationFrame(()=>rail.classList.remove('hide'))); };
     drawAgain().then(v=>{ got=v||[]; go(); }); dieThrow(cv,()=>{ rolled=true; go(); }); });
   return b; }
 function start(content,videos){
