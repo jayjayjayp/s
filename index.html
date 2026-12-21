@@ -341,7 +341,7 @@ let stepLock=false;
 let PEND=null;
 function enter(){ if(level!=='reel'||busy||!REEL[cur]) return; const slug=REEL[cur].slug, v=$('video',slides[cur]||document.createElement('i'));
   if(PEND===slug||!v||!v.duration||v.paused){ PEND=null; pm.classList.remove('wait'); openPage(slug); return; }
-  const left=v.duration-v.currentTime; if(left>10||left<.25){ openPage(slug); return; }
+  const left=v.duration-v.currentTime; if(left<.25){ openPage(slug); return; }
   PEND=slug; pm.classList.add('wait'); }
 function step(d){ PEND=null; pm.classList.remove('wait'); if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
 function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
@@ -389,7 +389,7 @@ function toStrip(instant,calm){ if(busy||level==='strip') return; PEND=null; pm.
   const r=frameRect(slug); reelEl.classList.add('nott'); stripPlay(true);
   reelEl.style.transformOrigin='0 0'; reelEl.style.transition=`transform ${DUR}ms ${EZ}`;
   reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
-  if(calm){ rail.classList.remove('hide'); stripEl.style.transition=`opacity ${DUR*0.5}ms ease ${DUR*0.3}ms`; stripEl.style.opacity=1; }   /* coming back from a work: the strip is simply there */
+  if(calm!==false){ rail.classList.remove('hide'); stripEl.style.transition=`opacity ${DUR*0.55}ms ease ${DUR*0.4}ms`; stripEl.style.opacity=1; }   /* the zoom out: the strip is simply there around the frame */
   else { rail.classList.add('now','hide'); void rail.offsetWidth; rail.classList.remove('now');
     stripEl.style.transition='none'; stripEl.style.opacity=1; later(()=>rail.classList.remove('hide'),DUR*0.35); }   /* the strip is there; its frames come one after another */
   later(()=>{ reelEl.style.visibility='hidden'; reelEl.style.transform='none'; pauseReel(); busy=false; ui(); },DUR); }
