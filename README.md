@@ -72,6 +72,6 @@ HIDE
 Une œuvre = un dossier dans `/s/img/`, au nom de la rubrique IMAGES de sa fiche : `/s/img/winter-time/`.
 
 - Planche : `jean-julien-pous--winter-time--7.jpg` (ou un petit clip `jean-julien-pous--winter-time--8.mp4`).
-- Priorité, facultative, en lettre devant le numéro : `--A7` pleine largeur, `--B7` grande, `--C7` petite. Sans lettre, le site choisit la taille.
+- Priorité, facultative, en lettre minuscule après le numéro : `--7a` pleine largeur, `--7b` grande, `--7c` petite. Sans lettre, le site choisit la taille. Le numéro garde l'ordre des images dans le film.
 - Vues d'installation : `jean-julien-pous--winter-time--space--11.jpg`, pleine largeur après la description.
 - Making of : `jean-julien-pous--winter-time--making--1.jpg` ou `.mp4`, après le film.
