@@ -28,7 +28,7 @@
    Computer: the reel runs left/right, the pages are below.
    Phone: everything turned a quarter turn: the reel runs up/down, the pages are to the right.
    ===================================================================== */
-:root{--m:40px;--g:12px;--ink:#141414;--dim:rgba(20,20,20,.55);--paper:#e9e8e4;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
+:root{--m:40px;--g:12px;--ink:rgba(255,255,255,.88);--dim:rgba(255,255,255,.5);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
 html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 button{all:unset;cursor:pointer}
@@ -57,10 +57,10 @@ body.light #hd{color:var(--ink)}
 #reel.nott .ttl{opacity:0}
 /* over a light clip, the words turn dark */
 .sl .ttl{transition:opacity .4s,color .7s ease,text-shadow .7s ease}
-.sl.pale .ttl{color:var(--ink);text-shadow:0 0 18px rgba(255,255,255,.35)}
+.sl.pale .ttl{color:var(--black);text-shadow:0 0 18px rgba(255,255,255,.35)}
 #hd,#pm line{transition:color .7s ease,stroke .7s ease}
-body.paleclip[data-level="reel"] #hd{color:var(--ink)}
-body.paleclip[data-level="reel"] #pm line{stroke:var(--ink)}
+body.paleclip[data-level="reel"] #hd{color:var(--black)}
+body.paleclip[data-level="reel"] #pm line{stroke:var(--black)}
 
 /* the strip: the reel from afar */
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
@@ -142,7 +142,7 @@ body[data-level="strip"] #pm{display:none}
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .7s}
 .cell .ok{opacity:1}
 .cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
-.cell polyline{fill:none;stroke:rgba(20,20,20,.55);stroke-width:1;vector-effect:non-scaling-stroke}
+.cell polyline{fill:none;stroke:rgba(255,255,255,.5);stroke-width:1;vector-effect:non-scaling-stroke}
 .cell.done svg{opacity:0}
 .desc p{margin:0 0 1.1em;font-size:clamp(16px,1.12vw,20px);line-height:1.62}
 .views img{display:block;width:100%;height:auto;margin-bottom:var(--g);background:rgba(0,0,0,.05);opacity:0;transition:opacity .8s}
@@ -194,22 +194,22 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 .film:fullscreen.idle{cursor:none}
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:14px;line-height:1.7}
 .cred ul{list-style:none;margin:0;padding:0;opacity:.8}
-.cred a{border-bottom:1px solid rgba(20,20,20,.3)}
+.cred a{border-bottom:1px solid rgba(255,255,255,.3)}
 .about .desc{max-width:44em;margin-top:0}
 .about h3{font-size:clamp(22px,1.9vw,32px);font-weight:400;margin:0 0 .5em}
 .about .contact{font-size:clamp(16px,1.12vw,20px);line-height:1.8}
-.about .contact a{border-bottom:1px solid rgba(20,20,20,.3)}
+.about .contact a{border-bottom:1px solid rgba(255,255,255,.3)}
 /* the newsletter: a hairline to write on, a word to click */
 .nl form{display:flex;gap:1.4em;align-items:flex-end;max-width:30em;font-size:clamp(16px,1.12vw,20px)}
-.nl input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid rgba(20,20,20,.35);padding:.3em 0;outline:none;border-radius:0}
+.nl input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.35);padding:.3em 0;outline:none;border-radius:0}
 .nl input:focus{border-bottom-color:var(--ink)}
-.nl input::placeholder{color:rgba(20,20,20,.35)}
+.nl input::placeholder{color:rgba(255,255,255,.35)}
 .nl button{padding:.3em 0;border-bottom:1px solid transparent;transition:border-color .3s} .nl button:hover{border-bottom-color:var(--ink)}
 .nl .msg{margin-top:.8em;font-size:14px;opacity:.7;min-height:1.4em}
 /* the scrollbar of a page: a hairline, and a thin line that thickens under the hand */
 #sb{position:fixed;z-index:19;right:calc(var(--m)/2 - 5px);top:calc(var(--m)*1.9);bottom:calc(var(--m)*1.2);width:11px;opacity:0;transition:opacity .5s;cursor:pointer}
 body[data-level="page"] #sb.has{opacity:1}
-#sb:before{content:"";position:absolute;left:5px;top:0;bottom:0;width:1px;background:rgba(20,20,20,.12)}
+#sb:before{content:"";position:absolute;left:5px;top:0;bottom:0;width:1px;background:rgba(255,255,255,.15)}
 #sb i{position:absolute;left:5px;width:1px;top:0;height:40px;background:var(--ink);transition:left .25s,width .25s}
 #sb:hover i,#sb.drag i{left:4px;width:3px}
 body.portrait #sb{display:none}
