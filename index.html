@@ -48,7 +48,8 @@ body.light #hd{color:var(--ink)}
 .sl video,.sl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .sl video{opacity:0;transition:opacity .5s} .sl.live video{opacity:1}
 .ttl .t{font-size:clamp(26px,3.2vw,60px);line-height:1.06;font-weight:400;margin:0}
-.ttl .s{margin-top:.7em;font-size:clamp(13px,.95vw,17px);line-height:1.5;opacity:.72}
+.ttl .s{margin-top:.7em;font-size:clamp(13px,.95vw,17px);line-height:1.5}
+.ttl .sp{margin-top:.35em;font-size:clamp(12px,.85vw,15px);line-height:1.5;opacity:.6}
 /* each clip carries its own title: it travels with its clip */
 .sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s;text-shadow:0 0 18px rgba(0,0,0,.35)}
 #reel.nott .ttl{opacity:0}
@@ -145,9 +146,13 @@ body.portrait #sb{display:none}
 #pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez)}
 #pm.busy{opacity:0;pointer-events:none}
 /* the loading line: across the whole screen, it shrinks with the real loading until it is the − and the + */
-#ld{position:fixed;left:0;right:0;top:50%;height:1px;background:#fff;z-index:22;transform-origin:50% 50%;transition:transform .4s ease,opacity .5s;opacity:0;pointer-events:none}
-#ld.on{opacity:1} body.light #ld{background:var(--ink)}
-#pm.ldg{opacity:0;pointer-events:none}
+#ld{position:fixed;left:0;width:100vw;top:50%;height:1px;background:#fff;z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
+#ld.on{display:block} body.light #ld{background:var(--ink)}
+#pm.ldg{opacity:0;pointer-events:none;transition:none}
+#pm .plus .v{transform-box:fill-box;transform-origin:center;transition:transform .45s ease}
+#pm.grow .plus .v{transform:scaleY(0);transition:none}
+#pm.grow{transition:none}
+body.loading #hd,body.loading .sl .ttl{opacity:0}
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
 #pm .minus{right:-2px} #pm .plus{left:-2px}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
@@ -163,14 +168,14 @@ body[data-level="page"] #pm button:hover svg,body[data-level="strip"] #pm button
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
 </head>
-<body data-level="reel">
+<body data-level="reel" class="loading">
 <header id="hd"><a class="nm" href="#" data-go="reel">Jean-Julien Pous</a><a class="ln" href="#" data-go="about"></a><a class="ln" href="#" data-go="strip"></a>
 <div id="lang"><button data-l="en">EN</button><button data-l="fr">FR</button><button data-l="kr">한</button></div></header>
 <div id="strip" class="layer"><div id="rail"></div></div>
 <div id="reel" class="layer"><div id="track"></div></div>
 <div id="sb"><i></i></div>
 <div id="ld"></div>
-<div id="pm"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
+<div id="pm" class="ldg"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="v" x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
 <script>
 /* ============================== data ============================== */
 const CDN='https://jjpous.b-cdn.net/', STREAM='https://vz-50877253-d2a.b-cdn.net/';
@@ -217,12 +222,17 @@ function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'n
 
 /* ============================== the loading line ============================== */
 const ld=document.getElementById('ld'); let ldP=1, ldT=null;
-function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transition='none'; ld.style.top=Math.round(pmEl.getBoundingClientRect().top||innerHeight/2)+'px';
-  ldP=0; ld.style.transform='scaleX(1)'; void ld.offsetWidth; ld.style.transition=''; ld.classList.add('on'); pmEl.classList.add('ldg');
+/* the span of the − (and of the + on the reel): where the line ends */
+function ldSpan(){ const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
+  const both=getComputedStyle($('.plus',pmEl)).display!=='none'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
+function ldStart(){ const pmEl=document.getElementById('pm'), sp=ldSpan(); ld.style.transition='none'; ld.style.top=Math.round(sp.y)+'px'; ld.style.left='0px'; ld.style.width=innerWidth+'px';
+  ldP=0; ld.classList.add('on'); pmEl.classList.add('ldg'); void ld.offsetWidth; ld.style.transition='';
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),20000); }
-function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0));
-  const w=(document.body.dataset.level==='reel'?76:30)/innerWidth; ld.style.transform='scaleX('+(1-(1-w)*ldP).toFixed(4)+')';
-  if(ldP>=1){ clearTimeout(ldT); setTimeout(()=>{ ld.classList.remove('on'); document.getElementById('pm').classList.remove('ldg'); },420); } }
+function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const sp=ldSpan(), W=innerWidth;
+  const l=sp.l*ldP, r=W-(W-sp.r)*ldP; ld.style.left=l.toFixed(1)+'px'; ld.style.width=(r-l).toFixed(1)+'px';
+  if(ldP>=1){ clearTimeout(ldT); const pmEl=document.getElementById('pm');
+    setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
+      setTimeout(()=>document.body.classList.remove('loading'),450); },470); } }
 const bufEnd=v=>{ let e=0; for(let i=0;i<v.buffered.length;i++) if(v.buffered.start(i)<=v.currentTime+0.5) e=Math.max(e,v.buffered.end(i)); return e; };
 
 /* ============================== the reel ============================== */
@@ -247,7 +257,13 @@ function playCur(){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
 function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
-function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); $('.s',t).textContent=REEL[i].sub||''; }); placeTitle(); }   /* on the reel, the line under the title is the subtitle given by get_videos.php, as it is */
+function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); $('.s',t).textContent=subTx(REEL[i].sub); }); placeTitle(); }
+/* the subtitle of a work comes from the name of its clips on Bunny ("Video Installation, Jinju National Museum"),
+   translated piece by piece with content/_site/subtitles.txt; a piece not in the table stays in English */
+let SUBD={}, CLIPSUB={};
+const subKey=x=>x.toLowerCase().replace(/\s*-\s*/g,'-').trim();
+const subTx=en=>{ en=(en||'').trim(); if(!en||lang==='en') return en; return en.split(/\s*,\s*/).map(p=>{ const d=SUBD[subKey(p)]; return d? (d[lang]||p) : p; }).join(', '); };
+const subOf=slug=>{ const r=REEL.find(r=>r.slug===slug); return subTx((r&&r.sub)||CLIPSUB[slug]||''); };   /* on the reel, the line under the title is the subtitle given by get_videos.php, as it is */
 function placeTitle(){ slides.forEach(s=>{ const t=$('.ttl',s); t.style.top=Math.round(VH/2-t.offsetHeight/2)+'px'; }); }
 
 /* ============================== the strip: the reel from afar ============================== */
@@ -370,7 +386,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   const w=WK[slug], C=cols(), Wd=VW-2*M, U=(Wd-(C-1)*G)/C;
   /* 1. the planche, with the title */
   const plan=el('section','plan'); inn.appendChild(plan);
-  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div>'); $('.t',tt).textContent=tx(w,'title'); $('.s',tt).textContent=tx(w,'subtitle'); plan.appendChild(tt);
+  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); $('.t',tt).textContent=tx(w,'title'); $('.s',tt).textContent=subOf(slug); $('.sp',tt).textContent=tx(w,'subtitle'); plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1;
   /* 2. the description */
@@ -412,7 +428,7 @@ function aboutPage(p,inn){ p.classList.add('about');
   inn.appendChild(c); p._title=null; return p; }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
 function placePage(p){ const inn=$('.in',p), tt=p._title, P0=Math.round(M*1.9);
-  if(tt){ tt.style.maxWidth='var(--zw)'; const th=tt.offsetHeight, ty=Math.round(VH/2-th/2);
+  if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty=Math.round(VH/2-ts/2);
     inn.style.paddingTop=P0+'px'; tt.style.top=Math.max(0,ty-P0)+'px';
     let r=p._zr0; while(p._zrow(r)<ty-P0+th+G && r<12) r++; p._lay(r); }
   else inn.style.paddingTop=Math.round(P0+VH*0.1)+'px';
@@ -561,10 +577,12 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
 function start(content,videos){
   if(!content||!content.works) return;
   WK=content.works; SITE=content.site||{}; Object.entries(WK).forEach(([k,w])=>w.slug=w.slug||k);
+  (SITE.subtitles||[]).forEach(([en,fr,kr])=>SUBD[subKey(en)]={en,fr,kr});
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[];
   /* the reel: the clips the server drew, in the order it drew them */
   const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
+  [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   const v0=slides[0]&&$('video',slides[0]);
   if(v0){ const up=()=>{ if(v0.duration) ldSet(0.1+0.9*bufEnd(v0)/v0.duration); };

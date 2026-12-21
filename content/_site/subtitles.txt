@@ -1,0 +1,30 @@
+Traductions des sous-titres de la reel. Ces sous-titres viennent des noms des clips sur Bunny, en anglais, par morceaux séparés par des virgules :
+« Video Installation, Jinju National Museum ». Chaque morceau est traduit avec ce tableau : anglais | français | coréen.
+Un morceau absent du tableau reste en anglais.
+
+Video Installation | Installation vidéo | 비디오 설치
+Immersive Video Installation | Installation vidéo immersive | 몰입형 비디오 설치
+Animation Installation | Installation d'animation | 애니메이션 설치
+Augmented Reality | Réalité augmentée | 증강현실
+Immersive Experience | Expérience immersive | 몰입형 체험
+Modern Adaptation of a Poem | Adaptation contemporaine d'un poème | 시의 현대적 재해석
+Short Film | Court métrage | 단편 영화
+Short Documentary | Court métrage documentaire | 단편 다큐멘터리
+Animation Short | Court métrage d'animation | 단편 애니메이션
+Animation | Animation | 애니메이션
+Music Video | Clip musical | 뮤직비디오
+Online Campaign | Campagne en ligne | 온라인 캠페인
+National Museum of Korea | Musée national de Corée | 국립중앙박물관
+Busan Museum | Musée de Busan | 부산박물관
+Seoul Museum of History | Musée d'histoire de Séoul | 서울역사박물관
+Insa Historic Sites Museum | Musée des sites historiques d'Insa | 서울역사박물관 인사도시유적전시관
+Jinju National Museum | Musée national de Jinju | 국립진주박물관
+Gyeongju National Museum | Musée national de Gyeongju | 국립경주박물관
+National Hangeul Museum | Musée national du Hangeul | 국립한글박물관
+Asia Culture Center Gwangju | Asia Culture Center, Gwangju | 국립아시아문화전당
+Wooran Foundation | Fondation Wooran | 우란문화재단
+Korean Cultural Center Paris | Centre culturel coréen, Paris | 주프랑스 한국문화원
+Louis Vuitton Journey Awards | Louis Vuitton Journey Awards | 루이 비통 저니 어워드
+Consulate of Belgium | Consulat de Belgique | 벨기에 영사관
+France-Korea | France-Corée | 프랑스-한국
+Hong Kong | Hong Kong | 홍콩

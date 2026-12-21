@@ -262,6 +262,7 @@ function reel() {
                 'projectName' => clipTitle($m[3]), 'subtitle' => $sub ? clipTitle($sub) : '',
                 'link' => 'https://jjpo.us/' . strtolower($m[2]) . '/' . clipSlug($m[3])];
   }
+  $GLOBALS['ALLCLIPS'] = $clips;
   /* the draw: 0, 1, 1, 0, then 2, 1, 3, 1 twice; an empty group gives way to 1, 0, 2, 3 */
   $g = [0 => [], 1 => [], 2 => [], 3 => []];
   foreach ($clips as $c) if (isset($g[$c['importance']])) $g[$c['importance']][] = $c;
@@ -275,6 +276,14 @@ function reel() {
   return $out;
 }
 $data['reel'] = reel();
+/* every clip's subtitle (not only the drawn ones), so that every work page can show it */
+$data['clips'] = []; $seen = [];
+foreach ($GLOBALS['ALLCLIPS'] ?? [] as $c) if (!isset($seen[$c['link']])) { $seen[$c['link']] = 1; $data['clips'][] = ['link' => $c['link'], 'projectName' => $c['projectName'], 'subtitle' => $c['subtitle']]; }
+/* the translations of these subtitles: content/_site/subtitles.txt, "English | français | 한국어" */
+$data['site']['subtitles'] = [];
+foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+  $p = array_map('trim', explode('|', $l)); if (count($p) === 3 && $p[0] !== '') $data['site']['subtitles'][] = $p;
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
