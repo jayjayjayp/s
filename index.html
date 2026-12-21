@@ -60,9 +60,10 @@ body.light #hd{color:var(--ink)}
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
 #strip::-webkit-scrollbar{display:none}
 #strip.on{visibility:visible}
-#rail{display:flex;flex-direction:column;align-items:center;gap:calc(var(--g)*3);padding:50vh 0;min-height:100%;box-sizing:border-box;flex-wrap:nowrap}
-.tile{flex:none;display:block;width:var(--tw);cursor:pointer}
-.tile .fr{position:relative;width:100%;aspect-ratio:var(--ta);background:#000;outline:1px solid rgba(255,255,255,.55);outline-offset:-1px;overflow:hidden}
+#rail{display:grid;grid-template-columns:repeat(auto-fill,calc(var(--tw) + var(--cw) + 1.4em));justify-content:center;column-gap:3em;row-gap:calc(var(--g)*1.5);padding:calc(var(--m)*2.4) var(--m) 40vh;min-height:100%;box-sizing:border-box;align-content:start}
+/* the strip: small thumbnails with their titles beside them, many to a screen */
+.tile{flex:none;display:flex;align-items:center;gap:1.4em;width:calc(var(--tw) + var(--cw) + 1.4em);cursor:pointer}
+.tile .fr{position:relative;flex:none;width:var(--tw);aspect-ratio:var(--ta);background:#000;outline:1px solid rgba(255,255,255,.55);outline-offset:-1px;overflow:hidden}
 .tile .fr video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;filter:grayscale(1);transition:opacity .6s,filter .5s}
 .tile .fr video.ok{opacity:1}
 .tile:hover .fr video{filter:none}
@@ -74,7 +75,7 @@ body.light #hd{color:var(--ink)}
 .tile:hover .fr{transform:scale(1.04)}
 @media (hover:none){ #rail:hover .tile{opacity:1} }
 .tile.drawn .fr{outline:none}
-.tile .cap{margin-top:.9em;font-size:clamp(15px,1.15vw,20px);line-height:1.3}
+.tile .cap{margin-top:0;width:var(--cw);font-size:clamp(15px,1.15vw,20px);line-height:1.3}
 .tile .cap i{display:block;font-style:normal;font-size:clamp(12px,.85vw,15px);line-height:1.45;margin-top:.35em}
 body[data-level="strip"] #pm{display:none}
 /* a tile opening: its clip stretches like a clip lengthened in a timeline, showing pictures of the work, which then fly to their places on the planche */
@@ -236,7 +237,7 @@ function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document
   const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
-  r.setProperty('--tw',(portrait? Math.round(VW*0.42) : Math.round(clamp(VW*0.26,260,520)))+'px'); r.setProperty('--ta',portrait?'9/16':'16/9'); }
+  r.setProperty('--tw',(portrait? Math.round(VW*0.4) : Math.round(clamp(VW*0.15,170,300)))+'px'); r.setProperty('--cw',(portrait? Math.round(VW*0.44) : Math.round(clamp(VW*0.24,240,440)))+'px'); r.setProperty('--ta','16/9'); }
 /* the two directions: the reel runs along AX, the pages are along DP (the depth) */
 /* the scroll is always vertical: the reel runs up and down, a work's page is to its right (computer and phone alike) */
 const AX=()=>'Y', DP=()=>'X';
