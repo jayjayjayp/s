@@ -27,6 +27,7 @@ KR 파리 시청 위에 투사된 거대한 반얀나무. 수천 개의 주름�
 
 BUNNY ID
 1223797a-6bab-4700-9df6-421d7f531d86
+aec82c45-7f4f-4aa0-a4e5-6237dc9c3532 | On site projection view
 
 CREDITS
 FR
@@ -46,9 +47,6 @@ Line Oshin - 회화
 Maria Blowers - 애니메이션
 Audrey Poujoula - 음악
 파리 뉘 블랑슈에서 상영
-
-LINKS
-On site projection view | https://player.mediadelivery.net/play/644842/aec82c45-7f4f-4aa0-a4e5-6237dc9c3532
 
 IMAGES
 instant-karma
