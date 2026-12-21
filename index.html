@@ -86,9 +86,8 @@ body.light #hd{color:var(--ink)}
 body:not(.portrait) .tile{width:var(--tw);position:relative}
 body:not(.portrait) .tile .fr{width:100%}
 body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%);transform-origin:0 50%;transition:transform .9s cubic-bezier(.3,.7,.2,1)}
-/* under the hand a frame grows for real: the others step aside, the gaps stay the same, and its caption grows with it */
-body:not(.portrait) .tile:hover{width:calc(var(--tw)*1.1)}
-body:not(.portrait) .tile:hover .cap{transform:translateY(-50%) scale(1.1);transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+/* under the hand a frame grows for real: the others step aside, the gaps stay the same; the caption keeps its size, it only lights up */
+body:not(.portrait) .tile:hover{width:calc(var(--tw)*1.06)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 /* the die above the strip */
 .die{position:absolute;left:50%;top:calc(var(--m)*.8);transform:translate(-50%,-50%);z-index:21;display:none;line-height:0;padding:10px;cursor:pointer;opacity:.55;transition:opacity .3s}
