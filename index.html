@@ -191,16 +191,14 @@ body.loading #hd,body.loading .sl .ttl{opacity:0}
 #pm .minus{left:0;transform:translate(calc(-50% - 45px),-50%);transition:transform .55s var(--ez)}
 body[data-level="page"] #pm .minus{transform:translate(-50%,-50%)}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
-#pm button:hover svg{width:90px;height:90px}
+#pm button:hover svg{width:66px;height:66px}   /* the two centres never move: the sign grows only up to its neighbour's centre */
+body[data-level="page"] #pm .minus:hover svg{width:90px;height:90px}
 /* under the hand, each sign leans a little toward where it leads: the + toward the page on the right, the − back to the left */
 #pm .plus svg,#pm .minus svg{transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1),transform .5s cubic-bezier(.22,.8,.3,1)}
 /* under the hand, a sign grows from its centre and its neighbour shrinks to almost a dot, stepping aside */
 #pm .minus{transition:transform .55s var(--ez)} 
 #pm:has(.plus:hover) .minus svg{width:2px;height:2px}
-#pm:has(.plus:hover) .minus{transform:translate(calc(-50% - 62px),-50%)}
 body[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:2px;height:2px}
-body[data-level="reel"] #pm:has(.minus:hover) .plus{transform:translate(calc(-50% + 62px),-50%)}
-body[data-level="reel"] #pm:has(.minus:hover) .minus{transform:translate(calc(-50% - 62px),-50%)}
 #pm line{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
 body.light #pm line{stroke:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
