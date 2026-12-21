@@ -60,7 +60,7 @@ body.light #hd{color:var(--ink)}
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
 #strip::-webkit-scrollbar{display:none}
 #strip.on{visibility:visible}
-#rail{display:flex;flex-direction:column;align-items:center;gap:calc(var(--g)*1.2);padding:calc(var(--m)*2.4) var(--m) 40vh;min-height:100%;box-sizing:border-box;align-content:start}
+#rail{display:flex;flex-direction:column;align-items:center;gap:calc(var(--g)*1.2);padding:calc(var(--m)*1.5) var(--m) 40vh;min-height:100%;box-sizing:border-box;align-content:start}
 /* the strip: small thumbnails with their titles beside them, many to a screen */
 .tile{flex:none;display:flex;align-items:center;gap:1.4em;width:calc(var(--tw) + var(--cw) + 1.4em);cursor:pointer}
 .tile .fr{position:relative;flex:none;width:var(--tw);aspect-ratio:var(--ta);background:#000;outline:1px solid rgba(255,255,255,.55);outline-offset:-1px;overflow:hidden}
@@ -91,9 +91,9 @@ body:not(.portrait) .tile:hover{width:calc(var(--tw)*1.1)}
 body:not(.portrait) .tile:hover .cap{transform:translateY(-50%) scale(1.1);transition:transform .45s cubic-bezier(.3,.7,.2,1)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 /* the die above the strip */
-#rail .die{flex:none;align-self:center;margin-bottom:calc(var(--m)*1.1);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer;padding:0}
+#rail .die{flex:none;align-self:center;margin-bottom:calc(var(--m)*.45);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer;padding:0}
 #rail .die:hover,#rail .die.roll{opacity:1}
-#rail .die canvas{display:block;width:150px;height:60px}
+#rail .die canvas{display:block;width:150px;height:52px}
 /* the frames appear one after the other from the top, and leave from the bottom */
 #rail .tile{transition:opacity .7s ease calc(var(--i,0)*150ms),transform 1s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*150ms),width .9s cubic-bezier(.3,.7,.2,1)}
 #rail:not(.hide) .tile:hover{transition:opacity .7s ease,transform 1s cubic-bezier(.2,.75,.25,1),width .45s cubic-bezier(.3,.7,.2,1)}   /* each frame follows the one above it */
