@@ -497,7 +497,7 @@ function aboutPage(p,inn){ p.classList.add('about');
   /* the newsletter, sent to the same Mailchimp list as the old site, without leaving the page */
   const nl=section('nl'), nh=el('h3'), fm=el('form'), inp=el('input'), bt=el('button'), msg=el('div','msg');
   nh.textContent=T('news'); inp.type='email'; inp.name='EMAIL'; inp.placeholder=T('mailph'); inp.required=true; bt.type='submit'; bt.textContent=T('subscribe');
-  fm.append(inp,bt); nl.append(nh,fm,msg); inn.appendChild(nl);
+  fm.noValidate=true; fm.append(inp,bt); nl.append(nh,fm,msg); inn.appendChild(nl);
   fm.addEventListener('submit',e=>{ e.preventDefault(); const m=inp.value.trim(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){ msg.textContent=T('badmail'); return; }
     const cb='mc'+Date.now(), sc=document.createElement('script'); bt.disabled=true; msg.textContent='…';
     window[cb]=r=>{ bt.disabled=false; delete window[cb]; sc.remove(); if(r&&r.result==='success'){ msg.textContent=T('thanks'); inp.value=''; } else { const t=document.createElement('div'); t.innerHTML=(r&&r.msg)||''; msg.textContent=(t.textContent||'').replace(/^\d+ - /,'')||T('badmail'); } };
