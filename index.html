@@ -473,7 +473,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   const plan=el('section','plan'); inn.appendChild(plan);
   const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); $('.t',tt).textContent=tx(w,'title'); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=tx(w,'subtitle'); plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
-  p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1;
+  p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. the description */
   const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : Wd)+'px';
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
@@ -526,7 +526,7 @@ function aboutPage(p,inn){ p.classList.add('about');
   p._title=null; return p; }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
 function placePage(p){ const inn=$('.in',p), tt=p._title, P0=Math.round(M*1.9);
-  if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty=Math.round(VH/2-ts/2);
+  if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? P0+Math.round(M*1.2) : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
     inn.style.paddingTop=P0+'px'; tt.style.top=Math.max(0,ty-P0)+'px';
     let r=p._zr0; while(p._zrow(r)<ty-P0+th+G && r<12) r++; p._lay(r); }
   else inn.style.paddingTop=Math.round(P0+VH*0.1)+'px';
@@ -585,7 +585,9 @@ function stopPage(p){ if(!p) return; $$('.film',p).forEach(s=>s._stop&&s._stop()
 function holdTitle(from,to,dark){ if(!from||!to) return; const r=from.getBoundingClientRect(); if(r.bottom<0||r.top>VH) return;
   const c=el('div','ttl'); c.innerHTML='<div class="t"></div><div class="s"></div>'; $('.t',c).textContent=$('.t',from).textContent; $('.s',c).innerHTML=$('.s',from).innerHTML;
   Object.assign(c.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',maxWidth:'none',zIndex:25,pointerEvents:'none',margin:0,color:dark?'#fff':'var(--ink)',textShadow:'none',transition:`color ${DUR}ms ease`});
+  c.style.transition+=`,top ${DUR}ms ${EZ}`;
   document.body.appendChild(c); from.style.visibility='hidden'; to.style.visibility='hidden'; void c.offsetWidth; c.style.color=dark?'var(--ink)':'#fff';
+  const tr=to.getBoundingClientRect(); if(Math.abs(tr.top-r.top)>2) c.style.top=tr.top+'px';   /* when the two titles are not at the same height, the title slides to its place */
   later(()=>{ to.style.visibility=''; from.style.visibility=''; c.remove(); },DUR); }
 /* the clip of the reel and its square in the planche are one image: it shrinks into the square, or grows back from it */
 function flyClip(sl,from,to,then){ reelEl.style.zIndex=5; reelEl.style.background='transparent'; reelEl.style.visibility='visible';
