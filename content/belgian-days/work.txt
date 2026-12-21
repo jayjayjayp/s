@@ -1,0 +1,41 @@
+TITLE
+EN Belgian Days
+
+TYPE
+EN 3D animation
+FR Animation 3D
+KR 3D 애니메이션
+
+DURATION
+48s
+
+YEAR
+2023
+
+TEXT
+EN Teaser for Belgian Days, a week of cultural events held by the consulate of Belgium in Hong Kong.
+FR Teaser pour Belgian Days, une semaine d'événements culturels organisée par le consulat de Belgique à Hong Kong.
+KR 주홍콩 벨기에 총영사관이 주최하는 일주일간의 문화 행사, Belgian Days의 티저 영상.
+
+BUNNY ID
+efd67ca2-6a68-4242-8874-efdca60f2a2b
+
+CREDITS
+FR
+Jean-Julien Pous - Réalisation
+Marie Yi-Qing Bouvéron - Production
+Movenchy - Musique
+EN
+Jean-Julien Pous - Director
+Marie Yi-Qing Bouvéron - Producer
+Movenchy - Music
+KR
+Jean-Julien Pous - 감독
+Marie Yi-Qing Bouvéron - 프로듀서
+Movenchy - 음악
+
+IMAGES
+belgian-days
+
+OLD URL
+commissions/belgian-days

@@ -61,7 +61,7 @@ body.light #hd{color:var(--ink)}
 #strip::-webkit-scrollbar{display:none}
 #strip.on{visibility:visible}
 #rail{display:flex;align-items:flex-start;gap:var(--g);padding:0 50vw;min-height:100%;box-sizing:border-box;align-content:center;flex-wrap:nowrap}
-body:not(.portrait) #rail{height:100%;align-items:center}
+body:not(.portrait) #rail{height:100%;align-items:flex-start;padding-top:calc(50vh - var(--tw) * 9 / 32)}
 body.portrait #rail{flex-direction:column;align-items:center;padding:50vh 0}
 .tile{flex:none;display:block;width:var(--tw);cursor:pointer}
 .tile .fr{position:relative;width:100%;aspect-ratio:var(--ta);background:#000;outline:1px solid rgba(255,255,255,.55);outline-offset:-1px;overflow:hidden}
@@ -69,8 +69,8 @@ body.portrait #rail{flex-direction:column;align-items:center;padding:50vh 0}
 .tile .fr video.ok{opacity:1}
 .tile:hover .fr video{filter:none}
 .tile.drawn .fr{outline:none}
-.tile .cap{margin-top:.8em;font-size:13px;line-height:1.35;opacity:.85}
-.tile .cap i{display:block;font-style:normal;font-size:12px;opacity:.6;margin-top:.25em}
+.tile .cap{margin-top:.9em;font-size:clamp(15px,1.15vw,20px);line-height:1.3}
+.tile .cap i{display:block;font-style:normal;font-size:clamp(12px,.85vw,15px);line-height:1.45;margin-top:.35em}
 body[data-level="strip"] #pm{display:none}
 /* a tile opening: its clip stretches like a clip lengthened in a timeline, showing pictures of the work, which then fly to their places on the planche */
 .fly{position:fixed;z-index:24;overflow:hidden;pointer-events:none;background:#000}
@@ -112,7 +112,7 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 .fbox svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
 .fbox:hover svg.go{transform:scale(1.22)}
 .fbox.loading svg.go{transform:scale(1.22)}
-.fbox.loading .go .ring{animation:breathe 1.2s ease-in-out infinite}
+.fbox.loading svg.go *{animation:breathe 1.2s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.25}}
 .go .ps{display:none} .fbox.on.paused .go .pl{display:none} .fbox.on.paused .go .ps{display:inline}
 .fbox.loading{cursor:progress}
@@ -315,7 +315,7 @@ function backToReel(then){ if(busy) return; busy=true; level='reel'; ui(); strip
   stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0;
   later(()=>{ stripEl.classList.remove('on'); busy=false; ui(); if(then) then(); else nav(''); },DUR); }
 function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===slug);
-  if(ri>=0&&tileOf(slug)){ cur=ri; tileToPage(slug); }
+  if(ri>=0){ cur=ri; backToReel(()=>openPage(slug)); }
   else { /* a work not in this draw: no clip; its page comes up from below the strip */
     stripPlay(false); stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0; openPage(slug,{from:'strip'});
     later(()=>stripEl.classList.remove('on'),DUR); } }
@@ -499,7 +499,7 @@ function nextOf(slug,d=1){ const o=order(), i=o.indexOf(slug); return o[((i<0?0:
 /* the film: one or more versions (flat, in space…), switched at the same timecode */
 function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   if(F.length>1){ const tb=el('div','tabs'); F.forEach((f,i)=>{ const b=el('button',i?'':'on'); b.textContent= f.l || (F.length===2? (i?T('space'):T('flat')) : '#'+(i+1)); b.dataset.i=i; tb.appendChild(b); }); s.appendChild(tb); }
-  const fb=el('div','fbox','<div class="md"><img alt=""><video playsinline preload="none"></video></div><svg class="go" viewBox="0 0 84 84"><circle class="ring" cx="42" cy="42" r="34"/><polygon class="pl" points="34,29 55,42 34,55"/><g class="ps"><line x1="37" y1="30" x2="37" y2="54"/><line x1="47" y1="30" x2="47" y2="54"/></g></svg>');
+  const fb=el('div','fbox','<div class="md"><img alt=""><video playsinline preload="none"></video></div><svg class="go" viewBox="0 0 84 84"><polygon class="pl" points="34,29 55,42 34,55"/><g class="ps"><line x1="37" y1="30" x2="37" y2="54"/><line x1="47" y1="30" x2="47" y2="54"/></g></svg>');
   const ct=el('div','ctl','<button class="pp paused" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
   s.append(fb,ct);
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null;
@@ -585,7 +585,7 @@ addEventListener('wheel',e=>{ const d=Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.d
   if(level==='reel'){ e.preventDefault(); acc+=d; clearTimeout(accT); accT=later(()=>acc=0,200); if(Math.abs(acc)>40){ step(Math.sign(acc)); acc=0; } return; }
   if(level==='strip'){ if(!portrait){ e.preventDefault(); stripEl.scrollLeft+=d; } return; }
   if(level==='page'&&page&&!busy){ const atEnd=page.scrollTop+page.clientHeight>=page.scrollHeight-4;
-    if(atEnd&&e.deltaY>0){ endAcc+=e.deltaY; clearTimeout(endT); endT=later(()=>endAcc=0,700); if(endAcc>600){ endAcc=0; pageToStrip(); } } else endAcc=0; } },{passive:false});
+    if(atEnd&&e.deltaY>0){ endAcc+=e.deltaY; clearTimeout(endT); endT=later(()=>endAcc=0,700); if(endAcc>600){ endAcc=0; closePage(); } } else endAcc=0; } },{passive:false});
 addEventListener('keydown',e=>{ const k=e.key;
   if(k==='Escape'||k==='-'){ level==='page'? closePage() : level==='reel'? toStrip() : null; return; }
   if(k==='+'||k==='Enter'){ if(level==='reel'&&REEL[cur]) openPage(REEL[cur].slug); else if(level==='strip') backToReel(); return; }
@@ -593,14 +593,14 @@ addEventListener('keydown',e=>{ const k=e.key;
   if(level==='reel'){ if(k===fw||k==='ArrowRight'||k==='ArrowDown'){ e.preventDefault(); step(1); } if(k===bw||k==='ArrowLeft'||k==='ArrowUp'){ e.preventDefault(); step(-1); } return; }
   if(level==='page'&&page){ if(k==='ArrowDown'||k==='PageDown'||k===' '){ e.preventDefault(); scrollStep(page,1); } if(k==='ArrowUp'||k==='PageUp'){ e.preventDefault(); scrollStep(page,-1); }
     if(!portrait&&k==='ArrowRight') goNext(1); if(!portrait&&k==='ArrowLeft') goNext(-1);
-    if((k==='ArrowDown'||k==='PageDown'||k===' ')&&page.scrollTop+page.clientHeight>=page.scrollHeight-4){ if(++endAcc>=2){ endAcc=0; pageToStrip(); } } } });
+    if((k==='ArrowDown'||k==='PageDown'||k===' ')&&page.scrollTop+page.clientHeight>=page.scrollHeight-4){ if(++endAcc>=2){ endAcc=0; closePage(); } } } });
 let t0=null;
 addEventListener('touchstart',e=>{ const t=e.touches[0]; t0={x:t.clientX,y:t.clientY,st:page?page.scrollTop:0,end:page?page.scrollTop+page.clientHeight>=page.scrollHeight-4:false}; },{passive:true});
 addEventListener('touchend',e=>{ if(!t0||busy) return; const t=e.changedTouches[0], dx=t.clientX-t0.x, dy=t.clientY-t0.y, ax=Math.abs(dx), ay=Math.abs(dy);
   if(level==='reel'){ if(portrait){ if(ay>50&&ay>ax) step(dy<0?1:-1); else if(ax>60&&dx<0) openPage(REEL[cur].slug); }
     else { if(ax>50&&ax>ay) step(dx<0?1:-1); else if(ay>60&&dy<0) openPage(REEL[cur].slug); } }
   else if(level==='page'&&page){ if(portrait&&ax>80&&ax>ay*1.5&&dx>0) closePage();
-    else if(t0.end&&ay>90&&dy<0&&ay>ax) pageToStrip(); }
+    else if(t0.end&&ay>90&&dy<0&&ay>ax) closePage(); }
   t0=null; },{passive:true});
 
 /* ============================== addresses ============================== */

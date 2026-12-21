@@ -1,0 +1,47 @@
+TITLE
+EN El Hierro
+
+TYPE
+EN Commercial
+FR Film commercial
+KR 광고 영상
+
+DURATION
+3mn
+
+YEAR
+2013
+
+TEXT
+EN Short video made for promoting the island of El Hierro, for the Tourism Chamber of Spain.
+FR Court film de promotion de l'île d'El Hierro, pour la Chambre du tourisme d'Espagne.
+KR 스페인 관광청을 위해 엘이에로 섬을 알리는 짧은 영상.
+
+SCREENINGS
+Premios Canarias Opening Ceremony, auditorium of Santa Cruz de Tenerife, Canary Islands, 2014
+
+BUNNY ID
+6311de08-ef4a-444d-b923-785dea01b682
+
+CREDITS
+FR
+Tejeguate - Chant
+Jean-Julien Pous - Réalisation
+28 y medio - Production
+Daniel Padròn - Fixeur
+EN
+Tejeguate band - Singers
+Jean-Julien Pous - Director
+28 y medio - Producer
+Daniel Padròn - Fixer
+KR
+Tejeguate - 노래
+Jean-Julien Pous - 감독
+28 y medio - 제작사
+Daniel Padròn - 코디네이터
+
+IMAGES
+el-hierro
+
+OLD URL
+commissions/el-hierro
