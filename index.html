@@ -60,9 +60,7 @@ body.light #hd{color:var(--ink)}
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
 #strip::-webkit-scrollbar{display:none}
 #strip.on{visibility:visible}
-#rail{display:flex;align-items:flex-start;gap:var(--g);padding:0 50vw;min-height:100%;box-sizing:border-box;align-content:center;flex-wrap:nowrap}
-body:not(.portrait) #rail{height:100%;align-items:flex-start;padding-top:calc(50vh - var(--tw) * 9 / 32)}
-body.portrait #rail{flex-direction:column;align-items:center;padding:50vh 0}
+#rail{display:flex;flex-direction:column;align-items:center;gap:calc(var(--g)*3);padding:50vh 0;min-height:100%;box-sizing:border-box;flex-wrap:nowrap}
 .tile{flex:none;display:block;width:var(--tw);cursor:pointer}
 .tile .fr{position:relative;width:100%;aspect-ratio:var(--ta);background:#000;outline:1px solid rgba(255,255,255,.55);outline-offset:-1px;overflow:hidden}
 .tile .fr video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;filter:grayscale(1);transition:opacity .6s,filter .5s}
@@ -94,7 +92,7 @@ body[data-level="strip"] #pm{display:none}
 .sec{position:relative;margin-top:var(--air)}
 .plan{position:relative;margin-top:0}
 .plan .ttl{position:absolute;left:0}
-.cell{position:absolute;overflow:hidden;background:rgba(20,20,20,.05)}   /* a pale square, until its picture fades in */
+.cell{position:absolute;overflow:hidden}
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .7s}
 .cell .ok{opacity:1}
 .cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
@@ -177,15 +175,14 @@ body.portrait #sb{display:none}
 #pm.grow{transition:none}
 body.loading #hd,body.loading .sl .ttl{opacity:0}
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
-#pm .minus{right:-2px} #pm .plus{left:-2px}
+#pm .minus{right:22px} #pm .plus{left:0;transform:translate(-50%,-50%);transition:opacity .45s ease,transform .45s ease}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
 #pm button:hover svg{width:90px;height:90px}
 #pm line{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
 body.light #pm line{stroke:var(--ink)}
-body[data-level="page"] #pm .minus,body[data-level="strip"] #pm .plus{left:0;right:auto;transform:translate(-50%,-50%)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 body.portrait #pm,body.portrait[data-level] #pm{top:calc(100% - var(--m)*1.6)}
-body[data-level="page"] #pm .plus,body[data-level="strip"] #pm .minus{display:none}
+body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 body[data-level="page"] #pm button:hover svg,body[data-level="strip"] #pm button:hover svg{width:44px;height:44px}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
@@ -236,9 +233,10 @@ function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document
   const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
-  r.setProperty('--tw',(portrait? Math.round(VW*0.42) : Math.round(clamp(VW*0.15,150,300)))+'px'); r.setProperty('--ta',portrait?'9/16':'16/9'); }
+  r.setProperty('--tw',(portrait? Math.round(VW*0.42) : Math.round(clamp(VW*0.26,260,520)))+'px'); r.setProperty('--ta',portrait?'9/16':'16/9'); }
 /* the two directions: the reel runs along AX, the pages are along DP (the depth) */
-const AX=()=>portrait?'Y':'X', DP=()=>portrait?'X':'Y';
+/* the scroll is always vertical: the reel runs up and down, a work's page is to its right (computer and phone alike) */
+const AX=()=>'Y', DP=()=>'X';
 const tr=(a,v)=>`translate${a}(${v})`;
 function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'none'; e.style.transform=tr(a,v); }
 
@@ -246,7 +244,7 @@ function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'n
 const ld=document.getElementById('ld'); let ldP=1, ldT=null;
 /* the span of the − (and of the + on the reel): where the line ends */
 function ldSpan(){ const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
-  const both=getComputedStyle($('.plus',pmEl)).display!=='none'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
+  const both=document.body.dataset.level==='reel'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
 function ldStart(){ const pmEl=document.getElementById('pm'), sp=ldSpan(); ld.style.transition='none'; ld.style.top=Math.round(sp.y)+'px'; ld.style.left='0px'; ld.style.width=innerWidth+'px';
   ldP=0; ld.classList.add('on'); pmEl.classList.add('ldg'); void ld.offsetWidth; ld.style.transition='';
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),20000); }
@@ -311,7 +309,7 @@ function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], 
 const tileOf=slug=>$(`.tile[data-slug="${CSS.escape(slug)}"]`,rail);
 function frameRect(slug){ const t=tileOf(slug); return t? $('.fr',t).getBoundingClientRect() : {left:VW/2,top:VH/2,width:1,height:1}; }
 function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr',t);
-  if(portrait) stripEl.scrollTop=t.offsetTop+f.offsetHeight/2-VH/2; else stripEl.scrollLeft=t.offsetLeft+t.offsetWidth/2-VW/2;
+  stripEl.scrollTop=t.offsetTop+f.offsetHeight/2-VH/2;
   $$('.tile',rail).forEach(x=>x.classList.toggle('here',x===t)); }
 function toStrip(){ if(busy||level==='strip') return;
   if(level==='page'){ closePage(()=>toStrip()); return; }
@@ -435,8 +433,9 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
 /* the loading line: the frame of a square draws itself, clockwise from the top left, as the picture comes */
 function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyline',c), w=c.clientWidth, h=c.clientHeight;
   /* the frame draws itself from its four corners at once, like the marks of a viewfinder, until the sides meet */
-  line.setAttribute('points',`${w/2},.5 ${w-.5},.5 ${w-.5},${h-.5} .5,${h-.5} .5,.5 ${w/2},.5`);
-  const draw=p=>{ const a=p*w/2, b=p*h/2; line.style.strokeDasharray=[0,w/2-a,a+b,h-2*b,b+a,w-2*a,a+b,h-2*b,b+a,w/2-a+1].map(x=>Math.max(0,x).toFixed(1)).join(' '); }; draw(0);
+  /* a single hairline under the square, drawn from left to right as the picture comes */
+  line.setAttribute('points',`0,${h-.5} ${w},${h-.5}`);
+  const draw=p=>{ line.style.strokeDasharray=w+' '+w; line.style.strokeDashoffset=(w*(1-p)).toFixed(1); }; draw(0);
   let loaded=false, shown=0; const t0=performance.now();
   (function tick(now){ const want= loaded?1 : 0.85*(1-Math.exp(-(now-t0)/2200)); shown+=Math.max(0,want-shown)*0.07; if(loaded&&want-shown<0.004) shown=1;
     draw(shown);
@@ -614,26 +613,23 @@ sb.addEventListener('pointerdown',e=>{ if(!page) return; e.preventDefault(); con
   addEventListener('pointermove',mv); addEventListener('pointerup',up); });
 addEventListener('wheel',e=>{ const d=Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX;
   if(level==='reel'){ e.preventDefault(); acc+=d; clearTimeout(accT); accT=later(()=>acc=0,200); if(Math.abs(acc)>40){ step(Math.sign(acc)); acc=0; } return; }
-  if(level==='strip'){ if(!portrait){ e.preventDefault(); stripGlide(d); } return; }
+  if(level==='strip') return;   /* the strip scrolls by itself, vertically */
   if(level==='page'&&page&&!busy){ const atEnd=page.scrollTop+page.clientHeight>=page.scrollHeight-4;
     const atTop=page.scrollTop<=0;   /* past the top or past the end of a page: back up to the reel, which is above the page */
     if((atEnd&&e.deltaY>0)||(atTop&&e.deltaY<0)){ endAcc+=Math.abs(e.deltaY); clearTimeout(endT); endT=later(()=>endAcc=0,700); if(endAcc>600){ endAcc=0; closePage(); } } else endAcc=0; } },{passive:false});
 addEventListener('keydown',e=>{ const k=e.key;
   if(k==='Escape'||k==='-'){ level==='page'? closePage() : level==='reel'? toStrip() : null; return; }
   if(k==='+'||k==='Enter'){ if(level==='reel'&&REEL[cur]) openPage(REEL[cur].slug); else if(level==='strip') backToReel(); return; }
-  const fw= portrait? 'ArrowDown':'ArrowRight', bw= portrait? 'ArrowUp':'ArrowLeft';
-  if(level==='reel'){ if(k===fw||k==='ArrowRight'||k==='ArrowDown'){ e.preventDefault(); step(1); } if(k===bw||k==='ArrowLeft'||k==='ArrowUp'){ e.preventDefault(); step(-1); } return; }
+  if(level==='reel'){ if(k==='ArrowDown'){ e.preventDefault(); step(1); } if(k==='ArrowUp'){ e.preventDefault(); step(-1); } if(k==='ArrowRight'&&REEL[cur]) openPage(REEL[cur].slug); if(k==='ArrowLeft') toStrip(); return; }
   if(level==='page'&&page){ if(k==='ArrowDown'||k==='PageDown'||k===' '){ e.preventDefault(); scrollStep(page,1); } if(k==='ArrowUp'||k==='PageUp'){ e.preventDefault(); scrollStep(page,-1); }
-    if(!portrait&&k==='ArrowRight') goNext(1); if(!portrait&&k==='ArrowLeft') goNext(-1);
+    if(k==='ArrowLeft') closePage();
     if((k==='ArrowDown'||k==='PageDown'||k===' ')&&page.scrollTop+page.clientHeight>=page.scrollHeight-4){ if(++endAcc>=2){ endAcc=0; closePage(); } } } });
 let t0=null;
 addEventListener('touchstart',e=>{ const t=e.touches[0]; t0={x:t.clientX,y:t.clientY,st:page?page.scrollTop:0,top:page?page.scrollTop<=0:false,end:page?page.scrollTop+page.clientHeight>=page.scrollHeight-4:false}; },{passive:true});
 addEventListener('touchend',e=>{ if(!t0||busy) return; const t=e.changedTouches[0], dx=t.clientX-t0.x, dy=t.clientY-t0.y, ax=Math.abs(dx), ay=Math.abs(dy);
-  if(level==='reel'){ if(portrait){ if(ay>50&&ay>ax) step(dy<0?1:-1); else if(ax>60&&dx<0) openPage(REEL[cur].slug); }
-    else { if(ax>50&&ax>ay) step(dx<0?1:-1); else if(ay>60&&dy<0) openPage(REEL[cur].slug); } }
-  else if(level==='page'&&page){ if(portrait&&ax>80&&ax>ay*1.5&&dx>0) closePage();
-    else if(t0.end&&ay>90&&dy<0&&ay>ax) closePage();
-    else if(!portrait&&t0.top&&ay>90&&dy>0&&ay>ax) closePage(); }
+  if(level==='reel'){ if(ay>50&&ay>ax) step(dy<0?1:-1); else if(ax>60&&dx<0) openPage(REEL[cur].slug); }
+  else if(level==='page'&&page){ if(ax>80&&ax>ay*1.5&&dx>0) closePage();
+    else if(t0.end&&ay>90&&dy<0&&ay>ax) closePage(); }
   t0=null; },{passive:true});
 
 /* ============================== addresses ============================== */
