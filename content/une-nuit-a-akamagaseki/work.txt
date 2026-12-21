@@ -1,5 +1,6 @@
 TITLE
 EN Une Nuit à Akamagaseki
+KR 아카마가세키에서의 하룻밤
 
 TYPE
 EN Film

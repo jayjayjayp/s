@@ -1,5 +1,6 @@
 TITLE
 EN Song of the Stones
+KR 돌의 선율
 
 TYPE
 EN Video installation

@@ -1,5 +1,6 @@
 TITLE
 EN Aurore
+KR 오로르
 
 TYPE
 EN Short film

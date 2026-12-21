@@ -1,5 +1,6 @@
 TITLE
 EN Afterimage
+KR 잔상
 
 TYPE
 EN Video installation

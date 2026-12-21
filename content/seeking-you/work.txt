@@ -1,5 +1,6 @@
 TITLE
 EN Seeking You
+KR 找你
 
 TYPE
 EN Animated short film

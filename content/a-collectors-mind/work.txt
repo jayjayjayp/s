@@ -1,5 +1,6 @@
 TITLE
 EN A Collector's Mind
+KR 수집가의 마음
 
 TYPE
 EN Film
