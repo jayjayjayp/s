@@ -93,6 +93,9 @@ body[data-level="strip"] #pm{display:none}
 .sec{position:relative;margin-top:var(--air)}
 .plan{position:relative;margin-top:0}
 .plan .ttl{position:absolute;left:0}
+.page.narrow .plan,.page.narrow .making>div,.page.narrow .views,.page.narrow .fbox{margin-left:calc(-1*var(--m));margin-right:calc(-1*var(--m))}
+.page.narrow .fbox{width:auto}
+.page.narrow .plan .ttl{left:var(--m)}
 .cell{position:absolute;overflow:hidden}
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .7s}
 .cell .ok{opacity:1}
@@ -468,14 +471,15 @@ let cellObs=null;
 function section(cls,title){ const s=el('section','sec '+cls); if(title){ const h=el('h2'); h.textContent=title; s.appendChild(h); } return s; }
 function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; const inn=el('div','in'); p.appendChild(inn);
   if(slug==='about') return aboutPage(p,inn);
-  const w=WK[slug], C=cols(), Wd=VW-2*M, U=(Wd-(C-1)*G)/C;
+  const w=WK[slug], C=cols(), NW=C<4, Wd=NW?VW:VW-2*M, U=(Wd-(C-1)*G)/C;   /* narrow screens: pictures and films run from edge to edge */
+  p.classList.toggle('narrow',NW);
   /* 1. the planche, with the title */
   const plan=el('section','plan'); inn.appendChild(plan);
   const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); $('.t',tt).textContent=tx(w,'title'); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=tx(w,'subtitle'); plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. the description */
-  const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : Wd)+'px';
+  const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
   /* 3. installation views, full width */
   if(w.installation&&w.installation.length){ const v=section('views'); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
@@ -528,7 +532,9 @@ function aboutPage(p,inn){ p.classList.add('about');
 function placePage(p){ const inn=$('.in',p), tt=p._title, P0=Math.round(M*1.9);
   if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? P0+Math.round(M*1.2) : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
     inn.style.paddingTop=P0+'px'; tt.style.top=Math.max(0,ty-P0)+'px';
-    let r=p._zr0; while(p._zrow(r)<ty-P0+th+G && r<12) r++; p._lay(r); }
+    let r=p._zr0; while(p._zrow(r)<ty-P0+th+G && r<12) r++; p._lay(r);
+    /* narrow screens: the grid comes up under the title instead of waiting for the end of a whole row */
+    const pl=tt.parentNode, up= p._narrow? Math.max(0,Math.round(p._zrow(r)-(ty-P0+th+3*G))) : 0; pl.style.marginTop=-up+'px'; tt.style.top=(Math.max(0,ty-P0)+up)+'px'; }
   else inn.style.paddingTop=Math.round(P0+VH*0.1)+'px';
   cellObs&&cellObs.disconnect(); cellObs=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ cellObs.unobserve(e.target); loadCell(e.target); } }),{root:p,rootMargin:'300px 0px'});
   $$('.cell',p).forEach(c=>cellObs.observe(c));
