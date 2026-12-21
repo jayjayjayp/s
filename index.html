@@ -775,11 +775,14 @@ function texts(){ $$('#lang button').forEach(b=>b.classList.toggle('on',b.datase
   $('#hd .nm').textContent= lang==='kr'? '장줄리앙 푸스' : 'Jean-Julien Pous';   /* the name in Korean on the Korean site */
   $('#hd [data-go="about"]').textContent=T('about'); $('#hd [data-go="strip"]').textContent=T('works'); }
 /* a change of language: the words fade out, change, and fade back in */
-const langTargets=()=>[...$$('#hd > a'), ...(level==='reel'? $$('.ttl',reelEl):[]), ...(level==='strip'? $$('.cap',rail):[]), ...(level==='page'&&page? [$('.in',page)]:[])].filter(Boolean);
+const langTargets=()=>[[$('#hd .nm')], $$('#hd > a.ln'), [...(level==='reel'? $$('.ttl',reelEl):[]), ...(level==='strip'? $$('.cap',rail):[]), ...(level==='page'&&page? [$('.in',page)]:[])]].map(g=>g.filter(Boolean));
+/* the name, then the menu, then the words of the page: each a little after the other, out and back in */
 $$('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); if(b.dataset.l===lang||busy||langBusy) return; langBusy=true; const L=b.dataset.l;
-  const out=langTargets().map(x=>x.animate([{opacity:1},{opacity:0}],{duration:280,easing:'ease',fill:'forwards'}));
+  const OUT=450, IN=800, STEP=160;
+  const out=[]; langTargets().forEach((g,i)=>g.forEach(x=>out.push(x.animate([{opacity:1},{opacity:0}],{duration:OUT,delay:i*STEP*.6,easing:'ease-in',fill:'forwards'}))));
   setTimeout(()=>{ switchLang(L); out.forEach(a=>a.cancel());
-    langTargets().forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:450,easing:'ease'})); langBusy=false; },290); }));
+    langTargets().forEach((g,i)=>g.forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:IN,delay:i*STEP,easing:'ease-out',fill:'backwards'})));
+    setTimeout(()=>langBusy=false,IN+2*STEP); },OUT+2*STEP*.6+20); }));
 let langBusy=false;
 function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
   texts(); setTitle(); stripText();
