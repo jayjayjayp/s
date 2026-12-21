@@ -369,8 +369,8 @@ const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
 function planche(w,box,C,U,zrows){ const key=w.slug;
   if(!ORDER[key]){ const items=[];
-    (w.pictures||[]).forEach(p=>items.push({u:IMG+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg',r:p.r||1.6,n:p.n}));
-    (w.clips||[]).forEach(c=>items.push({u:IMG+'jean-julien-pous-'+w.images+'-'+pad(c)+'.mp4',r:1.7778,n:c,clip:1}));
+    (w.pictures||[]).forEach(p=>items.push({u:IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg',r:p.r||1.6,n:p.n}));
+    (w.clips||[]).forEach(c=>items.push({u:IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(c)+'.mp4',r:1.7778,n:c,clip:1}));
     const first=items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
     const list=(first?[first]:[]).concat(shuffle(items.filter(x=>x!==first)));
     if(first) first.lead=1;
@@ -430,15 +430,16 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
   /* 3. installation views, full width */
   if(w.installation&&w.installation.length){ const v=section('views'); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
-    if(x.r) im.style.aspectRatio=x.r; const t1=performance.now(); im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+x.file; v.appendChild(im); }); inn.appendChild(v); }
+    if(x.r) im.style.aspectRatio=x.r; const t1=performance.now(); im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+(w.dir||'')+x.file; v.appendChild(im); }); inn.appendChild(v); }
   /* 4. the film */
-  const F=films(w); if(F.length) inn.appendChild(filmBox(w,F));
+  /* one player per film, as on the old site; a film's label (after | in the work file) is written above it */
+  films(w).forEach(f=>{ const s=filmBox(w,[f]); if(f.l){ const h=el('h2'); h.textContent=f.l; s.insertBefore(h,s.firstChild); } inn.appendChild(s); });
   /* 5. making of */
   if(w.making&&w.making.length){ const s=section('making',T('making')), b=el('div'); b.style.position='relative'; s.appendChild(b);
     const Cm=Math.max(2,C), Um=(Wd-(Cm-1)*G)/Cm; let x=0,y=0,rowH=0; const X=c=>c*(Um+G);
     w.making.forEach((m,i)=>{ const clip=/\.mp4$/.test(m.file), r=clip?1.7778:(m.r||1.5), wc= r>=1.3&&Cm>=3?2:1, hc= r<0.77?2:1;
       if(x+wc>Cm){ x=0; y+=rowH; rowH=0; } const c=el('div','cell'); Object.assign(c.style,{left:X(x)+'px',top:(y*(Um+G))+'px',width:(wc*Um+(wc-1)*G)+'px',height:(hc*Um+(hc-1)*G)+'px'});
-      c.dataset.u=IMG+m.file; c.dataset.alt=altOf(w,'making',i+1); c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); x+=wc; rowH=Math.max(rowH,hc); });
+      c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',i+1); c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); x+=wc; rowH=Math.max(rowH,hc); });
     b.style.height=((y+rowH)*(Um+G)-G)+'px'; inn.appendChild(s); }
   /* 6. credits, prizes, screenings, broadcast, links: a column only when it has something */
   const cr=section('cred'), cols2=[['credits',crOf(w)],['awards',w.awards||[]],['screenings',w.screenings||[]],['broadcasting',w.broadcasting||[]],['links',w.links||[]]];
@@ -472,7 +473,7 @@ function placePage(p){ const inn=$('.in',p), tt=p._title, P0=Math.round(M*1.9);
   $$('.cell',p).forEach(c=>cellObs.observe(c));
   let last=0; p.addEventListener('scroll',()=>{ const y=p.scrollTop; if(p!==page) return; document.body.classList.toggle('hdoff', y>40 && y>last); last=y; bar(); },{passive:true});
   later(()=>{ if(p===page) bar(); },50);
-  const fb=$('.fbox',p); if(fb){ const o=new IntersectionObserver(es=>{ if(es[0].isIntersecting){ fb.classList.add('open'); o.disconnect(); } },{root:p,threshold:0.55}); o.observe(fb); } }
+  $$('.fbox',p).forEach(fb=>fb.classList.add('open')); }
 /* the order of the works: the reel's draw first, in its order, then the others */
 const order=()=>REEL.map(r=>r.slug).concat(SEL.filter(s=>!REEL.some(r=>r.slug===s)));
 function nextOf(slug,d=1){ const o=order(), i=o.indexOf(slug); return o[((i<0?0:i)+d+o.length)%o.length]; }
@@ -602,7 +603,7 @@ function texts(){ $$('#lang button').forEach(b=>b.classList.toggle('on',b.datase
 $$('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); if(b.dataset.l===lang||busy) return; lang=b.dataset.l; try{ localStorage.setItem('lang',lang); }catch(x){}
   texts(); setTitle(); stripText();
   if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
-    const of=$('.film',old), nf=$('.film',p); if(of&&nf){ $$('.tabs button',nf).forEach((b,i)=>{ const ob=$$('.tabs button',of)[i]; if(ob) ob.textContent=b.textContent; }); nf.replaceWith(of); const fo=$('.fbox',of); if(fo) fo.classList.add('open'); }
+    $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
     $$('video',old).forEach(v=>v.pause()); p.scrollTop=st; old.remove(); page=p; bar(); } }));
 
 /* ============================== start ============================== */
@@ -617,7 +618,7 @@ function start(content,videos){
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[];
   /* the reel: the clips the server drew, in the order it drew them */
   const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
-  if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
+  if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   const v0=slides[0]&&$('video',slides[0]);

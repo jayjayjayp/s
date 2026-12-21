@@ -133,11 +133,13 @@ function work($file) {
 
 /* 3. the pictures of a work: /s/img/jean-julien-pous-<images>-NN.jpg, minus the excluded ones, with their shape */
 $ratios = @json_decode(@file_get_contents($CACHE . '/ratios.json'), true) ?: [];
+/* the pictures of a work are in img/<images>/ (one folder per work); the old flat img/ still works */
+function imgdir($name) { global $CFG; return ($name && is_dir($CFG['img'] . "/$name")) ? "$name/" : ''; }
 function pictures($name, $exclude, $ext) {
   global $CFG, $ratios;
   $out = [];
   if (!$name) return $out;
-  foreach (glob($CFG['img'] . "/jean-julien-pous-$name-*.$ext") ?: [] as $f) {
+  foreach (glob($CFG['img'] . "/" . imgdir($name) . "jean-julien-pous-$name-*.$ext") ?: [] as $f) {
     if (preg_match("/-$name-(space|view|making)-/", basename($f))) continue;    /* installation views and making-of are apart */
     if (!preg_match('/-(\d+)\.' . $ext . '$/', $f, $m)) continue;
     $n = (int)$m[1];
@@ -172,12 +174,13 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'jpg');
+  $w['dir'] = imgdir($w['images']);
   $w['clips'] = array_column(pictures($w['images'], $w['exclude'], 'mp4'), 'n');
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
-    foreach (glob($CFG['img'] . "/jean-julien-pous-{$w['images']}-$tag-*.$ext", GLOB_BRACE) ?: [] as $f) {
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . "jean-julien-pous-{$w['images']}-$tag-*.$ext", GLOB_BRACE) ?: [] as $f) {
       $e = ['file' => basename($f)];
       if (substr($f, -4) === '.jpg') {
         $key = basename($f) . '@' . filemtime($f);
