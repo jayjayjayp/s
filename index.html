@@ -570,6 +570,13 @@ let muted=false;
 function stopPage(p){ if(!p) return; $$('.film',p).forEach(s=>s._stop&&s._stop()); $$('video',p).forEach(v=>v.pause()); }
 
 /* ============================== moving between levels ============================== */
+/* the title holds still while the camera moves between the reel and a page: a copy of it stays fixed on the screen,
+   from white on the film to ink on the paper (or back), while everything else slides */
+function holdTitle(from,to,dark){ if(!from||!to) return; const r=from.getBoundingClientRect(); if(r.bottom<0||r.top>VH) return;
+  const c=el('div','ttl'); c.innerHTML='<div class="t"></div><div class="s"></div>'; $('.t',c).textContent=$('.t',from).textContent; $('.s',c).innerHTML=$('.s',from).innerHTML;
+  Object.assign(c.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',maxWidth:'none',zIndex:25,pointerEvents:'none',margin:0,color:dark?'#fff':'var(--ink)',textShadow:'none',transition:`color ${DUR}ms ease`});
+  document.body.appendChild(c); from.style.visibility='hidden'; to.style.visibility='hidden'; void c.offsetWidth; c.style.color=dark?'var(--ink)':'#fff';
+  later(()=>{ to.style.visibility=''; from.style.visibility=''; c.remove(); },DUR); }
 /* reel → page: the camera goes down (computer) or to the right (phone); the page arrives with its title where the reel's was */
 function openPage(slug,opt={}){ if(busy&&!opt.force) return; if(!WK[slug]&&slug!=='about') return;
   busy=true; const prev=level; level='page'; pageSlug=slug; nav(slug==='about'?'about':slug);
@@ -577,14 +584,16 @@ function openPage(slug,opt={}){ if(busy&&!opt.force) return; if(!WK[slug]&&slug!
   const p=buildPage(slug); document.body.appendChild(p); placePage(p);
   document.title=(slug==='about'?'About':tx(WK[slug],'title'))+' · Jean-Julien Pous';
   const instant=!!opt.instant, a=DP();
-  move(p,a,'100%',false); void p.offsetWidth; move(p,a,'0',!instant);
+  move(p,a,'100%',false); void p.offsetWidth;
+  if(prev==='reel'&&!instant&&slides[cur]) holdTitle($('.ttl',slides[cur]),p._title,true);
+  move(p,a,'0',!instant);
   if(prev==='reel'){ move(reelEl,a,'-100%',!instant); }
   ui(); document.body.classList.remove('light'); later(()=>{ if(level==='page') document.body.classList.add('light'); },instant?0:DUR*0.45);
   later(()=>{ if(prev==='reel'){ pauseReel(); reelEl.style.visibility='hidden'; } page=p; busy=false; ui(); bar(); }, instant?0:DUR); }
 function closePage(then){ if(busy||level!=='page'||!page) return; busy=true; const p=page; stopPage(p); const a=DP();
   const ri=REEL.findIndex(r=>r.slug===pageSlug); if(ri>=0) cur=ri;
   level='reel'; layReel(false); reelEl.style.transformOrigin='0 0'; reelEl.style.visibility='visible'; move(reelEl,a,'-100%',false); void reelEl.offsetWidth;
-  setTitle(); playCur(); move(reelEl,a,'0',true); move(p,a,'100%',true); document.body.classList.remove('light'); ui();
+  setTitle(); playCur(); if(slides[cur]) holdTitle(p._title,$('.ttl',slides[cur]),false); move(reelEl,a,'0',true); move(p,a,'100%',true); document.body.classList.remove('light'); ui();
   later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; if(then) then(); else nav(''); },DUR); }
 /* the end of a page: the next work slides in along the reel's axis, already at the depth of the pages */
 function goNext(d){ if(busy||level!=='page') return; busy=true; const old=page, slug=nextOf(pageSlug,d), a=AX();
