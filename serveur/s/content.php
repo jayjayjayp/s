@@ -10,6 +10,7 @@ $CFG = [
   'branch' => 'main',
   'ttl'    => 60,            // seconds between two checks of GitHub
   'img'    => __DIR__ . '/img',                 // the pictures, in the site's own img/ folder
+  'bunny'  => '644842',                         // the Bunny Stream library, for the posters of the films
 ];
 $HERE  = __DIR__;
 $CACHE = $HERE . '/cache';
@@ -87,6 +88,18 @@ function krtime($d) {                     /* 4mn30 -> 4분 30초, 45s -> 45초 *
     return $m[1] . '분' . ($m[2] !== '' ? ' ' . intval($m[2]) . '초' : '');
   }, $d);
 }
+/* the poster chosen for a film on Bunny: read once from Bunny's player page, kept a week */
+$POSTERS = @json_decode(@file_get_contents($CACHE . '/posters.json'), true) ?: []; $NEWPOSTERS = 0;
+function poster($g) {
+  global $POSTERS, $NEWPOSTERS, $CFG;
+  if (isset($POSTERS[$g]) && time() - $POSTERS[$g]['t'] < 7 * 86400) return $POSTERS[$g]['u'];
+  if ($NEWPOSTERS++ >= 6) return $POSTERS[$g]['u'] ?? '';             /* a few at a time, so that no visit waits long */
+  $h = get("https://player.mediadelivery.net/embed/{$CFG['bunny']}/$g");
+  $u = ($h && (preg_match('/og:image["\']\s+content=["\']([^"\']+)/', $h, $m) || preg_match('#(https://[^"\'\s]+/' . preg_quote($g, '#') . '/thumbnail[^"\'\s]*\.jpg)#', $h, $m)))
+    ? html_entity_decode($m[1]) : ($POSTERS[$g]['u'] ?? '');
+  $POSTERS[$g] = ['u' => $u, 't' => time()];
+  return $u;
+}
 function work($file) {
   $s = readtxt($file);
   $dur = implode(' ', plain($s, 'DURATION')); $fmt = implode(' ', plain($s, 'FORMAT')); $year = implode(' ', plain($s, 'YEAR'));
@@ -108,6 +121,8 @@ function work($file) {
   $w['title'] = $w['title-en'];
   $w['credits'] = $w['credits-en'];
   $w['films'] = plain($s, 'BUNNY ID');
+  $w['posters'] = [];
+  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) $w['posters'][$g] = $u; }
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
   $w['images'] = plain($s, 'IMAGES')[0] ?? '';
@@ -138,6 +153,7 @@ function pictures($name, $exclude, $ext) {
   return $out;
 }
 
+register_shutdown_function(function () { global $POSTERS, $NEWPOSTERS, $CACHE; if ($NEWPOSTERS) @file_put_contents($CACHE . '/posters.json', json_encode($POSTERS)); });
 /* 4. everything together */
 $data = ['site' => [], 'works' => []];
 $NAMES = [];                                            /* Latin name = 한글 */
@@ -147,7 +163,7 @@ foreach (@file($src . '/_site/names.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
 if (file_exists($src . '/_site/site.txt')) {
   $t = readtxt($src . '/_site/site.txt');
   $data['site'] = ['index' => plain($t, 'INDEX'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
-    fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
+    fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 && strpos($c, 'mail:') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
     plain($t, 'CONTACT'))];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }

@@ -79,7 +79,6 @@ body.portrait #rail{flex-direction:column;align-items:center;padding:50vh 0}
 .plan .ttl{position:absolute;left:0}
 .cell{position:absolute;overflow:hidden}
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .7s}
-.cell.det img{object-fit:none}
 .cell .ok{opacity:1}
 .cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
 .cell polyline{fill:none;stroke:var(--ink);stroke-width:1;vector-effect:non-scaling-stroke}
@@ -188,6 +187,8 @@ const yearOf=w=>{ const m=((w&&w['subtitle-en'])||'').match(/\b(19|20)\d\d\b/g);
 const crOf=w=>(w&&(w['credits-'+lang]||w['credits-en']||w.credits))||[];
 /* alt text, written from the work's own data */
 const altOf=(w,kind,n)=>{ const y=yearOf(w); return tx(w,'title')+(y?' ('+y+')':'')+', Jean-Julien Pous'+(kind?', '+T(kind)+(n?' '+n:''):''); };
+/* the poster of a film: the picture chosen for it on Bunny, which the server reads from Bunny's player page */
+const posterOf=(w,g)=>(w&&w.posters&&w.posters[g])||STREAM+g+'/thumbnail.jpg';
 const films=w=>((w&&w.films)||[]).map(s=>{ const [g,...l]=String(s).split('|'); return {g:g.trim(),l:l.join('|').trim()}; }).filter(f=>/^[0-9a-f-]{30,}$/i.test(f.g));
 
 /* ============================== helpers ============================== */
@@ -200,7 +201,7 @@ const later=(f,t)=>setTimeout(f,t);
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 let VW, VH, portrait=false, M=40, G=12;
 function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document.body.classList.toggle('portrait',portrait);
-  M=Math.round(clamp((portrait?0.055:0.045)*VW,18,88)); G=Math.round(clamp(0.011*VW,8,22));
+  M=Math.round(clamp((portrait?0.055:0.045)*VW,18,88)); G=Math.round(clamp(0.0045*VW,4,10));
   const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
@@ -290,42 +291,48 @@ function pageToStrip(){ if(busy||level!=='page'||!page) return; busy=true; const
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
 function cols(){ return VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2; }
 /* the shape a picture takes on the square grid: [width, height] in squares; cls 0 small, 1 medium, 2 large */
-function spanOf(r,cls,C){ let s;
-  if(r>=2.4) s=[[2,1],[3,1],[3,1]][cls]; else if(r>=1.3) s=[[1,1],[2,1],[3,2]][cls]; else if(r>0.77) s=[[1,1],[1,1],[2,2]][cls]; else s=[[1,1],[1,2],[1,2]][cls];
-  s=s.slice(); if(s[0]>C){ s=[C,Math.max(1,Math.round(C/r))]; if(s[1]>C) s[1]=C; }
-  if(C<=2 && s[0]===2 && s[1]===2 && r>=1.3) s=[2,1];
-  return s; }
-/* the planche: pictures, clips and a few details on a square grid; the title in the top left corner, at its place on the reel */
+/* the shapes a picture can take on the square grid, [width, height, weight], by the shape of the picture */
+const SHAPES={
+  wide: [[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]],
+  land: [[2,1,.30],[1,1,.24],[3,2,.16],[2,2,.16],[3,1,.07],[1,2,.07]],
+  sq:   [[1,1,.5],[2,2,.4],[2,1,.1]],
+  tall: [[1,2,.55],[1,1,.35],[2,3,.10]] };
+const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
+const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+/* the planche: pictures and clips on a square grid, filled from the top left without holes;
+   the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
 function planche(w,box,C,U,zrows){ const key=w.slug;
   if(!ORDER[key]){ const items=[];
     (w.pictures||[]).forEach(p=>items.push({u:IMG+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg',r:p.r||1.6,n:p.n}));
     (w.clips||[]).forEach(c=>items.push({u:IMG+'jean-julien-pous-'+w.images+'-'+pad(c)+'.mp4',r:1.7778,n:c,clip:1}));
     const first=items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
-    const rest=shuffle(items.filter(x=>x!==first));
-    const list=(first?[first]:[]).concat(rest);
-    list.forEach((x,i)=>{ const R=Math.random(); x.cls= x===first?2 : R<0.2?2 : R<0.58?1 : 0; x.fx=Math.random(); x.fy=Math.random(); });
+    const list=(first?[first]:[]).concat(shuffle(items.filter(x=>x!==first)));
+    if(first) first.lead=1;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
-      if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,cls:2}); else if(f) list.push({u:STREAM+f.g+'/thumbnail.jpg',u2:STREAM+f.g+'/thumbnail_1.jpg',r:1.7778,cls:2}); }
-    ORDER[key]=list; }
-  const list=ORDER[key], occ=[], big=new Set(), placed=[];
+      if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,lead:1}); else if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
+    ORDER[key]={list,seed:Math.floor(Math.random()*1e9)}; }
+  const {list,seed}=ORDER[key], rnd=seeded(seed), occ=[], big=new Set(), placed=[];
   const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
   const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
   const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
-  const zone= [C>=5?3 : C===4?2 : C, zrows];
-  set(0,0,zone[0],zone[1],'T');
-  const fit=(w,h)=>{ for(let r=0;r<400;r++) for(let c=0;c<=C-w;c++) if(free(r,c,w,h)) return [r,c]; return null; };
-  list.forEach((it,i)=>{ let cls=it.cls, s=spanOf(it.r,cls,C), p=fit(s[0],s[1]);
-    if(cls===2 && p && nearBig(p[0],p[1],s[0],s[1])){ cls=1; s=spanOf(it.r,1,C); p=fit(s[0],s[1]); }
-    if(!p) return; const id='i'+i; set(p[0],p[1],s[0],s[1],id); if(cls===2&&s[0]*s[1]>2) big.add(id); placed.push({it,r:p[0],c:p[1],w:s[0],h:s[1]}); });
-  /* the holes are filled with details: a picture seen up close, in a square */
-  const stills=list.filter(x=>!x.clip&&x.n); let rows=occ.length, k=0;
-  if(stills.length>=4) for(let r=0;r<rows;r++) for(let c=0;c<C;c++) if(!at(r,c)){ const s=stills[(k++*7+3)%stills.length]; set(r,c,1,1,'d'+r+'_'+c); placed.push({it:{u:s.u,r:s.r,det:1,fx:0.2+0.6*Math.random(),fy:0.2+0.6*Math.random()},r,c,w:1,h:1}); }
-  rows=Math.max(zone[1],occ.length);
+  const zone=[C>=5?3 : C===4?2 : C, zrows]; set(0,0,zone[0],zone[1],'T');
+  const hole=()=>{ for(let r=0;;r++) for(let c=0;c<C;c++) if(!at(r,c)) return [r,c]; };
+  let prev='';
+  list.forEach((it,i)=>{ const [r,c]=hole(); const left=list.length-i;
+    let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
+    if(it.lead){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C); if(bigs.length) opts=bigs; }
+    if(left<=C) opts=opts.filter(([w,h])=>h===1).concat(opts.length?[]:[[1,1,1]]);          /* the last pictures close the grid on one line */
+    let ok=opts.filter(([w,h])=>free(r,c,w,h) && !(w*h>=4 && nearBig(r,c,w,h)));
+    if(!ok.length) ok=[[1,1,1]];
+    const wt=ok.map(([w,h,p])=> p*((w+'x'+h)===prev?0.3:1)); let x=rnd()*wt.reduce((a,b)=>a+b,0), k=0; while(k<ok.length-1&&(x-=wt[k])>0) k++;
+    const [sw,sh]=ok[k], id='i'+i; set(r,c,sw,sh,id); if(sw*sh>=4) big.add(id); prev=sw+'x'+sh; placed.push({it,r,c,w:sw,h:sh}); });
+  /* the last line: the last picture stretches to its end */
+  const rows=Math.max(zone[1],occ.length), lr=rows-1; let end=0; for(let c=0;c<C;c++) if(at(lr,c)) end=c+1;
+  if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl) pl.w+=C-end; }
   const X=c=>c*(U+G), S=k=>k*U+(k-1)*G;
-  let nimg=0;
-  placed.forEach(p=>{ const c=el('div','cell'+(p.it.det?' det':'')); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
-    c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2; if(p.it.det){ c.dataset.fx=p.it.fx; c.dataset.fy=p.it.fy; }
-    c.dataset.alt= altOf(w, p.it.det?'detail':'image', p.it.det?0:(p.it.n||'')); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
+  placed.forEach(p=>{ const c=el('div','cell'); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
+    c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2;
+    c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
   return {h:rows*U+(rows-1)*G, zone:[S(zone[0]),S(zone[1])]}; }
 
 /* the loading line: the frame of a square draws itself, clockwise from the top left, as the picture comes */
@@ -338,7 +345,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; line.style.strokeDashoffset=0; m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); };
   if(clip){ m=document.createElement('video'); m.muted=true; m.loop=true; m.playsInline=true; m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
     m.addEventListener('loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>c.remove(),{once:true}); }
-  else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ if(c.classList.contains('det')) m.style.objectPosition=(+c.dataset.fx*100).toFixed(0)+'% '+(+c.dataset.fy*100).toFixed(0)+'%'; loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
+  else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   c.appendChild(m); m.src=u; }
 const vidObs=new IntersectionObserver(es=>es.forEach(e=>{ e.isIntersecting? e.target.play().catch(()=>{}) : e.target.pause(); }),{threshold:0.15});
 let cellObs=null;
@@ -411,7 +418,7 @@ function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   const ct=el('div','ctl','<button class="pp paused" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
   s.append(fb,ct);
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null;
-  im.alt=altOf(w); im.src=STREAM+F[0].g+'/thumbnail.jpg'; im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/thumbnail_1/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail_1.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
+  im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
   fetch(STREAM+F[0].g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; if(m) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
   const tc=x=>{ x=Math.max(0,x||0); return pad(Math.floor(x/60))+':'+pad(Math.floor(x%60)); };
   function load(i,t,play){ k=i; const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
@@ -434,7 +441,7 @@ function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) s.requestFullscreen(); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
   let idle=null; s.addEventListener('mousemove',()=>{ s.classList.remove('idle'); clearTimeout(idle); idle=later(()=>{ if(document.fullscreenElement===s) s.classList.add('idle'); },1200); });
   $$('.tabs button',s).forEach(b=>b.addEventListener('click',()=>{ const i=+b.dataset.i; if(i===k) return; $$('.tabs button',s).forEach(x=>x.classList.toggle('on',x===b));
-    const t=v._go?v.currentTime:0, playing=v._go&&!v.paused; im.src=STREAM+F[i].g+'/thumbnail.jpg';
+    const t=v._go?v.currentTime:0, playing=v._go&&!v.paused; im.src=posterOf(w,F[i].g);
     if(v._go) load(i,t,playing); else k=i; }));
   s._stop=()=>{ v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
   return s; }

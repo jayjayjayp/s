@@ -90,3 +90,7 @@ Le fichier `content/_site/names.txt` donne l'écriture coréenne des noms des cr
 ## Italiques
 
 Dans les textes, un titre entre étoiles s'affiche en italique : `*Seeking You*`.
+
+## Adresse mail
+
+Dans `site.txt`, l'adresse de contact est écrite codée (`mail:…`), pour qu'elle n'apparaisse en clair nulle part. Pour la changer, demande à Claude le code de la nouvelle adresse.
