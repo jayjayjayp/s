@@ -91,14 +91,17 @@ body:not(.portrait) .tile:hover{width:calc(var(--tw)*1.1)}
 body:not(.portrait) .tile:hover .cap{transform:translateY(-50%) scale(1.1);transition:transform .45s cubic-bezier(.3,.7,.2,1)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 /* the die above the strip */
-.die{position:fixed;left:50%;top:calc(var(--m)*.8 - 32px);transform:translateX(-50%);z-index:21;display:none;line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer;padding:0}
-.die:hover,.die.roll{opacity:1}
+.die{position:fixed;left:50%;top:calc(var(--m)*.8);transform:translate(-50%,-50%);z-index:21;display:none;line-height:0;padding:10px;cursor:pointer;opacity:.6;transition:opacity .3s}
 body[data-level="strip"] .die{display:block}
-.die canvas{display:block;width:150px;height:52px}
-/* the frames appear one after the other from the top, and leave from the bottom */
-#rail .tile{transition:opacity .7s ease calc(var(--i,0)*150ms),transform 1s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*150ms),width .9s cubic-bezier(.3,.7,.2,1)}
+.die:hover,.die.roll{opacity:1}
+.die svg{display:block;width:12px;height:12px;overflow:visible;transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.die:hover svg{transform:translateY(-3px)}   /* under the hand it rises a little */
+.die rect{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}
+.die circle{fill:#fff;opacity:0;transition:opacity .09s linear}
+.die circle.on{opacity:1}
+#rail .tile{transition:opacity 1.2s ease calc(var(--i,0)*260ms),transform 1.6s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*260ms),width .9s cubic-bezier(.3,.7,.2,1)}
 #rail:not(.hide) .tile:hover{transition:opacity .7s ease,transform 1s cubic-bezier(.2,.75,.25,1),width .45s cubic-bezier(.3,.7,.2,1)}   /* each frame follows the one above it */
-#rail.hide .tile{opacity:0;transform:translateY(30px);transition:opacity .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms),transform .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms)}
+#rail.hide .tile{opacity:0;transform:translateY(44px);transition:opacity .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms),transform .25s ease calc((var(--n,1) - 1 - var(--i,0))*35ms)}
 #rail.now .tile{transition:none}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
@@ -753,80 +756,24 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
   .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
 /* the die above the strip: a cube in thin lines, drawn in 3D; a click throws it, it tumbles, bounces and settles on a face, while a new draw comes */
-let DIEBTN=null; const DIE={O:[[1,0,0],[0,1,0],[0,0,1]]};   /* the die's orientation (body → table); the face on top is the one drawn */
-const FACES=[{n:[0,0,1],u:[1,0,0],v:[0,1,0],k:1},{n:[0,0,-1],u:[-1,0,0],v:[0,1,0],k:6},{n:[0,1,0],u:[1,0,0],v:[0,0,-1],k:2},{n:[0,-1,0],u:[1,0,0],v:[0,0,1],k:5},{n:[1,0,0],u:[0,0,-1],v:[0,1,0],k:3},{n:[-1,0,0],u:[0,0,1],v:[0,1,0],k:4}];
-const PIP={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
-const mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j])), mv=(A,v)=>A.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
-const RY=a=>{ const c=Math.cos(a), s=Math.sin(a); return [[c,0,s],[0,1,0],[-s,0,c]]; };
-/* draws the die: place(v) gives a point of the die on the table, turn(n) a direction */
-function dieDraw(cv,place,turn,lift=0){ const d=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(cv.width!==W*d||cv.height!==H*d){ cv.width=W*d; cv.height=H*d; }
-  const g=cv.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,W,H);
-  const R=Math.PI/180, tx=0, ty=0, ctx=Math.cos(tx), stx=Math.sin(tx), cty=Math.cos(ty), sty=Math.sin(ty);
-  const tilt=([x,y,z])=>{ let a=x*cty+z*sty, b=-x*sty+z*cty; x=a; z=b; a=y*ctx-z*stx; b=y*stx+z*ctx; return [x,a,b]; };   /* seen from straight above the table: at rest, one flat face */
-  const S=9, f=46, ox=W/2, oy=H/2+6-lift;   /* never bigger: lifted, it only rises */
-  const c0=tilt(place([0,0,0])), c1=tilt([place([0,0,0])[0],0,0]);   /* perspective around the die itself, wherever it is on the table */
-  const pr=([x,y,z])=>{ const k=f/(f-(z-c0[2])*S); return [ox+c1[0]*S+(x-c1[0])*S*k, oy-y*S*k]; };
-  const P=v=>pr(tilt(place(v))), corner=F=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>P([0,1,2].map(j=>F.n[j]+u*F.u[j]+v*F.v[j])));
-  const vis=FACES.map(F=>{ const q=corner(F); let a=0; for(let k=0;k<4;k++){ const A=q[k], B=q[(k+1)%4]; a+=A[0]*B[1]-B[0]*A[1]; } return a<-0.5; });   /* a face shows when its outline turns the right way on screen */
-  g.fillStyle='#000'; FACES.forEach((F,i)=>{ if(!vis[i]) return; const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>P([0,1,2].map(j=>F.n[j]+u*F.u[j]+v*F.v[j]))); g.beginPath(); q.forEach((a,k)=>k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])); g.closePath(); g.fill(); });   /* opaque */
-  g.strokeStyle='#fff'; g.lineWidth=1; g.lineCap='round'; g.lineJoin='round'; g.globalAlpha=.95;
-  for(let a=0;a<3;a++) for(const s1 of [-1,1]) for(const s2 of [-1,1]){ const p=[0,0,0], q=[0,0,0], b=(a+1)%3, c=(a+2)%3; p[a]=-1; q[a]=1; p[b]=q[b]=s1; p[c]=q[c]=s2;
-    if(!vis[FACES.findIndex(F=>F.n[b]===s1)]&&!vis[FACES.findIndex(F=>F.n[c]===s2)]) continue; const A=P(p), B=P(q); g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
-  g.fillStyle='#fff';
-  FACES.forEach((F,i)=>{ if(!vis[i]) return; g.globalAlpha=Math.min(1,tilt(turn(F.n))[2]*1.3);
-    PIP[F.k].forEach(([u,v])=>{ const Q=P([0,1,2].map(j=>F.n[j]+(u*F.u[j]+v*F.v[j])*.5)); g.beginPath(); g.arc(Q[0],Q[1],.95,0,7); g.fill(); }); });
-  g.globalAlpha=1; }
-const dieRest=cv=>dieDraw(cv,v=>mv(DIE.O,v),n=>mv(DIE.O,n));
-/* a click tosses the die gently: it turns on its three axes, makes a small hop, lands, rocks and settles flat on a new face */
-const qm=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
-const qa=(ax,an)=>{ const l=Math.hypot(...ax)||1, s=Math.sin(an/2); return [Math.cos(an/2),ax[0]/l*s,ax[1]/l*s,ax[2]/l*s]; };
-const qM=q=>{ const [w,x,y,z]=q; return [[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y)],[2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x)],[2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]]; };
-const Mq=m=>{ const t=m[0][0]+m[1][1]+m[2][2]; let q;
-  if(t>0){ const s=Math.sqrt(t+1)*2; q=[.25*s,(m[2][1]-m[1][2])/s,(m[0][2]-m[2][0])/s,(m[1][0]-m[0][1])/s]; }
-  else if(m[0][0]>m[1][1]&&m[0][0]>m[2][2]){ const s=Math.sqrt(1+m[0][0]-m[1][1]-m[2][2])*2; q=[(m[2][1]-m[1][2])/s,.25*s,(m[0][1]+m[1][0])/s,(m[0][2]+m[2][0])/s]; }
-  else if(m[1][1]>m[2][2]){ const s=Math.sqrt(1+m[1][1]-m[0][0]-m[2][2])*2; q=[(m[0][2]-m[2][0])/s,(m[0][1]+m[1][0])/s,.25*s,(m[1][2]+m[2][1])/s]; }
-  else { const s=Math.sqrt(1+m[2][2]-m[0][0]-m[1][1])*2; q=[(m[1][0]-m[0][1])/s,(m[0][2]+m[2][0])/s,(m[1][2]+m[2][1])/s,.25*s]; } return q; };
-const slerp=(a,b,t)=>{ let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]; if(d<0){ b=b.map(x=>-x); d=-d; } if(d>.9995) return a.map((x,i)=>x+(b[i]-x)*t);
-  const th=Math.acos(d), s=Math.sin(th); return a.map((x,i)=>(Math.sin((1-t)*th)*x+Math.sin(t*th)*b[i])/s); };
-/* the orientations where one face looks at us, flat: face to the front, then a quarter turn in the plane */
-const FRONT={1:[0,0,0],6:[0,1,0],2:[1,0,0],5:[-1,0,0],3:[0,-1,0],4:[0,1,0]};
-function targetOf(n){ const F=FACES.find(F=>F.k===n); let q=[1,0,0,0];
-  if(F.n[2]===-1) q=qa([0,1,0],Math.PI); else if(F.n[1]) q=qa([1,0,0],F.n[1]*Math.PI/2); else if(F.n[0]) q=qa([0,1,0],-F.n[0]*Math.PI/2);
-  return qm(qa([0,0,1],(Math.floor(Math.random()*4))*Math.PI/2),q); }
-/* the die rests flat, one face to us. Under the hand it rises a little (it does not grow) and leans;
-   a click lets it fall back from that height, and it spins on itself, fast at first, slowing quickly, until it stops on a face */
-const HOV={h:0,raf:0}, LEAN=[.8,.6,0], LIFT=12;
-const leanQ=h=>qa(LEAN,h*.16);
-function dieHover(cv,to){ cancelAnimationFrame(HOV.raf); const h0=HOV.h, t0=performance.now();
-  (function f(now){ if(DIEBTN&&DIEBTN.classList.contains('roll')) return; const t=Math.min(1,(now-t0)/340), e=1-Math.pow(1-t,3); HOV.h=h0+(to-h0)*e;
-    const M=mm(qM(leanQ(HOV.h)),DIE.O); dieDraw(cv,v=>mv(M,v),n=>mv(M,n),LIFT*HOV.h); if(t<1) HOV.raf=requestAnimationFrame(f); })(t0); }
-function dieThrow(cv,done){ cancelAnimationFrame(HOV.raf);
-  /* like a ball that hardly bounces: it falls (faster and faster), touches, hops a little, touches, hops a hair, then rolls to rest.
-     In the air it turns at an even pace on its three axes; each touch of the table takes some of its spin; on the table it slows to lie flat */
-  const H=LIFT*Math.max(HOV.h,.6), sg=()=>Math.random()<.5?-1:1, Q=Math.PI/2;
-  const qx=sg()*(1+Math.floor(Math.random()*2))*Q, qy=sg()*Q, qz=(Math.random()<.6?sg():0)*Q;
-  const seg=[{T:300,k:'fall',h:H,g:[0,.3]},{T:230,k:'hop',h:H*.3,g:[.3,.72]},{T:130,k:'hop',h:H*.08,g:[.72,.9]},{T:420,k:'rest',g:[.9,1]}];
-  const lean0=leanQ(HOV.h), O0=DIE.O, Tt=seg.reduce((a,x)=>a+x.T,0), t0=performance.now();
-  const rot=g=>mm(qM(qa([0,0,1],qz*g)),mm(qM(qa([0,1,0],qy*g)),qM(qa([1,0,0],qx*g))));
-  (function f(now){ let t=now-t0, i=0; while(i<seg.length-1&&t>seg[i].T){ t-=seg[i].T; i++; } const S=seg[i], u=Math.min(1,t/S.T);
-    let y=0, g;
-    if(S.k==='fall'){ y=S.h*(1-u*u); g=S.g[0]+(S.g[1]-S.g[0])*u; }                     /* gravity */
-    else if(S.k==='hop'){ y=4*S.h*u*(1-u); g=S.g[0]+(S.g[1]-S.g[0])*u; }               /* a small parabola, an even turn */
-    else { g=S.g[0]+(S.g[1]-S.g[0])*(1-Math.pow(1-u,3)); }                              /* on the table: it slows and lies down */
-    const M=mm(mm(qM(slerp(lean0,[1,0,0,0],Math.min(1,(now-t0)/300))),rot(g)),O0);
-    dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y);
-    if(now-t0<Tt) requestAnimationFrame(f); else { DIE.O=mm(rot(1),O0).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
-function dieBtn(){ DIE.O=qM(targetOf(1+Math.floor(Math.random()*6))).map(r=>r.map(Math.round));   /* a face at random from the start */
-  const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
-  requestAnimationFrame(()=>dieRest(cv));
-  b.addEventListener('mouseenter',()=>{ if(!b.classList.contains('roll')) dieHover(cv,1); });
-  b.addEventListener('mouseleave',()=>{ if(!b.classList.contains('roll')) dieHover(cv,0); });
+/* the die: a small square in a thin line. A click makes its pips come and go at random, faster then slower, until it stops on a face */
+let DIEBTN=null, dieFace=0;
+const SPOTS=[[6,6],[18,6],[6,12],[12,12],[18,12],[6,18],[18,18]];   /* the seven places a pip can take */
+const FACE_SPOTS={1:[3],2:[1,5],3:[1,3,5],4:[0,1,5,6],5:[0,1,3,5,6],6:[0,1,2,4,5,6]};
+function showFace(b,n){ dieFace=n; $$('circle',b).forEach((c,i)=>c.classList.toggle('on',FACE_SPOTS[n].includes(i))); }
+function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('shuffle'));
+  b.innerHTML='<svg viewBox="0 0 24 24"><rect x=".5" y=".5" width="23" height="23"/>'+SPOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.35"/>`).join('')+'</svg>';
+  showFace(b,1+Math.floor(Math.random()*6));
   b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
     b.classList.add('roll'); rail.classList.add('hide'); let got=null, rolled=false;
     const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
       stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll');
       void rail.offsetWidth; requestAnimationFrame(()=>requestAnimationFrame(()=>rail.classList.remove('hide'))); };
-    drawAgain().then(v=>{ got=v||[]; go(); }); dieThrow(cv,()=>{ rolled=true; go(); }); });
+    drawAgain().then(v=>{ got=v||[]; go(); });
+    /* the faces follow one another, quick at first, then slower and slower */
+    const waits=[60,60,70,80,95,115,140,175,220,280]; let k=0;
+    (function next(){ let n; do n=1+Math.floor(Math.random()*6); while(n===dieFace); showFace(b,n);
+      if(k<waits.length) setTimeout(next,waits[k++]); else setTimeout(()=>{ rolled=true; go(); },180); })(); });
   return b; }
 function start(content,videos){
   if(!content||!content.works) return;
