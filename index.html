@@ -636,7 +636,8 @@ function start(content,videos){
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[];
   /* the reel: the clips the server drew, in the order it drew them */
   const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
-  if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
+  if(REEL.length>12) REEL.length=12;
+  if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+(p.file||('jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'))}); });
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   const v0=slides[0]&&$('video',slides[0]);
@@ -651,7 +652,9 @@ addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFu
 measure(); texts();
 const CONTENT=fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
 /* the reel is drawn by content.php; the old get_videos.php is asked only if content.php has no reel */
-const VIDEOS=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
+const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Math.random(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
+/* get_videos.php draws among all the clips, commissions included: three draws together give enough clips of the selected works */
+const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>a.concat(b,c));
 ldStart(); CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : VIDEOS().then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>

@@ -274,6 +274,17 @@ function reel() {
                 'link' => 'https://jjpo.us/' . strtolower($m[2]) . '/' . clipSlug($m[3])];
   }
   $GLOBALS['ALLCLIPS'] = $clips;
+  /* only the clips of the works of the index are drawn (not the commissions, not the works left out) */
+  global $data;
+  $norm = fn($x) => preg_replace('/[^a-z0-9]/', '', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', (string)$x)));
+  $known = [];
+  foreach ($data['site']['index'] ?? [] as $slug) {
+    $w = $data['works'][$slug] ?? null; if (!$w) continue;
+    $known[$norm($slug)] = 1;
+    foreach ($w['old'] ?? [] as $o) $known[$norm(basename(trim($o, '/')))] = 1;
+    foreach (['title', 'title-en', 'title-fr'] as $k) if (!empty($w[$k])) $known[$norm($w[$k])] = 1;
+  }
+  if ($known) $clips = array_values(array_filter($clips, fn($c) => isset($known[$norm(basename($c['link']))]) || isset($known[$norm($c['projectName'])])));
   /* the draw: 0, 1, 1, 0, then 2, 1, 3, 1 twice; an empty group gives way to 1, 0, 2, 3 */
   $g = [0 => [], 1 => [], 2 => [], 3 => []];
   foreach ($clips as $c) if (isset($g[$c['importance']])) $g[$c['importance']][] = $c;
