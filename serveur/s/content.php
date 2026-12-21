@@ -14,6 +14,7 @@ $CFG = [
 ];
 $HERE  = __DIR__;
 $CACHE = $HERE . '/cache';
+$CONF = is_file($HERE . '/config.php') ? (include $HERE . '/config.php') : [];   /* keys, on the server only */
 @mkdir($CACHE, 0755, true);
 
 function get($url) {
@@ -191,6 +192,89 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $data['works'][$slug] = $w;
 }
 file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
+
+
+/* 5. the reel: the clips on Bunny's storage, drawn anew at each visit.
+   The list of clips is kept in cache/clips.json for a month (it changes only when a clip is added);
+   content.php?refresh=clips reads it again from Bunny (at most once a minute).
+   The storage key is in config.php, which lives only on the server, never on GitHub. */
+function clipList() {
+  global $CACHE, $CONF;
+  $f = $CACHE . '/clips.json'; $old = @json_decode(@file_get_contents($f), true);
+  $want = isset($_GET['refresh']) && $_GET['refresh'] === 'clips' && (!$old || time() - ($old['t'] ?? 0) > 60);
+  if ($old && !$want && time() - ($old['t'] ?? 0) < 30 * 86400) return $old['files'];
+  if (empty($CONF['bunny_storage_key'])) return $old['files'] ?? [];
+  $ctx = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true,
+    'header' => "AccessKey: {$CONF['bunny_storage_key']}\r\naccept: application/json\r\n"]]);
+  $host = $CONF['bunny_storage_host'] ?? 'storage.bunnycdn.com'; $zone = $CONF['bunny_storage_zone'] ?? 'jjpous-clips';
+  $list = @json_decode(@file_get_contents("https://$host/$zone/", false, $ctx), true);
+  if (!is_array($list) || isset($list['HttpCode'])) return $old['files'] ?? [];   /* Bunny does not answer: the last list stays */
+  $files = [];
+  foreach ($list as $o) if (empty($o['IsDirectory']) && isset($o['ObjectName'])) $files[] = $o['ObjectName'];
+  @file_put_contents($f, json_encode(['t' => time(), 'files' => $files], JSON_UNESCAPED_UNICODE));
+  return $files;
+}
+/* the names of the clips: <importance>-<section>-<ProjectName>-<Subtitle>-<n>.mp4, read as get_videos.php read them */
+function clipTitle($str) {
+  if (!mb_check_encoding($str, 'UTF-8')) $str = mb_convert_encoding($str, 'UTF-8', mb_detect_encoding($str) ?: 'ISO-8859-1');
+  $str = preg_replace('/(?<!^)(\p{Lu})/u', ' $1', $str) ?? $str;
+  $str = preg_replace('/,(\S)/', ', $1', $str) ?? $str;
+  $low = ['de', 'et', 'le', 'la', 'les', 'un', 'une', 'du', 'des', 'en', 'pour', 'par', 'dans', "\u{00e0}", 'a'];
+  $proper = ['Akamagaseki', 'Amagaseki', 'Seoul', 'Busan', 'Korea', 'National', 'Museum', 'History', 'Pierre'];
+  $minor = ['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'is', 'of', 'on', 'or', 'the', 'to', 'with', "l'", "d'", "n'", "s'", "c'", "j'", "m'", "t'", "qu'"];
+  $ucf = fn($w) => mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($w, 1, null, 'UTF-8');
+  $out = [];
+  foreach (explode(',', $str) as $seg) {
+    $seg = trim($seg);
+    $fr = preg_match('/[\x{00e9}\x{00e8}\x{00e0}\x{00f9}\x{00e7}\x{00e2}\x{00ea}\x{00ee}\x{00f4}\x{00fb}\x{00eb}\x{00ef}\x{00fc}\x{00c2}\x{00ca}\x{00ce}\x{00d4}\x{00db}\x{00c0}]/u', $seg) || preg_match('/\b(de|et|la|le|du|en)\b/i', $seg);
+    $words = explode(' ', mb_strtolower($seg, 'UTF-8')); $w2 = [];
+    foreach ($words as $i => $w) {
+      if ($fr) {
+        $p = null; foreach ($proper as $n) if ($w === mb_strtolower($n, 'UTF-8')) { $p = $n; break; }
+        $w2[] = $p ?? ($i === 0 ? $ucf($w) : $w);
+      } else $w2[] = (in_array($w, $low) && $i !== 0) ? $w : (($i === 0 || !in_array($w, $minor)) ? $ucf($w) : $w);
+    }
+    $out[] = implode(' ', $w2);
+  }
+  $r = preg_replace('/\s+/', ' ', implode(', ', $out)) ?? '';
+  $lc = mb_strtolower($r, 'UTF-8');
+  if (mb_strpos($lc, 'nuit') !== false && (mb_strpos($lc, 'amagaseki') !== false || mb_strpos($lc, 'akamagaseki') !== false)) $r = "Une Nuit \u{00e0} Akamagaseki";
+  if (mb_strpos($lc, 'contem plation') !== false) $r = str_ireplace('Contem Plation', 'Contemplation', $r);
+  return preg_replace("/\s+'(\p{L})/u", "'$1", $r) ?? $r;
+}
+function clipSlug($str) {
+  $str = iconv('UTF-8', 'ASCII//TRANSLIT', $str);
+  $str = strtolower(preg_replace('/(?!^)[A-Z]/', '-$0', $str) ?? $str);
+  $str = str_replace(["'", ','], '', $str);
+  $str = preg_replace('/[^a-z0-9-]/', '', preg_replace('/[\s_]+/', '-', $str)) ?? $str;
+  return trim(preg_replace('/-+/', '-', $str), '-');
+}
+function reel() {
+  $keep = ['2030-1500'];                                   /* titles with a hyphen that must not be cut */
+  $clips = [];
+  foreach (clipList() as $file) {
+    $map = []; $name = $file;
+    foreach ($keep as $i => $t) if (strpos($name, $t) !== false) { $map["__T{$i}__"] = $t; $name = str_replace($t, "__T{$i}__", $name); }
+    if (!preg_match('/^(\d)-([^-]+)-([^-]+)(?:-(.+))?-\d+\.mp4$/i', $name, $m)) continue;
+    foreach ([2, 3, 4] as $g) if (isset($m[$g])) $m[$g] = strtr($m[$g], $map);
+    $sub = isset($m[4]) ? preg_replace('/-\d+$/', '', $m[4]) : '';
+    $clips[] = ['base_filename' => preg_replace('/\.mp4$/i', '', $file), 'importance' => (int)$m[1], 'section' => $m[2],
+                'projectName' => clipTitle($m[3]), 'subtitle' => $sub ? clipTitle($sub) : '',
+                'link' => 'https://jjpo.us/' . strtolower($m[2]) . '/' . clipSlug($m[3])];
+  }
+  /* the draw: 0, 1, 1, 0, then 2, 1, 3, 1 twice; an empty group gives way to 1, 0, 2, 3 */
+  $g = [0 => [], 1 => [], 2 => [], 3 => []];
+  foreach ($clips as $c) if (isset($g[$c['importance']])) $g[$c['importance']][] = $c;
+  foreach ($g as &$x) shuffle($x); unset($x);
+  $out = [];
+  foreach ([0, 1, 1, 0, 2, 1, 3, 1, 2, 1, 3, 1] as $lv) {
+    $c = array_shift($g[$lv]);
+    if (!$c) foreach ([1, 0, 2, 3] as $fb) if ($g[$fb]) { $c = array_shift($g[$fb]); break; }
+    if ($c) $out[] = $c;
+  }
+  return $out;
+}
+$data['reel'] = reel();
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');

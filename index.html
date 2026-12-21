@@ -145,6 +145,10 @@ body.portrait #sb{display:none}
 /* − and +: hairlines. On the reel, at the centre; on a page, at the top centre */
 #pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez)}
 #pm.busy{opacity:0;pointer-events:none}
+/* the loading line: across the whole screen, it shrinks with the real loading until it is the − and the + */
+#ld{position:fixed;left:0;right:0;top:50%;height:1px;background:#fff;z-index:22;transform-origin:50% 50%;transition:transform .4s ease,opacity .5s;opacity:0;pointer-events:none}
+#ld.on{opacity:1} body.light #ld{background:var(--ink)}
+#pm.ldg{opacity:0;pointer-events:none}
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
 #pm .minus{right:-2px} #pm .plus{left:-2px}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
@@ -166,6 +170,7 @@ body[data-level="page"] #pm button:hover svg,body[data-level="strip"] #pm button
 <div id="strip" class="layer"><div id="rail"></div></div>
 <div id="reel" class="layer"><div id="track"></div></div>
 <div id="sb"><i></i></div>
+<div id="ld"></div>
 <div id="pm"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
 <script>
 /* ============================== data ============================== */
@@ -210,6 +215,16 @@ function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document
 const AX=()=>portrait?'Y':'X', DP=()=>portrait?'X':'Y';
 const tr=(a,v)=>`translate${a}(${v})`;
 function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'none'; e.style.transform=tr(a,v); }
+
+/* ============================== the loading line ============================== */
+const ld=document.getElementById('ld'); let ldP=1, ldT=null;
+function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transition='none'; ld.style.top=Math.round(pmEl.getBoundingClientRect().top||innerHeight/2)+'px';
+  ldP=0; ld.style.transform='scaleX(1)'; void ld.offsetWidth; ld.style.transition=''; ld.classList.add('on'); pmEl.classList.add('ldg');
+  clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),20000); }
+function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0));
+  const w=(document.body.dataset.level==='reel'?76:30)/innerWidth; ld.style.transform='scaleX('+(1-(1-w)*ldP).toFixed(4)+')';
+  if(ldP>=1){ clearTimeout(ldT); setTimeout(()=>{ ld.classList.remove('on'); document.getElementById('pm').classList.remove('ldg'); },420); } }
+const bufEnd=v=>{ let e=0; for(let i=0;i<v.buffered.length;i++) if(v.buffered.start(i)<=v.currentTime+0.5) e=Math.max(e,v.buffered.end(i)); return e; };
 
 /* ============================== the reel ============================== */
 const reelEl=$('#reel'), trackEl=$('#track'), sb=$('#sb'), stripEl=$('#strip'), rail=$('#rail'), pm=$('#pm');
@@ -429,7 +444,10 @@ function filmBox(w,F){ const s=section('film'); s.classList.add('film');
     else v.src= v.canPlayType('application/vnd.apple.mpegurl')? hu : mu;
     v._go=1; }
   function start(){ v.muted=muted; v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); }); ct.classList.add('on'); }
-  function toggle(){ if(fb.classList.contains('loading')) return; if(!v._go){ fb.classList.add('loading'); load(k,0,true); return; } v.paused? start() : v.pause(); }
+  function toggle(){ if(fb.classList.contains('loading')) return; if(!v._go){ fb.classList.add('loading'); ldStart(); v._ld=1; load(k,0,true); return; } v.paused? start() : v.pause(); }
+  v.addEventListener('progress',()=>{ if(v._ld) ldSet((bufEnd(v)-v.currentTime)/4); });
+  v.addEventListener('playing',()=>{ if(v._ld){ v._ld=0; ldSet(1); } });
+  v.addEventListener('error',()=>{ if(v._ld){ v._ld=0; ldSet(1); } });
   v.addEventListener('waiting',()=>{ if(v._go&&!v.paused) fb.classList.add('loading'); });
   v.addEventListener('playing',()=>{ fb.classList.remove('loading'); fb.classList.add('on'); fb.classList.remove('paused'); $('.pp',ct).classList.remove('paused'); });
   v.addEventListener('pause',()=>{ fb.classList.add('paused'); $('.pp',ct).classList.add('paused'); });
@@ -443,7 +461,7 @@ function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   $$('.tabs button',s).forEach(b=>b.addEventListener('click',()=>{ const i=+b.dataset.i; if(i===k) return; $$('.tabs button',s).forEach(x=>x.classList.toggle('on',x===b));
     const t=v._go?v.currentTime:0, playing=v._go&&!v.paused; im.src=posterOf(w,F[i].g);
     if(v._go) load(i,t,playing); else k=i; }));
-  s._stop=()=>{ v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
+  s._stop=()=>{ if(v._ld){ v._ld=0; ldSet(1); } v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
   return s; }
 let muted=false;
 function stopPage(p){ if(!p) return; $$('.film',p).forEach(s=>s._stop&&s._stop()); $$('video',p).forEach(v=>v.pause()); }
@@ -549,14 +567,19 @@ function start(content,videos){
   const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
+  const v0=slides[0]&&$('video',slides[0]);
+  if(v0){ const up=()=>{ if(v0.duration) ldSet(0.1+0.9*bufEnd(v0)/v0.duration); };
+    v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplaythrough',()=>ldSet(1),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
+  else ldSet(1);
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')) route(path,true); }
 let rz=null; addEventListener('resize',()=>{ clearTimeout(rz); rz=later(()=>{ const was=portrait; measure(); placeTitle(); layReel(false); bar();
   if(level==='page'&&page&&!busy){ const st=page.scrollTop/(page.scrollHeight||1), old=page; stopPage(old); const p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p); p.scrollTop=st*p.scrollHeight; old.remove(); page=p; }
   if(level==='strip') centreStrip((REEL[cur]||{}).slug); },200); });
 measure(); texts();
 const CONTENT=fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-const VIDEOS=fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
-Promise.all([CONTENT,VIDEOS]).then(([c,v])=>start(c,v));
+/* the reel is drawn by content.php; the old get_videos.php is asked only if content.php has no reel */
+const VIDEOS=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
+ldStart(); CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : VIDEOS().then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
