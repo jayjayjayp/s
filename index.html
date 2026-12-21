@@ -6,6 +6,8 @@
 <title>Jean-Julien Pous · video installations, films, animation</title>
 <meta name="description" content="Jean-Julien Pous, French video artist and filmmaker based between France and Korea: video installations, films and animation for museums, including the National Museum of Korea.">
 <meta name="author" content="Jean-Julien Pous">
+<meta name="tdm-reservation" content="1">
+<meta name="robots" content="noai, noimageai">
 <link rel="canonical" href="https://jjpo.us/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jean-Julien Pous">
@@ -190,9 +192,9 @@ const BASE=window.SITE_BASE||(location.hostname==='jjpo.us'?(location.pathname.s
 const IMG=BASE+'img/';
 const pad=n=>String(n).padStart(2,'0');
 const L={
- en:{about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact'},
- fr:{about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact'},
- kr:{about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처'}};
+ en:{about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
+ fr:{about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
+ kr:{about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
@@ -462,7 +464,9 @@ function aboutPage(p,inn){ p.classList.add('about');
       a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
     else { a.textContent=x.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''); a.href=x; a.target='_blank'; a.rel='noopener'; }
     dv.appendChild(a); c.appendChild(dv); });
-  inn.appendChild(c); p._title=null; return p; }
+  inn.appendChild(c);
+  const rg=section('rights'); rg.style.cssText='font-size:12px;line-height:1.6;opacity:.5;max-width:44em'; rg.textContent=T('rights'); inn.appendChild(rg);
+  p._title=null; return p; }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
 function placePage(p){ const inn=$('.in',p), tt=p._title, P0=Math.round(M*1.9);
   if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty=Math.round(VH/2-ts/2);
