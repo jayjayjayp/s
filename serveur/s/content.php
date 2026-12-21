@@ -98,6 +98,13 @@ function work($file) {
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);
   }
+  /* in Korean, the names of the credits are written in Korean, from content/_site/names.txt */
+  global $NAMES;
+  $w['credits-kr'] = array_map(function ($line) use ($NAMES) {
+    $p = strpos($line, ' - '); if ($p === false || !$NAMES) return $line;
+    $who = array_map(fn($n) => $NAMES[trim($n)] ?? trim($n), preg_split('/\s*(?:,|&)\s*/', substr($line, 0, $p)));
+    return implode(', ', $who) . substr($line, $p);
+  }, $w['credits-kr']);
   $w['title'] = $w['title-en'];
   $w['credits'] = $w['credits-en'];
   $w['films'] = plain($s, 'BUNNY ID');
@@ -133,9 +140,15 @@ function pictures($name, $exclude, $ext) {
 
 /* 4. everything together */
 $data = ['site' => [], 'works' => []];
+$NAMES = [];                                            /* Latin name = 한글 */
+foreach (@file($src . '/_site/names.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+  if (strpos($l, '=') === false) continue; [$a, $b] = array_map('trim', explode('=', $l, 2)); if ($a !== '' && $b !== '') $NAMES[$a] = $b;
+}
 if (file_exists($src . '/_site/site.txt')) {
   $t = readtxt($src . '/_site/site.txt');
-  $data['site'] = ['index' => plain($t, 'INDEX'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => plain($t, 'CONTACT')];
+  $data['site'] = ['index' => plain($t, 'INDEX'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
+    fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
+    plain($t, 'CONTACT'))];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {

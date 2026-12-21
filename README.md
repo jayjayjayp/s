@@ -82,3 +82,11 @@ HIDE
 ## Sur le serveur (installé une seule fois)
 
 Le dossier `serveur/s/` contient les fichiers à poser dans `/s/` sur jjpo.us : `index.html` (va chercher le site ici), `content.php` (lit les textes ici, ajoute les images du serveur) et `.htaccess` (garde la page hors des moteurs de recherche).
+
+## Noms en coréen
+
+Le fichier `content/_site/names.txt` donne l'écriture coréenne des noms des crédits : `Emmanuel Wolfs = 엠마누엘 울프스`. Sur la page coréenne, chaque nom des crédits est remplacé par sa forme en 한글. Si la partie droite est vide, le nom reste en lettres latines.
+
+## Italiques
+
+Dans les textes, un titre entre étoiles s'affiche en italique : `*Seeking You*`.

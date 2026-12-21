@@ -1,5 +1,6 @@
 TITLE
 EN Soil, Water, Hand
+KR 흙,물,손
 
 TYPE
 EN Film
@@ -32,17 +33,17 @@ e94404a8-28d8-4cab-aa0a-c7e002c91d45
 CREDITS
 FR
 Emmanuel Wolfs - Collaboration artistique
-Kim Dong-Myeong - Musique
+Dongmyeong Kim - Musique
 Commande du Musée national de Jinju
 
 EN
 Emmanuel Wolfs - Creative collaboration
-Kim Dong-Myeong - Music
+Dongmyeong Kim - Music
 Commissioned by Jinju National Museum
 
 KR
 Emmanuel Wolfs - 공동 작업
-Kim Dong-Myeong - 음악
+Dongmyeong Kim - 음악
 국립진주박물관 제공
 
 IMAGES
