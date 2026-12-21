@@ -786,6 +786,15 @@ $$('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(
 let langBusy=false;
 function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
   texts(); setTitle(); stripText();
+  /* a work's page: only its words change; the planche, the films and the scroll stay as they are */
+  if(level==='page'&&page&&pageSlug!=='about'){ const fresh=buildPage(pageSlug);
+    const ot=$('.plan .ttl',page), nt=$('.plan .ttl',fresh); if(ot&&nt) ['.t','.s','.sp'].forEach(k=>{ const a=$(k,ot), b=$(k,nt); if(a&&b) a.innerHTML=b.innerHTML; });
+    const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
+    const olds=$$('section.sec',page), news=$$('section.sec',fresh);
+    olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
+      if(/\b(desc|cred|rights)\b/.test(k)) o.replaceWith(n);                 /* text blocks: the new ones */
+      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; } });   /* the others keep their pictures, only their heading changes */
+    bar(); return; }
   if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
     $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
     $$('video',old).forEach(v=>v.pause()); p.scrollTop=st; old.remove(); page=p; bar(); } }
