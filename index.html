@@ -84,6 +84,17 @@ body.light #hd{color:var(--ink)}
 body:not(.portrait) .tile{width:var(--tw);position:relative}
 body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
+/* the die, above the strip: thin lines; it tumbles while a new draw comes */
+#rail .die{flex:none;align-self:center;padding:10px;margin-bottom:calc(var(--g)*1.5);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer}
+#rail .die:hover{opacity:1}
+#rail .die svg{width:22px;height:22px;display:block;overflow:visible;transition:transform .3s ease}
+#rail .die rect{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}
+#rail .die circle{fill:#fff}
+#rail .die:hover svg{transform:rotate(-12deg)}
+#rail .die.roll svg{animation:tumble .95s cubic-bezier(.3,.6,.25,1)}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}35%{transform:rotate(200deg) translateY(-10px)}70%{transform:rotate(330deg) translateY(0)}85%{transform:rotate(350deg) translateY(-3px)}100%{transform:rotate(360deg) translateY(0)}}
+#rail .tile{transition:opacity .45s ease}
+#rail.fading .tile{opacity:0}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
 body:not(.portrait) .tile .cap .ct{opacity:.5;transition:opacity .45s}
@@ -334,6 +345,7 @@ function buildStrip(){ rail.innerHTML='';
       a.addEventListener('mouseenter',()=>{ if(level==='strip') v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>v.pause()); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
     a.addEventListener('click',e=>{ e.preventDefault(); fromStrip(slug); }); };
+  rail.appendChild(dieBtn());
   REEL.forEach(r=>add(r.slug));
   stripText(); }
 /* in the strip, the drawn works play their little clip */
@@ -720,14 +732,30 @@ const slugOfLink=l=>{ try{ return new URL(l,'https://jjpo.us/').pathname.replace
 const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
   return SEL.find(s=>s===ls) || SEL.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || SEL.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || SEL.find(s=>ls&&norm(s)===norm(ls)); }
+function makeReel(videos){ REEL.length=0; const seen=new Set();
+  (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
+  if(REEL.length>12) REEL.length=12; }
+/* a new draw of the reel: the die rolls, the strip fades, the new clips come */
+const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+  .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
+const PIPS={1:[[12,12]],2:[[7,7],[17,17]],3:[[7,7],[12,12],[17,17]],4:[[7,7],[17,7],[7,17],[17,17]],5:[[7,7],[17,7],[12,12],[7,17],[17,17]],6:[[7,6],[17,6],[7,12],[17,12],[7,18],[17,18]]};
+let face=5; const putFace=(svg,n)=>{ $('g',svg).innerHTML=PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.1"/>`).join(''); };
+function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label','Shuffle'); b.innerHTML='<svg viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="3.5"/><g></g></svg>'; putFace($('svg',b),face);
+  b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return; const sv=$('svg',b);
+    b.classList.add('roll'); rail.classList.add('fading');
+    let k=0; const fl=setInterval(()=>{ let f; do f=1+Math.floor(Math.random()*6); while(f===face); face=f; putFace(sv,f); if(++k>7) clearInterval(fl); },110);
+    Promise.all([drawAgain(), new Promise(r=>setTimeout(r,950))]).then(([v])=>{ clearInterval(fl);
+      const old=REEL.slice(); makeReel(v); if(!REEL.length) REEL.push(...old);
+      stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true);
+      requestAnimationFrame(()=>{ rail.classList.remove('fading'); b.classList.remove('roll'); }); }); });
+  return b; }
 function start(content,videos){
   if(!content||!content.works) return;
   WK=content.works; SITE=content.site||{}; Object.entries(WK).forEach(([k,w])=>w.slug=w.slug||k);
   (SITE.subtitles||[]).forEach(([en,fr,kr])=>SUBD[subKey(en)]={en,fr,kr});
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[];
   /* the reel: the clips the server drew, in the order it drew them */
-  const seen=new Set(); (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
-  if(REEL.length>12) REEL.length=12;
+  makeReel(videos);
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+(p.file||('jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'))}); });
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
