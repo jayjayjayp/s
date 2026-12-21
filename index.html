@@ -213,8 +213,7 @@ body.portrait #sb{display:none}
 /* − and +: hairlines. On the reel, at the centre; on a page, at the top centre */
 #pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez)}
 #pm.busy{opacity:0;pointer-events:none}
-#pm.over{opacity:0;pointer-events:none}
-#pm.wait .plus svg{animation:breathe 1.1s ease-in-out infinite}   /* asked: the work opens when the clip ends */   /* over a film, the − steps aside for its play button */
+#pm.over{opacity:0;pointer-events:none}   /* over a film, the − steps aside for its play button */
 /* the loading line: across the whole screen, it shrinks with the real loading until it is the − and the + */
 #ld{position:fixed;left:0;width:100vw;top:50%;height:1px;background:#fff;z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
 #ld.on{display:block} body.light #ld{background:var(--ink)}
@@ -324,7 +323,7 @@ const slides=[];
 function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
     if(r.base){ const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; v.poster=CDN+r.base+'.jpg';
-      v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(level==='reel'&&i===cur&&!busy){ if(PEND){ const s=PEND; PEND=null; pm.classList.remove('wait'); openPage(s); } else step(1); } });
+      v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(level==='reel'&&i===cur&&!busy) step(1); });
       d.appendChild(v); }
     else if(r.still){ const im=new Image(); im.src=r.still; im.alt=altOf(w); d.appendChild(im); }
     d.appendChild(el('div','ttl','<div class="t"></div><div class="s"></div>'));
@@ -337,13 +336,9 @@ function playCur(keep){ slides.forEach((s,i)=>{ const v=s.querySelector('video')
   const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=0; }catch(e){} v.play().catch(()=>{}); } later(()=>{ arm(cur+1); arm(cur-1); },1200); }
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
-/* from the reel, a work opens once its clip has played to its end (a second ask opens it at once) */
-let PEND=null;
-function enter(){ if(level!=='reel'||busy||!REEL[cur]) return; const slug=REEL[cur].slug, v=$('video',slides[cur]||document.createElement('i'));
-  if(PEND===slug||!v||!v.duration||v.paused){ PEND=null; pm.classList.remove('wait'); openPage(slug); return; }
-  const left=v.duration-v.currentTime; if(left<.25){ openPage(slug); return; }
-  PEND=slug; pm.classList.add('wait'); }
-function step(d){ PEND=null; pm.classList.remove('wait'); if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
+/* from the reel, a work opens at once */
+function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
+function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
 function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
 /* the subtitle of a work comes from the name of its clips on Bunny ("Video Installation, Jinju National Museum"),
    translated piece by piece with content/_site/subtitles.txt; a piece not in the table stays in English */
@@ -379,7 +374,7 @@ function frameRect(slug){ const t=tileOf(slug); return t? $('.fr',t).getBounding
 function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr',t);
   stripEl.scrollTop=t.offsetTop+f.offsetHeight/2-VH/2;
   $$('.tile',rail).forEach(x=>x.classList.toggle('here',x===t)); }
-function toStrip(instant,calm){ if(busy||level==='strip') return; PEND=null; pm.classList.remove('wait');
+function toStrip(instant,calm){ if(busy||level==='strip') return;
   if(level==='page'){ closePage(()=>toStrip(false,true)); return; }
   busy=true; level='strip'; nav('index'); ui();
   const slug=(REEL[cur]||{}).slug; stripEl.classList.add('on'); stripEl.style.opacity=0; centreStrip(slug);
