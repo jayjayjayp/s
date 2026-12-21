@@ -790,18 +790,17 @@ function dieHover(cv,to){ cancelAnimationFrame(HOV.raf); const h0=HOV.h, t0=perf
   (function f(now){ if(DIEBTN&&DIEBTN.classList.contains('roll')) return; const t=Math.min(1,(now-t0)/340), e=1-Math.pow(1-t,3); HOV.h=h0+(to-h0)*e;
     const M=mm(qM(leanQ(HOV.h)),DIE.O); dieDraw(cv,v=>mv(M,v),n=>mv(M,n),LIFT*HOV.h); if(t<1) HOV.raf=requestAnimationFrame(f); })(t0); }
 function dieThrow(cv,done){ cancelAnimationFrame(HOV.raf);
-  const frontOf=O=>FACES.find(F=>Math.round(mv(O,F.n)[2])===1).k, start=frontOf(DIE.O); let n; do n=1+Math.floor(Math.random()*6); while(n===start);
-  const h=HOV.h, q0=qm(leanQ(h),Mq(DIE.O)), q1=targetOf(n);
-  const th=Math.random()*Math.PI*2, ax=[Math.cos(th),Math.sin(th),.5*(Math.random()-.5)];   /* it spins mostly around an axis lying on the table */
-  const TF=Math.max(120,240*Math.sqrt(h||.3)), TS=1250, turns=2+Math.floor(Math.random()*2), t0=performance.now();
-  const decay=t=>(1-Math.exp(-5.5*t))/(1-Math.exp(-5.5));                                     /* fast at first, then slows down quickly */
-  (function f(now){ const t=now-t0;
-    if(t<TF){ const k=t/TF, y=LIFT*(h||.3)*(1-k*k); const M=qM(q0); dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y); requestAnimationFrame(f); return; }   /* it falls from its height */
-    const k=Math.min(1,(t-TF)/TS), e=decay(k);
-    const q=qm(qa(ax,Math.PI*2*turns*(1-e)),slerp(q0,q1,e)), M=qM(q);
-    const y=4*Math.abs(Math.sin(k*Math.PI*3))*Math.exp(-k*9);                                  /* a small rebound where it lands, quickly gone */
-    dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y);
-    if(k<1) requestAnimationFrame(f); else { DIE.O=qM(q1).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
+  /* it falls from its height and, as it lands, rolls over once or twice on the table, slowing, and settles on the next face: no spin in the air */
+  const h=HOV.h||.4, k=1+Math.floor(Math.random()*2), dirs=[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0]], ax=dirs[Math.floor(Math.random()*4)];
+  const lean0=leanQ(HOV.h), O0=DIE.O, T=1150, t0=performance.now(), A=k*Math.PI/2;
+  (function f(now){ const t=Math.min(1,(now-t0)/T);
+    const fall=Math.min(1,t/.28), y=LIFT*h*(1-fall*fall);                                        /* gravity: slow at the top, fast at the bottom */
+    let a; if(t<.28){ a=.12*A*fall*fall; }                                                        /* it starts to tip while falling */
+    else { const u=(t-.28)/.72, e=1-Math.pow(1-u,3); a=.12*A+.88*A*e+A*.035*Math.sin(u*Math.PI*2)*Math.pow(1-u,2.5); }   /* the roll, slowing, a small settle */
+    const y2= t<.28? y : 2.5*Math.abs(Math.sin((t-.28)/.72*Math.PI*2.2))*Math.exp(-(t-.28)*10);   /* it rocks up a hair on each edge */
+    const M=mm(qM(qm(slerp(lean0,[1,0,0,0],Math.min(1,t/.4)),qa(ax,a))),O0);
+    dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y2);
+    if(t<1) requestAnimationFrame(f); else { DIE.O=mm(qM(qa(ax,A)),O0).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
 function dieBtn(){ DIE.O=qM(targetOf(1+Math.floor(Math.random()*6))).map(r=>r.map(Math.round));   /* a face at random from the start */
   const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
   requestAnimationFrame(()=>dieRest(cv));
