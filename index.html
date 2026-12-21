@@ -784,25 +784,27 @@ function targetOf(n){ const F=FACES.find(F=>F.k===n); let q=[1,0,0,0];
   return qm(qa([0,0,1],(Math.floor(Math.random()*4))*Math.PI/2),q); }
 /* the die rests flat, one face to us. Under the hand it rises a little (it does not grow) and leans;
    a click lets it fall back from that height, and it spins on itself, fast at first, slowing quickly, until it stops on a face */
-const HOV={h:0,raf:0}, LEAN=[.8,.6,0], LIFT=9;
+const HOV={h:0,raf:0}, LEAN=[.8,.6,0], LIFT=12;
 const leanQ=h=>qa(LEAN,h*.16);
 function dieHover(cv,to){ cancelAnimationFrame(HOV.raf); const h0=HOV.h, t0=performance.now();
   (function f(now){ if(DIEBTN&&DIEBTN.classList.contains('roll')) return; const t=Math.min(1,(now-t0)/340), e=1-Math.pow(1-t,3); HOV.h=h0+(to-h0)*e;
     const M=mm(qM(leanQ(HOV.h)),DIE.O); dieDraw(cv,v=>mv(M,v),n=>mv(M,n),LIFT*HOV.h); if(t<1) HOV.raf=requestAnimationFrame(f); })(t0); }
 function dieThrow(cv,done){ cancelAnimationFrame(HOV.raf);
-  /* it falls from its height and tumbles on its three axes at once, each turning its own quarter turns, slowing until it lies flat on a face */
-  const h=HOV.h||.4, sg=()=>Math.random()<.5?-1:1, Q=Math.PI/2;
-  const qx=sg()*(1+Math.floor(Math.random()*2))*Q, qy=sg()*Q, qz=(Math.random()<.6?sg():0)*Q;   /* quarter turns: it ends square */
-  const lean0=leanQ(HOV.h), O0=DIE.O, T=1300, t0=performance.now();
-  const out=(u,d)=>{ u=Math.min(1,Math.max(0,(u-d)/(1-d))); return 1-Math.pow(1-u,3); };          /* each axis starts a little after the other */
-  (function f(now){ const t=Math.min(1,(now-t0)/T);
-    const fall=Math.min(1,t/.3), y= t<.3? LIFT*h*(1-fall*fall) : 2.2*Math.abs(Math.sin((t-.3)/.7*Math.PI*2))*Math.exp(-(t-.3)*9);   /* it falls, then rocks up a hair on its edges */
-    const g=t<.3? .15*fall*fall : .15+.85*out((t-.3)/.7,0);                                       /* slow at first, it gathers speed falling, then rolls and slows */
-    const ex=g, ey=Math.max(0,Math.min(1,(g-.08)/.92)), ez=Math.max(0,Math.min(1,(g-.18)/.82));
-    const R=mm(qM(qa([0,0,1],qz*ez)),mm(qM(qa([0,1,0],qy*ey)),qM(qa([1,0,0],qx*ex))));
-    const M=mm(mm(qM(slerp(lean0,[1,0,0,0],Math.min(1,t/.35))),R),O0);
+  /* like a ball that hardly bounces: it falls (faster and faster), touches, hops a little, touches, hops a hair, then rolls to rest.
+     In the air it turns at an even pace on its three axes; each touch of the table takes some of its spin; on the table it slows to lie flat */
+  const H=LIFT*Math.max(HOV.h,.6), sg=()=>Math.random()<.5?-1:1, Q=Math.PI/2;
+  const qx=sg()*(1+Math.floor(Math.random()*2))*Q, qy=sg()*Q, qz=(Math.random()<.6?sg():0)*Q;
+  const seg=[{T:300,k:'fall',h:H,g:[0,.3]},{T:230,k:'hop',h:H*.3,g:[.3,.72]},{T:130,k:'hop',h:H*.08,g:[.72,.9]},{T:420,k:'rest',g:[.9,1]}];
+  const lean0=leanQ(HOV.h), O0=DIE.O, Tt=seg.reduce((a,x)=>a+x.T,0), t0=performance.now();
+  const rot=g=>mm(qM(qa([0,0,1],qz*g)),mm(qM(qa([0,1,0],qy*g)),qM(qa([1,0,0],qx*g))));
+  (function f(now){ let t=now-t0, i=0; while(i<seg.length-1&&t>seg[i].T){ t-=seg[i].T; i++; } const S=seg[i], u=Math.min(1,t/S.T);
+    let y=0, g;
+    if(S.k==='fall'){ y=S.h*(1-u*u); g=S.g[0]+(S.g[1]-S.g[0])*u; }                     /* gravity */
+    else if(S.k==='hop'){ y=4*S.h*u*(1-u); g=S.g[0]+(S.g[1]-S.g[0])*u; }               /* a small parabola, an even turn */
+    else { g=S.g[0]+(S.g[1]-S.g[0])*(1-Math.pow(1-u,3)); }                              /* on the table: it slows and lies down */
+    const M=mm(mm(qM(slerp(lean0,[1,0,0,0],Math.min(1,(now-t0)/300))),rot(g)),O0);
     dieDraw(cv,v=>mv(M,v),nn=>mv(M,nn),y);
-    if(t<1) requestAnimationFrame(f); else { DIE.O=mm(mm(qM(qa([0,0,1],qz)),mm(qM(qa([0,1,0],qy)),qM(qa([1,0,0],qx)))),O0).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
+    if(now-t0<Tt) requestAnimationFrame(f); else { DIE.O=mm(rot(1),O0).map(r=>r.map(Math.round)); HOV.h=0; dieRest(cv); done&&done(); } })(t0); }
 function dieBtn(){ DIE.O=qM(targetOf(1+Math.floor(Math.random()*6))).map(r=>r.map(Math.round));   /* a face at random from the start */
   const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
   requestAnimationFrame(()=>dieRest(cv));
