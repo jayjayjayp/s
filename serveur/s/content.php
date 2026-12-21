@@ -160,7 +160,59 @@ function pictures($name, $exclude, $ext) {
     $out[] = $item;
   }
   usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
+  if ($ext === 'jpg') splits($out, $CFG['img'] . '/' . $dir);
   return $out;
+}
+
+/* split screens: some pictures are two or three screens side by side (Winter Time). The site must never crop across the line
+   between two screens, so it looks for these lines: among the pictures of a work that have the same wide size (three at least),
+   a column where the picture jumps from one image to another on almost every row, at the same place in all of them.
+   The places found (fractions of the width) go in 'cuts'; they are kept in cache/seams.json. */
+$SEAMS = @json_decode(@file_get_contents($CACHE . '/seams.json'), true) ?: []; $NEWSEAMS = false;
+register_shutdown_function(function () { global $SEAMS, $NEWSEAMS, $CACHE; if ($NEWSEAMS) @file_put_contents($CACHE . '/seams.json', json_encode($SEAMS)); });
+function splits(&$items, $dir) {
+  global $SEAMS, $NEWSEAMS;
+  if (!function_exists('imagecreatefromjpeg')) return;
+  $groups = [];
+  foreach ($items as $i => $it) { if (($it['r'] ?? 0) < 2.2) continue; $f = $dir . $it['file']; $z = @getimagesize($f); if (!$z) continue;
+    $groups[$z[0] . 'x' . $z[1]][] = $i; }
+  foreach ($groups as $size => $idx) {
+    if (count($idx) < 3) continue;
+    $key = md5(implode('|', array_map(fn($i) => $items[$i]['file'] . '@' . filemtime($dir . $items[$i]['file']), $idx)));
+    if (!isset($SEAMS[$key])) { $SEAMS[$key] = seams(array_map(fn($i) => $dir . $items[$i]['file'], $idx)); $NEWSEAMS = true; }
+    if ($SEAMS[$key]) foreach ($idx as $i) $items[$i]['cuts'] = $SEAMS[$key];
+  }
+}
+function seams($files) {
+  $W = 500; $tot = array_fill(0, $W - 1, 0.0); $n = 0;
+  foreach ($files as $f) {
+    $src = @imagecreatefromjpeg($f); if (!$src) continue;
+    $H = max(8, (int)round(imagesy($src) * $W / imagesx($src)));
+    $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+    $g = []; $hist = array_fill(0, 256, 0);
+    for ($y = 0; $y < $H; $y++) { $prev = null;
+      for ($x = 0; $x < $W; $x++) { $c = imagecolorat($im, $x, $y); $l = (($c >> 16 & 255) * 3 + ($c >> 8 & 255) * 6 + ($c & 255)) / 10;
+        if ($prev !== null) { $d = abs($l - $prev); $g[$y][$x - 1] = $d; $hist[min(255, (int)$d)]++; } $prev = $l; } }
+    imagedestroy($im);
+    $half = $H * ($W - 1) / 2; $acc = 0; $med = 0; for ($k = 0; $k < 256; $k++) { $acc += $hist[$k]; if ($acc >= $half) { $med = $k; break; } }
+    for ($x = 0; $x < $W - 1; $x++) { $s = 0;
+      for ($y = 0; $y < $H; $y++) { $nb = max($x > 0 ? $g[$y][$x - 1] : 0, $x < $W - 2 ? $g[$y][$x + 1] : 0); $s += max(0, $g[$y][$x] - $nb); }   /* a step that stands out against its neighbours */
+      $tot[$x] += $s / $H / ($med + 1); }
+    $n++;
+  }
+  if (!$n) return [];
+  foreach ($tot as &$v) $v /= $n; unset($v);
+  $sorted = $tot; sort($sorted); $med = $sorted[intdiv(count($sorted), 2)];
+  $cand = [];
+  for ($x = (int)($W * .1); $x < (int)($W * .9); $x++) {
+    $v = $tot[$x]; if ($v < 1.8 || $v < 5 * $med) continue;
+    $loc = true; for ($k = max(0, $x - 6); $k <= min($W - 2, $x + 6); $k++) if ($tot[$k] > $v) { $loc = false; break; }
+    if ($loc) $cand[] = [$x, $v];
+  }
+  usort($cand, fn($a, $b) => $b[1] <=> $a[1]);
+  $cuts = [];
+  foreach ($cand as [$x, $v]) { $f = round(($x + 1) / $W, 4); foreach ($cuts as $c) if (abs($c - $f) < .15) continue 2; $cuts[] = $f; if (count($cuts) >= 3) break; }
+  sort($cuts); return $cuts;
 }
 
 register_shutdown_function(function () { global $POSTERS, $NEWPOSTERS, $CACHE; if ($NEWPOSTERS) @file_put_contents($CACHE . '/posters.json', json_encode($POSTERS)); });
