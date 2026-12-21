@@ -135,8 +135,10 @@ function work($file) {
 $ratios = @json_decode(@file_get_contents($CACHE . '/ratios.json'), true) ?: [];
 /* the pictures of a work are in img/<images>/ (one folder per work); the old flat img/ still works */
 function imgdir($name) { global $CFG; return ($name && is_dir($CFG['img'] . "/$name")) ? "$name/" : ''; }
-/* the pictures of a work, in img/<images>/ : <images>-07.jpg, with an optional priority in front : 1-<images>-07.jpg
-   (1 full width, 2 large, 3 small). The old names jean-julien-pous-<images>-07.jpg, and the old flat img/, still work. */
+/* the pictures of a work, in img/<images>/ :  jean-julien-pous--<images>--A1.jpg
+   the number is the picture's number; the letter in front of it, optional, its priority:
+   A full width, B large, C small; no letter, the site chooses the size.
+   The older names (jean-julien-pous-<images>-07.jpg, <images>-07.jpg, 1-<images>-07.jpg) and the old flat img/ still work. */
 function pictures($name, $exclude, $ext) {
   global $CFG, $ratios;
   $out = [];
@@ -144,8 +146,9 @@ function pictures($name, $exclude, $ext) {
   $dir = imgdir($name); $q = preg_quote($name, '/');
   foreach (glob($CFG['img'] . "/" . $dir . "*$name-*.$ext") ?: [] as $f) {
     $b = basename($f);
-    if (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous-)?' . $q . '-(\d+)\.' . $ext . '$/', $b, $m)) continue;   /* installation views and making-of are apart */
-    $n = (int)$m[2];
+    if (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)\.' . $ext . '$/', $b, $m)) continue;   /* installation views and making-of are apart */
+    $n = (int)$m[3];
+    $m[1] = $m[2] !== '' ? (string)(stripos('abc', $m[2]) + 1) : $m[1];
     if (in_array($n, $exclude)) continue;
     $item = ['n' => $n, 'file' => $b, 'p' => (int)$m[1]];
     if ($ext === 'jpg') {
@@ -183,8 +186,8 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
-    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . "*{$w['images']}-$tag-*.$ext", GLOB_BRACE) ?: [] as $f) {
-      if (!preg_match('/^(?:jean-julien-pous-)?' . preg_quote($w['images'], '/') . '-(space|view|making)-\d+\.\w+$/', basename($f))) continue;
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . "*{$w['images']}*$tag*.$ext", GLOB_BRACE) ?: [] as $f) {
+      if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+\.\w+$/', basename($f))) continue;
       $e = ['file' => basename($f)];
       if (substr($f, -4) === '.jpg') {
         $key = basename($f) . '@' . filemtime($f);
@@ -193,7 +196,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
       }
       $w[$k][] = $e;
     }
-    usort($w[$k], fn($x, $y) => (int)preg_replace('/^.*-(\d+)\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*-(\d+)\.\w+$/', '$1', $y['file']));
+    usort($w[$k], fn($x, $y) => (int)preg_replace('/^.*?(\d+)\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*?(\d+)\.\w+$/', '$1', $y['file']));
   }
   $w['slug'] = $slug;
   $data['works'][$slug] = $w;
