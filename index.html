@@ -566,7 +566,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   /* 6. credits, prizes, screenings, broadcast, links: a column only when it has something */
   const cr=section('cred'), cols2=[['credits',crOf(w)],['awards',w['awards-'+lang]||w.awards||[]],['screenings',w['screenings-'+lang]||w.screenings||[]],['broadcasting',w['broadcasting-'+lang]||w.broadcasting||[]],['links',w.links||[]]];
   cols2.forEach(([k,list])=>{ if(!list.length) return; const d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T(k);
-    list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*(https?:\/\/\S+)\s*$/);
+    list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*[|:\-–]?\s*(https?:\/\/\S+)\s*$/);   /* "label | url": the bar is only a separator */
       if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else li.textContent=x; ul.appendChild(li); });
     d.append(h,ul); cr.appendChild(d); });
   if(cr.children.length) inn.appendChild(cr);
