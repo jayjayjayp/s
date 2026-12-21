@@ -69,11 +69,11 @@ body.light #hd{color:var(--ink)}
 .tile:hover .fr video{filter:none}
 /* under the hand: the tile comes forward, the others step back */
 .tile{transition:opacity .45s ease}
-.tile .fr{transition:transform .6s cubic-bezier(.22,.8,.3,1)}
-#rail:hover .tile{opacity:.35}
-#rail:hover .tile:hover{opacity:1}
+.tile .fr{transition:transform .6s cubic-bezier(.22,.8,.3,1),opacity .45s ease}
+#rail:hover .tile .fr{opacity:.35}   /* the other frames dim; the titles stay readable */
+#rail:hover .tile:hover .fr{opacity:1}
 .tile:hover .fr{transform:scale(1.04)}
-@media (hover:none){ #rail:hover .tile{opacity:1} }
+@media (hover:none){ #rail:hover .tile .fr{opacity:1} }
 .tile.drawn .fr{outline:none}
 .tile .cap{margin-top:0;width:var(--cw);font-size:clamp(15px,1.15vw,20px);line-height:1.3}
 .tile .cap i{display:block;font-style:normal;font-size:clamp(12px,.85vw,15px);line-height:1.45;margin-top:.35em}
@@ -84,6 +84,15 @@ body.light #hd{color:var(--ink)}
 body:not(.portrait) .tile{width:var(--tw);position:relative}
 body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
+/* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
+@media (hover:hover){
+body:not(.portrait) .tile .cap .ct{opacity:.5;transition:opacity .45s}
+body:not(.portrait) .tile .cap i{opacity:0}
+body:not(.portrait) .tile:hover .cap .ct,body:not(.portrait) .tile.here .cap .ct{opacity:1}
+body:not(.portrait) .tile:hover .cap i,body:not(.portrait) .tile.here .cap i{opacity:.65}
+body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap i{opacity:0}
+body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.5}
+}
 body[data-level="strip"] #pm{display:none}
 /* a tile opening: its clip stretches like a clip lengthened in a timeline, showing pictures of the work, which then fly to their places on the planche */
 .fly{position:fixed;z-index:24;overflow:hidden;pointer-events:none;background:#000}
