@@ -85,9 +85,9 @@ body:not(.portrait) .tile{width:var(--tw);position:relative}
 body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 /* the die above the strip */
-#rail .die{flex:none;align-self:center;margin-bottom:calc(var(--g)*1.2);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer;padding:0}
+#rail .die{flex:none;align-self:center;margin-bottom:calc(var(--m)*1.1);line-height:0;opacity:.6;transition:opacity .3s;cursor:pointer;padding:0}
 #rail .die:hover,#rail .die.roll{opacity:1}
-#rail .die canvas{display:block;width:60px;height:66px}
+#rail .die canvas{display:block;width:150px;height:60px}
 #rail .tile{transition:opacity .45s ease}
 #rail.fading .tile{opacity:0}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
@@ -734,39 +734,38 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
   .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
 /* the die above the strip: a cube in thin lines, drawn in 3D; a click throws it, it tumbles, bounces and settles on a face, while a new draw comes */
-let DIEBTN=null; const DIE={ax:-90,ay:0,face:2};   /* resting angles (degrees) and the face shown */
-const FACE={1:[0,0],6:[0,180],2:[90,0],5:[-90,0],3:[0,-90],4:[0,90]};
+let DIEBTN=null; const DIE={O:[[1,0,0],[0,1,0],[0,0,1]]};   /* the die's orientation (body → table); the face on top is the one drawn */
 const FACES=[{n:[0,0,1],u:[1,0,0],v:[0,1,0],k:1},{n:[0,0,-1],u:[-1,0,0],v:[0,1,0],k:6},{n:[0,1,0],u:[1,0,0],v:[0,0,-1],k:2},{n:[0,-1,0],u:[1,0,0],v:[0,0,1],k:5},{n:[1,0,0],u:[0,0,-1],v:[0,1,0],k:3},{n:[-1,0,0],u:[0,0,1],v:[0,1,0],k:4}];
 const PIP={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
-function dieDraw(cv,ax,ay,lift,squash){ const d=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(cv.width!==W*d){ cv.width=W*d; cv.height=H*d; }
+const mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j])), mv=(A,v)=>A.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
+const RY=a=>{ const c=Math.cos(a), s=Math.sin(a); return [[c,0,s],[0,1,0],[-s,0,c]]; };
+/* draws the die: place(v) gives a point of the die on the table, turn(n) a direction */
+function dieDraw(cv,place,turn){ const d=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(cv.width!==W*d||cv.height!==H*d){ cv.width=W*d; cv.height=H*d; }
   const g=cv.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,W,H);
-  const R=Math.PI/180, cx=Math.cos(ax*R), sx=Math.sin(ax*R), cy=Math.cos(ay*R), sy=Math.sin(ay*R), tx=-24*R, ty=32*R, ctx=Math.cos(tx), stx=Math.sin(tx), cty=Math.cos(ty), sty=Math.sin(ty);
-  const rot=([x,y,z])=>{ let a=y*cx-z*sx, b=y*sx+z*cx; y=a; z=b; a=x*cy+z*sy; b=-x*sy+z*cy; x=a; z=b;   /* the tumble */
-    a=x*cty+z*sty; b=-x*sty+z*cty; x=a; z=b; a=y*ctx-z*stx; b=y*stx+z*ctx; return [x,a,b]; };            /* the resting tilt, so that three faces show */
-  const S=8.5, f=60, ox=W/2, oy=H-14-lift;
-  const pr=([x,y,z])=>{ const k=f/(f-z*S); return [ox+x*S*k*(1+squash*.25), oy-y*S*k*(1-squash*.3)+squash*S*.3]; };
-  const vis=FACES.map(F=>rot(F.n)[2]>0.02);
-  /* an opaque die: its visible faces are filled with the black of the page, and only their edges are drawn */
-  g.fillStyle='#000'; FACES.forEach((F,i)=>{ if(!vis[i]) return; const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>pr(rot([0,1,2].map(j=>F.n[j]+u*F.u[j]+v*F.v[j])))); g.beginPath(); pts.forEach((q,k)=>k?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])); g.closePath(); g.fill(); });
-  g.strokeStyle='#fff'; g.lineWidth=1; g.lineCap='round'; g.lineJoin='round';
+  const R=Math.PI/180, tx=0, ty=0, ctx=Math.cos(tx), stx=Math.sin(tx), cty=Math.cos(ty), sty=Math.sin(ty);
+  const tilt=([x,y,z])=>{ let a=x*cty+z*sty, b=-x*sty+z*cty; x=a; z=b; a=y*ctx-z*stx; b=y*stx+z*ctx; return [x,a,b]; };   /* seen from straight above the table: at rest, one flat face */
+  const S=9, f=46, ox=W/2, oy=H/2;
+  const c0=tilt(place([0,0,0])), c1=tilt([place([0,0,0])[0],0,0]);   /* perspective around the die itself, wherever it is on the table */
+  const pr=([x,y,z])=>{ const k=f/(f-(z-c0[2])*S); return [ox+c1[0]*S+(x-c1[0])*S*k, oy-y*S*k]; };
+  const P=v=>pr(tilt(place(v))), vis=FACES.map(F=>tilt(turn(F.n))[2]>0.02);
+  g.fillStyle='#000'; FACES.forEach((F,i)=>{ if(!vis[i]) return; const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>P([0,1,2].map(j=>F.n[j]+u*F.u[j]+v*F.v[j]))); g.beginPath(); q.forEach((a,k)=>k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])); g.closePath(); g.fill(); });   /* opaque */
+  g.strokeStyle='#fff'; g.lineWidth=1; g.lineCap='round'; g.lineJoin='round'; g.globalAlpha=.95;
   for(let a=0;a<3;a++) for(const s1 of [-1,1]) for(const s2 of [-1,1]){ const p=[0,0,0], q=[0,0,0], b=(a+1)%3, c=(a+2)%3; p[a]=-1; q[a]=1; p[b]=q[b]=s1; p[c]=q[c]=s2;
-    const fb=FACES.findIndex(F=>F.n[b]===s1), fc=FACES.findIndex(F=>F.n[c]===s2), front=vis[fb]||vis[fc];
-    if(!front) continue; g.globalAlpha=.95; const P=pr(rot(p)), Q=pr(rot(q)); g.beginPath(); g.moveTo(P[0],P[1]); g.lineTo(Q[0],Q[1]); g.stroke(); }
+    if(!vis[FACES.findIndex(F=>F.n[b]===s1)]&&!vis[FACES.findIndex(F=>F.n[c]===s2)]) continue; const A=P(p), B=P(q); g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
   g.fillStyle='#fff';
-  FACES.forEach((F,i)=>{ if(!vis[i]) return; const lit=rot(F.n)[2]; g.globalAlpha=Math.min(1,lit*1.3);
-    PIP[F.k].forEach(([u,v])=>{ const P=[0,1,2].map(j=>F.n[j]+(u*F.u[j]+v*F.v[j])*.5), Q=pr(rot(P)); g.beginPath(); g.arc(Q[0],Q[1],.95,0,7); g.fill(); }); });
+  FACES.forEach((F,i)=>{ if(!vis[i]) return; g.globalAlpha=Math.min(1,tilt(turn(F.n))[2]*1.3);
+    PIP[F.k].forEach(([u,v])=>{ const Q=P([0,1,2].map(j=>F.n[j]+(u*F.u[j]+v*F.v[j])*.5)); g.beginPath(); g.arc(Q[0],Q[1],.95,0,7); g.fill(); }); });
   g.globalAlpha=1; }
-function dieThrow(cv,done){ let n; do n=1+Math.floor(Math.random()*6); while(n===DIE.face);
-  const [fx,fy]=FACE[n], a0=DIE.ax, b0=DIE.ay, a1=fx+360*2+(Math.random()<.5?0:360), b1=fy+360*(Math.random()<.5?1:-1), T=1300, t0=performance.now();
-  const easeOut=t=>1-Math.pow(1-t,3);
-  (function f(now){ const t=Math.min(1,(now-t0)/T), e=easeOut(t);
-    /* the arc of the throw, then two small bounces */
-    const lift= t<.55? 30*Math.sin(Math.PI*t/.55) : t<.78? 7*Math.sin(Math.PI*(t-.55)/.23) : t<.92? 2*Math.sin(Math.PI*(t-.78)/.14) : 0;
-    const sq= (t>.53&&t<.6)? Math.sin(Math.PI*(t-.53)/.07)*.5 : (t>.77&&t<.81)? Math.sin(Math.PI*(t-.77)/.04)*.2 : 0;   /* a slight squash where it lands */
-    dieDraw(cv,a0+(a1-a0)*e,b0+(b1-b0)*e,lift,sq);
-    if(t<1) requestAnimationFrame(f); else { DIE.ax=fx; DIE.ay=fy; DIE.face=n; done&&done(); } })(t0); }
+const dieRest=cv=>dieDraw(cv,v=>mv(DIE.O,v),n=>mv(DIE.O,n));
+/* a click rolls the die gently over the table: it tips over its edge a few times, slower and slower, and stops in the middle */
+function dieThrow(cv,done){ const r=1+Math.floor(Math.random()*3), O0=DIE.O, T=650+520*r, t0=performance.now(), Q=Math.PI/2;
+  const ease=t=>1-Math.pow(1-t,4)*(1+4*t);   /* a soft push, then a long slowing */
+  (function f(now){ const t=Math.min(1,(now-t0)/T), th=Math.min(r,Math.max(0,(t<1?ease(t):1)*r)), k=Math.min(r-1,Math.floor(th)), phi=(th-k)*Q;
+    const Ok=mm(RY(Q*k),O0), Rl=RY(phi), x0=2*k-2*r;   /* it tips over its right edge, on the table under it */
+    dieDraw(cv,v=>{ const w=mv(Ok,v), q=mv(Rl,[w[0]-1,w[1],w[2]+1]); return [q[0]+1+x0,q[1],q[2]-1]; }, n=>mv(Rl,mv(Ok,n)));
+    if(t<1) requestAnimationFrame(f); else { DIE.O=mm(RY(Q*r),O0).map(row=>row.map(Math.round)); dieRest(cv); done&&done(); } })(t0); }
 function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('shuffle')); const cv=document.createElement('canvas'); b.appendChild(cv);
-  requestAnimationFrame(()=>dieDraw(cv,DIE.ax,DIE.ay,0,0));
+  requestAnimationFrame(()=>dieRest(cv));
   b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
     b.classList.add('roll'); rail.classList.add('fading'); let got=null, rolled=false;
     const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
