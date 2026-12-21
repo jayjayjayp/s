@@ -564,7 +564,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
       c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',i+1); c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); x+=wc; rowH=Math.max(rowH,hc); });
     b.style.height=((y+rowH)*(Um+G)-G)+'px'; inn.appendChild(s); }
   /* 6. credits, prizes, screenings, broadcast, links: a column only when it has something */
-  const cr=section('cred'), cols2=[['credits',crOf(w)],['awards',w.awards||[]],['screenings',w.screenings||[]],['broadcasting',w.broadcasting||[]],['links',w.links||[]]];
+  const cr=section('cred'), cols2=[['credits',crOf(w)],['awards',w['awards-'+lang]||w.awards||[]],['screenings',w['screenings-'+lang]||w.screenings||[]],['broadcasting',w['broadcasting-'+lang]||w.broadcasting||[]],['links',w.links||[]]];
   cols2.forEach(([k,list])=>{ if(!list.length) return; const d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T(k);
     list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*(https?:\/\/\S+)\s*$/);
       if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else li.textContent=x; ul.appendChild(li); });
@@ -697,6 +697,13 @@ function goNext(d){ if(busy||level!=='page') return; busy=true; const old=page, 
   move(p,a,(d>0?100:-100)+'%',false); void p.offsetWidth; move(p,a,'0',true); move(old,a,(d>0?-100:100)+'%',true);
   later(()=>{ old.remove(); page=p; busy=false; ui(); bar(); },DUR); }
 
+/* from one page to another (a work to the bio, the bio to a work): the camera moves on to the right, without passing by the reel */
+function pageTo(slug){ if(busy||level!=='page'||!page||slug===pageSlug) return; busy=true; const old=page, a=DP();
+  stopPage(old); $('#hd').style.transform=''; pageSlug=slug; nav(slug); const ri=REEL.findIndex(r=>r.slug===slug); if(ri>=0) cur=ri;
+  const p=buildPage(slug); document.body.appendChild(p); placePage(p); document.title=(slug==='about'?'About':tx(WK[slug],'title'))+' · Jean-Julien Pous';
+  move(p,a,'100%',false); void p.offsetWidth; move(p,a,'0',true); move(old,a,'-100%',true);
+  later(()=>{ old.remove(); page=p; busy=false; ui(); bar(); },DUR); }
+
 /* ============================== − and + , keys, wheel, touch ============================== */
 function overFilm(){ const r=pm.getBoundingClientRect(), x=r.left, y=r.top;
   const on= level==='page' && page && $$('.fbox',page).some(f=>{ const b=f.getBoundingClientRect(); return x>=b.left-40&&x<=b.right+40&&y>=b.top-40&&y<=b.bottom+40; });
@@ -707,7 +714,7 @@ $('.plus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='reel'?
 reelEl.addEventListener('click',()=>{ if(level==='reel'&&!busy&&REEL[cur]) enter(); });
 $$('#hd [data-go]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); const g=a.dataset.go;
   if(g==='strip') toStrip();
-  else if(g==='about'){ if(level==='page'&&pageSlug!=='about') closePage(()=>openPage('about')); else if(level==='strip') backToReel(()=>openPage('about')); else if(level==='reel') openPage('about'); }
+  else if(g==='about'){ if(level==='page'&&pageSlug!=='about') pageTo('about'); else if(level==='strip') backToReel(()=>openPage('about')); else if(level==='reel') openPage('about'); }
   else if(g==='reel'){ if(level==='page') closePage(); else if(level==='strip') backToReel(); } }));
 /* the strip glides: the wheel moves a target, the strip eases toward it */
 let sGo=null, sTo=0;
@@ -758,7 +765,7 @@ const href=s=>HTTP?'/'+s:'#/'+s;
 function nav(path){ const u=HTTP?'/'+path:'#/'+path; if((HTTP?location.pathname:location.hash||'#/')!==u) try{ history.pushState({p:path},'',u); }catch(e){} }
 function route(path,first){ path=(path||'').replace(/^#?\/?|\/$/g,'');
   if(path==='index'){ if(level==='page') fromPageToStrip(); else if(level==='reel') toStrip(first); return; }
-  if(path==='about'||WK[path]){ if(level==='page'){ if(pageSlug!==path) closePage(()=>openPage(path)); } else if(level==='strip') fromStrip(path); else openPage(path,{instant:first}); return; }
+  if(path==='about'||WK[path]){ if(level==='page'){ if(pageSlug!==path) pageTo(path); } else if(level==='strip') fromStrip(path); else openPage(path,{instant:first}); return; }
   if(level==='page') closePage(); else if(level==='strip') backToReel(); }
 addEventListener('popstate',()=>route(HTTP?location.pathname:location.hash));
 if(!HTTP) addEventListener('hashchange',()=>route(location.hash));

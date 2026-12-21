@@ -126,6 +126,12 @@ function work($file) {
   foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) $w['posters'][$g] = $u; }
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
+  /* prizes, screenings and broadcast may be written per language (FR / EN / KR), like the credits */
+  foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING'] as $k => $K) {
+    if (count(array_diff(array_keys($s[$K] ?? []), [''])) === 0) continue;
+    foreach (['EN' => 'en', 'FR' => 'fr', 'KR' => 'kr'] as $L => $l) $w["$k-$l"] = pick($s, $K, $L);
+    $w[$k] = $w["$k-en"];
+  }
   $w['images'] = plain($s, 'IMAGES')[0] ?? '';
   $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', implode(',', plain($s, 'HIDE')))), 'strlen'));
   return $w;

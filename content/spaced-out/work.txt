@@ -1,5 +1,6 @@
 TITLE
 EN Spaced Out
+KR 스페이스드 아웃
 
 TYPE
 EN Music video, Gedda Headz
@@ -13,12 +14,19 @@ YEAR
 2009
 
 BROADCASTING
-MTV Pulse France, GameOne, GameOne Music HD
+EN MTV Pulse France, GameOne, GameOne Music HD
+KR MTV 펄스 프랑스, 게임원, 게임원 뮤직 HD
 
 SCREENINGS
+EN
 Finisterra Arrábida Film Art & Tourism Festival
 Pictoplasma 2010, Berlin
 Kunsthaus Tacheles, Berlin
+
+KR
+피니스테라 아하비다 영화예술·관광 페스티벌
+픽토플라스마 2010, 베를린
+쿤스트하우스 타헬레스, 베를린
 
 BUNNY ID
 bb82f77c-063f-41c0-9bc6-076a2a7263a2
@@ -59,6 +67,42 @@ Demir, Miles Slater - Band members
 Anna Lui, Neha, Yin Kei Yee, Guillaume Pous, Pierre-Alain Pous - Extras
 Salon Film, Hong Kong - Cameras, Lenses & Equipment
 Cutfather & Jonas Jeberg - Music
+
+KR
+Jean-Julien Pous - 각본 및 연출
+Sophia Shek - 프로듀서
+Ulrik Jensen - 총괄 프로듀서
+Keidrych Wasley - 촬영
+Purcy Cheung - 제작 실장
+Connie Cheung - 제작 부실장
+Yindy Leung - 로케이션 매니저
+Miggy Cheng - 스타일리스트
+Irving Cheung - 세트 디자인
+Sam Ip - 조감독
+Free-D Workshop - 후반 작업
+Anna Wan - VFX 프로듀서
+Charles Freville, Digimage, Paris - 색보정
+Tommy Ga-Ken Wan - 현장 스틸 사진
+Julian Cheng - 스테디캠
+George Jackson - 스턴트 코디네이션
+Chun Chai 俊仔 - 프랭크, 스케이트보드 스턴트
+George Jackson - 재스퍼, BMX 스턴트
+Alex Tsui - 조이, 롤러블레이드 스턴트
+Teresa Sheung - 십대 소녀
+George Liu - 십대 소년 1
+Billy Clarke - 십대 소년 2
+Thai Chai 泰仔 - 십대 소년 1 대역, 스케이트보드 스턴트
+Helen Louise Norton - 미친 립스틱 소녀
+Louise Mitchell - 섹시한 입술 소녀
+Rachel Elizabeth Williams - 텔레콤 소녀
+Helen Siwan Leclerc - 요구르트 소녀
+Sarah Leclerc - 도자기 소녀
+Brian Schulman - 과학자
+Kirsteen Barlow - 패셔너블한 소녀
+Demir, Miles Slater - 밴드 멤버
+Anna Lui, Neha, Yin Kei Yee, Guillaume Pous, Pierre-Alain Pous - 엑스트라
+Salon Film, Hong Kong - 카메라, 렌즈 및 장비
+Cutfather & Jonas Jeberg - 음악
 
 IMAGES
 spaced-out
