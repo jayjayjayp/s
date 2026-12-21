@@ -769,10 +769,17 @@ function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('sh
       stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll');
       void rail.offsetWidth; requestAnimationFrame(()=>requestAnimationFrame(()=>rail.classList.remove('hide'))); };
     drawAgain().then(v=>{ got=v||[]; go(); });
-    /* the faces follow one another, quick at first, then slower and slower */
-    const waits=[130,140,150,165,185,210,245,290,350]; let k=0;
-    (function next(){ let n; do n=1+Math.floor(Math.random()*6); while(n===dieFace); showFace(b,n);
-      if(k<waits.length) setTimeout(next,waits[k++]); else setTimeout(()=>{ rolled=true; go(); },180); })(); });
+    /* the pips come and go one by one at random places, then the last ones settle into the new face */
+    const on=new Set($$('circle',b).map((c,i)=>c.classList.contains('on')?i:-1).filter(i=>i>=0));
+    let n; do n=1+Math.floor(Math.random()*6); while(n===dieFace); const goal=new Set(FACE_SPOTS[n]);
+    const steps=[]; for(let i=0;i<5;i++) steps.push(Math.floor(Math.random()*7));                  /* a few wandering pips */
+    let wait=110;
+    const tog=i=>{ const c=$$('circle',b)[i]; if(on.has(i)){ on.delete(i); c.classList.remove('on'); } else { on.add(i); c.classList.add('on'); } };
+    (function next(){
+      if(steps.length){ tog(steps.shift()); }
+      else { const diff=[...new Set([...on,...goal])].filter(i=>on.has(i)!==goal.has(i)); if(!diff.length){ dieFace=n; setTimeout(()=>{ rolled=true; go(); },220); return; }
+        tog(diff[Math.floor(Math.random()*diff.length)]); }
+      wait=Math.min(320,wait*1.13); setTimeout(next,wait); })(); });
   return b; }
 function start(content,videos){
   if(!content||!content.works) return;
