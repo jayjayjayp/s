@@ -371,15 +371,19 @@ const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
 function planche(w,box,C,U,zrows){ const key=w.slug;
   if(!ORDER[key]){ const items=[];
-    (w.pictures||[]).forEach(p=>items.push({u:IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg',r:p.r||1.6,n:p.n}));
-    (w.clips||[]).forEach(c=>items.push({u:IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(c)+'.mp4',r:1.7778,n:c,clip:1}));
-    const first=items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
+    const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
+    (w.pictures||[]).forEach(p=>items.push({u:IMG+(w.dir||'')+fn(p,'jpg'),r:p.r||1.6,n:p.n,p:p.p||0}));
+    (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
+    /* with priorities (1-, 2-, 3- in front of the file name), the sizes follow them; without, the first picture is large */
+    const ranked=items.some(x=>x.p);
+    const first=ranked? null : items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
     const list=(first?[first]:[]).concat(shuffle(items.filter(x=>x!==first)));
     if(first) first.lead=1;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
       if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,lead:1}); else if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
     ORDER[key]={list,seed:Math.floor(Math.random()*1e9)}; }
-  const {list,seed}=ORDER[key], rnd=seeded(seed), occ=[], big=new Set(), placed=[];
+  const {list:all,seed}=ORDER[key], rnd=seeded(seed), occ=[], big=new Set(), placed=[];
+  const list=all.filter(x=>x.p!==1), bands=all.filter(x=>x.p===1);
   const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
   const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
   const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
@@ -388,7 +392,8 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
   let prev='';
   list.forEach((it,i)=>{ const [r,c]=hole(); const left=list.length-i;
     let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
-    if(it.lead){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C); if(bigs.length) opts=bigs; }
+    if(it.lead||it.p===2){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C); opts= bigs.length? bigs : [[Math.min(2,C),Math.min(2,C),1]]; }
+    if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
     if(left<=C) opts=opts.filter(([w,h])=>h===1).concat(opts.length?[]:[[1,1,1]]);          /* the last pictures close the grid on one line */
     let ok=opts.filter(([w,h])=>free(r,c,w,h) && !(w*h>=4 && nearBig(r,c,w,h)));
     if(!ok.length) ok=[[1,1,1]];
@@ -397,11 +402,20 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
   /* the last line: the last picture stretches to its end */
   const rows=Math.max(zone[1],occ.length), lr=rows-1; let end=0; for(let c=0;c<C;c++) if(at(lr,c)) end=c+1;
   if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl) pl.w+=C-end; }
+  /* the pictures of priority 1: full width, on the grid, slipped in where no picture crosses from one line to the next */
+  let rowsAll=rows;
+  if(bands.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]);
+    const cuts=[]; for(let r=zone[1];r<=rows;r++) if(!crosses(r)) cuts.push(r);
+    const at2=bands.map((b,i)=>cuts.length? cuts[Math.min(cuts.length-1,Math.round((i+1)*cuts.length/(bands.length+1)))] : rows);   /* spread along the planche */
+    let shift=[]; bands.forEach((b,i)=>{ const h=Math.max(1,Math.round(C/(b.r||1.78))); shift.push([at2[i],h,b]); });
+    shift.sort((a,b)=>a[0]-b[0]); let add=0;
+    shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add && !p.band) p.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
+    rowsAll=rows+add; }
   const X=c=>c*(U+G), S=k=>k*U+(k-1)*G;
   placed.forEach(p=>{ const c=el('div','cell'); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
     c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2;
     c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
-  return {h:rows*U+(rows-1)*G, zone:[S(zone[0]),S(zone[1])]}; }
+  return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])]}; }
 
 /* the loading line: the frame of a square draws itself, clockwise from the top left, as the picture comes */
 function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyline',c), w=c.clientWidth, h=c.clientHeight;

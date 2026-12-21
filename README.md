@@ -94,3 +94,12 @@ Dans les textes, un titre entre étoiles s'affiche en italique : `*Seeking You*`
 ## Adresse mail
 
 Dans `site.txt`, l'adresse de contact est écrite codée (`mail:…`), pour qu'elle n'apparaisse en clair nulle part. Pour la changer, demande à Claude le code de la nouvelle adresse.
+
+## Images
+
+Une œuvre = un dossier dans `/s/img/`, au nom de la rubrique IMAGES de sa fiche : `/s/img/winter-time/`.
+
+- Planche : `winter-time-07.jpg` (ou un petit clip `winter-time-08.mp4`).
+- Priorité, facultative, devant le nom : `1-winter-time-07.jpg` pleine largeur, `2-winter-time-07.jpg` grande, `3-winter-time-07.jpg` petite. Sans chiffre, le site choisit la taille.
+- Vues d'installation : `winter-time-space-11.jpg`, pleine largeur après la description.
+- Making of : `winter-time-making-01.jpg` ou `.mp4`, après le film.
