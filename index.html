@@ -97,16 +97,15 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s;opacity:0}
 .fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1}
 .fbox svg.go *{fill:none;stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke}
-/* the play button: its circle draws itself on hover; once clicked, a segment turns until the film starts */
-.go .ring{stroke-dasharray:214;stroke-dashoffset:214;opacity:.85;transition:stroke-dashoffset .8s var(--ez),opacity .4s}
-.fbox:hover .go .ring{stroke-dashoffset:0}
-.go polygon{transform-box:fill-box;transform-origin:center;transition:transform .6s var(--ez),opacity .4s}
-.fbox:hover .go polygon{transform:translateX(2px) scale(1.1)}
-.go .spin{opacity:0;stroke-dasharray:46 168;transform-origin:42px 42px}
-.fbox.loading .go .spin{opacity:1;animation:spin 1.1s linear infinite}
-.fbox.loading .go .ring{stroke-dashoffset:0;opacity:.22} .fbox.loading .go polygon{opacity:.3;transform:none}
+/* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
+   When the film is paused, the triangle has become the pause sign. */
+.go .ring{opacity:.85}
+.fbox svg.go .ic,.fbox svg.go .ic *{fill:#fff}
+.fbox svg.go .ic{fill-opacity:0;transition:fill-opacity .35s ease}
+.fbox:hover svg.go .ic{fill-opacity:.45}
+.fbox.loading svg.go .ic{fill-opacity:1;transition:fill-opacity 1.8s ease}
+.go .ps{display:none} .fbox.on.paused .go .pl{display:none} .fbox.on.paused .go .ps{display:inline}
 .fbox.loading{cursor:progress}
-@keyframes spin{to{transform:rotate(360deg)}}
 .ctl{display:flex;align-items:center;gap:18px;margin-top:12px;font-size:13px;opacity:0;transition:opacity .4s}
 .ctl.on{opacity:1}
 .ctl button{width:16px;height:16px;display:block;opacity:.8} .ctl button:hover{opacity:1}
@@ -429,7 +428,7 @@ function nextOf(slug,d=1){ const o=order(), i=o.indexOf(slug); return o[((i<0?0:
 /* the film: one or more versions (flat, in space…), switched at the same timecode */
 function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   if(F.length>1){ const tb=el('div','tabs'); F.forEach((f,i)=>{ const b=el('button',i?'':'on'); b.textContent= f.l || (F.length===2? (i?T('space'):T('flat')) : '#'+(i+1)); b.dataset.i=i; tb.appendChild(b); }); s.appendChild(tb); }
-  const fb=el('div','fbox','<div class="md"><img alt=""><video playsinline preload="none"></video></div><svg class="go" viewBox="0 0 84 84"><circle class="ring" cx="42" cy="42" r="34"/><circle class="spin" cx="42" cy="42" r="34"/><polygon points="36,30 55,42 36,54"/></svg>');
+  const fb=el('div','fbox','<div class="md"><img alt=""><video playsinline preload="none"></video></div><svg class="go" viewBox="0 0 84 84"><circle class="ring" cx="42" cy="42" r="34"/><polygon class="ic pl" points="33,29 55,42 33,55"/><g class="ic ps"><rect x="33" y="30" width="6" height="24"/><rect x="45" y="30" width="6" height="24"/></g></svg>');
   const ct=el('div','ctl','<button class="pp paused" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
   s.append(fb,ct);
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null;
