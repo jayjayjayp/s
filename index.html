@@ -178,6 +178,9 @@ body.loading #hd,body.loading .sl .ttl{opacity:0}
 #pm .minus{right:22px} #pm .plus{left:0;transform:translate(-50%,-50%);transition:opacity .45s ease,transform .45s ease}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
 #pm button:hover svg{width:90px;height:90px}
+/* under the hand, each sign leans a little toward where it leads: the + toward the page on the right, the − back to the left */
+#pm .plus svg,#pm .minus svg{transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1),transform .5s cubic-bezier(.22,.8,.3,1)}
+#pm .plus:hover svg{transform:translateX(10px)} #pm .minus:hover svg{transform:translateX(-10px)}
 #pm line{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
 body.light #pm line{stroke:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
