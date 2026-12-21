@@ -781,7 +781,7 @@ const FACE_SPOTS={1:[3],2:[1,5],3:[1,3,5],4:[0,1,5,6],5:[0,1,3,5,6],6:[0,1,2,4,5
 function showFace(b,n){ dieFace=n; $$('circle',b).forEach((c,i)=>c.classList.toggle('on',FACE_SPOTS[n].includes(i))); }
 function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('shuffle'));
   b.innerHTML='<svg viewBox="0 0 24 24"><rect x=".5" y=".5" width="23" height="23"/>'+SPOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.35"/>`).join('')+'</svg>';
-  showFace(b,Math.random()<.5?3:5);   /* only the 3 and the 5: the faces that read best as a die, without their square */
+  showFace(b,5);   /* at first the 5, the face that reads best as a die without its square */
   b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
     b.classList.add('roll'); rail.classList.add('hide'); let got=null, rolled=false;
     const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
@@ -790,7 +790,7 @@ function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('sh
     drawAgain().then(v=>{ got=v||[]; go(); });
     /* the pips come and go one by one at random places, then the last ones settle into the new face */
     const on=new Set($$('circle',b).map((c,i)=>c.classList.contains('on')?i:-1).filter(i=>i>=0));
-    const n=dieFace===3?5:3, goal=new Set(FACE_SPOTS[n]);
+    let n; do n=1+Math.floor(Math.random()*6); while(n===dieFace); const goal=new Set(FACE_SPOTS[n]);   /* then any face */
     const steps=[]; for(let i=0;i<5;i++) steps.push(Math.floor(Math.random()*7));                  /* a few wandering pips */
     let wait=110;
     const tog=i=>{ const c=$$('circle',b)[i]; if(on.has(i)){ on.delete(i); c.classList.remove('on'); } else { on.add(i); c.classList.add('on'); } };
