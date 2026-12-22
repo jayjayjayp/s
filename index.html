@@ -264,7 +264,10 @@ body.portrait #pm button{padding:14px}
 body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 24px),-50%)} body.portrait[data-level="reel"] #pm .plus{transform:translate(calc(-50% + 24px),-50%)}
 /* phone: no hand to hover with, so the frame at mid-height of the screen is the one that lights up; the room at the end lets the last one reach the middle, no more */
 body.portrait .tile .fr{opacity:.8} body.portrait .tile .cap{opacity:.6;transition:opacity .45s ease} body.portrait .tile .fr video,body.portrait .tile:hover .fr video{filter:grayscale(1)}
-body.portrait .tile.foc .fr{opacity:1;transition:opacity .45s ease} body.portrait .tile.foc .cap{opacity:1} body.portrait .tile.foc .fr video{filter:none;transition:opacity .6s,filter .45s ease}
+body.portrait .tile.foc .fr{opacity:1;transform:scale(1.07);transition:opacity .45s ease,transform .6s cubic-bezier(.3,.7,.2,1)} body.portrait .tile .fr{transition:opacity .9s ease,transform .6s cubic-bezier(.3,.7,.2,1)} body.portrait .tile.foc .cap{opacity:1} body.portrait .tile.foc .fr video{filter:none;transition:opacity .6s,filter .45s ease}
+/* phone, as on the computer: type and place only for the frame in focus (they keep their room, so the title does not move); the frames breathe more */
+body.portrait #rail{gap:clamp(28px,4.5vh,44px)}
+body.portrait .tile .cap i{opacity:0;transition:opacity .5s ease} body.portrait .tile.foc .cap i{opacity:.65;transition:opacity 1s ease .2s}
 body.portrait #rail{padding-top:calc(var(--hh) + 56px);padding-bottom:calc(var(--vh)/2 - var(--tw)*9/32)} body.portrait .die{top:calc(var(--hh) + 22px)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
@@ -316,7 +319,7 @@ function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document
   const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?84:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
-  r.setProperty('--tw',(portrait? Math.round(VW*0.4) : Math.round(clamp(VW*0.24,240,460)))+'px'); r.setProperty('--cw',(portrait? Math.round(VW*0.44) : Math.round(clamp(VW*0.22,220,380)))+'px'); r.setProperty('--ta','16/9'); }
+  const TW=portrait? Math.round(VW*0.5) : Math.round(clamp(VW*0.24,240,460)); r.setProperty('--tw',TW+'px'); r.setProperty('--cw',(portrait? VW-2*M-TW-22 : Math.round(clamp(VW*0.22,220,380)))+'px');   /* phone: bigger frames, about five to a screen, the caption takes the rest of the width */ r.setProperty('--ta','16/9'); }
 /* the two directions: the reel runs along AX, the pages are along DP (the depth) */
 /* the scroll is always vertical: the reel runs up and down, a work's page is to its right (computer and phone alike) */
 const AX=()=>'Y', DP=()=>'X';
