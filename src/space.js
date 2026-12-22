@@ -9,6 +9,9 @@ import * as THREE from 'three';
    screens: cut = the part of the film it shows [left, right, bottom, top] from 0 to 1; h = its height; at = its centre; turn = towards the left (+) or the right (-); tilt = lying back (-90 = on the floor); round.
    glow = how much the light of the film is felt, matte = how much the floor reflects (1 = polished), shade = how much the visitors catch (0 = black), reach = how far the floor is seen, flat = height of the middle of the film when it is flat.
    ceiling: height of the grid. walls: plain dark walls [width, height, centre, turn].
+   walls can also be {w,h,at,turn,tilt,tone,rib}: tilt 90 = faces the floor, tone = how pale, rib = ribbed, one groove every so many metres.
+   top: the ceiling, instead of the grid: 'rods' (hundreds of thin rods; rods = [x0, x1, z0, z1]), 'slats' (boards that run towards the screen), 'none'. planks: a floor of planks, along x.
+   lights: walls that are lit in colour {w,h,at,turn,color}. seams: lines of light at the foot of a wall {a:[x,z], b:[x,z], wide, color}. day: the hall is not dark, this much light comes from elsewhere. blocks: benches, projectors [w,h,d,[x,y,z]]. joints: number of displays side by side in one screen.
    niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
@@ -30,6 +33,28 @@ export const ROOMS = {
     niche:{ w:.95, h:1.25, at:[4.59,1.42,1.75], turn:-90 },
     camera:{ mid:[1.0,.8], out:[7.7,8.6], look:1.45, start:.48, turn:[-.4,.95], inside:[-1.6,3.3,-.45] },
     people:[ { who:'coat', x:-2.75, z:2.3, a:168, thin:.96, t:12 }, { who:'slim', x:1.15, z:2.7, a:186, thin:.86, t:9 } ] },
+  'resonances': { ceiling:4.6, glow:.5, matte:.45, shade:.4, reach:26,                  /* two screens that meet at a right angle, each half of the film (some shots run over both). Their size is a guess: 3 m high */
+    screens:[ { cut:[0,.5,0,1], h:3, at:[-1.266,1.62,1.266], turn:45 }, { cut:[.5,1,0,1], h:3, at:[1.266,1.62,1.266], turn:-45 } ],
+    camera:{ mid:[0,1.6], out:[8.2,8.8], look:1.6, start:-.14, turn:[-.5,.5], inside:[.1,4.6,.1] },
+    people:[ { who:'coat', x:-1.55, z:4.3, a:160, thin:.96, t:12 }, { who:'long', x:1.5, z:3.4, a:222, thin:.97, t:4 }, { who:'slim', x:2.5, z:4.9, a:205, thin:.86, t:9 } ] },
+  'voyage-et-rencontre-de-la-delegation-diplomatique': { top:'slats', ceiling:4.9, glow:1.15, matte:.4, shade:.42, reach:40,          /* one flat screen, 14 m long, wall to wall; from the photographs: boards on the ceiling, three projectors, a long bench */
+    screens:[ { cut:[0,1,0,1], h:3.71, at:[0,2.1,.06], turn:0 } ],
+    walls:[ [15.4,4.9,[0,2.45,0],0], [15,4.9,[-7.7,2.45,7.5],90], [15,4.9,[7.7,2.45,7.5],-90] ],
+    blocks:[ [6.4,.42,.62,[.4,.21,5.6]], [.55,.24,.62,[-4.6,4.05,7.4]], [.05,.8,.05,[-4.6,4.5,7.4]], [.55,.24,.62,[0,4.05,7.4]], [.05,.8,.05,[0,4.5,7.4]], [.55,.24,.62,[4.6,4.05,7.4]], [.05,.8,.05,[4.6,4.5,7.4]] ],
+    camera:{ mid:[0,2], out:[13.2,14.6], look:2, start:.12, turn:[-.42,.42], inside:[.2,8.4,.08] },
+    people:[ { who:'coat', x:-4.7, z:4.0, a:172, thin:.96, t:12 }, { who:'slim', x:-2.0, z:7.0, a:172, thin:.86, t:9 }, { who:'long', x:2.6, z:3.3, a:190, thin:.97, t:4 }, { who:'jacket', x:3.3, z:3.6, a:200, thin:.84, t:17 }, { who:'bob', x:5.4, z:6.6, a:196, thin:.97, t:0 } ] },
+  'a-room-of-quiet-contemplation': { top:'rods', rods:[-8,11.6,1.25,4.5], planks:1, ceiling:4.1, glow:.5, matte:.6, shade:.4, reach:44,     /* the corridor before the statues (National Museum of Korea), from photographs: on the left, in its box, a picture 9 m long; hundreds of thin rods; the ochre light of the room of the statues at the end */
+    screens:[ { cut:[0,1,0,1], h:3.15, at:[0,1.66,.05], turn:0 } ],
+    walls:[ {w:9.4,h:3.4,at:[0,1.7,0],turn:0,tone:.05}, {w:9.4,h:1.25,at:[0,3.3,.625],turn:0,tilt:90,tone:.2}, {w:1.25,h:3.3,at:[4.62,1.65,.625],turn:-90,tone:.26}, {w:1.25,h:3.3,at:[-4.62,1.65,.625],turn:90,tone:.2}, {w:16,h:.9,at:[0,3.75,1.25],turn:0,tone:.1}, {w:7,h:3.3,at:[8.12,1.65,1.25],turn:0,tone:.3}, {w:7,h:3.3,at:[-8.12,1.65,1.25],turn:0,tone:.1}, {w:20,h:4.2,at:[1.6,2.1,4.5],turn:180,tone:.13}, {w:3.3,h:1.3,at:[11.55,3.55,2.87],turn:-90,tone:.03} ],
+    lights:[ {w:3.0,h:2.9,at:[11.6,1.45,3.0],turn:-90,color:[.50,.115,.022]} ], seams:[ {a:[-8.4,4.5],b:[11.6,4.5],wide:.17,color:[.95,.56,.2]}, {a:[11.6,1.5],b:[11.6,4.5],wide:.3,color:[1.1,.6,.2]} ],
+    camera:{ mid:[1.4,1.0], out:[8.4,8.8], look:1.55, start:1.2, turn:[-.15,1.27], inside:[-3.4,3.3,-1.02] },
+    people:[ { who:'slim', x:2.3, z:2.35, a:196, thin:.86, t:9 }, { who:'coat', x:7.6, z:2.9, a:100, thin:.96, t:12 } ] },
+  'lighthouse': { top:'none', ceiling:7, glow:.9, matte:.6, shade:.5, reach:34,          /* outside, on the black ribbed front, to the right of the entrance: five displays side by side, one picture of about 10 000 x 1080. Taken as 65-inch displays: 7.2 x .81 m */
+    day:.075, joints:5, screens:[ { cut:[0,1,0,1], h:.81, at:[1.2,1.56,.05], turn:0 } ],
+    walls:[ {w:9.6,h:3.9,at:[1.5,1.95,0],turn:0,tone:.3,rib:.055}, {w:2.7,h:1.25,at:[-4.65,3.375,-.35],turn:0,tone:.12}, {w:2.7,h:.5,at:[-4.65,3.9,-.2],turn:0,tilt:90,tone:.12}, {w:1.6,h:3.9,at:[-6.8,1.95,.0],turn:0,tone:.3,rib:.055}, {w:1.6,h:3.9,at:[-3.3,1.95,-.8],turn:-90,tone:.12}, {w:1.6,h:3.9,at:[-6.0,1.95,-.8],turn:90,tone:.12}, {w:4,h:3,at:[-4.65,1.5,-1.6],turn:0,tone:.05}, {w:26,h:6,at:[0,6.9,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[10.3,4.5,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[-11.6,4.5,-.02],turn:0,tone:1.15} ],
+    seams:[ {a:[-6.0,-1.6],b:[-3.3,-1.6],wide:.28,color:[.95,.56,.2]} ], sign:{ w:.2, h:.8, at:[-2.95,1.75,.02], turn:0, words:'사유의 방' },
+    camera:{ mid:[.6,.8], out:[8.8,7.6], look:1.6, start:-.32, turn:[-.75,.6], inside:[-.6,3.4,.1] },
+    people:[ { who:'coat', x:-.8, z:2.1, a:172, thin:.96, t:12 }, { who:'long', x:4.2, z:1.7, a:200, thin:.97, t:4 }, { who:'slim', x:-4.4, z:1.5, a:176, thin:.86, t:9 } ] },
   'from-the-hands': { flat:3.4, ceiling:6.3, glow:.8, matte:.4, shade:.6, reach:30,           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
     screens:[ { cut:[0,.615,.38,1], h:3.2, at:[0,2.42,.12], turn:0, round:true }, { cut:[.155,.464,0,.31], h:1.6, at:[0,.26,2.5], turn:0, tilt:-75, round:true }, { cut:[.691,1,.534,.844], h:1.6, at:[4.98,2.42,2.5], turn:-90, round:true } ],
     walls:[ [11.2,4.85,[-.5,2.425,0],0], [11,4.85,[5.1,2.425,5.5],-90] ],
@@ -86,7 +111,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const flat=new THREE.Scene(), fcam=new THREE.OrthographicCamera(-1,1,1,-1,0,1); flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:tex,toneMapped:false,depthTest:false})));
 
   const glow=room.glow||1; const S={ film:{value:small.texture}, O:{value:PN.map(()=>new THREE.Vector3())}, U:{value:PN.map(()=>new THREE.Vector3())}, V:{value:PN.map(()=>new THREE.Vector3())}, N:{value:PN.map(()=>new THREE.Vector3())}, disc:{value:PN.map(q=>q.round?1:0)},
-    part:{value:PN.map(p=>new THREE.Vector4(...p.cut))}, gain:{value:1}, who:{value:folk.map(()=>new THREE.Vector4(0,1,0,0))}, mask:{value:null}, vis:{value:1}, res:{value:new THREE.Vector2()}, wide:{value:W} };
+    part:{value:PN.map(p=>new THREE.Vector4(...p.cut))}, gain:{value:1}, who:{value:folk.map(()=>new THREE.Vector4(0,1,0,0))}, mask:{value:null}, vis:{value:1}, res:{value:new THREE.Vector2()}, wide:{value:W}, warm:{value:0} };
 
   /* the three screens */
   const screens=PN.map(q=>{ const [a,b,c,d]=q.cut, g=q.round?new THREE.CircleGeometry(q.h/2,96):new THREE.PlaneGeometry(q.w,q.h), uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,a+(b-a)*uv.getX(i),c+(d-c)*uv.getY(i));
@@ -102,9 +127,14 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
 
   /* the floor: the film upside down, blurrier as it goes away from the wall, and its glow; the visitors stand in the way of both */
   const n=folk.length;
+  /* coloured lights that do not come from the film: lines of light at the foot of a wall, and the reflection of the lit walls */
+  const g3=a=>`vec3(${a.map(q=>(+q).toFixed(4)).join(',')})`, g2=a=>`vec2(${a.map(q=>(+q).toFixed(4)).join(',')})`;
+  const WARM=(room.seams||[]).map(q=>`{ float d=seg(w.xz,${g2(q.a)},${g2(q.b)}); vec2 e_=normalize(${g2(q.b)}-${g2(q.a)}), n_=vec2(-e_.y,e_.x)*sign(dot(${g2(room.camera.mid)}-${g2(q.a)},vec2(-e_.y,e_.x))); if(dot(w.xz-${g2(q.a)},n_)>-.005) col+=${g3(q.color)}*warm/gain*(exp(-d/${q.wide.toFixed(3)})*.5+exp(-d/${(q.wide*4).toFixed(3)})*.035); }`).join('')
+    +(room.lights||[]).map(q=>{ const t=q.turn*Math.PI/180, N=[Math.sin(t),0,Math.cos(t)], U=[Math.cos(t),0,-Math.sin(t)]; return `{ vec3 C=${g3(q.at)}, N0=${g3(N)}, U0=${g3(U)}; float dn=dot(R,N0); if(dn<-.001){ float t=dot(C-w,N0)/dn; if(t>0.&&t<wall){ vec3 p=w+R*t-C; float b=.02+.07*t*rough, x=dot(p,U0), y=p.y; col+=${g3(q.color)}*warm/gain*fr*.55*smoothstep(-b,b,${(q.w/2).toFixed(3)}-abs(x))*smoothstep(-b,b,${(q.h/2).toFixed(3)}-abs(y))*(1.-m*.96); } } vec3 L=C-w; float d2=dot(L,L); col+=${g3(q.color)}*warm/gain*max(dot(-L,N0),0.)*L.y/(d2*d2+.4)*${(q.w*q.h*.25).toFixed(3)}; }`; }).join('');
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90).rotateX(-Math.PI/2), new THREE.ShaderMaterial({ uniforms:S, vertexShader:'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
-    fragmentShader:`precision highp float; varying vec3 w; uniform vec4 who[${n}]; uniform sampler2D mask; uniform vec2 res; uniform float wide; ${LIGHT}
+    fragmentShader:`precision highp float; varying vec3 w; uniform vec4 who[${n}]; uniform sampler2D mask; uniform vec2 res; uniform float wide, warm; ${LIGHT}
     float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+    float seg(vec2 p, vec2 a, vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
     float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
     void main(){ vec3 V0=normalize(w-cameraPosition), R=vec3(V0.x,-V0.y,V0.z); float rough=.75+.5*ns(w.xz*1.7)+.25*ns(w.xz*9.);
       float wall=1e6; for(int k=0;k<${PN.length};k++){ float dn=dot(R,N[k]); if(dn>.001){ float t=dot(O[k]-w,N[k])/dn; if(t>0.){ vec2 q=on(k,w+R*t); if(disc[k]>.5?length(q-.5)<.5:q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) wall=min(wall,t); } } }
@@ -119,7 +149,11 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
           dif+=c*f*sh*area(i)/3.1416; } }
       vec2 sc=gl_FragCoord.xy/res; float m=0.; for(int k=0;k<6;k++){ float a=(float(k)+jit)*2.399, r=sqrt((float(k)+.5)/6.); m+=texture2D(mask,sc+vec2(cos(a)*.35,sin(a))*r*.010*rough).r; } m/=6.;
       float fr=.17+.83*pow(1.-max(-V0.y,0.),3.2);
-      vec3 col=mir*fr*${(room.matte||1).toFixed(2)}*(1.-m*.96)+dif*.40*(.75+.5*ns(w.xz*3.1)); col*=smoothstep(${(room.reach||26).toFixed(1)},${((room.reach||26)*.31).toFixed(1)},length(w.xz))*gain;
+      vec3 col=mir*fr*${(room.matte||1).toFixed(2)}*(1.-m*.96)+dif*.40*(.75+.5*ns(w.xz*3.1)); ${WARM}${room.planks?`
+      { float r0=floor(w.z/.17), x0=w.x/2.3+h2(vec2(r0,3.))*7., fz=fwidth(w.z)/.17, fx=fwidth(w.x)/2.3, dz=abs(fract(w.z/.17+.5)-.5), dx=abs(fract(x0+.5)-.5); float id=h2(vec2(r0,floor(x0)));
+        col*=mix(1.,(.62+.7*id)*(.86+.28*ns(vec2(w.x*2.5,w.z*60.+id*40.))),1.-smoothstep(.3,1.2,fz)); col*=1.-.7*clamp((.018-dz)/max(fz,1e-4)+.5,0.,1.)*min(1.,.036/max(fz,.036)+.25); col*=1.-.6*clamp((.0016-dx)/max(fx,1e-5)+.5,0.,1.)*min(1.,.0032/max(fx,.0032)); }`:''}
+      ${room.day?`{ float o=1.; for(int k=0;k<${n};k++) o*=1.-who[k].w*.75*exp(-dot(w.xz-who[k].xz,w.xz-who[k].xz)*9.); col+=vec3(1.,.92,.8)*${room.day.toFixed(3)}*warm/gain*.42*o*(.85+.3*ns(w.xz*.6))*(1.-.35*m)*smoothstep(-.05,.9,w.z); }`:''}
+      col*=smoothstep(${(room.reach||26).toFixed(1)},${((room.reach||26)*.31).toFixed(1)},length(w.xz))*gain;
       col=pow(col,vec3(1./2.2)); col+=(jit-.5)/255.; gl_FragColor=vec4(col,1.); }` }));
   scene.add(floor);
 
@@ -146,19 +180,19 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const live=(m,dt)=>{ m.t+=dt; const x=(m.t*m.fps)%m.F, a=Math.floor(x), f=x-a, A=a*154, C=((a+1)%m.F)*154, M=m.mo; m.bones.forEach((b,k)=>{ const i=A+k*7, j=C+k*7, w=q=>M[i+q]+(M[j+q]-M[i+q])*f; b.position.set(w(0)/16000,w(1)/16000,w(2)/16000); b.quaternion.set(w(3),w(4),w(5),w(6)).normalize(); }); };
 
   /* the ceiling of the museum: a grid of beams and thin bars, spots that are off, and the big air ducts above; painted black, seen only by the light of the screens */
-  let lamp1=null; const roof=new THREE.Group(); scene.add(roof); const Y=room.ceiling, ZC=4;
-  const sky={value:1}, paint=(tone,grid)=>new THREE.ShaderMaterial({ uniforms:{...S,gain:sky,tone:{value:tone}}, transparent:!!grid, depthWrite:!grid, side:grid?THREE.DoubleSide:THREE.FrontSide,
-    vertexShader:'varying vec3 w, nn; void main(){ mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\n m=m*instanceMatrix;\n#endif\n w=(m*vec4(position,1.)).xyz; nn=mat3(m)*normal; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
-    fragmentShader:`precision highp float; varying vec3 w, nn; uniform float wide, tone; ${LIGHT}
+  let lamp1=null; const roof=new THREE.Group(), low=new THREE.Group(); scene.add(roof); crowd.add(low);   /* low: what stands on the floor, seen in its reflections like the visitors */ const Y=room.ceiling, ZC=4;
+  const sky={value:1}, paint=(tone,grid,rib)=>new THREE.ShaderMaterial({ uniforms:{...S,gain:sky,tone:{value:tone}}, transparent:!!grid, depthWrite:!grid, side:grid?THREE.DoubleSide:THREE.FrontSide,
+    vertexShader:'varying vec3 w, nn; varying vec2 lo; void main(){ lo=position.xy; mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\n m=m*instanceMatrix;\n#endif\n w=(m*vec4(position,1.)).xyz; nn=mat3(m)*normal; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
+    fragmentShader:`precision highp float; varying vec3 w, nn; varying vec2 lo; uniform float wide, tone; ${LIGHT}
     float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
     /* thin bars, exact at any distance: the share of the pixel that the bar covers */
     float bar(float x,float step,float half_){ float f=max(fwidth(x),1e-5), d=abs(fract(x/step+.5)-.5)*step; return clamp((half_-d)/f+.5,0.,1.)*min(1.,2.*half_/f+.15)*mix(1.,min(1.,2.*half_/step*3.),smoothstep(step*.35,step,f)); }
     void main(){ vec3 n=normalize(nn), e=vec3(0); float a=1.;
       ${grid?`a=max(bar(w.x-${(0.17).toFixed(2)},.34,.009),bar(w.z,.34,.009)); if(a<.004) discard;`:''}
       for(int i=0;i<${PN.length};i++) for(int j=0;j<3;j++){ vec3 P; vec3 c=lamp(i,j,P); vec3 L=P-w; float d2=dot(L,L); vec3 l=L/sqrt(d2); float f=max(dot(-l,N[i])*.85+.15,0.)/(d2+.5); e+=c*f*open_(w,P,i)*${grid?'(.45*max(-l.y,0.)+.4*length(l.xz))':'max(dot(n,l),0.)'}*area(i); }
-      vec3 col=e*tone*gain*smoothstep(${((room.reach||26)*.65).toFixed(1)},${((room.reach||26)*.19).toFixed(1)},length(w.xz-vec2(0.,${(ZC).toFixed(2)}))); col=pow(col,vec3(1./2.2)); col+=(h2(gl_FragCoord.xy)-.5)/255.; gl_FragColor=vec4(col,a); }` });
+      ${rib?`{ float x=lo.x/${rib.toFixed(3)}, f=fwidth(x), q=.5+.5*cos(x*6.2832); e*=mix(.55,.12+.88*smoothstep(.12,.6,q),1.-smoothstep(.25,.8,f)); }`:''}${room.day?`e+=vec3(1.,.93,.82)*${room.day.toFixed(3)}*(.5+.5*smoothstep(0.,4.5,w.y))${rib?`*mix(.7,.35+.65*smoothstep(.1,.6,.5+.5*cos(lo.x/${rib.toFixed(3)}*6.2832)),1.-smoothstep(.25,.8,fwidth(lo.x)/${rib.toFixed(3)}))`:''}/${glow.toFixed(2)};`:''}vec3 col=e*tone*gain*smoothstep(${((room.reach||26)*.65).toFixed(1)},${((room.reach||26)*.19).toFixed(1)},length(w.xz-vec2(0.,${(ZC).toFixed(2)}))); col=pow(col,vec3(1./2.2)); col+=(h2(gl_FragCoord.xy)-.5)/255.; gl_FragColor=vec4(col,a); }` });
   { const add=(g,m,x,y,z)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); roof.add(o); return o; }, skin=paint(.15), pipe=paint(.24), far=paint(.04);
-    add(new THREE.PlaneGeometry(36,36).rotateX(Math.PI/2),paint(.17,true),0,Y,ZC);                               /* thin bars, every 34 cm */
+    if(!room.top){ add(new THREE.PlaneGeometry(36,36).rotateX(Math.PI/2),paint(.17,true),0,Y,ZC);                               /* thin bars, every 34 cm */
     const N=13, st=1.36, beam=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),skin,(2*N+1)*2), M=new THREE.Matrix4(); let c=0;
     for(let i=-N;i<=N;i++){ beam.setMatrixAt(c++,M.makeScale(.075,.07,36).setPosition(i*st+.17,Y+.01,ZC)); beam.setMatrixAt(c++,M.makeScale(36,.07,.075).setPosition(0,Y+.01,i*st+.17+ZC-ZC%1.36)); } beam.frustumCulled=false; roof.add(beam);
     /* a duct: a big soft tube with its rings */
@@ -167,8 +201,19 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     duct([[.6,Y+.32,-6],[.6,Y+.32,18]],.055); duct([[.85,Y+.36,-6],[.85,Y+.36,18]],.035); duct([[-12,Y+.42,4.6],[12,Y+.42,4.6]],.05); duct([[-6.2,Y+.3,-6],[-6.2,Y+.3,18]],.07);
     add(new THREE.BoxGeometry(.9,.38,14),pipe,-7.6,T,5); add(new THREE.BoxGeometry(14,.34,.7),pipe,1,T+.25,9.6);
     for(const [x,z] of [[-1.55,3.6],[1.75,5.7],[-1.55,8.4],[4.6,3.4]]) for(let i=0;i<7;i++) add(new THREE.BoxGeometry(.035,.05,1.15),pipe,x+i*.07,Y+.09,z);     /* air vents */
-    add(new THREE.PlaneGeometry(40,40).rotateX(Math.PI/2),far,0,Y+1.25,ZC);
-    for(const [w,h,at,t] of room.walls||[]){ const o=add(new THREE.PlaneGeometry(w,h),paint(.10),...at); o.rotation.y=t*D2R; }
+    }
+    if(room.top!=='none') add(new THREE.PlaneGeometry(40,40).rotateX(Math.PI/2),far,0,Y+(room.top==='rods'?.5:1.25),ZC);
+    if(room.top==='slats'){ const o=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),paint(.4),64), Mx=new THREE.Matrix4(); for(let i=0;i<64;i++) o.setMatrixAt(i,Mx.makeScale(.035,.2,15).setPosition((i-31.5)*.24,Y-.1,7.6)); o.frustumCulled=false; roof.add(o); }
+    if(room.top==='rods'){ const [x0,x1,z0,z1]=room.rods, st=.155, P=[]; let sd=7; const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;          /* thin rods of different lengths, each with a point of light at its tip */
+      for(let x=x0;x<x1;x+=st) for(let z=z0+.1;z<z1-.05;z+=st) P.push([x+(rnd()-.5)*.07,z+(rnd()-.5)*.07,.28+rnd()*.42]);
+      const o=new THREE.InstancedMesh(new THREE.CylinderGeometry(.006,.006,1,5,1,true),paint(.5),P.length), Mx=new THREE.Matrix4(), tip=new Float32Array(P.length*3); P.forEach(([x,z,l],i)=>{ o.setMatrixAt(i,Mx.makeScale(1,l,1).setPosition(x,Y+.12-l/2,z)); tip.set([x,Y+.115-l,z],i*3); }); o.frustumCulled=false; roof.add(o);
+      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(tip,3)); const pt=new THREE.Points(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{warm:S.warm,res:S.res}, vertexShader:'uniform vec2 res; varying float a; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; float s=.019*projectionMatrix[1][1]*res.y*.5/-p.z; gl_PointSize=max(s,1.6); a=min(1.,s*s/2.56+.04)*(.55+.45*fract(sin(dot(position.xz,vec2(12.9,78.2)))*43758.5)); }', fragmentShader:'uniform float warm; varying float a; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(.72,.66,.58),a*warm*.62*smoothstep(.5,.2,d)); }'})); pt.frustumCulled=false; roof.add(pt); }
+    for(const q of room.walls||[]){ const o=Array.isArray(q)?{w:q[0],h:q[1],at:q[2],turn:q[3]}:q, m=add(new THREE.PlaneGeometry(o.w,o.h),paint(o.tone||.10,false,o.rib),...o.at); m.rotation.set((o.tilt||0)*D2R,o.turn*D2R,0,'YXZ'); }
+    for(const [w,h,d,at] of room.blocks||[]){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),paint(.12)); m.position.set(...at); (at[1]<1?low:roof).add(m); }
+    for(const q of room.lights||[]){ const m=add(new THREE.PlaneGeometry(q.w,q.h),new THREE.ShaderMaterial({uniforms:{warm:S.warm},vertexShader:'varying vec2 p; void main(){ p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',fragmentShader:`uniform float warm; varying vec2 p; float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+      void main(){ float y=p.y/${q.h.toFixed(2)}+.5; vec3 c=${g3(q.color)}*(.42+.5*exp(-y*3.2)+.22*y)*(.8+.28*ns(p*1.3+4.)+.14*ns(p*vec2(9.,5.)))*warm; c*=1.-.35*smoothstep(.2,.0,.5-abs(p.x/${q.w.toFixed(2)})); gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h2(gl_FragCoord.xy)-.5)/255.,1.); }`}),...q.at); m.rotation.y=q.turn*D2R; }
+    if(room.joints) for(let i=1;i<room.joints;i++){ const q=PN[0], m=add(new THREE.PlaneGeometry(.006,q.h),new THREE.MeshBasicMaterial({color:0x020203,toneMapped:false}),q.at[0]+(i/room.joints-.5)*q.w,q.at[1],q.at[2]+.004); }
+    if(room.sign){ const q=room.sign, c=document.createElement('canvas'); c.width=128; c.height=512; const x=c.getContext('2d'); x.fillStyle='#fff'; x.textAlign='center'; x.font='72px "Noto Serif KR","Nanum Myeongjo",Batang,serif'; [...q.words.replace(' ','')].forEach((a,i)=>x.fillText(a,64,90+i*104)); const t=new THREE.CanvasTexture(c), m=add(new THREE.PlaneGeometry(q.w,q.h),new THREE.ShaderMaterial({transparent:true,uniforms:{t:{value:t},warm:S.warm},vertexShader:'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',fragmentShader:'uniform sampler2D t; uniform float warm; varying vec2 u; void main(){ gl_FragColor=vec4(vec3(.62,.58,.5),texture2D(t,u).a*warm); }'}),...q.at); m.rotation.y=q.turn*D2R; }
     if(room.niche){ const q=room.niche, c=document.createElement('canvas'), H2=1024, W2=Math.round(H2*q.w/q.h); c.width=W2; c.height=H2; const x=c.getContext('2d'); x.fillStyle='#070504'; x.fillRect(0,0,W2,H2);
       let g=x.createRadialGradient(W2/2,H2*.30,10,W2/2,H2*.42,H2*.52); g.addColorStop(0,'rgba(226,184,126,.62)'); g.addColorStop(.45,'rgba(150,108,64,.30)'); g.addColorStop(1,'rgba(20,12,6,0)'); x.fillStyle=g; x.fillRect(0,0,W2,H2);
       const m=W2*.5, y0=H2*.17, y1=H2*.60, y2=H2*.80, w=W2*.019; x.save(); x.filter='blur(9px)'; x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(m+w*2.2,y0+14,w*2,y2-y0-30); x.restore();     /* its shadow on the back of the case */
@@ -178,8 +223,8 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       x.strokeStyle='#000'; x.lineWidth=26; x.strokeRect(0,0,W2,H2);
       const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.NoColorSpace; t.anisotropy=8; lamp1=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),new THREE.MeshBasicMaterial({map:t,toneMapped:false})); lamp1.position.set(...q.at); lamp1.rotation.y=q.turn*D2R; roof.add(lamp1); }
     /* the spots, off, below the grid */
-    const can=new THREE.InstancedMesh(new THREE.CylinderGeometry(.062,.07,.2,18),skin,40), arm=new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.16,.04),skin,40), Q=new THREE.Quaternion(), one1=new THREE.Vector3(1,1,1); c=0;
-    for(let a=0;a<5;a++) for(let b=0;b<8;b++){ const x=(a-2)*2.72+.17, z=-1.2+b*2.04+(a%2)*1.02, t=(a*37+b*61)%17/17; can.setMatrixAt(c,M.compose(new THREE.Vector3(x,Y-.23,z),Q.setFromEuler(new THREE.Euler((t-.5)*.9,0,((t*7)%1-.5)*.8)),one1)); arm.setMatrixAt(c++,M.makeTranslation(x+.07,Y-.11,z)); } can.frustumCulled=arm.frustumCulled=false; roof.add(can,arm); }
+    if(!room.top){ let c=0; const M=new THREE.Matrix4(), can=new THREE.InstancedMesh(new THREE.CylinderGeometry(.062,.07,.2,18),skin,40), arm=new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.16,.04),skin,40), Q=new THREE.Quaternion(), one1=new THREE.Vector3(1,1,1);
+    for(let a=0;a<5;a++) for(let b=0;b<8;b++){ const x=(a-2)*2.72+.17, z=-1.2+b*2.04+(a%2)*1.02, t=(a*37+b*61)%17/17; can.setMatrixAt(c,M.compose(new THREE.Vector3(x,Y-.23,z),Q.setFromEuler(new THREE.Euler((t-.5)*.9,0,((t*7)%1-.5)*.8)),one1)); arm.setMatrixAt(c++,M.makeTranslation(x+.07,Y-.11,z)); } can.frustumCulled=arm.frustumCulled=false; roof.add(can,arm); } }
   const maskRT=new THREE.WebGLRenderTarget(8,8,{depthBuffer:true}); S.mask.value=maskRT.texture; const mcam=new THREE.PerspectiveCamera();
 
   /* the camera: it turns only when the visitor turns it, around the vertical; on a phone it can follow the device, from the middle of the room */
@@ -267,7 +312,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     if(inside>.001){ room.camera?pI.set(room.camera.inside[0],EYE,room.camera.inside[1]):pI.set(W*.12,EYE,W*.5); cam.position.lerp(pI,smooth(Math.min(1,inside))); if(gyro) qa.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-gz).multiply(gyro); else qa.setFromEuler(e.set(0,yaw,0,'YXZ'));   /* with the hand the view only turns around the vertical; with the phone held up (gyroscope) one looks freely, up and down too */ cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     screens.forEach((m,i)=>m.material.color.setScalar((!at1||i===panel?1:smooth(Math.min(1,k*1.15)))*(i===panel?1:lit))); black.color.setScalar(S.vis.value);   /* the other two screens go out */
-    sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=k>.5; if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
+    sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=low.visible=k>.5; S.warm.value=lit*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
     men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
       const near=Math.hypot(m.hold.position.x-cam.position.x,m.hold.position.z-cam.position.z); m.fade.value=near>.7?1:0; m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible?S.vis.value:0); });
     S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow;

@@ -862,12 +862,15 @@ const SPACES={ 'barren-garden':{film:'ac4282f7-35b9-4f73-a800-f4c5c1dc7327',one:
   'afterimage':{film:'ce9cf6a6-b8e4-4bda-a02d-81527bc102c2',from:20},
   'breath':{film:'05d6d5be-0da7-4ef7-9d50-3ad84cf00980',each:1,from:8},   /* each: its two films are shown in the same room, one player each */
   'winter-time':{film:'45b5df4e-2679-4f46-af4c-bc3caadece62',from:20},
-  'from-the-hands':{film:'ec76fbf3-cc71-426e-9d39-7e5d7a47d2ca',first:'01'} };   /* first: flat, this film makes little sense; its page opens the room at once, under picture 01 */
+  'from-the-hands':{film:'ec76fbf3-cc71-426e-9d39-7e5d7a47d2ca',first:'01'},
+  'resonances':{film:'3e75217f-f60d-4c5f-811f-dfa502c0a28f',each:1,from:8},
+  'voyage-et-rencontre-de-la-delegation-diplomatique':{film:'5b84d59c-b0f0-4e37-b72c-0ad31e14af03',from:20},
+  'a-room-of-quiet-contemplation':{film:'248ccdbb-4c4f-4d2b-8163-4e34a879833d',each:1,from:20,rooms:{'85827f8e-ad46-45a8-a59e-db2d0fdfdb2d':'lighthouse'}} };   /* rooms: a film of the page that has a room of its own; first: flat, this film makes little sense; its page opens the room at once, under picture 01 */
 function openSpace(id,o={}){ if(SPACE) return; const slug=SPACES[id]?id:'barren-garden', q=SPACES[slug]; SPACE=1; pauseReel();
   const W={en:{flat:'Flat',space:'In space',inside:'Look around',note:'Simulation'},fr:{flat:'À plat',space:"Dans l'espace",inside:'Regarder autour',note:'Simulation'},kr:{flat:'평면',space:'공간',inside:'둘러보기',note:'시뮬레이션'}}[lang];
   const back=(t,snd)=>{ SPACE=null; nav(level==='page'?pageSlug:''); if(level==='reel') playCur(true); o.closed&&o.closed(t,snd); };
   fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/space.js?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>import(URL.createObjectURL(new Blob([t],{type:'text/javascript'}))))
-  .then(m=>m.open({room:slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
+  .then(m=>m.open({room:(q.rooms||{})[o.film]||slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
   .then(x=>{ SPACE=x; }).catch(x=>{ console.warn(x); back(); alert(lang==='fr'?'La 3D ne démarre pas dans ce navigateur.':'3D does not start in this browser.'); }); }
 function route(path,first){ path=(path||'').replace(/^#?\/?|\/$/g,'');
   if(/^space(\/|$)/.test(path)){ openSpace(path.split('/')[1]); return; }
