@@ -30,7 +30,7 @@ export const ROOMS = {
     walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3,3,[-2.91,1.5,2.98],0], [3,3,[3.03,1.5,1.69],0], [1.7,3,[1.53,1.5,.84],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
     camera:{ mid:[0,1.7], out:[9.9,9.6], look:1.65, start:.16, turn:[-.5,.5], inside:[.1,6.3,.1] },
     people:[ { who:'coat', x:-1.2, z:4.1, a:176, thin:.96, t:12 }, { who:'slim', x:1.35, z:6.1, a:196, thin:.86, t:9 }, { who:'bob', x:-4.1, z:5.9, a:166, thin:.97, t:0 }, { who:'long', x:3.4, z:4.5, a:184, thin:.97, t:4 } ] },
-  'breath': { top:'none', ceiling:3.5, glow:.13, matte:.5, shade:.3, reach:24,                    /* measured on photographs of the calligraphy gallery (National Museum of Korea): one screen of about 6.5 x 2.25 m on the wall of a corridor; at its right end, on the wall at 90 degrees, the inkstone and the brush of Chusa on their plinth, in front of a narrow stone wall lit from its two sides: a photograph of the museum, projected on a wall, a plinth and a cut-out (rooms/, made by tools/brush.py). Both films are shown in this room */
+  'breath': { top:'none', ceiling:3.5, glow:.19, matte:.5, shade:.3, reach:24,                    /* measured on photographs of the calligraphy gallery (National Museum of Korea): one screen of about 6.5 x 2.25 m on the wall of a corridor; at its right end, on the wall at 90 degrees, the inkstone and the brush of Chusa on their plinth, in front of a narrow stone wall lit from its two sides: a photograph of the museum, projected on a wall, a plinth and a cut-out (rooms/, made by tools/brush.py). Both films are shown in this room */
     screens:[ { cut:[0,1,0,1], h:2.25, at:[0,1.51,.08], turn:0 } ],
     walls:[ {w:18.6,h:3.5,at:[-4.7,1.75,0],turn:0,tone:.05}, {w:.42,h:3.5,at:[4.6,1.75,.21],turn:-90,tone:.03}, {w:.5,h:3.5,at:[4.6,1.75,2.02],turn:-90,tone:.03}, {w:4.6,h:3.5,at:[-14,1.75,2.3],turn:90,tone:.05} ], blocks:[ [18.6,.02,.03,[-4.7,3.42,2.4]], [.5,.84,.55,[4.1,.42,1.095]] ],
     props:[ {img:'breath-wall.jpg',w:1.35,h:3.2,at:[4.62,1.6,1.095],turn:-90,light:.85}, {img:'breath-top.jpg',w:.55,h:.5,at:[4.1,.846,1.095],turn:-90,tilt:-90,light:.8}, {img:'breath-brush.png',w:.316,h:.394,at:[4.05,1.032,1.07],turn:-90,light:1.05,face:1} ],
@@ -40,9 +40,9 @@ export const ROOMS = {
     screens:[ { cut:[0,.5,0,1], h:3, at:[-1.266,1.62,1.266], turn:45 }, { cut:[.5,1,0,1], h:3, at:[1.266,1.62,1.266], turn:-45 } ],
     camera:{ mid:[0,1.6], out:[8.2,8.8], look:1.6, start:-.14, turn:[-.5,.5], inside:[.1,4.6,.1] },
     people:[ { who:'coat', x:-1.55, z:4.3, a:160, thin:.96, t:12 }, { who:'long', x:1.5, z:3.4, a:222, thin:.97, t:4 }, { who:'slim', x:2.5, z:4.9, a:205, thin:.86, t:9 } ] },
-  'voyage-et-rencontre-de-la-delegation-diplomatique': { top:'slats', ceiling:4.9, glow:1.15, matte:.4, shade:.25, reach:40,          /* one flat screen, 14 m long, wall to wall; from the photographs: boards on the ceiling, three projectors, a long bench */
+  'voyage-et-rencontre-de-la-delegation-diplomatique': { top:'slats', ceiling:4.9, glow:.62, matte:.22, shade:.25, reach:40,          /* one flat screen, 14 m long, wall to wall; from the photographs: boards on the ceiling, three projectors, a long bench */
     screens:[ { cut:[0,1,0,1], h:3.71, at:[0,2.1,.06], turn:0 } ],
-    walls:[ [15.4,4.9,[0,2.45,0],0], [15,4.9,[-7.7,2.45,7.5],90], [15,4.9,[7.7,2.45,7.5],-90] ],
+    walls:[ [14.4,4.9,[0,2.45,0],0], [15,4.9,[-7.15,2.45,7.5],90], [15,4.9,[7.15,2.45,7.5],-90] ],
     blocks:[ [6.4,.42,.62,[.4,.21,5.6]], [.55,.24,.62,[-4.6,4.05,7.4]], [.05,.8,.05,[-4.6,4.5,7.4]], [.55,.24,.62,[0,4.05,7.4]], [.05,.8,.05,[0,4.5,7.4]], [.55,.24,.62,[4.6,4.05,7.4]], [.05,.8,.05,[4.6,4.5,7.4]] ],
     camera:{ mid:[0,2], out:[13.2,14.6], look:2, start:.12, turn:[-.42,.42], inside:[.2,8.4,.08] },
     people:[ { who:'coat', x:-4.7, z:4.0, a:172, thin:.96, t:12 }, { who:'slim', x:-2.0, z:7.0, a:172, thin:.86, t:9 }, { who:'long', x:2.6, z:3.3, a:190, thin:.97, t:4 }, { who:'jacket', x:3.3, z:3.6, a:200, thin:.84, t:17 }, { who:'bob', x:5.4, z:6.6, a:196, thin:.97, t:0 } ] },
@@ -52,7 +52,7 @@ export const ROOMS = {
     lights:[ {w:3.0,h:2.9,at:[11.6,1.45,3.0],turn:-90,color:[.34,.072,.013]} ], seams:[ {a:[-8.4,4.5],b:[11.6,4.5],wide:.17,color:[.95,.56,.2]}, {a:[11.6,1.5],b:[11.6,4.5],wide:.3,color:[1.1,.6,.2]} ],
     camera:{ mid:[1.4,1.0], out:[8.4,8.8], look:1.55, start:1.2, turn:[-.15,1.27], inside:[-3.4,3.3,-1.02] },
     people:[ { who:'slim', x:2.3, z:2.35, a:196, thin:.86, t:9 }, { who:'coat', x:7.6, z:2.9, a:100, thin:.96, t:12 } ] },
-  '2030-1500': { flat:2.4, top:'none', ceiling:5.2, glow:1.0, matte:.05, shade:.3, reach:60, day:.012, ground:[1,.80,.60],       /* the excavated streets under Gongpyeong-dong (Insa Historic Sites Museum), from its plans, columns every 8.4 m: 14 = the floor, 5.6 x 10.5 m, seen from the walkway; 16 = the wall, 6 x 3.75 m, on the south side, and the drain in front of it (its film is missing). Looking south. Two columns that would hide the wall are left out */
+  '2030-1500': { flat:2.4, top:'none', ceiling:5.2, glow:1.35, matte:.05, shade:.3, reach:60, day:.012, ground:[1,.80,.60],       /* the excavated streets under Gongpyeong-dong (Insa Historic Sites Museum), from its plans, columns every 8.4 m: 14 = the floor, 5.6 x 10.5 m, seen from the walkway; 16 = the wall, 6 x 3.75 m, on the south side, and the drain in front of it (its film is missing). Looking south. Two columns that would hide the wall are left out */
     screens:[ { film:0, cut:[0,1,0,1], h:5.6, at:[-7.3,.03,10.5], turn:90, tilt:-90 }, { film:1, cut:[0,1,0,1], h:3.75, at:[0,2.05,.06], turn:0 } ],
     walls:[ {w:44,h:5.2,at:[-4,2.6,0],turn:0,tone:.12} ],
     columns:[ [-10.7,13],[-10.7,4.3],[6.13,4.3],[6.13,13],[-19.1,4.3],[-19.1,13] ],
@@ -86,7 +86,7 @@ vec3 lamp(int i,int j,out vec3 P){ float u=mix((float(j)+.5)/3.,.5+(float(j)-1.)
 /* the screens are walls: 0 when one of them stands between a point and a lamp of screen i */
 float open_(vec3 a, vec3 b, int i){ float o=1.; for(int k=0;k<NS;k++){ if(k==i) continue; float da=dot(a-O[k],N[k]), db=dot(b-O[k],N[k]); if(da*db<0.){ vec2 q=on(k,mix(a,b,da/(da-db))); float in_=disc[k]>.5?1.-smoothstep(.47,.52,length(q-.5)):smoothstep(-.004,.004,q.x)*smoothstep(-.004,.03,1.-q.x)*smoothstep(-.02,.06,1.-q.y); o*=1.-in_; } } return o; }`;
 
-export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garden'], EYE=1.6, LOOK={grain:.085,halo:.62,bloom:.25,soft:.007};   /* the image as a camera would take it: grain, halation (the red-orange glow of film, close around the highlights), bloom (a wide, soft veil of light), and the visitors nearest to us slightly out of focus (share of the height of the picture). 0 = none; the film flat is never touched */
+export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garden'], EYE=1.6, LOOK={grain:.085,halo:.62,bloom:.18,soft:.007}, DIM=.55;   /* DIM: how dark all the rooms are (1 = as before) */   /* the image as a camera would take it: grain, halation (the red-orange glow of film, close around the highlights), bloom (a wide, soft veil of light), and the visitors nearest to us slightly out of focus (share of the height of the picture). 0 = none; the film flat is never touched */
   if(!document.createElement('canvas').getContext('webgl2')) throw new Error('no 3D');   /* before anything is put on the page */
   const box=document.createElement('div'); const host=opt.host; box.style.cssText=(host?'position:absolute;inset:0;z-index:3;cursor:default;touch-action:pan-y;overflow:hidden;':'position:fixed;inset:0;z-index:60;touch-action:none;')+'background:#000;opacity:0;transition:opacity .8s;color:#fff;font:14px Georgia,serif';
   box.className='film'; const foot=document.createElement('div'); foot.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:70px max(22px,min(5vw,40px)) 14px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.45));transition:opacity .6s;pointer-events:none';
@@ -169,7 +169,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       vec3 col=mir*fr*${(room.matte||1).toFixed(2)}*(1.-m*.96)+dif*.40*(.75+.5*ns(w.xz*3.1))${room.ground?`*${g3(room.ground)}*(.55+.6*ns(w.xz*.9)+.35*ns(w.xz*7.))`:''}; ${WARM}${room.planks?`
       { float r0=floor(w.z/.17), x0=w.x/2.3+h2(vec2(r0,3.))*7., fz=fwidth(w.z)/.17, fx=fwidth(w.x)/2.3, dz=abs(fract(w.z/.17+.5)-.5), dx=abs(fract(x0+.5)-.5); float id=h2(vec2(r0,floor(x0)));
         col*=mix(1.,(.62+.7*id)*(.86+.28*ns(vec2(w.x*2.5,w.z*60.+id*40.))),1.-smoothstep(.3,1.2,fz)); col*=1.-.7*clamp((.018-dz)/max(fz,1e-4)+.5,0.,1.)*min(1.,.036/max(fz,.036)+.25); col*=1.-.6*clamp((.0016-dx)/max(fx,1e-5)+.5,0.,1.)*min(1.,.0032/max(fx,.0032)); }`:''}
-      ${room.day?`{ float o=1.; for(int k=0;k<${n};k++) o*=1.-who[k].w*.75*exp(-dot(w.xz-who[k].xz,w.xz-who[k].xz)*9.); col+=vec3(1.,.92,.8)*${room.day.toFixed(3)}*warm/gain*.42*o*(.85+.3*ns(w.xz*.6))*(1.-.35*m)*smoothstep(-.05,.9,w.z); }`:''}
+      ${room.day?`{ float o=1.; for(int k=0;k<${n};k++) o*=1.-who[k].w*.75*exp(-dot(w.xz-who[k].xz,w.xz-who[k].xz)*9.); col+=vec3(1.,.92,.8)*${room.day.toFixed(3)}*warm/gain*${(.42*DIM).toFixed(3)}*o*(.85+.3*ns(w.xz*.6))*(1.-.35*m)*smoothstep(-.05,.9,w.z); }`:''}
       col*=smoothstep(${(room.reach||26).toFixed(1)},${((room.reach||26)*.31).toFixed(1)},length(w.xz))*gain;
       col=pow(col,vec3(1./2.2)); col+=(jit-.5)/255.; gl_FragColor=vec4(col,1.); }` }));
   scene.add(floor);
@@ -367,7 +367,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=low.visible=k>.5; facing.forEach(m=>m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z)); S.warm.value=lit*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
     men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
       const near=Math.hypot(m.hold.position.x-cam.position.x,m.hold.position.z-cam.position.z); m.fade.value=near>.7?1:0; m.skin.forEach(c=>{ const t=S.vis.value<1; if(c.transparent!==t){ c.transparent=t; c.needsUpdate=true; } }); m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible?S.vis.value:0); });
-    S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow;
+    S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow*DIM;
     gl.setRenderTarget(small); gl.render(flat,fcam);
     /* the visitors seen in the floor */
     floor.visible=false; const up=roof.visible; roof.visible=false; screens.forEach(s=>s.visible=false); scene.overrideMaterial=black; mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
