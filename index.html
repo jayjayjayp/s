@@ -704,7 +704,7 @@ function filmBox(w,F){ const s=section('film'); s.classList.add('film');
   const ct=el('div','ctl','<button class="pp paused" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
   s.append(fb,ct);
   const inSp=SPACES[w.slug]; if(inSp&&(inSp.each||F[0].g===((w.films||[])[0]||'').split('|')[0].trim())){ const tb=el('div','tabs sp','<button class="on"></button><button></button>'), [b0,b1]=tb.children; b0.textContent=T('flat'); b1.textContent=T('space'); if(inSp.first) s._space=b1; else s.insertBefore(tb,fb);
-    b1.addEventListener('click',()=>{ const was=v._go&&!v.paused, t=v._go?v.currentTime:0; v.pause(); b0.classList.remove('on'); b1.classList.add('on','wait'); nav('space/'+w.slug);
+    b1.addEventListener('click',()=>{ const was=v._go&&!v.paused, t=v._go?v.currentTime:0; v.pause(); b0.classList.remove('on'); b1.classList.add('on','wait'); try{ history.pushState({p:w.slug,space:1},'',location.href); }catch(e){}   /* the address stays the page's own; the Back key closes the room */
       openSpace(w.slug,{film:inSp.each&&F[0].g,from:t>1?t:0,sound:!muted,closed:(at,snd)=>{ fb.classList.remove('loading'); b1.classList.remove('on','wait'); b0.classList.add('on'); if(snd!==undefined){ muted=!snd; v.muted=muted; $('.snd',ct).classList.toggle('muted',muted); } if(v._go&&at) try{ v.currentTime=at; }catch(e){} if(was) start(); }}); }); }
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null;
   im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
@@ -854,7 +854,7 @@ addEventListener('touchend',e=>{ if(!t0||busy) return; const t=e.changedTouches[
 const HTTP=/^https?:/.test(location.protocol)&&!window.HASHROUTE;
 const href=s=>HTTP?'/'+s:'#/'+s;
 function nav(path){ const u=HTTP?'/'+path:'#/'+path; if((HTTP?location.pathname:location.hash||'#/')!==u) try{ history.pushState({p:path},'',u); }catch(e){} }
-/* trial (hidden address): #/space, or #/space/<Bunny id>: a film unfolded in its installation. The 3D (space.js, built from src/space.js) is loaded only then */
+/* In space, the words above the film on the page of a work: a film unfolded in its installation. The 3D (space.js, built from src/space.js) is loaded only then */
 let SPACE=null;
 /* the works whose installation can be shown in space (the rooms are described in src/space.js): film = the file to unfold;
    one = a one-screen version of the same length, cuts = which of the three screens it shows from which second */
@@ -868,12 +868,12 @@ const SPACES={ 'barren-garden':{film:'ac4282f7-35b9-4f73-a800-f4c5c1dc7327',one:
   'a-room-of-quiet-contemplation':{film:'248ccdbb-4c4f-4d2b-8163-4e34a879833d',each:1,from:20,rooms:{'85827f8e-ad46-45a8-a59e-db2d0fdfdb2d':'lighthouse'}} };   /* rooms: a film of the page that has a room of its own; first: flat, this film makes little sense; its page opens the room at once, under picture 01 */
 function openSpace(id,o={}){ if(SPACE) return; const slug=SPACES[id]?id:'barren-garden', q=SPACES[slug]; SPACE=1; pauseReel();
   const W={en:{flat:'Flat',space:'In space',inside:'Look around',note:'Simulation'},fr:{flat:'À plat',space:"Dans l'espace",inside:'Regarder autour',note:'Simulation'},kr:{flat:'평면',space:'공간',inside:'둘러보기',note:'시뮬레이션'}}[lang];
-  const back=(t,snd)=>{ SPACE=null; nav(level==='page'?pageSlug:''); if(level==='reel') playCur(true); o.closed&&o.closed(t,snd); };
+  const back=(t,snd)=>{ SPACE=null; if(history.state&&history.state.space) history.back(); if(level==='reel') playCur(true); o.closed&&o.closed(t,snd); };
   fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/space.js?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>import(URL.createObjectURL(new Blob([t],{type:'text/javascript'}))))
   .then(m=>m.open({room:(q.rooms||{})[o.film]||slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
   .then(x=>{ SPACE=x; }).catch(x=>{ console.warn(x); back(); alert(lang==='fr'?'La 3D ne démarre pas dans ce navigateur.':'3D does not start in this browser.'); }); }
 function route(path,first){ path=(path||'').replace(/^#?\/?|\/$/g,'');
-  if(/^space(\/|$)/.test(path)){ openSpace(path.split('/')[1]); return; }
+  if(/^space(\/|$)/.test(path)){ let q=path.split('/')[1]; if(!SPACES[q]) q='barren-garden'; try{ history.replaceState({p:q},'',HTTP?'/'+q:'#/'+q); }catch(e){} route(q,first); return; }   /* the old trial address: now the work's page, where the button is */
   if(SPACE&&SPACE.close){ SPACE.close(); return; }
   if(path==='index'){ if(level==='page') fromPageToStrip(); else if(level==='reel') toStrip(first); return; }
   if(path==='about'||WK[path]){ if(level==='page'){ if(pageSlug!==path) pageTo(path); } else if(level==='strip') fromStrip(path); else openPage(path,{instant:first}); return; }
