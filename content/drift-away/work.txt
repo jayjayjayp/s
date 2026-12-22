@@ -7,18 +7,64 @@ FR Court métrage, Hong Kong
 KR 단편 영화, 홍콩
 
 DURATION
-4mn
+5mn44
 
 YEAR
 2009
 
+TEXT
+EN A woman is lost in the streets of Hong Kong.
+FR Une femme se perd dans les rues de Hong Kong.
+KR 한 여자가 홍콩의 거리에서 길을 잃는다.
+
 QUOTE
 EN
-"Drift Away is a beautiful, but sadly melancholy 4-minute short film. During its course, a gracious and ethereal young woman slowly glides silently and all alone through the busily teeming streets of Hong Kong. During the earliest part of the film, it's somewhat difficult to discern exactly what's going on in this little film, or even what the movie's theme might be, except possibly a visual rendering of the emotional deadness of anomie and anhedonia in contemporary urban life. The attractive young woman's eyes acutely capture everything around her, but only the movie's camera can catch her own eyes. Sadly, it's probably true that only when you're really able to lose yourself in something or someone else, only then will you finally become capable of an emotional investment in yourself, another person and/or the world around you."
-A Slow Glide Through Misery's Homeless Mind, Disembedded, 2009
+"A Slow Glide Through Misery's Homeless Mind. Drift Away is a beautiful, but sadly melancholic 4-minute short film. During its course, a gracious and ethereal young woman slowly glides silently and all alone through the busily teeming streets of Hong Kong. During the earliest part of the film, it's somewhat difficult to discern exactly what's going on in this little film, or even what the movie's theme might be, except possibly a visual rendering of the emotional deadness of anomie and anhedonia in contemporary urban life. The attractive young woman's eyes acutely capture everything around her, but only the movie's camera can catch her own eyes. Sadly, it's probably true that only when you're really able to lose yourself in something or someone else, only then will you finally become capable of an emotional investment in yourself, another person and/or the world around you."
+Patrick Zimmerman, Disembedded, 2009
 
 BUNNY ID
 568ed438-a8f0-4eec-9c41-82cfbefa10cc
 
+CREDITS
+FR
+Jean-Julien Pous - Scénario et réalisation
+Teresa Sheung Yan - Interprétation
+Sophia Shek - Production
+Climax Golden Twins - Musique
+
+EN
+Jean-Julien Pous - Written & Directed by
+Teresa Sheung Yan - Starring
+Sophia Shek - Producer
+Climax Golden Twins - Music
+
+KR
+Jean-Julien Pous - 각본 및 연출
+Teresa Sheung Yan - 출연
+Sophia Shek - 프로듀서
+Climax Golden Twins - 음악
+
+SCREENINGS
+EN
+Finisterra Arrábida Film Art & Tourism Festival
+Kunsthaus Tacheles, Berlin, Germany
+Culture Unplugged, Spirit Enlightened, We Speak Here
+NERVO International Video Art Screening, Alcobaça Youth Week, Portugal, 15 May 2010
+
+FR
+Finisterra Arrábida Film Art & Tourism Festival
+Kunsthaus Tacheles, Berlin, Allemagne
+Culture Unplugged, Spirit Enlightened, We Speak Here
+NERVO International Video Art Screening, Semaine de la jeunesse d'Alcobaça, Portugal, 15 mai 2010
+
+KR
+피니스테라 아하비다 영화예술·관광 페스티벌
+쿤스트하우스 타헬레스, 베를린, 독일
+Culture Unplugged, Spirit Enlightened, We Speak Here
+NERVO 국제 비디오아트 상영회, 알코바사 청소년 주간, 포르투갈, 2010년 5월 15일
+
 IMAGES
 drift-away
+
+OLD URL
+/installations/drift-away/

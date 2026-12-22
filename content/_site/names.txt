@@ -122,3 +122,6 @@ Pierre-Alain Pous = 피에르알랭 푸스
 Hong Kong = 홍콩
 Cutfather = 컷파더
 Jonas Jeberg = 요나스 예베르
+Teresa Sheung Yan = 테리사 성얀
+Climax Golden Twins = 클라이맥스 골든 트윈스
+Germany = 독일
