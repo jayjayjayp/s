@@ -172,7 +172,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   /* the device's orientation, as a rotation of the camera; the first reading is "straight ahead" */
   const z=new THREE.Vector3(0,0,1), q1=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2), qz=new THREE.Quaternion(), R=Math.PI/180;
   const turn=ev=>{ if(ev.alpha==null) return; e.set(ev.beta*R,ev.alpha*R,-ev.gamma*R,'YXZ'); const q=new THREE.Quaternion().setFromEuler(e).multiply(q1).multiply(qz.setFromAxisAngle(z,-((screen.orientation&&screen.orientation.angle)||0)*R));
-    const y=new THREE.Euler().setFromQuaternion(q,'YXZ').y; if(gz===null) gz=y; gyro=y; };
+    if(gz===null) gz=new THREE.Euler().setFromQuaternion(q,'YXZ').y; gyro=q; };
 
   /* "Flat": the visitors fade; in one move the room opens and the camera goes straight to the screen that the one-screen version of the film
      (opt.one, same length) shows at that moment; that version then takes over, at the same instant. Going back does the same the other way.
@@ -241,7 +241,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     if(!wantIn){  const g=1-Math.exp(-dt*6); yw+=(yaw-yw)*g; pw+=(pitch-pw)*g; } const ang=-yw, K=room.camera, cz=K?K.mid[1]:W*.42, cx=K?K.mid[0]:0, out=K?K.out[tall?1:0]:Math.max(W*(tall?1.55:1.6),5), far=out, turnX=cx+Math.sin(ang)*far, turnZ=cz+Math.cos(ang)*far; const at1=solo&&panel>=0, need1=Math.max(H/2/tv,W/2/(tv*cam.aspect)); if(at1){ const x=(panel-1)*W; pos.set(x,H/2,need1); look.set(x,H/2,0); } else { pos.set(0,FY,need); look.set(0,FY,0); }   /* where that screen will be once flat: the camera slides, it does not turn */
     pos.lerp(new THREE.Vector3(turnX,EYE+.1+pw*1.4,turnZ),smooth(k)); look.lerp(K?new THREE.Vector3(cx,K.look+(tall?.15:0)-pw*.3,cz*(1-Math.cos(ang)*.6)):new THREE.Vector3(-Math.sin(ang)*W*.12,H*(tall?.56:.53)-pw*.3,cz*(1-Math.cos(ang)*.6)),smooth(k));
     cam.position.copy(pos); cam.lookAt(look); base.copy(cam.quaternion);
-    if(inside>.001){ room.camera?pI.set(room.camera.inside[0],EYE,room.camera.inside[1]):pI.set(W*.12,EYE,W*.5); cam.position.lerp(pI,smooth(Math.min(1,inside))); qa.setFromEuler(e.set(0,yaw+(gyro===null?0:gyro-gz),0,'YXZ'));   /* the view only turns around the vertical, with the hand as with the phone */ cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
+    if(inside>.001){ room.camera?pI.set(room.camera.inside[0],EYE,room.camera.inside[1]):pI.set(W*.12,EYE,W*.5); cam.position.lerp(pI,smooth(Math.min(1,inside))); if(gyro) qa.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-gz).multiply(gyro); else qa.setFromEuler(e.set(0,yaw,0,'YXZ'));   /* with the hand the view only turns around the vertical; with the phone held up (gyroscope) one looks freely, up and down too */ cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     screens.forEach((m,i)=>m.material.color.setScalar((!at1||i===panel?1:smooth(Math.min(1,k*1.15)))*(i===panel?1:lit))); black.color.setScalar(S.vis.value);   /* the other two screens go out */
     sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=sky.value>.001;
