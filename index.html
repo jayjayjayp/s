@@ -144,6 +144,8 @@ body[data-level="strip"] #pm{display:none}
 .cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
 .cell polyline{fill:none;stroke:rgba(255,255,255,.5);stroke-width:1;vector-effect:non-scaling-stroke}
 .cell.done svg{opacity:0}
+.quote p{margin:0 0 1em;font-size:clamp(19px,1.5vw,27px);line-height:1.55;font-style:italic}
+.quote p.by{font-style:normal;font-size:clamp(13px,.9vw,16px);color:var(--dim);margin-top:1.2em}
 .desc p{margin:0 0 1.15em;font-size:clamp(17px,1.22vw,22px);line-height:1.7;letter-spacing:.005em}   /* on black, a little larger and airier */
 .views img{display:block;width:100%;height:auto;margin-bottom:var(--g);background:rgba(0,0,0,.05);opacity:0;transition:opacity .8s}
 .views img.ok{opacity:1} .views img.now,.cell .now{transition:none}
@@ -547,10 +549,16 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); $('.t',tt).textContent=tx(w,'title'); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=tx(w,'subtitle'); plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
-  /* 2. the description */
+  /* 2. what others wrote about the work: the quote, its author on the last line */
+  const ql=(w['quote-'+lang]||w.quote||[]).map(x=>String(x).trim()).filter(Boolean);
+  if(ql.length){ const q=section('quote'); q.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
+    let by=''; if(ql.length>1&&/^[—–-]\s*/.test(ql[ql.length-1])) by=ql.pop().replace(/^[—–-]\s*/,'');
+    else if(ql.length>1) by=ql.pop();
+    ql.forEach(x=>{ const pp=el('p'); pp.textContent=x; q.appendChild(pp); }); if(by){ const b=el('p','by'); b.textContent=by; q.appendChild(b); } inn.appendChild(q); }
+  /* 3. the description */
   const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
-  /* 3. installation views, full width */
+  /* 4. installation views, full width */
   if(w.installation&&w.installation.length){ const v=section('views'); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
     if(x.r) im.style.aspectRatio=x.r; const t1=performance.now(); im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+(w.dir||'')+x.file; v.appendChild(im); }); inn.appendChild(v); }
   /* 4. the film */
@@ -792,7 +800,7 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
-      if(/\b(desc|cred|rights)\b/.test(k)) o.replaceWith(n);                 /* text blocks: the new ones */
+      if(/\b(desc|cred|rights|quote)\b/.test(k)) o.replaceWith(n);                 /* text blocks: the new ones */
       else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; } });   /* the others keep their pictures, only their heading changes */
     bar(); return; }
   if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);

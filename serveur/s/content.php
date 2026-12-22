@@ -127,7 +127,7 @@ function work($file) {
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
   /* prizes, screenings and broadcast may be written per language (FR / EN / KR), like the credits */
-  foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING'] as $k => $K) {
+  foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'quote' => 'QUOTE'] as $k => $K) {
     if (count(array_diff(array_keys($s[$K] ?? []), [''])) === 0) continue;
     foreach (['EN' => 'en', 'FR' => 'fr', 'KR' => 'kr'] as $L => $l) $w["$k-$l"] = pick($s, $K, $L);
     $w[$k] = $w["$k-en"];
