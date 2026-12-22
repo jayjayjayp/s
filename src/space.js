@@ -7,21 +7,22 @@ import * as THREE from 'three';
 
 /* The rooms, in metres. x to the right, y up, z towards the visitors; angles in degrees.
    screens: cut = the part of the film it shows [left, right, bottom, top] from 0 to 1; h = its height; at = its centre; turn = towards the left (+) or the right (-); tilt = lying back (-90 = on the floor); round.
-   glow = how much the light of the film is felt, matte = how much the floor reflects (1 = polished), shade = how much the visitors catch (0 = black), reach = how far the floor is seen.
+   glow = how much the light of the film is felt, matte = how much the floor reflects (1 = polished), shade = how much the visitors catch (0 = black), reach = how far the floor is seen, flat = height of the middle of the film when it is flat.
    ceiling: height of the grid. walls: plain dark walls [width, height, centre, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
 export const ROOMS = {
   'barren-garden': { hinge:true, height:3.2, ceiling:4.4 },   /* three screens at right angles, each a third of the film; its people are in PEOPLE */
-  'winter-time': { ceiling:5.9, glow:.26, matte:.45, shade:.35, reach:34,            /* from the photographs of the National Museum of Korea: two screens, the right one about 2 m closer */
-    screens:[ { cut:[0,.604,0,1], h:4.5, at:[-3.4,2.33,0], turn:7 }, { cut:[.604,1,0,1], h:4.5, at:[5.15,2.33,1.98], turn:-7 } ],
-    camera:{ mid:[.9,1.5], out:[14.6,12.5], look:2.3, start:.12, turn:[-1.05,1.05], inside:[.4,6.2,.2] },
-    people:[ { who:'coat', x:-3.3, z:4.6, a:186, thin:.96, t:12 }, { who:'jacket', x:1.0, z:6.6, a:172, thin:.84, t:17 }, { who:'long', x:1.75, z:6.1, a:168, thin:.97, t:4 }, { who:'slim', x:-5.6, z:6.9, a:192, thin:.86, t:9 }, { who:'bob', x:6.3, z:5.4, a:184, thin:.97, t:0 } ] },
-  'from-the-hands': { ceiling:4.6, glow:1, reach:22,           /* three round screens in the corner of a cube: the big one on the back wall, one lying back at 45° below it, one on the right wall */
-    screens:[ { cut:[0,.615,.38,1], h:2.4, at:[-.3,1.95,.04], turn:0, round:true }, { cut:[.15,.465,0,.31], h:1.21, at:[-.3,.60,1.45], turn:0, tilt:-45, round:true }, { cut:[.69,1,.535,.845], h:1.21, at:[2.02,1.95,1.45], turn:-90, round:true } ],
-    walls:[ [5.4,4.6,[-.6,2.3,-.04],0], [4.6,4.6,[2.1,2.3,2.26],-90] ],
-    camera:{ mid:[.2,.9], out:[6.3,6.6], look:1.5, start:.3, turn:[-.2,.8], inside:[-.7,3.6,-.15] },
-    people:[ { who:'bob', x:-2.7, z:1.25, a:138, thin:.97, t:0 }, { who:'slim', x:1.5, z:3.45, a:200, thin:.86, t:9 } ] } };
+  'winter-time': { ceiling:5.2, glow:.26, matte:.45, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
+    screens:[ { cut:[0,.6045,0,1], h:3.6, at:[-2.77,1.82,.62], turn:8.5 }, { cut:[.6045,1,0,1], h:3.6, at:[4.0,1.82,3.13], turn:-5.7 } ],
+    walls:[ [9.6,3.6,[-6.92,1.8,6],90], [7.2,3.6,[6.93,1.8,7.2],-90] ],
+    camera:{ mid:[.2,1.9], out:[12.4,11.6], look:1.95, start:.1, turn:[-.5,.5], inside:[.3,6.4,.15] },
+    people:[ { who:'coat', x:-3.7, z:4.2, a:188, thin:.96, t:12 }, { who:'jacket', x:.75, z:6.7, a:172, thin:.84, t:17 }, { who:'long', x:1.5, z:6.2, a:166, thin:.97, t:4 }, { who:'slim', x:-5.3, z:6.3, a:168, thin:.86, t:9 }, { who:'bob', x:5.2, z:6.1, a:190, thin:.97, t:0 } ] },
+  'from-the-hands': { flat:3.4, ceiling:6.3, glow:.8, matte:.4, shade:.6, reach:30,           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
+    screens:[ { cut:[0,.615,.38,1], h:3.2, at:[0,2.42,.12], turn:0, round:true }, { cut:[.155,.464,0,.31], h:1.6, at:[0,.26,2.5], turn:0, tilt:-75, round:true }, { cut:[.691,1,.534,.844], h:1.6, at:[4.98,2.42,2.5], turn:-90, round:true } ],
+    walls:[ [11.2,4.85,[-.5,2.425,0],0], [11,4.85,[5.1,2.425,5.5],-90] ],
+    camera:{ mid:[1.7,1.6], out:[9.4,10.6], look:1.9, start:.45, turn:[-.2,.85], inside:[-.8,6.6,-.35] },
+    people:[ { who:'bob', x:-3.4, z:4.3, a:143, thin:.97, t:0 }, { who:'slim', x:.95, z:5.3, a:188, thin:.86, t:9 }, { who:'long', x:2.85, z:.8, a:52, thin:.97, t:4 } ] } };
 /* the visitors (people.bin): people of the Microsoft Rocketbox library (MIT licence), with its recorded standing motions, packed by tools/visitors.
    x in half-widths of the middle screen, z in widths from it, a = facing in degrees (180 looks at the middle screen, 270 at the left one), thin = narrower body, t = where its motion starts */
 const PEOPLE = [ { who:'bob', x:-0.35, z:0.55, a:232, thin:.97, t:0 }, { who:'slim', x:0.45, z:1.1, a:196, thin:.86, t:9 }, { who:'long', x:0.52, z:0.33, a:222, thin:.97, t:4 }, { who:'jacket', x:-0.62, z:0.35, a:222, thin:.84, t:17 }, { who:'coat', x:-0.71, z:1.14, a:200, thin:.96, t:12 } ];
@@ -59,7 +60,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const ratio=(v.videoWidth||1920)/(v.videoHeight||1080), hinge=!!room.hinge, strip=hinge&&ratio>2.8;    /* hinge: a wide file holds the three screens; else the same film stands on each, for the trial */
   const H=hinge?room.height:room.screens[0].h, W=hinge?H*(strip?ratio/3:ratio):6;
   const PN=hinge? (strip?[[0,1/3],[1/3,2/3],[2/3,1]]:[[0,1],[0,1],[0,1]]).map(p=>({cut:[...p,0,1],w:W,h:H})) : room.screens.map(q=>({...q,w:q.h*ratio*(q.cut[1]-q.cut[0])/(q.cut[3]-q.cut[2])}));
-  const FH=hinge?H:H/(PN[0].cut[3]-PN[0].cut[2]), FW=hinge?(strip?W*3:W):FH*ratio, FY=hinge?H/2:Math.max(FH/2,1.6);    /* the film flat, as one picture */
+  const FH=hinge?H:H/(PN[0].cut[3]-PN[0].cut[2]), FW=hinge?(strip?W*3:W):FH*ratio, FY=hinge?H/2:room.flat||Math.max(FH/2,1.6);    /* the film flat, as one picture */
   const LIGHT=LIGHT_.replace(/NS/g,PN.length), folk=hinge?PEOPLE.map(p=>({...p,x:p.x*W/2,z:p.z*W})):room.people;
 
   const phone=matchMedia('(pointer:coarse)').matches;
