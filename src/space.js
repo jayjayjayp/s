@@ -49,12 +49,12 @@ export const ROOMS = {
     lights:[ {w:3.0,h:2.9,at:[11.6,1.45,3.0],turn:-90,color:[.34,.072,.013]} ], seams:[ {a:[-8.4,4.5],b:[11.6,4.5],wide:.17,color:[.95,.56,.2]}, {a:[11.6,1.5],b:[11.6,4.5],wide:.3,color:[1.1,.6,.2]} ],
     camera:{ mid:[1.4,1.0], out:[8.4,8.8], look:1.55, start:1.2, turn:[-.15,1.27], inside:[-3.4,3.3,-1.02] },
     people:[ { who:'slim', x:2.3, z:2.35, a:196, thin:.86, t:9 }, { who:'coat', x:7.6, z:2.9, a:100, thin:.96, t:12 } ] },
-  'lighthouse': { top:'none', ceiling:7, glow:.9, matte:.6, shade:.5, reach:34,          /* outside, on the black ribbed front, to the right of the entrance: five displays side by side, one picture of about 10 000 x 1080. Taken as 65-inch displays: 7.2 x .81 m */
-    day:.075, joints:5, screens:[ { cut:[0,1,0,1], h:.81, at:[1.2,1.56,.05], turn:0 } ],
-    walls:[ {w:9.6,h:3.9,at:[1.5,1.95,0],turn:0,tone:.3,rib:.055}, {w:2.7,h:1.25,at:[-4.65,3.375,-.35],turn:0,tone:.12}, {w:2.7,h:.5,at:[-4.65,3.9,-.2],turn:0,tilt:90,tone:.12}, {w:1.6,h:3.9,at:[-6.8,1.95,.0],turn:0,tone:.3,rib:.055}, {w:1.6,h:3.9,at:[-3.3,1.95,-.8],turn:-90,tone:.12}, {w:1.6,h:3.9,at:[-6.0,1.95,-.8],turn:90,tone:.12}, {w:4,h:3,at:[-4.65,1.5,-1.6],turn:0,tone:.05}, {w:26,h:6,at:[0,6.9,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[10.3,4.5,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[-11.6,4.5,-.02],turn:0,tone:1.15} ],
-    seams:[ {a:[-6.0,-1.6],b:[-3.3,-1.6],wide:.28,color:[.95,.56,.2]} ], sign:{ w:.2, h:.8, at:[-2.95,1.75,.02], turn:0, words:'사유의 방' },
-    camera:{ mid:[.6,.8], out:[8.8,7.6], look:1.6, start:-.32, turn:[-.75,.6], inside:[-.6,3.4,.1] },
-    people:[ { who:'coat', x:-.8, z:2.1, a:172, thin:.96, t:12 }, { who:'long', x:4.2, z:1.7, a:200, thin:.97, t:4 }, { who:'slim', x:-4.4, z:1.5, a:176, thin:.86, t:9 } ] },
+  'lighthouse': { top:'none', ceiling:7, glow:.9, matte:.6, shade:.5, reach:34,          /* outside, on the black ribbed front, to the left of the entrance: five displays side by side, one picture of about 10 000 x 1080. Taken as 65-inch displays: 7.2 x .81 m */
+    day:.075, joints:5, screens:[ { cut:[0,1,0,1], h:.81, at:[-1.2,1.56,.05], turn:0 } ],
+    walls:[ {w:9.6,h:3.9,at:[-1.5,1.95,0],turn:0,tone:.3,rib:.055}, {w:2.7,h:1.25,at:[4.65,3.375,-.35],turn:0,tone:.12}, {w:2.7,h:.5,at:[4.65,3.9,-.2],turn:0,tilt:90,tone:.12}, {w:1.6,h:3.9,at:[6.8,1.95,.0],turn:0,tone:.3,rib:.055}, {w:1.6,h:3.9,at:[3.3,1.95,-.8],turn:90,tone:.12}, {w:1.6,h:3.9,at:[6.0,1.95,-.8],turn:-90,tone:.12}, {w:4,h:3,at:[4.65,1.5,-1.6],turn:0,tone:.05}, {w:26,h:6,at:[0,6.9,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[-10.3,4.5,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[11.6,4.5,-.02],turn:0,tone:1.15} ],
+    seams:[ {a:[3.3,-1.6],b:[6.0,-1.6],wide:.28,color:[.95,.56,.2]} ], sign:{ w:.2, h:.8, at:[2.95,1.75,.02], turn:0, words:'사유의 방' },
+    camera:{ mid:[-.6,.8], out:[8.8,7.6], look:1.6, start:.32, turn:[-.6,.75], inside:[-1.0,3.6,-.1] },
+    people:[ { who:'coat', x:.8, z:2.1, a:188, thin:.96, t:12 }, { who:'long', x:-4.2, z:1.7, a:160, thin:.97, t:4 }, { who:'slim', x:4.4, z:1.5, a:184, thin:.86, t:9 } ] },
   'from-the-hands': { flat:3.4, ceiling:6.3, glow:.8, matte:.4, shade:.6, reach:30,           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
     screens:[ { cut:[0,.615,.38,1], h:3.2, at:[0,2.42,.12], turn:0, round:true }, { cut:[.155,.464,0,.31], h:1.6, at:[0,.26,2.5], turn:0, tilt:-75, round:true }, { cut:[.691,1,.534,.844], h:1.6, at:[4.98,2.42,2.5], turn:-90, round:true } ],
     walls:[ [11.2,4.85,[-.5,2.425,0],0], [11,4.85,[5.1,2.425,5.5],-90] ],
