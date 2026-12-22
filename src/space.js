@@ -14,13 +14,13 @@ import * as THREE from 'three';
    lights: walls that are lit in colour {w,h,at,turn,color}. seams: lines of light at the foot of a wall {a:[x,z], b:[x,z], wide, color}. day: the hall is not dark, this much light comes from elsewhere. blocks: benches, projectors [w,h,d,[x,y,z]]. joints: number of displays side by side in one screen.
    film: a room can hold several films of the same length, one per screen (film:0, film:1, …); flat, one sees them one at a time.
    props: photographs in the room {img (in rooms/), w, h, at, turn, tilt, light; face: 1 = a cut-out that always turns towards us}.
-   ground: the colour of the floor. stones: heaps of stones [x0, x1, z0, z1, how many]. columns: [x, z]. rails: glass railings [x0, z0, x1, z1, height of their foot]. camera.high: height of the eye. people y: standing higher.
+   carpet: a matt floor with a grain, that does not reflect. ground: the colour of the floor. stones: heaps of stones [x0, x1, z0, z1, how many]. columns: [x, z]. rails: glass railings [x0, z0, x1, z1, height of their foot]. camera.high: height of the eye. people y: standing higher.
    niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
 export const ROOMS = {
   'barren-garden': { hinge:true, height:3.2, ceiling:4.4 },   /* three screens at right angles, each a third of the film; its people are in PEOPLE */
-  'winter-time': { top:'panels', ceiling:4.55, glow:.26, matte:.45, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
+  'winter-time': { top:'panels', carpet:1, ceiling:4.55, glow:.36, matte:.05, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
     screens:[ { cut:[0,.6045,0,1], h:3.6, at:[-2.77,1.82,.62], turn:8.5 }, { cut:[.6045,1,0,1], h:3.6, at:[4.0,1.82,3.13], turn:-5.7 } ],
     walls:[ [9.6,3.6,[-6.92,1.8,6],90], [7.2,3.6,[6.93,1.8,7.2],-90] ],
     camera:{ mid:[.2,1.9], out:[12.4,11.6], look:1.95, start:.1, turn:[-.5,.5], inside:[.3,6.4,.15] },
@@ -166,7 +166,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
           dif+=c*f*sh*area(i)/3.1416; } }
       vec2 sc=gl_FragCoord.xy/res; float m=0.; for(int k=0;k<6;k++){ float a=(float(k)+jit)*2.399, r=sqrt((float(k)+.5)/6.); m+=texture2D(mask,sc+vec2(cos(a)*.35,sin(a))*r*.010*rough).r; } m/=6.;
       float fr=.17+.83*pow(1.-max(-V0.y,0.),3.2);
-      vec3 col=mir*fr*${(room.matte||1).toFixed(2)}*(1.-m*.96)+dif*.40*(.75+.5*ns(w.xz*3.1))${room.ground?`*${g3(room.ground)}*(.55+.6*ns(w.xz*.9)+.35*ns(w.xz*7.))`:''}; ${WARM}${room.planks?`
+      vec3 col=mir*fr*${(room.matte||1).toFixed(2)}*(1.-m*.96)+dif*.40*(.75+.5*ns(w.xz*3.1))${room.ground?`*${g3(room.ground)}*(.55+.6*ns(w.xz*.9)+.35*ns(w.xz*7.))`:''}${room.carpet?`*mix(1.,max(0.,-.25+1.5*ns(w.xz*46.)+1.*ns(w.xz*19.)),1.-smoothstep(.012,.06,fwidth(w.z)))*(.55+.55*ns(w.xz*.7)+.45*ns(w.xz*5.))*2.4`:''}; ${WARM}${room.planks?`
       { float r0=floor(w.z/.17), x0=w.x/2.3+h2(vec2(r0,3.))*7., fz=fwidth(w.z)/.17, fx=fwidth(w.x)/2.3, dz=abs(fract(w.z/.17+.5)-.5), dx=abs(fract(x0+.5)-.5); float id=h2(vec2(r0,floor(x0)));
         col*=mix(1.,(.62+.7*id)*(.86+.28*ns(vec2(w.x*2.5,w.z*60.+id*40.))),1.-smoothstep(.3,1.2,fz)); col*=1.-.7*clamp((.018-dz)/max(fz,1e-4)+.5,0.,1.)*min(1.,.036/max(fz,.036)+.25); col*=1.-.6*clamp((.0016-dx)/max(fx,1e-5)+.5,0.,1.)*min(1.,.0032/max(fx,.0032)); }`:''}
       ${room.day?`{ float o=1.; for(int k=0;k<${n};k++) o*=1.-who[k].w*.75*exp(-dot(w.xz-who[k].xz,w.xz-who[k].xz)*9.); col+=vec3(1.,.92,.8)*${room.day.toFixed(3)}*warm/gain*${(.42*DIM).toFixed(3)}*o*(.85+.3*ns(w.xz*.6))*(1.-.35*m)*smoothstep(-.05,.9,w.z); }`:''}
@@ -206,13 +206,16 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       ${grid?`a=max(bar(w.x-.10,.20,.0055),bar(w.z,.20,.0055)); if(a<.004) discard;`:''}
       for(int i=0;i<${PN.length};i++) for(int j=0;j<3;j++){ vec3 P; vec3 c=lamp(i,j,P); vec3 L=P-w; float d2=dot(L,L); vec3 l=L/sqrt(d2); float f=max(dot(-l,N[i])*.85+.15,0.)/(d2+.5); e+=c*f*open_(w,P,i)*${grid?'(.45*max(-l.y,0.)+.4*length(l.xz))':'max(dot(n,l),0.)'}*area(i); }
       ${rib?`{ float x=lo.x/${rib.toFixed(3)}, f=fwidth(x), q=.5+.5*cos(x*6.2832); e*=mix(.55,.12+.88*smoothstep(.12,.6,q),1.-smoothstep(.25,.8,f)); }`:''}${room.day?`e+=vec3(1.,.93,.82)*${room.day.toFixed(3)}*(.5+.5*smoothstep(0.,4.5,w.y))${rib?`*mix(.7,.35+.65*smoothstep(.1,.6,.5+.5*cos(lo.x/${rib.toFixed(3)}*6.2832)),1.-smoothstep(.25,.8,fwidth(lo.x)/${rib.toFixed(3)}))`:''}/${glow.toFixed(2)};`:''}vec3 col=e*tone*gain*smoothstep(${((room.reach||26)*.65).toFixed(1)},${((room.reach||26)*.19).toFixed(1)},length(w.xz-vec2(0.,${(ZC).toFixed(2)}))); col=pow(col,vec3(1./2.2)); col+=(h2(gl_FragCoord.xy)-.5)/255.; gl_FragColor=vec4(col,a); }` });
-  /* the closed ceiling of Winter Time, from its installation photographs: black panels, wide joints that go towards the screens, double rails across, small round lamps, off */
-  const panels=()=>{ const m=paint(.2); m.fragmentShader=m.fragmentShader.replace('vec3 col=e*tone*gain',`
-      { vec2 f=max(fwidth(w.xz),1e-5); float gx=abs(fract(w.x/2.4+.5)-.5)*2.4, gz=abs(fract(w.z/1.2+.5)-.5)*1.2;
+  /* the closed ceiling of Winter Time, from its installation photographs (space-16): black matt panels, wide black channels towards the screens, and across them big double rails of satin metal that catch the light of the screens; round lamps, off, with a shiny rim */
+  const panels=()=>{ const m=paint(.11); m.fragmentShader=m.fragmentShader.replace('vec3 col=e*tone*gain',`
+      { vec2 f=max(fwidth(w.xz),1e-5); float gx=abs(fract(w.x/3.2+.5)-.5)*3.2, rz=(fract(w.z/1.9+.5)-.5)*1.9, gz=abs(rz);
         #define LN(d,h,f) (clamp((h-d)/f+.5,0.,1.)*min(1.,2.*h/f))
-        float joint=LN(gx,.035,f.x), bed=LN(gz,.045,f.y), rail=LN(abs(gz-.022),.006,f.y);
-        vec2 c=vec2(fract(w.x/1.2)-.5,fract(w.z/1.2)-.5)*1.2; c.x+=(h2(floor(w.xz/1.2))-.5)*.5; float on_=step(.45,h2(floor(w.xz/1.2)+7.)), q=length(c), fq=max(f.x,f.y), ring=LN(abs(q-.052),.007,fq)*on_, hole=clamp((.046-q)/fq+.5,0.,1.)*on_;
-        float t=.82+.36*h2(floor(vec2(w.x/2.4+.5,w.z/1.2+.5))); t=mix(t,.25,bed); t=mix(t,6.,rail); t=mix(t,.04,joint); t=mix(t,.3,hole); t=mix(t,3.2,ring); e*=t; }
+        float joint=LN(gx,.075,f.x), bed=LN(gz,.12,f.y), s1=LN(abs(gz-.052),.036,f.y), hot=LN(abs(gz-.046),.013,f.y);
+        vec3 V=normalize(cameraPosition-w), sp=vec3(0.), sr=vec3(0.); vec2 cell=floor(w.xz/1.5), c=(fract(w.xz/1.5)-.5)*1.5; c.x+=(h2(cell)-.5)*.6; float on_=step(.35,h2(cell+7.)), q=length(c), fq=max(f.x,f.y);
+        for(int i=0;i<${PN.length};i++) for(int j=0;j<3;j++){ vec3 P; vec3 k=lamp(i,j,P); vec3 L=P-w; float d2=dot(L,L); L/=sqrt(d2); vec3 H=normalize(L+V); float at=max(dot(-L,N[i])*.85+.15,0.)*area(i)/(d2+.5), t=H.x; sp+=k*at*(pow(max(1.-t*t,0.),14.)*1.1+pow(max(1.-t*t,0.),90.)*2.6); sr+=k*at*(.35+smoothstep(.1,.95,dot(normalize(c+1e-4),normalize(L.xz+1e-4)))*1.6); }
+        float ring=LN(abs(q-.082),.017,fq)*on_, hole=clamp((.068-q)/fq+.5,0.,1.)*on_, bulb=LN(q,.028,fq)*on_;
+        float t=.8+.4*h2(floor(vec2(w.x/3.2+.5,w.z/1.9+.5))); t=mix(t,.12,bed); t=mix(t,.02,joint); t=mix(t,.25,hole); e*=t*(1.-ring);
+        e+=(sp*(s1*.5+hot*1.8)*(1.-joint)*3.4+sr*(ring*2.+bulb*2.4))/tone; }
       vec3 col=e*tone*gain`); return m; };
   { const add=(g,m,x,y,z)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); roof.add(o); return o; }, skin=paint(.15), pipe=paint(.24), far=paint(.04);
     if(!room.top){ add(new THREE.PlaneGeometry(36,36).rotateX(Math.PI/2),paint(.17,true),0,Y,ZC);                               /* thin bars, every 20 cm: small, the room looks bigger */
