@@ -37,10 +37,12 @@ button{all:unset;cursor:pointer}
 /* header: the name, what he is (→ about), the works (→ the strip), the languages */
 #hd{position:fixed;left:var(--m);right:var(--m);top:0;height:calc(var(--m)*1.6);display:flex;align-items:center;gap:1.6em;z-index:20;font-size:15px;line-height:1;transition:color .6s;pointer-events:none}
 #hd>*{pointer-events:auto;white-space:nowrap}
-/* phone: the name with what he is right under it, like a signature (it opens the bio); the works and the languages on the line of the name; one size */
-body.portrait #hd{height:auto;top:20px;font-size:13px;display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 1.7em}
-body.portrait #hd>a{padding:9px 0 5px;margin:0} body.portrait #hd [data-go="about"]{grid-row:2;grid-column:1;padding:4px 0 10px} body.portrait #hd [data-go="strip"]{grid-row:1;grid-column:2}
-body.portrait #lang{position:absolute;right:-6px;top:0;margin:0;gap:0} body.portrait #lang button{padding:9px 6px;font-size:13px;opacity:.6} body.portrait #lang button.on{opacity:1}
+/* phone, the proportions of the old site: the name as large as the titles, everything else small, and air.
+   Under the name, on one line: what he is (it opens the bio), the works, the languages */
+body.portrait #hd{height:auto;top:24px;font-size:14px;display:grid;grid-template-columns:auto auto 1fr;gap:0 1.15em;align-items:center}
+body.portrait #hd>a{padding:10px 0;margin:0} body.portrait #hd .ln{opacity:1}
+body.portrait #hd .nm{grid-column:1/-1;font-size:min(36px,10vw);line-height:1.15;padding:4px 0 6px}
+body.portrait #lang{margin:0 -6px 0 0;gap:0;justify-self:end} body.portrait #lang button{padding:10px 6px;font-size:13px;opacity:.5} body.portrait #lang button.on{opacity:1}
 body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways under the finger */
 #hd{transition:color .6s,opacity .4s}
 #hd .nm{margin-right:.4em}
@@ -57,7 +59,8 @@ body.light #hd{color:var(--ink)}
 .ttl .s{margin-top:.7em;font-size:clamp(13px,.95vw,17px);line-height:1.5}
 .ttl .sp{margin-top:.35em;font-size:clamp(13px,.9vw,16px);line-height:1.5;opacity:.65}
 /* phone: the lines under a title breathe */
-body.portrait .ttl .s{margin-top:15px;line-height:1.65} body.portrait .ttl .sp{margin-top:13px;line-height:1.65}
+body.portrait .ttl .t{font-size:min(36px,10vw);line-height:1.22} body.portrait .ttl.long .t{font-size:min(28px,7.8vw)}
+body.portrait .ttl .s{margin-top:16px;font-size:14px;line-height:1.6} body.portrait .ttl .sp{margin-top:12px;font-size:14px;line-height:1.6}
 /* each clip carries its own title: it travels with its clip */
 .sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s;text-shadow:0 0 18px rgba(0,0,0,.35)}
 #reel.nott .ttl{opacity:0}
@@ -260,7 +263,7 @@ body.light #pm line{stroke:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
-body.portrait #pm{top:var(--pmy,60%)} body.portrait[data-level="page"] #pm{top:50%}
+body.portrait #pm{top:var(--pmy,60%)} body.portrait[data-level="page"] #pm{top:var(--pgy,50%)}
 body.portrait #pm svg{width:32px;height:32px}
 body.portrait #pm button{padding:14px}
 body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 24px),-50%)} body.portrait[data-level="reel"] #pm .plus{transform:translate(calc(-50% + 24px),-50%)}
@@ -293,9 +296,9 @@ const BASE=window.SITE_BASE||(location.hostname==='jjpo.us'?(location.pathname.s
 const IMG=BASE+'img/';
 const pad=n=>String(n).padStart(2,'0');
 const L={
- en:{worksS:'Works',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
- fr:{worksS:'Œuvres',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
- kr:{worksS:'작품',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
+ en:{shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'In space',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
+ fr:{shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:"Dans l'espace",image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
+ kr:{shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'공간',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
@@ -320,8 +323,8 @@ const later=(f,t)=>setTimeout(f,t);
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 let VW, VH, portrait=false, M=40, G=12, HH=64;   /* HH: the height the header takes */
 function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document.body.classList.toggle('portrait',portrait);
-  M=Math.round(clamp((portrait?0.055:0.045)*VW,18,88)); G=Math.round(clamp(0.0045*VW,4,10));
-  const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?78:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
+  M=Math.round(clamp((portrait?0.075:0.045)*VW,18,88)); G=Math.round(clamp(0.0045*VW,4,10));
+  const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?120:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
   const TW=portrait? Math.round(Math.min(VW,VH*1.1)) : Math.round(clamp(VW*0.24,240,460)); r.setProperty('--tw',TW+'px'); r.setProperty('--cw',(portrait? TW : Math.round(clamp(VW*0.22,220,380)))+'px');   /* phone: from edge to edge */ r.setProperty('--ta','16/9'); }
@@ -382,7 +385,9 @@ let stepLock=false;
 /* from the reel, a work opens at once */
 function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
 function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
-function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); $('.t',t).textContent=tx(w,'title'); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
+/* a long title is set a little smaller on a phone */
+function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
+function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
 /* the subtitle of a work comes from the name of its clips on Bunny ("Video Installation, Jinju National Museum"),
    translated piece by piece with content/_site/subtitles.txt; a piece not in the table stays in English */
 let SUBD={}, CLIPSUB={};
@@ -600,7 +605,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   p.classList.toggle('narrow',NW);
   /* 1. the planche, with the title */
   const plan=el('section','plan'); inn.appendChild(plan);
-  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); $('.t',tt).textContent=tx(w,'title'); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug); plan.appendChild(tt);
+  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); putTitle(tt,tx(w,'title')); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug); plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
@@ -667,16 +672,18 @@ function reveal(p){ revObs&&revObs.disconnect(); if(DUR===1) return;
     if(!e.isIntersecting&&!above) return; o.unobserve(e.target); if(above) e.target.classList.remove('rv'); else show(e.target,Math.min(5,k++)*180); }); },{root:p,rootMargin:'0px 0px -14% 0px'});
   els.forEach(e=>revObs.observe(e)); }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
+/* phone: at the top of a page the − waits under the words of the title, then holds the middle of the screen */
+function pmPage(p){ if(portrait) document.documentElement.style.setProperty('--pgy',Math.round(Math.max(VH/2,Math.min(VH-60,(p._under||0)-p.scrollTop)))+'px'); }
 function placePage(p){ $('#hd').style.transform=''; const inn=$('.in',p), tt=p._title, P0=portrait?HH:Math.round(M*1.9);
-  if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? P0+Math.round(M*1.8) : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
+  if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? P0+42 : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
     inn.style.paddingTop=P0+'px'; tt.style.top=Math.max(0,ty-P0)+'px';
     let r=p._zr0; const gap=p._narrow?30:G; while(p._zrow(r)<ty-P0+th+gap && r<12) r++; p._lay(r);
     /* narrow screens: the grid comes up under the title instead of waiting for the end of a whole row */
-    const pl=tt.parentNode, up= p._narrow? Math.max(0,Math.round(p._zrow(r)-(ty-P0+th+gap))) : 0; pl.style.marginTop=-up+'px'; tt.style.top=(Math.max(0,ty-P0)+up)+'px'; }
+    const pl=tt.parentNode, up= p._narrow? Math.max(0,Math.round(p._zrow(r)-(ty-P0+th+gap))) : 0; pl.style.marginTop=-up+'px'; tt.style.top=(Math.max(0,ty-P0)+up)+'px'; p._under= p._narrow? ty+th+gap+44 : 0; }
   else inn.style.paddingTop=Math.round(P0+VH*0.1)+'px';
   cellObs&&cellObs.disconnect(); cellObs=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ cellObs.unobserve(e.target); loadCell(e.target); } }),{root:p,rootMargin:'300px 0px'});
-  $$('.cell',p).forEach(c=>cellObs.observe(c)); reveal(p);
-  let last=0; p.addEventListener('scroll',()=>{ const y=p.scrollTop; if(p!==page) return; $('#hd').style.transform= y>0? 'translateY('+(-Math.min(y,400))+'px)' : ''; last=y; bar(); overFilm(); },{passive:true});
+  $$('.cell',p).forEach(c=>cellObs.observe(c)); reveal(p); pmPage(p);
+  let last=0; p.addEventListener('scroll',()=>{ const y=p.scrollTop; if(p!==page) return; pmPage(p); $('#hd').style.transform= y>0? 'translateY('+(-Math.min(y,400))+'px)' : ''; last=y; bar(); overFilm(); },{passive:true});
   later(()=>{ if(p===page) bar(); },50);
   $$('.fbox',p).forEach(fb=>fb.classList.add('open')); }
 /* the order of the works: the reel's draw first, in its order, then the others */
@@ -731,7 +738,7 @@ function stopPage(p){ if(!p) return; $$('.film',p).forEach(s=>s._stop&&s._stop()
 /* the title holds still while the camera moves between the reel and a page: a copy of it stays fixed on the screen,
    from white on the film to ink on the paper (or back), while everything else slides */
 function holdTitle(from,to,dark){ if(!from||!to) return; const r=from.getBoundingClientRect(); if(r.bottom<0||r.top>VH) return;
-  const c=el('div','ttl'); c.innerHTML='<div class="t"></div><div class="s"></div>'; $('.t',c).textContent=$('.t',from).textContent; $('.s',c).innerHTML=$('.s',from).innerHTML;
+  const c=el('div','ttl'+(from.classList.contains('long')?' long':'')); c.innerHTML='<div class="t"></div><div class="s"></div>'; $('.t',c).textContent=$('.t',from).textContent; $('.s',c).innerHTML=$('.s',from).innerHTML;
   Object.assign(c.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',maxWidth:'none',zIndex:25,pointerEvents:'none',margin:0,color:dark?'#fff':'var(--ink)',textShadow:'none',transition:`color ${DUR}ms ease`});
   c.style.transition+=`,top ${DUR}ms ${EZ}`;
   document.body.appendChild(c); from.style.visibility='hidden'; to.style.visibility='hidden'; void c.offsetWidth; c.style.color=dark?'var(--ink)':'#fff';
@@ -846,7 +853,7 @@ if(!HTTP) addEventListener('hashchange',()=>route(location.hash));
 /* ============================== languages ============================== */
 function texts(){ $$('#lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===lang)); document.documentElement.lang=lang==='kr'?'ko':lang;
   $('#hd .nm').textContent= lang==='kr'? '장줄리앙 푸스' : 'Jean-Julien Pous';   /* the name in Korean on the Korean site */
-  $('#hd [data-go="about"]').textContent=T('about'); $('#hd [data-go="strip"]').textContent=T(portrait?'worksS':'works'); }
+  $('#hd [data-go="about"]').textContent=T('about'); $('#hd [data-go="strip"]').textContent=T('works'); }
 /* a change of language: the words fade out, change, and fade back in */
 const langTargets=()=>[[$('#hd .nm')], $$('#hd > a.ln'), [...(level==='reel'? $$('.ttl',reelEl):[]), ...(level==='strip'? $$('.cap',rail):[]), ...(level==='page'&&page? [$('.in',page)]:[])]].map(g=>g.filter(Boolean));
 /* the name, then the menu, then the words of the page: each a little after the other, out and back in */
@@ -861,7 +868,7 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
   texts(); setTitle(); stripText();
   /* a work's page: only its words change; the planche, the films and the scroll stay as they are */
   if(level==='page'&&page&&pageSlug!=='about'){ const fresh=buildPage(pageSlug);
-    const ot=$('.plan .ttl',page), nt=$('.plan .ttl',fresh); if(ot&&nt) ['.t','.s','.sp'].forEach(k=>{ const a=$(k,ot), b=$(k,nt); if(a&&b) a.innerHTML=b.innerHTML; });
+    const ot=$('.plan .ttl',page), nt=$('.plan .ttl',fresh); if(ot&&nt) ['.t','.s','.sp'].forEach(k=>{ const a=$(k,ot), b=$(k,nt); if(a&&b) a.innerHTML=b.innerHTML; }); if(ot&&nt) ot.classList.toggle('long',nt.classList.contains('long'));
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
