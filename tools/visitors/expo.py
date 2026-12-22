@@ -1,7 +1,7 @@
 import os,json,base64,struct,numpy as np
 from playwright.sync_api import sync_playwright
 exec(open('/tmp/lab/line.py').read().split("with sync_playwright")[0].replace('line.out.js','exp.out.js'))
-P=[('bob','Female_Adult_05','f_idle_waiting_01',2,40),('slim','Male_Adult_08','m_idle_neutral_04',1,36),('long','Female_Adult_08','f_idle_neutral_07',2,40),('jacket','Male_Adult_03','m_idle_waiting_01',3,40),('coat','Female_Adult_15','f_idle_neutral_04',1,28)]
+P=[('bob','Female_Adult_05','f_idle_waiting_01',2,40),('slim','Male_Adult_08','m_idle_neutral_04',1,36),('long','Female_Adult_08','f_idle_neutral_05',1,30),('jacket','Male_Adult_03','m_idle_waiting_01',3,40),('coat','Female_Adult_15','f_idle_neutral_04',1,28)]
 FPS=10; head=[]; blob=b''
 def put(b):
     global blob
