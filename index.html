@@ -610,7 +610,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   p.classList.toggle('narrow',NW);
   /* 1. the planche, with the title */
   const plan=el('section','plan'); inn.appendChild(plan);
-  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); putTitle(tt,tx(w,'title')); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug); plan.appendChild(tt);
+  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); putTitle(tt,tx(w,'title')); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */ plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
