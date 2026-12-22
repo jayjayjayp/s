@@ -37,7 +37,7 @@ export const ROOMS = {
     screens:[ { cut:[0,.5,0,1], h:3, at:[-1.266,1.62,1.266], turn:45 }, { cut:[.5,1,0,1], h:3, at:[1.266,1.62,1.266], turn:-45 } ],
     camera:{ mid:[0,1.6], out:[8.2,8.8], look:1.6, start:-.14, turn:[-.5,.5], inside:[.1,4.6,.1] },
     people:[ { who:'coat', x:-1.55, z:4.3, a:160, thin:.96, t:12 }, { who:'long', x:1.5, z:3.4, a:222, thin:.97, t:4 }, { who:'slim', x:2.5, z:4.9, a:205, thin:.86, t:9 } ] },
-  'voyage-et-rencontre-de-la-delegation-diplomatique': { top:'slats', ceiling:4.9, glow:1.15, matte:.4, shade:.42, reach:40,          /* one flat screen, 14 m long, wall to wall; from the photographs: boards on the ceiling, three projectors, a long bench */
+  'voyage-et-rencontre-de-la-delegation-diplomatique': { top:'slats', ceiling:4.9, glow:1.15, matte:.4, shade:.25, reach:40,          /* one flat screen, 14 m long, wall to wall; from the photographs: boards on the ceiling, three projectors, a long bench */
     screens:[ { cut:[0,1,0,1], h:3.71, at:[0,2.1,.06], turn:0 } ],
     walls:[ [15.4,4.9,[0,2.45,0],0], [15,4.9,[-7.7,2.45,7.5],90], [15,4.9,[7.7,2.45,7.5],-90] ],
     blocks:[ [6.4,.42,.62,[.4,.21,5.6]], [.55,.24,.62,[-4.6,4.05,7.4]], [.05,.8,.05,[-4.6,4.5,7.4]], [.55,.24,.62,[0,4.05,7.4]], [.05,.8,.05,[0,4.5,7.4]], [.55,.24,.62,[4.6,4.05,7.4]], [.05,.8,.05,[4.6,4.5,7.4]] ],
@@ -46,7 +46,7 @@ export const ROOMS = {
   'a-room-of-quiet-contemplation': { top:'rods', rods:[-8,11.6,1.25,4.5], planks:1, ceiling:4.1, glow:.5, matte:.6, shade:.4, reach:44,     /* the corridor before the statues (National Museum of Korea), from photographs: on the left, in its box, a picture 9 m long; hundreds of thin rods; the ochre light of the room of the statues at the end */
     screens:[ { cut:[0,1,0,1], h:3.15, at:[0,1.66,.05], turn:0 } ],
     walls:[ {w:9.4,h:3.4,at:[0,1.7,0],turn:0,tone:.05}, {w:9.4,h:1.25,at:[0,3.3,.625],turn:0,tilt:90,tone:.2}, {w:1.25,h:3.3,at:[4.62,1.65,.625],turn:-90,tone:.26}, {w:1.25,h:3.3,at:[-4.62,1.65,.625],turn:90,tone:.2}, {w:16,h:.9,at:[0,3.75,1.25],turn:0,tone:.1}, {w:7,h:3.3,at:[8.12,1.65,1.25],turn:0,tone:.3}, {w:7,h:3.3,at:[-8.12,1.65,1.25],turn:0,tone:.1}, {w:20,h:4.2,at:[1.6,2.1,4.5],turn:180,tone:.13}, {w:3.3,h:1.3,at:[11.55,3.55,2.87],turn:-90,tone:.03} ],
-    lights:[ {w:3.0,h:2.9,at:[11.6,1.45,3.0],turn:-90,color:[.50,.115,.022]} ], seams:[ {a:[-8.4,4.5],b:[11.6,4.5],wide:.17,color:[.95,.56,.2]}, {a:[11.6,1.5],b:[11.6,4.5],wide:.3,color:[1.1,.6,.2]} ],
+    lights:[ {w:3.0,h:2.9,at:[11.6,1.45,3.0],turn:-90,color:[.34,.072,.013]} ], seams:[ {a:[-8.4,4.5],b:[11.6,4.5],wide:.17,color:[.95,.56,.2]}, {a:[11.6,1.5],b:[11.6,4.5],wide:.3,color:[1.1,.6,.2]} ],
     camera:{ mid:[1.4,1.0], out:[8.4,8.8], look:1.55, start:1.2, turn:[-.15,1.27], inside:[-3.4,3.3,-1.02] },
     people:[ { who:'slim', x:2.3, z:2.35, a:196, thin:.86, t:9 }, { who:'coat', x:7.6, z:2.9, a:100, thin:.96, t:12 } ] },
   'lighthouse': { top:'none', ceiling:7, glow:.9, matte:.6, shade:.5, reach:34,          /* outside, on the black ribbed front, to the right of the entrance: five displays side by side, one picture of about 10 000 x 1080. Taken as 65-inch displays: 7.2 x .81 m */
