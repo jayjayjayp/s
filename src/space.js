@@ -4,13 +4,11 @@
    One line to change for the real room: ROOM.
    Source file. The site loads space.js, built from it:  npm i three@0.180.0 esbuild && npx esbuild src/space.js --bundle --minify --format=esm --outfile=space.js */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export const ROOM = { height: 3.2, lift: 0.0, angle: 90, eye: 1.6 };            /* metres; the width follows the shape of the picture */
-const FIGURE = 'https://threejs.org/examples/models/gltf/Xbot.glb';            /* provisional visitors */
-/* where they stand: x in half-widths of the middle screen, z in widths from it, height in metres, facing (degrees, 180 = looks at the middle screen) */
-const PEOPLE = [ { x:-.66, z:.74, h:1.79, a:168, s:.82, t:0, coat:.24, hair:'short' }, { x:-.33, z:.70, h:1.64, a:186, s:.7, t:1.7, coat:.52, hair:'long' }, { x:.52, z:1.02, h:1.70, a:152, s:.9, t:3.1, coat:.38, hair:'bun' } ];
+/* the visitors (visitors.bin): bodies from MakeHuman (CC0), dressed and posed for this room by tools/visitors.
+   x in half-widths of the middle screen, z in widths from it, a = facing in degrees (180 looks at the middle screen) */
+const PEOPLE = [ { who:'man', x:-.60, z:.80, a:170, t:0 }, { who:'woman', x:-.30, z:.72, a:184, t:1.7 }, { who:'student', x:.74, z:.62, a:128, t:5.2 }, { who:'elder', x:.40, z:.98, a:172, t:3.1 } ];
 
 const LIGHT = `
 uniform sampler2D film; uniform vec3 O[3], U[3], V[3], N[3]; uniform vec2 part[3]; uniform float gain;
@@ -49,7 +47,7 @@ export async function open(opt){
   const flat=new THREE.Scene(), fcam=new THREE.OrthographicCamera(-1,1,1,-1,0,1); flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:tex,toneMapped:false,depthTest:false})));
 
   const S={ film:{value:small.texture}, O:{value:[0,1,2].map(()=>new THREE.Vector3())}, U:{value:[0,1,2].map(()=>new THREE.Vector3())}, V:{value:[0,1,2].map(()=>new THREE.Vector3(0,H,0))}, N:{value:[0,1,2].map(()=>new THREE.Vector3())},
-    part:{value:parts.map(p=>new THREE.Vector2(...p))}, gain:{value:1}, who:{value:PEOPLE.map(()=>new THREE.Vector4(0,0,0,0))}, mask:{value:null}, res:{value:new THREE.Vector2()}, wide:{value:W} };
+    part:{value:parts.map(p=>new THREE.Vector2(...p))}, gain:{value:1}, who:{value:PEOPLE.map(()=>new THREE.Vector4(0,1,0,0))}, mask:{value:null}, res:{value:new THREE.Vector2()}, wide:{value:W} };
 
   /* the three screens */
   const screens=parts.map(([a,b])=>{ const g=new THREE.PlaneGeometry(W,H), uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,a+(b-a)*uv.getX(i));
@@ -74,11 +72,11 @@ export async function open(opt){
           float lod=clamp(log2(b*300.),0.,6.); vec3 c=vec3(0); for(int k=0;k<6;k++){ float a=(float(k)+jit)*2.399, r=sqrt((float(k)+.5)/6.); c+=at(i,q+vec2(cos(a)*bx,sin(a)*by)*r,lod); } c/=6.;
           float e=smoothstep(-bx,bx,q.x)*smoothstep(-bx,bx,1.-q.x)*smoothstep(-by,by,q.y)*smoothstep(-by,by,1.-q.y); mir+=c*e; } }
         for(int j=0;j<3;j++){ vec3 P; vec3 c=lamp(i,j,P); vec3 L=P-w; float d2=dot(L,L); vec3 l=L/sqrt(d2); float f=max(dot(-l,N[i]),0.)*l.y/(d2+.35);
-          float sh=1.; for(int k=0;k<${n};k++){ vec2 a=who[k].xz-w.xz, d=P.xz-w.xz; float s=clamp(dot(a,d)/dot(d,d),0.,1.); float gap=length(a-d*s), yy=(P.y-w.y)*s; float r=.2+.16*length(a); sh*=1.-who[k].w*(1.-smoothstep(who[k].y*.12,who[k].y*.12+r,gap))*step(yy,who[k].y)*.85; }
+          float sh=1.; for(int k=0;k<${n};k++){ vec2 a=who[k].xz-w.xz, d=P.xz-w.xz; float s=clamp(dot(a,d)/max(dot(d,d),1e-4),0.,1.); float gap=length(a-d*s), yy=(P.y-w.y)*s; float r=.2+.16*length(a); sh*=1.-who[k].w*(1.-smoothstep(who[k].y*.12,who[k].y*.12+r,gap))*step(yy,who[k].y)*.85; }
           dif+=c*f*sh*(wide*V[i].y/3.)/3.1416; } }
       vec2 sc=gl_FragCoord.xy/res; float m=0.; for(int k=0;k<6;k++){ float a=(float(k)+jit)*2.399, r=sqrt((float(k)+.5)/6.); m+=texture2D(mask,sc+vec2(cos(a)*.35,sin(a))*r*.010*rough).r; } m/=6.;
-      float fr=.10+.62*pow(1.-max(-V0.y,0.),3.2);
-      vec3 col=mir*fr*(1.-m*.96)+dif*.17*(.75+.5*ns(w.xz*3.1)); col*=smoothstep(26.,8.,length(w.xz))*gain;
+      float fr=.17+.83*pow(1.-max(-V0.y,0.),3.2);
+      vec3 col=mir*fr*(1.-m*.96)+dif*.40*(.75+.5*ns(w.xz*3.1)); col*=smoothstep(26.,8.,length(w.xz))*gain;
       col=pow(col,vec3(1./2.2)); col+=(jit-.5)/255.; gl_FragColor=vec4(col,1.); }` }));
   scene.add(floor);
 
@@ -87,30 +85,30 @@ export async function open(opt){
     s.fragmentShader=s.fragmentShader.replace('void main() {',`uniform mat4 camW; ${LIGHT}\nvoid main() {`).replace('#include <opaque_fragment>',`
       vec3 wp=(camW*vec4(-vViewPosition,1.)).xyz, wn=normalize((camW*vec4(normalize(vNormal),0.)).xyz), to=normalize(cameraPosition-wp); vec3 got=vec3(0);
       for(int i=0;i<3;i++) for(int j=0;j<3;j++){ vec3 P; vec3 c=lamp(i,j,P); vec3 L=P-wp; float d2=dot(L,L); vec3 l=L/sqrt(d2); float f=max(dot(-l,N[i]),0.)/(d2+.35);
-        float rim=pow(1.-max(dot(wn,to),0.),2.5)*max(dot(-to,l)*.5+.5,0.); got+=c*f*(max(dot(wn,l),0.)*.05+rim*.22*max(dot(wn,l)*.5+.5,0.))*wide*V[i].y/3.; }
+        float rim=pow(1.-max(dot(wn,to),0.),2.5)*max(dot(-to,l)*.5+.5,0.); got+=c*f*(max(dot(wn,l),0.)*.13+rim*.62*max(dot(wn,l)*.5+.5,0.))*wide*V[i].y/3.; }
       gl_FragColor=vec4(pow(got*gain,vec3(1./2.2)),1.);`).replace(LIGHT,LIGHT+'\nuniform float wide;').replace('#include <colorspace_fragment>',''); };
-  /* the provisional figure is a jointed dummy: it is dressed. The body swells into loose clothes, then a coat and hair are added */
-  function dress(o,p){ o.updateMatrixWorld(true);
-    o.traverse(m=>{ if(!m.isSkinnedMesh||m.userData.done) return; m.userData.done=1; const g=m.geometry=m.geometry.clone(), P=g.attributes.position, N=g.attributes.normal; g.computeBoundingBox(); const b=g.boundingBox, sz=b.getSize(new THREE.Vector3()), up=sz.y>sz.z?'y':'z';
-      const tot=p.box[up].max-p.box[up].min, lo=p.box[up].min, cm=tot/181; const X=P.clone();
-      for(let i=0;i<P.count;i++){ const h=((up==='y'?P.getY(i):P.getZ(i))-lo)/tot, ax=Math.abs(P.getX(i))/tot; let a= h>.875?1.1 : h>.83?1.6 : ax>.40?.5 : ax>.12?3.2 : h>.62?3.6 : h>.45?1.6 : h>.07?3.4 : 1.2; a*=cm; X.setXYZ(i,P.getX(i)+N.getX(i)*a,P.getY(i)+N.getY(i)*a,P.getZ(i)+N.getZ(i)*a); }
-      g.setAttribute('position',X); });
-    const find=k=>{ let b=null; o.traverse(x=>{ if(!b&&x.isBone&&new RegExp(k+'$','i').test(x.name)) b=x; }); return b; }, hips=find('Hips'), head=find('Head'), q=new THREE.Quaternion(), sc=new THREE.Vector3(), ps=new THREE.Vector3();
-    const put=(bone,geo,y,zz)=>{ const m=new THREE.Mesh(geo,cloth); m.frustumCulled=false; bone.matrixWorld.decompose(ps,q,sc); m.scale.setScalar(1/sc.y); m.position.set(0,y/sc.y,zz/sc.y); bone.add(m); return m; };
-    if(p.coat&&hips){ const L=p.coat, pr=[[.12,.47],[.185,.40],[.198,.28],[.196,.12],[.212,-.02],[.226,-L*.5],[.240,-L],[.22,-L-.005]].map(([a,b])=>new THREE.Vector2(a,b)); const g=new THREE.LatheGeometry(pr,28); g.scale(1.06,1,.78);
-      const A=g.attributes.position; for(let i=0;i<A.count;i++){ const y=A.getY(i), x=A.getX(i), z=A.getZ(i), f=y<0?1+.05*Math.sin(Math.atan2(z,x)*5+p.t)*Math.min(1,-y*3):1; A.setX(i,x*f); A.setZ(i,z*f); } g.computeVertexNormals(); put(hips,g,0,0); }
-    if(head){ const g=new THREE.SphereGeometry(.112,24,18); g.scale(.93,1.12,1.08); put(head,g,.115,-.004);
-      if(p.hair==='long'){ const g2=new THREE.CapsuleGeometry(.088,.16,6,18); g2.scale(1.15,1,.62); put(head,g2,-.005,-.055); }
-      if(p.hair==='bun') put(head,new THREE.SphereGeometry(.056,16,12),.20,-.105); } }
   const crowd=new THREE.Group(), black=new THREE.MeshBasicMaterial({color:0xffffff}); scene.add(crowd); const men=[];
-  new GLTFLoader().loadAsync(FIGURE).then(g=>{ const idle=g.animations.find(a=>/idle/i.test(a.name))||g.animations[0];
-    PEOPLE.forEach((p,i)=>{ const o=cloneSkinned(g.scene); o.traverse(m=>{ if(m.isMesh){ m.material=cloth; m.frustumCulled=false; } }); if(!p.box){ p.box=new THREE.Box3(); o.traverse(m=>{ if(m.isSkinnedMesh){ m.geometry.computeBoundingBox(); p.box.union(m.geometry.boundingBox); } }); p.box={x:{min:p.box.min.x,max:p.box.max.x},y:{min:p.box.min.y,max:p.box.max.y},z:{min:p.box.min.z,max:p.box.max.z}}; }
-      const hold=new THREE.Group(); hold.add(o); o.scale.multiplyScalar(p.h/1.81);   /* the figure is 1.81 m tall */
-      hold.position.set(p.x*W/2,0,p.z*W); hold.rotation.y=p.a*Math.PI/180; crowd.add(hold);
-      const mx=new THREE.AnimationMixer(o); const ac=mx.clipAction(idle); ac.play(); ac.time=p.t%idle.duration; ac.timeScale=p.s*.6;
-      dress(o,p); const bone=k=>{ let b=null; o.traverse(x=>{ if(!b&&x.isBone&&new RegExp(k+'$','i').test(x.name)) b=x; }); return b; };
-      men.push({p,mx,hold,head:bone('Head'),neck:bone('Neck'),spine:bone('Spine1'),hips:bone('Hips'),legs:[bone('LeftUpLeg'),bone('RightUpLeg')]}); });
+  const BONES=['pelvis','spine','chest','neck','head','uarmL','larmL','handL','uarmR','larmR','handR','ulegL','llegL','footL','ulegR','llegR','footR'], UP=[-1,0,1,2,3,2,5,6,2,8,9,0,11,12,0,14,15];
+  /* one gesture: rest, then a move that starts and ends softly, then rest again; never a sine */
+  const gesture=(seed,amp,rest0,rest1,dur0,dur1)=>{ let x=seed*9301+49297; const rnd=()=>{ x=(x*16807)%2147483647; return (x&65535)/65536; }; let a=0,b=0,t=0,d=1,w=rnd()*rest1*.5;
+    return dt=>{ if(w>0){ w-=dt; if(w<=0){ a=b; b=(rnd()*2-1)*amp; if(rnd()<.35) b*=.25; d=dur0+rnd()*(dur1-dur0); t=0; return a; } return b; } t+=dt/d; if(t>=1){ w=rest0+rnd()*(rest1-rest0); return b; } return a+(b-a)*t*t*t*(10+t*(-15+6*t)); }; };
+  Promise.resolve(opt.visitors()).then(buf=>{ const L=new DataView(buf).getUint32(0,true), list=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,L))), B=4+L;
+    PEOPLE.forEach((p,i)=>{ const d=list.find(q=>q.name===p.who), g=new THREE.BufferGeometry(), n=d.n;
+      const P=new Int16Array(buf,B+d.p,n*4), pos=new Float32Array(n*3); for(let k=0;k<n;k++){ pos[k*3]=P[k*4]/16000; pos[k*3+1]=P[k*4+1]/16000; pos[k*3+2]=P[k*4+2]/16000; }
+      g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(buf,B+d.nm,n*4),4,true)); g.setAttribute('skinIndex',new THREE.BufferAttribute(new Uint8Array(buf,B+d.j,n*4),4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(new Uint8Array(buf,B+d.w,n*4),4,true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf,B+d.f,d.i),1));
+      const b={}, bs=BONES.map((nm,k)=>{ const o=new THREE.Bone(), q=UP[k]; o.position.set(d.b[k][0]-(q<0?0:d.b[q][0]),d.b[k][1]-(q<0?0:d.b[q][1]),d.b[k][2]-(q<0?0:d.b[q][2])); b[nm]=o; return o; }); BONES.forEach((nm,k)=>{ if(UP[k]>=0) bs[UP[k]].add(bs[k]); });
+      const m=new THREE.SkinnedMesh(g,cloth); m.frustumCulled=false; m.add(bs[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bs));
+      const hold=new THREE.Group(); hold.add(m); hold.position.set(p.x*W/2,0,p.z*W); hold.rotation.y=p.a*Math.PI/180; crowd.add(hold); p.h=d.h; const sd=i*7+3, R=Math.PI/180;
+      const mv={ yaw:gesture(sd,30*R,3,10,1.1,2.4), nod:gesture(sd+1,5*R,4,11,1.2,2.4), tilt:gesture(sd+2,4*R,6,15,1.4,2.8), shift:gesture(sd+3,.022,7,19,1.8,3.2), turn:gesture(sd+4,5*R,9,22,2,3.6), arm:gesture(sd+5,4*R,6,17,1.4,2.8) };
+      men.push({p,hold,b,mv,rest:bs[0].position.clone(),leg:d.b[11][1]-d.b[13][1],late:0,lag:0,t:p.t}); });
     }).catch(x=>console.warn('visitors',x));
+  const live=(m,dt)=>{ m.t+=dt; const b=m.b, v=m.mv, yaw=v.yaw(dt), nod=v.nod(dt), tilt=v.tilt(dt), sh=v.shift(dt), tr=v.turn(dt), ar=v.arm(dt); m.late+=(yaw-m.late)*(1-Math.exp(-dt*1.6)); m.lag+=(sh-m.lag)*(1-Math.exp(-dt*1.9));
+    const t=m.t, br=Math.sin(t*1.42+.35*Math.sin(t*.23)), tiny=k=>.0045*(Math.sin(t*.71*k+k)+Math.sin(t*1.13*k+2.1*k)*.6), roll=-sh*1.7, lean=-sh/m.leg;
+    b.pelvis.position.set(m.rest.x+sh+tiny(1)*.35,m.rest.y-Math.abs(sh)*.03,m.rest.z+tiny(1.3)*.4); b.pelvis.rotation.set(0,tr*.4,roll); 
+    for(const s of ['L','R']){ const pz=(b.pelvis.position.z-m.rest.z)/m.leg; b['uleg'+s].rotation.set(pz,-tr*.4,lean-roll); b['foot'+s].rotation.set(-pz,0,-lean); }
+    b.spine.rotation.set(.004*br,tr*.3,-roll*.75); b.chest.rotation.set(-.010*br+tiny(1.1),tr*.3+m.late*.16,-roll*.45+tiny(.9)); b.chest.scale.set(1+.004*br,1,1+.013*br);
+    b.neck.rotation.set(nod*.4+tiny(1.7),yaw*.34,tilt*.4); b.head.rotation.set(nod*.6+tiny(2.1),yaw*.5,tilt*.6+tiny(1.4));
+    const sw=(sh-m.lag)*2.2; b.uarmL.rotation.set(ar*.35+tiny(1.2),0,sw+.006*br); b.uarmR.rotation.set(-ar*.2+tiny(1.5),0,sw-.006*br); b.larmL.rotation.set(-Math.abs(ar)*.5,0,0); b.larmR.rotation.set(-Math.abs(ar)*.25,0,0); };
   const maskRT=new THREE.WebGLRenderTarget(8,8,{depthBuffer:true}); S.mask.value=maskRT.texture; const mcam=new THREE.PerspectiveCamera();
 
   /* the camera: a slow drift; on a phone it can follow the device, from the middle of the room */
@@ -143,7 +141,7 @@ export async function open(opt){
     cam.position.copy(pos); cam.lookAt(look); base.copy(cam.quaternion);
     if(inside>.001){ pI.set(0,ROOM.eye,W*.55); cam.position.lerp(pI,smooth(Math.min(1,inside))); if(gyro) qa.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-gz).multiply(gyro); else qa.setFromEuler(e.set(pitch,yaw+Math.sin(time*.09)*.12,0,'YXZ')); cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    men.forEach((m,i)=>{ m.mx.update(dt); const t=time*m.p.s+m.p.t*9; const a=.34*Math.sin(t*.13)*Math.sin(t*.31+1), b=.07*Math.sin(t*.21); if(m.legs[0]){ m.legs[0].rotation.z-=.085; m.legs[1].rotation.z+=.085; } if(m.neck) m.neck.rotation.y+=a*.5; if(m.head){ m.head.rotation.y+=a*.7; m.head.rotation.x+=b-.04; } if(m.spine){ m.spine.rotation.y+=a*.18; m.spine.rotation.z+=.018*Math.sin(t*.27); }
+    men.forEach((m,i)=>{ if(!opt.still) live(m,dt);
       m.hold.visible=k>.35&&m.hold.position.distanceTo(cam.position)>.9; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible?1:0); });
     S.gain.value=smooth(Math.min(1,k*1.4));
     gl.setRenderTarget(small); gl.render(flat,fcam);
