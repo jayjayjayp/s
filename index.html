@@ -37,11 +37,11 @@ button{all:unset;cursor:pointer}
 /* header: the name, what he is (→ about), the works (→ the strip), the languages */
 #hd{position:fixed;left:var(--m);right:var(--m);top:0;height:calc(var(--m)*1.6);display:flex;align-items:center;gap:1.6em;z-index:20;font-size:15px;line-height:1;transition:color .6s;pointer-events:none}
 #hd>*{pointer-events:auto;white-space:nowrap}
-/* phone, the proportions of the old site: the name as large as the titles, everything else small, and air.
+/* phone, three sizes: the title of the work, large; the name, clearly smaller; everything else small. And air.
    Under the name, on one line: what he is (it opens the bio), the works, the languages */
 body.portrait #hd{height:auto;top:24px;font-size:14px;display:grid;grid-template-columns:auto auto 1fr;gap:0 1.15em;align-items:center}
 body.portrait #hd>a{padding:10px 0;margin:0} body.portrait #hd .ln{opacity:1}
-body.portrait #hd .nm{grid-column:1/-1;font-size:min(36px,10vw);line-height:1.15;padding:4px 0 6px}
+body.portrait #hd .nm{grid-column:1/-1;font-size:min(27px,7.5vw);line-height:1.2;padding:4px 0 4px}
 body.portrait #lang{margin:0 -6px 0 0;gap:0;justify-self:end} body.portrait #lang button{padding:10px 6px;font-size:13px;opacity:.5} body.portrait #lang button.on{opacity:1}
 body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways under the finger */
 #hd{transition:color .6s,opacity .4s}
@@ -49,17 +49,22 @@ body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways
 #hd .ln{opacity:.62;transition:opacity .3s} #hd .ln:hover{opacity:1}
 #lang{margin-left:auto;display:flex;gap:2px} #lang button{padding:4px 5px;font-size:13px;opacity:.45;transition:opacity .3s} #lang button.on{opacity:1}
 body.light #hd{color:var(--ink)}
+/* computer: the same three sizes, on one line of text */
+body:not(.portrait) #hd{align-items:baseline;box-sizing:border-box;padding-top:calc(var(--m)*.8 - .8em)}
+body:not(.portrait) #hd .nm{font-size:clamp(20px,1.65vw,30px);line-height:1} body:not(.portrait) #hd .ln{opacity:.8} body:not(.portrait) #hd .ln:hover{opacity:1}
 
 /* the reel */
 #reel{z-index:2;background:#000;overflow:hidden;cursor:pointer}
 .sl{position:absolute;inset:0;background:#000;will-change:transform}
 .sl video,.sl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .sl video{opacity:0;transition:opacity .5s} .sl.live video{opacity:1}
-.ttl .t{font-size:clamp(26px,3.2vw,60px);line-height:1.06;font-weight:400;margin:0}
+.ttl .t{font-size:clamp(34px,4.3vw,84px);line-height:1.08;font-weight:400;margin:0}
 .ttl .s{margin-top:.7em;font-size:clamp(13px,.95vw,17px);line-height:1.5}
 .ttl .sp{margin-top:.35em;font-size:clamp(13px,.9vw,16px);line-height:1.5;opacity:.65}
+body:not(.portrait) .ttl.long .t{font-size:clamp(28px,3.1vw,60px)}
+body:not(.portrait) .ttl .s{margin-top:1.1em}
 /* phone: the lines under a title breathe */
-body.portrait .ttl .t{font-size:min(36px,10vw);line-height:1.22} body.portrait .ttl.long .t{font-size:min(28px,7.8vw)}
+body.portrait .ttl .t{font-size:min(40px,11.1vw);line-height:1.18} body.portrait .ttl.long .t{font-size:min(32px,8.9vw)}
 body.portrait .ttl .s{margin-top:16px;font-size:14px;line-height:1.6} body.portrait .ttl .sp{margin-top:12px;font-size:14px;line-height:1.6}
 /* each clip carries its own title: it travels with its clip */
 .sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s;text-shadow:0 0 18px rgba(0,0,0,.35)}
@@ -324,7 +329,7 @@ const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random
 let VW, VH, portrait=false, M=40, G=12, HH=64;   /* HH: the height the header takes */
 function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document.body.classList.toggle('portrait',portrait);
   M=Math.round(clamp((portrait?0.075:0.045)*VW,18,88)); G=Math.round(clamp(0.0045*VW,4,10));
-  const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?120:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
+  const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?110:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
   const TW=portrait? Math.round(Math.min(VW,VH*1.1)) : Math.round(clamp(VW*0.24,240,460)); r.setProperty('--tw',TW+'px'); r.setProperty('--cw',(portrait? TW : Math.round(clamp(VW*0.22,220,380)))+'px');   /* phone: from edge to edge */ r.setProperty('--ta','16/9'); }
