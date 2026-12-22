@@ -64,6 +64,7 @@ BUNNY ID
 33c7ace9-cf45-406e-b84a-ebb767f04783 | In Space at the Insa Historic Sites Museum
 a278d61a-c6e7-4129-9dd9-9e77037a357d | Floor
 c5cd367e-c69f-468d-9723-378d79c95c0d | Wall
+a52bec98-62ab-43a6-a7d5-352e7c058d13 | Drain
 
 CREDITS
 FR
