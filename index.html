@@ -264,12 +264,12 @@ body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 24px
 body.portrait .tile{display:block;width:var(--tw)} body.portrait .tile .fr{width:100%;opacity:.8;transition:opacity .9s ease}
 body.portrait .tile .fr video,body.portrait .tile:hover .fr video{filter:grayscale(1)}
 body.portrait .tile.foc .fr{opacity:1;transition:opacity .45s ease} body.portrait .tile.foc .fr video{filter:none;transition:opacity .6s,filter .45s ease}
-/* squares from edge to edge, the caption under them on one line: the title, then as much of the type and the place as fits (fitCaps) */
-body.portrait .tile .cap{box-sizing:border-box;width:100%;padding:11px var(--m) 0;display:flex;align-items:baseline;gap:.8em;white-space:nowrap;overflow:hidden;font-size:15px;opacity:.6;transition:opacity .45s ease} body.portrait .tile.foc .cap{opacity:1}
+/* the whole picture (16:9) from edge to edge, where the reel only shows an upright cut of it; the caption under them on one line: the title, then as much of the type and the place as fits (fitCaps) */
+body.portrait .tile .cap{box-sizing:border-box;width:100%;padding:8px var(--m) 0;display:flex;align-items:baseline;gap:.8em;white-space:nowrap;overflow:hidden;font-size:15px;opacity:.6;transition:opacity .45s ease} body.portrait .tile.foc .cap{opacity:1}
 body.portrait .tile .cap i{margin:0;font-size:12px;opacity:0;transition:opacity .5s ease} body.portrait .tile.foc .cap i{opacity:.65;transition:opacity 1s ease .2s}
 body.portrait .tile .cap i span{display:inline!important} body.portrait .tile .cap i.both span+span:before{content:", "}
 body.portrait .tile .cap i.last span:not(:last-child),body.portrait .tile .cap i.first span:not(:first-child),body.portrait .tile .cap i.none{display:none!important}
-body.portrait #rail{gap:24px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)/2)} body.portrait .die{top:calc(var(--hh) + 20px)}
+body.portrait #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)} body.portrait .die{top:calc(var(--hh) + 20px)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
@@ -320,7 +320,7 @@ function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document
   const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?62:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
-  const TW=portrait? Math.round(Math.min(VW,VH*0.7)) : Math.round(clamp(VW*0.24,240,460)); r.setProperty('--tw',TW+'px'); r.setProperty('--cw',(portrait? TW : Math.round(clamp(VW*0.22,220,380)))+'px');   /* phone: squares from edge to edge */ r.setProperty('--ta',portrait?'1':'16/9'); }
+  const TW=portrait? Math.round(Math.min(VW,VH*1.1)) : Math.round(clamp(VW*0.24,240,460)); r.setProperty('--tw',TW+'px'); r.setProperty('--cw',(portrait? TW : Math.round(clamp(VW*0.22,220,380)))+'px');   /* phone: from edge to edge */ r.setProperty('--ta','16/9'); }
 /* the two directions: the reel runs along AX, the pages are along DP (the depth) */
 /* the scroll is always vertical: the reel runs up and down, a work's page is to its right (computer and phone alike) */
 const AX=()=>'Y', DP=()=>'X';
@@ -430,7 +430,7 @@ function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr'
   if(portrait){ const c=tileMid(t); stripEl.scrollTop=Math.max(c-VH/2,(c-tileMid($('.tile',rail)))/2); focusStrip(); }
   else stripEl.scrollTop=t.offsetTop+f.offsetHeight/2-VH/2;
   $$('.tile',rail).forEach(x=>x.classList.toggle('here',x===t)); }
-/* phone: between the tall reel and a square of the index, the window on the clip changes shape, never the picture (it stays "cover") */
+/* phone: between the tall reel and a frame of the index, the window on the clip changes shape, never the picture (it stays "cover") */
 function reelBox(r,anim){ const s=reelEl.style; s.transform='none'; s.transition=anim?['left','top','width','height'].map(k=>k+` ${DUR}ms ${EZ}`).join(','):'none';
   Object.assign(s,{right:'auto',bottom:'auto',left:(r?r.left:0)+'px',top:(r?r.top:0)+'px',width:(r?r.width:VW)+'px',height:(r?r.height:VH)+'px'});
   if(!r&&!anim) Object.assign(s,{left:'',top:'',right:'',bottom:'',width:'',height:''}); }

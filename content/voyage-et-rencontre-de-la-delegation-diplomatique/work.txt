@@ -1,5 +1,6 @@
 TITLE
-EN Voyage et rencontre de la délégation diplomatique
+EN Journey and Encounter of the Diplomatic Mission
+FR Voyage et rencontre de la délégation diplomatique
 KR 통신사의 여정과 만남
 
 TYPE
