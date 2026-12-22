@@ -8,7 +8,7 @@ import * as THREE from 'three';
 export const ROOM = { height: 3.2, lift: 0.0, angle: 90, eye: 1.6, ceiling: 4.4 };/* metres; the width follows the shape of the picture */
 /* the visitors (people.bin): people of the Microsoft Rocketbox library (MIT licence), with its recorded standing motions, packed by tools/visitors.
    x in half-widths of the middle screen, z in widths from it, a = facing in degrees (180 looks at the middle screen, 270 at the left one), thin = narrower body, t = where its motion starts */
-const PEOPLE = [ { who:'bob', x:-.34, z:.66, a:206, thin:.97, t:0 }, { who:'slim', x:-.10, z:.72, a:212, thin:.86, t:9 }, { who:'long', x:.80, z:.52, a:232, thin:.97, t:4 }, { who:'jacket', x:-.74, z:.98, a:200, thin:.84, t:17 }, { who:'coat', x:.34, z:1.0, a:188, thin:.96, t:12 } ];
+const PEOPLE = [ { who:'bob', x:-.08, z:.50, a:232, thin:.97, t:0 }, { who:'slim', x:.17, z:.63, a:226, thin:.86, t:9 }, { who:'long', x:.80, z:.52, a:232, thin:.97, t:4 }, { who:'jacket', x:-.74, z:.98, a:200, thin:.84, t:17 }, { who:'coat', x:-.30, z:1.16, a:206, thin:.96, t:12 } ];
 
 const LIGHT = `
 uniform sampler2D film; uniform vec3 O[3], U[3], V[3], N[3]; uniform vec2 part[3]; uniform float gain;
