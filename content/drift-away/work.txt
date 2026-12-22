@@ -67,4 +67,4 @@ IMAGES
 drift-away
 
 OLD URL
-/installations/drift-away/
+installations/drift-away
