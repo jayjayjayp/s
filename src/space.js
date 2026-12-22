@@ -196,13 +196,15 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     if(one.readyState<2||one.seeking) return;
     if(Math.abs(late)>.6&&Math.abs(late)<v.duration-2) one.currentTime=v.currentTime+(playing?.12:0); else one.playbackRate=Math.abs(late)<.02?1:1+Math.max(-.2,Math.min(.2,late*1.5));
     if(playing===one.paused) playing?one.play().catch(()=>{}):one.pause();
-    if(panel>=0&&k<.02&&inside<.01&&Math.abs(late)<.06){ oneOn=true; one.playbackRate=1; one.style.opacity=1; const n=++turnNo; setTimeout(()=>{ if(n!==turnNo||dead) return; one.muted=hush; v.pause(); rest=true; show(); },600); } }
+    if(panel>=0&&k<.02&&inside<.01&&Math.abs(late)<.06){ oneOn=true; one.playbackRate=1; one.style.opacity=1; const n=++turnNo; setTimeout(()=>{ if(n!==turnNo||dead) return; one.muted=hush; v.pause(); rest=true; show(); oneTex(); },600); } }
   /* going back: the room opens at once around the one-screen film, which stays on its screen until the three-screen film has caught up */
   let late=false, since=0, lit=1; const oneTex=()=>{ if(!spot){ const t=new THREE.VideoTexture(one); t.colorSpace=THREE.NoColorSpace; t.minFilter=t.magFilter=THREE.LinearFilter; t.generateMipmaps=false; spot=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:t,toneMapped:false})); } return spot; }; let spot=null;
   function leaveOne(then){ const n=++turnNo, was=rest; rest=false; if(!was){ one.style.opacity=0; oneOn=false; then(); return; }
-    const c=cut(one.currentTime); if(c>=0) panel=c; else which(); const sp=oneTex(); screens[panel].add(sp); sp.position.z=.004; sp.visible=true; late=true; since=time; lit=0; v.muted=true; v.currentTime=one.currentTime+(playing?.25:0); if(playing) v.play().catch(()=>{}); then();
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(n===turnNo) one.style.opacity=0; })); }
-  function catchUp(dt){ if(late&&time-since>4){ late=false; oneOn=false; one.playbackRate=1; one.muted=true; v.muted=hush; spot.visible=false; one.pause(); }   /* a slow line: the other screens come anyway */
+    const c=cut(one.currentTime); if(c>=0) panel=c; else which(); const sp=oneTex(); screens[panel].add(sp); sp.position.z=.004; sp.visible=true; sp.material.map.needsUpdate=true; late=true; since=time; lit=0; v.muted=true; v.currentTime=one.currentTime+(playing?.25:0); if(playing) v.play().catch(()=>{}); then();
+    frames=0; }
+  let frames=9;
+  function catchUp(dt){ if(frames<4&&++frames===4) one.style.opacity=0;   /* the film above fades once its copy is on the screen of the room */
+    if(late&&time-since>4){ late=false; oneOn=false; one.playbackRate=1; one.muted=true; v.muted=hush; spot.visible=false; one.pause(); }   /* a slow line: the other screens come anyway */
     if(late){ const d=v.currentTime-one.currentTime; if(v.readyState>2&&!v.seeking){ if(Math.abs(d)>.8&&Math.abs(d)<v.duration-2) v.currentTime=one.currentTime+(playing?.3:0); else { one.playbackRate=Math.abs(d)<.03?1:1+Math.max(-.25,Math.min(.25,d*2)); if(Math.abs(d)<.05||!playing){ late=false; oneOn=false; one.playbackRate=1; one.muted=true; v.muted=hush; spot.visible=false; one.pause(); show(); } } } }
     else if(want&&one&&!one.paused&&!oneOn) one.pause(); if(!late) lit+=(1-lit)*(1-Math.exp(-dt*2.5));
     if(playing&&time-again>.7){ again=time; const f=film(); if(f.paused&&!f.seeking) f.play().catch(()=>{ f.muted=true; hush=true; $1('.snd',ct).classList.add('muted'); f.play().catch(()=>{}); }); } }
