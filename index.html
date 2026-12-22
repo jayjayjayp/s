@@ -153,7 +153,10 @@ body[data-level="strip"] #pm{display:none}
 .page.narrow .fbox{width:auto}
 .page.narrow .plan .ttl{left:var(--m)}
 /* the words, the views and the films come up softly, one block after the other, as the page scrolls (see reveal) */
-.page .rvt{transition:opacity 1.3s ease!important} .page .rv{opacity:0!important}
+.page .rvt{transition:opacity 2.2s ease!important} .page .rv{opacity:0!important}
+/* the texts: each paragraph comes slowly, from its first line to its last, like light going down the page; the next one starts when it is well on its way */
+.page p.rv,.page p.rvt{-webkit-mask:linear-gradient(#000 0 38%,transparent 66%) 0 100%/100% 300% no-repeat;mask:linear-gradient(#000 0 38%,transparent 66%) 0 100%/100% 300% no-repeat}
+.page p.rvt{transition:opacity 3.2s cubic-bezier(.3,.1,.3,1),-webkit-mask-position var(--slow,5s) cubic-bezier(.35,.1,.35,1),mask-position var(--slow,5s) cubic-bezier(.35,.1,.35,1)!important} .page p.rvt:not(.rv){-webkit-mask-position:0 0;mask-position:0 0}
 .cell{position:absolute;overflow:hidden}
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .7s}
 .cell .ok{opacity:1}
@@ -679,7 +682,9 @@ function aboutPage(p,inn){ p.classList.add('about');
 let revObs=null;
 function reveal(p){ revObs&&revObs.disconnect(); if(DUR===1) return;
   const els=$$('.quote p,.desc p,.views img,.film,.making h2,.cred>div,.contact,.nl',p); els.forEach(e=>e.classList.add('rv'));
-  const show=(e,d)=>{ e.classList.add('rvt'); e.style.transitionDelay=d+'ms'; void e.offsetWidth; e.classList.remove('rv'); later(()=>{ e.classList.remove('rvt'); e.style.transitionDelay=''; },d+1350); };
+  let free=0;   /* when the next paragraph may start */
+  const show=(e,d)=>{ const text=e.tagName==='P'; let T_=2250; if(text){ const now=performance.now(), slow=Math.min(8500,4200+e.offsetHeight*9), at=Math.max(now+d,Math.min(free,now+5200)); d=at-now; free=at+slow*.42; e.style.setProperty('--slow',slow+'ms'); T_=slow+100; }
+    e.classList.add('rvt'); e.style.transitionDelay=d+'ms'; void e.offsetWidth; e.classList.remove('rv'); later(()=>{ e.classList.remove('rvt'); e.style.transitionDelay=''; e.style.removeProperty('--slow'); },d+T_); };
   revObs=new IntersectionObserver((es,o)=>{ let k=0; es.forEach(e=>{ const above=e.boundingClientRect.bottom<(e.rootBounds?e.rootBounds.top:0);   /* passed at speed: simply there */
     if(!e.isIntersecting&&!above) return; o.unobserve(e.target); if(above) e.target.classList.remove('rv'); else show(e.target,Math.min(5,k++)*180); }); },{root:p,rootMargin:'0px 0px -14% 0px'});
   els.forEach(e=>revObs.observe(e)); }
@@ -711,7 +716,7 @@ function filmBox(w,F,grp){ const s=section('film'); s.classList.add('film');
   const inSp=SPACES[w.slug]; if(inSp&&(grp||!inSp.group&&(inSp.each||F[0].g===inSp.film))){
     /* the words above: Flat, In space; or, for films made to be seen together: In space, then each film (acts: m = 1 in space, 0 flat; f = which film) */
     const acts=grp?[{m:1,t:T('space')},...grp.map((g,i)=>({m:0,f:i,t:T(g.l)||g.l})).reverse(),{m:2,t:T('around')}]:[{m:0,t:T('flat')},{m:1,t:T('space')},{m:2,t:T('around')}];   /* m = 2: look around, only while the room is open */
-    const tb=el('div','tabs sp'), B=acts.map(a=>{ const b=el('button'); b.textContent=a.t; tb.appendChild(b); return b; }), b1=B[acts.findIndex(a=>a.m===1)], note=el('span','note'), lit=(m,f)=>{ B.forEach((b,i)=>{ b.classList.toggle('on',m===null?i===0:acts[i].m===m&&(!grp||m||acts[i].f===f)); if(acts[i].m===2) b.style.display=m?'':'none'; else if(inSp.first) b.style.display='none'; }); note.style.display=m?'':'none'; if(inSp.first) tb.style.display=m?'':'none'; }; note.textContent='Simulation'; tb.appendChild(note); lit(null);
+    const tb=el('div','tabs sp'), B=acts.map(a=>{ const b=el('button'); b.textContent=a.t; tb.appendChild(b); return b; }), b1=B[acts.findIndex(a=>a.m===1)], note=el('span','note'), lit=(m,f)=>{ B.forEach((b,i)=>{ b.classList.toggle('on',m===null?i===0:acts[i].m===m&&(!grp||m||acts[i].f===f)); if(acts[i].m===2) b.style.display=m?'':'none'; else if(inSp.first) b.style.display='none'; }); note.style.display=m?'':'none'; if(inSp.first) tb.style.display=m?'':'none'; }; tb.appendChild(note); lit(null);
     if(inSp.first||grp) s._space=b1; s.insertBefore(tb,fb);
     /* the room opens in the frame of the film, which grows to its shape; flat again, the frame goes back to the shape of the film. Full screen only with its button */
     const view=()=>{ const w=fb.clientWidth; return [w,Math.round(portrait?Math.min(w*1.3,VH*.74):Math.min(w*.5625,VH*.86))]; }, mine=()=>SPACE&&SPACE.host===fb;
@@ -886,7 +891,7 @@ const SPACES={ 'barren-garden':{film:'ac4282f7-35b9-4f73-a800-f4c5c1dc7327',one:
   'voyage-et-rencontre-de-la-delegation-diplomatique':{film:'5b84d59c-b0f0-4e37-b72c-0ad31e14af03',from:20},
   'a-room-of-quiet-contemplation':{film:'248ccdbb-4c4f-4d2b-8163-4e34a879833d',each:1,from:20,rooms:{'85827f8e-ad46-45a8-a59e-db2d0fdfdb2d':'lighthouse'}} };   /* rooms: a film of the page that has a room of its own; first: flat, this film makes little sense; its page opens the room at once, under picture 01 */
 function openSpace(id,o={}){ if(SPACE) return; const slug=SPACES[id]?id:'barren-garden', q=SPACES[slug]; SPACE=1; pauseReel();
-  const W={en:{flat:'Flat',space:'In space',inside:'Look around',note:'Simulation'},fr:{flat:'À plat',space:"Dans l'espace",inside:'Regarder autour',note:'Simulation'},kr:{flat:'평면',space:'공간',inside:'둘러보기',note:'시뮬레이션'}}[lang];
+  const W={en:{flat:'Flat',space:'In space',inside:'Look around'},fr:{flat:'À plat',space:"Dans l'espace",inside:'Regarder autour'},kr:{flat:'평면',space:'공간',inside:'둘러보기'}}[lang];
   const tok=++SPTOK, back=(t,snd)=>{ if(tok===SPTOK||SPACE&&SPACE.tok===tok) SPACE=null; o.closed&&o.closed(t,snd); };
   fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/space.js?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>import(URL.createObjectURL(new Blob([t],{type:'text/javascript'}))))
   .then(m=>m.open({room:(q.rooms||{})[o.film]||slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, asset:n=>'https://raw.githubusercontent.com/jayjayjayp/s/main/rooms/'+n, more:(o.more||[]).map(g=>STREAM+g+'/playlist.m3u8'), start:o.start, face:o.face, host:o.host, view:o.view, noflat:o.noflat, mode:o.mode, idle:o.idle, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
