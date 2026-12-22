@@ -9,6 +9,7 @@ import * as THREE from 'three';
    screens: cut = the part of the film it shows [left, right, bottom, top] from 0 to 1; h = its height; at = its centre; turn = towards the left (+) or the right (-); tilt = lying back (-90 = on the floor); round.
    glow = how much the light of the film is felt, matte = how much the floor reflects (1 = polished), shade = how much the visitors catch (0 = black), reach = how far the floor is seen, flat = height of the middle of the film when it is flat.
    ceiling: height of the grid. walls: plain dark walls [width, height, centre, turn].
+   niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
 export const ROOMS = {
@@ -23,6 +24,12 @@ export const ROOMS = {
     walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3.07,3.6,[-2.91,1.8,2.97],0], [3.07,3.6,[3.03,1.8,1.68],0], [1.7,3.6,[2.2,1.8,.83],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
     camera:{ mid:[0,1.7], out:[9.9,9.6], look:1.65, start:.16, turn:[-.5,.5], inside:[.1,6.3,.1] },
     people:[ { who:'coat', x:-1.2, z:4.1, a:176, thin:.96, t:12 }, { who:'slim', x:1.35, z:6.1, a:196, thin:.86, t:9 }, { who:'bob', x:-4.1, z:5.9, a:166, thin:.97, t:0 }, { who:'long', x:3.4, z:4.5, a:184, thin:.97, t:4 } ] },
+  'breath': { ceiling:3.9, glow:.25, matte:.55, shade:.24, reach:24,                    /* measured on photographs of the calligraphy gallery (National Museum of Korea): one screen of about 6.5 x 2.25 m on the wall of a corridor; at its right end, on the wall at 90 degrees, the brush of Chusa in its case (drawn from imagination). Both films are shown in this room */
+    screens:[ { cut:[0,1,0,1], h:2.25, at:[0,1.51,.08], turn:0 } ],
+    walls:[ [8.5,3.5,[.35,1.75,0],0], [4.6,3.5,[4.6,1.75,2.3],-90], [4.6,3.5,[-3.9,1.75,2.3],90] ],
+    niche:{ w:.95, h:1.25, at:[4.59,1.42,1.75], turn:-90 },
+    camera:{ mid:[1.0,.8], out:[7.7,8.6], look:1.45, start:.48, turn:[-.4,.95], inside:[-1.6,3.3,-.45] },
+    people:[ { who:'coat', x:-2.75, z:2.3, a:168, thin:.96, t:12 }, { who:'slim', x:1.15, z:2.7, a:186, thin:.86, t:9 } ] },
   'from-the-hands': { flat:3.4, ceiling:6.3, glow:.8, matte:.4, shade:.6, reach:30,           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
     screens:[ { cut:[0,.615,.38,1], h:3.2, at:[0,2.42,.12], turn:0, round:true }, { cut:[.155,.464,0,.31], h:1.6, at:[0,.26,2.5], turn:0, tilt:-75, round:true }, { cut:[.691,1,.534,.844], h:1.6, at:[4.98,2.42,2.5], turn:-90, round:true } ],
     walls:[ [11.2,4.85,[-.5,2.425,0],0], [11,4.85,[5.1,2.425,5.5],-90] ],
@@ -139,7 +146,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const live=(m,dt)=>{ m.t+=dt; const x=(m.t*m.fps)%m.F, a=Math.floor(x), f=x-a, A=a*154, C=((a+1)%m.F)*154, M=m.mo; m.bones.forEach((b,k)=>{ const i=A+k*7, j=C+k*7, w=q=>M[i+q]+(M[j+q]-M[i+q])*f; b.position.set(w(0)/16000,w(1)/16000,w(2)/16000); b.quaternion.set(w(3),w(4),w(5),w(6)).normalize(); }); };
 
   /* the ceiling of the museum: a grid of beams and thin bars, spots that are off, and the big air ducts above; painted black, seen only by the light of the screens */
-  const roof=new THREE.Group(); scene.add(roof); const Y=room.ceiling, ZC=4;
+  let lamp1=null; const roof=new THREE.Group(); scene.add(roof); const Y=room.ceiling, ZC=4;
   const sky={value:1}, paint=(tone,grid)=>new THREE.ShaderMaterial({ uniforms:{...S,gain:sky,tone:{value:tone}}, transparent:!!grid, depthWrite:!grid, side:grid?THREE.DoubleSide:THREE.FrontSide,
     vertexShader:'varying vec3 w, nn; void main(){ mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\n m=m*instanceMatrix;\n#endif\n w=(m*vec4(position,1.)).xyz; nn=mat3(m)*normal; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
     fragmentShader:`precision highp float; varying vec3 w, nn; uniform float wide, tone; ${LIGHT}
@@ -162,6 +169,14 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     for(const [x,z] of [[-1.55,3.6],[1.75,5.7],[-1.55,8.4],[4.6,3.4]]) for(let i=0;i<7;i++) add(new THREE.BoxGeometry(.035,.05,1.15),pipe,x+i*.07,Y+.09,z);     /* air vents */
     add(new THREE.PlaneGeometry(40,40).rotateX(Math.PI/2),far,0,Y+1.25,ZC);
     for(const [w,h,at,t] of room.walls||[]){ const o=add(new THREE.PlaneGeometry(w,h),paint(.10),...at); o.rotation.y=t*D2R; }
+    if(room.niche){ const q=room.niche, c=document.createElement('canvas'), H2=1024, W2=Math.round(H2*q.w/q.h); c.width=W2; c.height=H2; const x=c.getContext('2d'); x.fillStyle='#070504'; x.fillRect(0,0,W2,H2);
+      let g=x.createRadialGradient(W2/2,H2*.30,10,W2/2,H2*.42,H2*.52); g.addColorStop(0,'rgba(226,184,126,.62)'); g.addColorStop(.45,'rgba(150,108,64,.30)'); g.addColorStop(1,'rgba(20,12,6,0)'); x.fillStyle=g; x.fillRect(0,0,W2,H2);
+      const m=W2*.5, y0=H2*.17, y1=H2*.60, y2=H2*.80, w=W2*.019; x.save(); x.filter='blur(9px)'; x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(m+w*2.2,y0+14,w*2,y2-y0-30); x.restore();     /* its shadow on the back of the case */
+      x.strokeStyle='#1a120b'; x.lineWidth=2; x.beginPath(); x.moveTo(m,H2*.07); x.lineTo(m,y0); x.stroke();
+      g=x.createLinearGradient(m-w,0,m+w,0); g.addColorStop(0,'#2b1a0e'); g.addColorStop(.35,'#a87a48'); g.addColorStop(.6,'#5d3c20'); g.addColorStop(1,'#1a0f07'); x.fillStyle=g; x.fillRect(m-w,y0,w*2,y1-y0); x.fillStyle='#1c130c'; x.fillRect(m-w*1.35,y1-6,w*2.7,26);
+      g=x.createLinearGradient(m-w*2.4,0,m+w*2.4,0); g.addColorStop(0,'#120d09'); g.addColorStop(.4,'#6b5844'); g.addColorStop(1,'#0c0805'); x.fillStyle=g; x.beginPath(); x.moveTo(m-w*1.25,y1+20); x.bezierCurveTo(m-w*2.7,y1+90,m-w*2,y2-70,m,y2); x.bezierCurveTo(m+w*2,y2-70,m+w*2.7,y1+90,m+w*1.25,y1+20); x.fill();
+      x.strokeStyle='#000'; x.lineWidth=26; x.strokeRect(0,0,W2,H2);
+      const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.NoColorSpace; t.anisotropy=8; lamp1=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),new THREE.MeshBasicMaterial({map:t,toneMapped:false})); lamp1.position.set(...q.at); lamp1.rotation.y=q.turn*D2R; roof.add(lamp1); }
     /* the spots, off, below the grid */
     const can=new THREE.InstancedMesh(new THREE.CylinderGeometry(.062,.07,.2,18),skin,40), arm=new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.16,.04),skin,40), Q=new THREE.Quaternion(), one1=new THREE.Vector3(1,1,1); c=0;
     for(let a=0;a<5;a++) for(let b=0;b<8;b++){ const x=(a-2)*2.72+.17, z=-1.2+b*2.04+(a%2)*1.02, t=(a*37+b*61)%17/17; can.setMatrixAt(c,M.compose(new THREE.Vector3(x,Y-.23,z),Q.setFromEuler(new THREE.Euler((t-.5)*.9,0,((t*7)%1-.5)*.8)),one1)); arm.setMatrixAt(c++,M.makeTranslation(x+.07,Y-.11,z)); } can.frustumCulled=arm.frustumCulled=false; roof.add(can,arm); }
@@ -252,7 +267,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     if(inside>.001){ room.camera?pI.set(room.camera.inside[0],EYE,room.camera.inside[1]):pI.set(W*.12,EYE,W*.5); cam.position.lerp(pI,smooth(Math.min(1,inside))); if(gyro) qa.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-gz).multiply(gyro); else qa.setFromEuler(e.set(0,yaw,0,'YXZ'));   /* with the hand the view only turns around the vertical; with the phone held up (gyroscope) one looks freely, up and down too */ cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     screens.forEach((m,i)=>m.material.color.setScalar((!at1||i===panel?1:smooth(Math.min(1,k*1.15)))*(i===panel?1:lit))); black.color.setScalar(S.vis.value);   /* the other two screens go out */
-    sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=sky.value>.001;
+    sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=k>.5; if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
     men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
       const near=Math.hypot(m.hold.position.x-cam.position.x,m.hold.position.z-cam.position.z); m.fade.value=near>.7?1:0; m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible?S.vis.value:0); });
     S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow;
