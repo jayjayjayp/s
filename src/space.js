@@ -30,7 +30,8 @@ export async function open(opt){
   /* the film */
   const v=document.createElement('video'); v.crossOrigin='anonymous'; v.playsInline=true; v.loop=true; v.muted=true; let hls=null;
   if(opt.src) v.src=opt.src;
-  else if(window.Hls&&Hls.isSupported()){ v.disableRemotePlayback=true; hls=new Hls({maxBufferLength:20}); hls.loadSource(opt.hls); hls.attachMedia(v); }
+  else if(window.Hls&&Hls.isSupported()){ v.disableRemotePlayback=true; hls=new Hls({maxBufferLength:20}); hls.loadSource(opt.hls); hls.attachMedia(v);
+    if(matchMedia('(pointer:coarse)').matches) hls.on(Hls.Events.MANIFEST_PARSED,()=>{ const i=hls.levels.map((l,i)=>[l.width,i]).filter(l=>l[0]<=3840).sort((a,b)=>b[0]-a[0])[0]; if(i) hls.autoLevelCapping=i[1]; }); }   /* phones: never wider than 3840, what they all can read */
   else v.src=opt.mp4;   /* old iPhones: Safari does not give the pixels of its own HLS player to WebGL, the mp4 yes */
   v.addEventListener('loadedmetadata',()=>{ if(opt.from&&v.duration>opt.from) v.currentTime=opt.from; v.play().catch(()=>{}); },{once:true});
   await new Promise((ok,no)=>{ v.addEventListener('loadeddata',ok,{once:true}); v.addEventListener('error',no,{once:true}); setTimeout(ok,15000); });
@@ -136,7 +137,7 @@ export async function open(opt){
   function frame(now,dtf){ const dt=dtf||Math.min(.05,(now-last)/1000); last=now; time+=dt; k+=(want-k)*(1-Math.exp(-dt*1.5)); if(Math.abs(want-k)<.0005) k=want; inside+=(wantIn-inside)*(1-Math.exp(-dt*1.6));
     setFold(smooth(k));
     const tall=cam.aspect<1, hf=(tall?62:58)*R, fv=2*Math.atan(Math.tan(hf/2)/cam.aspect)/R; cam.fov=THREE.MathUtils.lerp(Math.min(fv,tall?84:50),tall?72:62,inside);
-    const tv=Math.tan(cam.fov*R/2), need=Math.max(H/2/tv, W/2/(tv*cam.aspect));                                     /* flat: the middle screen fills the window */
+    const tv=Math.tan(cam.fov*R/2), wd=strip?W*3:W, need=Math.max(H/2/tv, wd/2/(tv*cam.aspect));                                     /* flat: the film fills the window (its three screens side by side) */
     const dr=Math.sin(time*.11), dr2=Math.sin(time*.077+1);
     const far=Math.max(W*(tall?1.9:2.1),5); pos.set(0,H/2+ROOM.lift,need).lerp(new THREE.Vector3(dr*W*.16-yaw*W*.8,ROOM.eye+.25+dr2*.12+pitch*1.5,far),smooth(k)); look.set(0,H/2+ROOM.lift,0).lerp(new THREE.Vector3(dr*.15,H*.44,0),smooth(k));
     cam.position.copy(pos); cam.lookAt(look); base.copy(cam.quaternion);
