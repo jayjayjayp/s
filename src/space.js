@@ -10,21 +10,21 @@ import * as THREE from 'three';
    glow = how much the light of the film is felt, matte = how much the floor reflects (1 = polished), shade = how much the visitors catch (0 = black), reach = how far the floor is seen, flat = height of the middle of the film when it is flat.
    ceiling: height of the grid. walls: plain dark walls [width, height, centre, turn].
    walls can also be {w,h,at,turn,tilt,tone,rib}: tilt 90 = faces the floor, tone = how pale, rib = ribbed, one groove every so many metres.
-   top: the ceiling, instead of the grid: 'rods' (hundreds of thin rods; rods = [x0, x1, z0, z1]), 'slats' (boards that run towards the screen), 'none'. planks: a floor of planks, along x.
+   top: the ceiling, instead of the grid: 'rods' (hundreds of thin rods; rods = [x0, x1, z0, z1]), 'slats' (boards that run towards the screen), 'panels' (closed black panels, double rails, small round lamps that are off), 'none'. planks: a floor of planks, along x.
    lights: walls that are lit in colour {w,h,at,turn,color}. seams: lines of light at the foot of a wall {a:[x,z], b:[x,z], wide, color}. day: the hall is not dark, this much light comes from elsewhere. blocks: benches, projectors [w,h,d,[x,y,z]]. joints: number of displays side by side in one screen.
    niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
 export const ROOMS = {
   'barren-garden': { hinge:true, height:3.2, ceiling:4.4 },   /* three screens at right angles, each a third of the film; its people are in PEOPLE */
-  'winter-time': { ceiling:5.2, glow:.26, matte:.45, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
+  'winter-time': { top:'panels', ceiling:4.55, glow:.26, matte:.45, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
     screens:[ { cut:[0,.6045,0,1], h:3.6, at:[-2.77,1.82,.62], turn:8.5 }, { cut:[.6045,1,0,1], h:3.6, at:[4.0,1.82,3.13], turn:-5.7 } ],
     walls:[ [9.6,3.6,[-6.92,1.8,6],90], [7.2,3.6,[6.93,1.8,7.2],-90] ],
     camera:{ mid:[.2,1.9], out:[12.4,11.6], look:1.95, start:.1, turn:[-.5,.5], inside:[.3,6.4,.15] },
     people:[ { who:'coat', x:-3.7, z:4.2, a:188, thin:.96, t:12 }, { who:'jacket', x:.75, z:6.7, a:172, thin:.84, t:17 }, { who:'long', x:1.5, z:6.2, a:166, thin:.97, t:4 }, { who:'slim', x:-5.3, z:6.3, a:168, thin:.86, t:9 }, { who:'bob', x:5.2, z:6.1, a:190, thin:.97, t:0 } ] },
   'afterimage': { ceiling:4.4, glow:.3, matte:.5, shade:.4, reach:26,                /* from the plan of the Busan Museum (0526), on its 1 m grid: three squares of 3 x 3 m, parallel; the left one stands 3 m in front of the middle one, the right one 1.7 m. Seen from the entrance their edges meet */
-    screens:[ { cut:[0,1/3,0,1], h:3, at:[-2.91,1.62,2.99], turn:0 }, { cut:[1/3,2/3,0,1], h:3, at:[0,1.62,0], turn:0 }, { cut:[2/3,1,0,1], h:3, at:[3.03,1.62,1.7], turn:0 } ],
-    walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3.07,3.6,[-2.91,1.8,2.97],0], [3.07,3.6,[3.03,1.8,1.68],0], [1.7,3.6,[2.2,1.8,.83],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
+    screens:[ { cut:[0,1/3,0,1], h:3, at:[-2.91,1.5,2.99], turn:0 }, { cut:[1/3,2/3,0,1], h:3, at:[0,1.5,0], turn:0 }, { cut:[2/3,1,0,1], h:3, at:[3.03,1.5,1.7], turn:0 } ],
+    walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3,3,[-2.91,1.5,2.98],0], [3,3,[3.03,1.5,1.69],0], [1.7,3,[1.53,1.5,.84],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
     camera:{ mid:[0,1.7], out:[9.9,9.6], look:1.65, start:.16, turn:[-.5,.5], inside:[.1,6.3,.1] },
     people:[ { who:'coat', x:-1.2, z:4.1, a:176, thin:.96, t:12 }, { who:'slim', x:1.35, z:6.1, a:196, thin:.86, t:9 }, { who:'bob', x:-4.1, z:5.9, a:166, thin:.97, t:0 }, { who:'long', x:3.4, z:4.5, a:184, thin:.97, t:4 } ] },
   'breath': { ceiling:3.9, glow:.25, matte:.55, shade:.24, reach:24,                    /* measured on photographs of the calligraphy gallery (National Museum of Korea): one screen of about 6.5 x 2.25 m on the wall of a corridor; at its right end, on the wall at 90 degrees, the brush of Chusa in its case (drawn from imagination). Both films are shown in this room */
@@ -75,14 +75,15 @@ vec3 lamp(int i,int j,out vec3 P){ float u=mix((float(j)+.5)/3.,.5+(float(j)-1.)
 /* the screens are walls: 0 when one of them stands between a point and a lamp of screen i */
 float open_(vec3 a, vec3 b, int i){ float o=1.; for(int k=0;k<NS;k++){ if(k==i) continue; float da=dot(a-O[k],N[k]), db=dot(b-O[k],N[k]); if(da*db<0.){ vec2 q=on(k,mix(a,b,da/(da-db))); float in_=disc[k]>.5?1.-smoothstep(.47,.52,length(q-.5)):smoothstep(-.004,.004,q.x)*smoothstep(-.004,.03,1.-q.x)*smoothstep(-.02,.06,1.-q.y); o*=1.-in_; } } return o; }`;
 
-export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garden'], EYE=1.6;
+export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garden'], EYE=1.6, LOOK={grain:.045,halo:.30,soft:.010};   /* the image as a camera would take it: grain, halation (the red-orange glow of film around the highlights), and the visitors nearest to us slightly out of focus (share of the height of the picture). 0 = none; the film flat is never touched */
   if(!document.createElement('canvas').getContext('webgl2')) throw new Error('no 3D');   /* before anything is put on the page */
-  const box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;z-index:60;background:#000;opacity:0;transition:opacity .8s;touch-action:none;color:#fff;font:14px Georgia,serif';
-  box.className='film'; const foot=document.createElement('div'); foot.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:70px max(24px,5vw) 20px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.45));transition:opacity .6s;pointer-events:none';
+  const box=document.createElement('div'); const host=opt.host; box.style.cssText=(host?'position:absolute;inset:0;z-index:3;cursor:default;touch-action:pan-y;overflow:hidden;':'position:fixed;inset:0;z-index:60;touch-action:none;')+'background:#000;opacity:0;transition:opacity .8s;color:#fff;font:14px Georgia,serif';
+  box.className='film'; const foot=document.createElement('div'); foot.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:70px max(22px,min(5vw,40px)) 14px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.45));transition:opacity .6s;pointer-events:none';
   const bar=document.createElement('div'); bar.style.cssText='display:flex;gap:1.6em;align-items:center;flex-wrap:wrap;pointer-events:none'; foot.appendChild(bar);
   const T=opt.words; const btn=(t,f)=>{ const b=document.createElement('button'); b.textContent=t; b.style.cssText='all:unset;cursor:pointer;pointer-events:auto;padding:10px 0;opacity:.6;transition:opacity .4s'; b.onclick=e=>{ e.stopPropagation(); f(b); }; bar.appendChild(b); return b; };
   const mark=(b,on)=>b.style.opacity=on?1:.55;
-  document.body.appendChild(box); box.appendChild(foot);
+  (host||document.body).appendChild(box); box.appendChild(foot); if(host) box.addEventListener('click',e=>e.stopPropagation());   /* in the page: the room opens in the frame of the film; full screen only when asked */
+  const full_=()=>document.fullscreenElement===box;
 
   /* the film */
   const v=document.createElement('video'); v.crossOrigin='anonymous'; v.playsInline=true; v.loop=true; v.muted=true; let hls=null;
@@ -101,7 +102,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const LIGHT=LIGHT_.replace(/NS/g,PN.length), folk=hinge?PEOPLE.map(p=>({...p,x:p.x*W/2,z:p.z*W})):room.people;
 
   const phone=matchMedia('(pointer:coarse)').matches;
-  const gl=new THREE.WebGLRenderer({antialias:!phone,powerPreference:'high-performance'}); gl.outputColorSpace=THREE.LinearSRGBColorSpace; gl.toneMapping=THREE.NoToneMapping;
+  const gl=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'}); gl.outputColorSpace=THREE.LinearSRGBColorSpace; gl.toneMapping=THREE.NoToneMapping;
   gl.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block'; box.insertBefore(gl.domElement,foot);
   const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(50,1,.05,120);
   const tex=new THREE.VideoTexture(v); tex.colorSpace=THREE.NoColorSpace; tex.minFilter=tex.magFilter=THREE.LinearFilter; tex.generateMipmaps=false;
@@ -111,7 +112,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const flat=new THREE.Scene(), fcam=new THREE.OrthographicCamera(-1,1,1,-1,0,1); flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:tex,toneMapped:false,depthTest:false})));
 
   const glow=room.glow||1; const S={ film:{value:small.texture}, O:{value:PN.map(()=>new THREE.Vector3())}, U:{value:PN.map(()=>new THREE.Vector3())}, V:{value:PN.map(()=>new THREE.Vector3())}, N:{value:PN.map(()=>new THREE.Vector3())}, disc:{value:PN.map(q=>q.round?1:0)},
-    part:{value:PN.map(p=>new THREE.Vector4(...p.cut))}, gain:{value:1}, who:{value:folk.map(()=>new THREE.Vector4(0,1,0,0))}, mask:{value:null}, vis:{value:1}, res:{value:new THREE.Vector2()}, wide:{value:W}, warm:{value:0} };
+    part:{value:PN.map(p=>new THREE.Vector4(...p.cut))}, gain:{value:1}, who:{value:folk.map(()=>new THREE.Vector4(0,1,0,0))}, mask:{value:null}, vis:{value:1}, res:{value:new THREE.Vector2()}, wide:{value:W}, warm:{value:0}, focus:{value:8}, soft:{value:0} };
 
   /* the three screens */
   const screens=PN.map(q=>{ const [a,b,c,d]=q.cut, g=q.round?new THREE.CircleGeometry(q.h/2,96):new THREE.PlaneGeometry(q.w,q.h), uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,a+(b-a)*uv.getX(i),c+(d-c)*uv.getY(i));
@@ -159,11 +160,11 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
 
   /* the visitors: black and opaque. Only a breath of the light of the screens on the edges that face them; nothing of the picture behind them, or they look transparent */
   const dress=(hair,fade)=>{ const c=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,side:hair?THREE.DoubleSide:THREE.FrontSide}); if(hair){ c.alphaMap=hair; c.alphaTest=.35; } c.onBeforeCompile=s=>{ Object.assign(s.uniforms,S); s.uniforms.fade=fade; s.uniforms.camW={value:cam.matrixWorld};
-    s.fragmentShader=s.fragmentShader.replace('void main() {',`uniform mat4 camW; ${LIGHT}\nuniform float wide, vis, fade;\nvoid main() {`).replace('#include <opaque_fragment>',`
+    s.fragmentShader=s.fragmentShader.replace('void main() {',`uniform mat4 camW; ${LIGHT}\nuniform float wide, vis, fade, focus, soft;\nvoid main() {`).replace('#include <opaque_fragment>',`
       vec3 wp=(camW*vec4(-vViewPosition,1.)).xyz, wn=normalize((camW*vec4(normalize(vNormal),0.)).xyz), to=normalize(cameraPosition-wp); vec3 got=vec3(0);
       for(int i=0;i<${PN.length};i++) for(int j=0;j<3;j++){ vec3 P; vec3 c=lamp(i,j,P); vec3 L=P-wp; float d2=dot(L,L); vec3 l=L/sqrt(d2); float f=max(dot(-l,N[i]),0.)/(d2+.35);
         float rim=pow(1.-abs(dot(wn,to)),4.)*max(dot(-to,l)*.5+.5,0.); got+=c*f*(pow(max(dot(wn,l)*.6+.4,0.),2.)*.0012+rim*.03*max(dot(wn,l)*.5+.5,0.))*area(i); }
-      gl_FragColor=vec4(pow(got*gain*${(room.shade||1).toFixed(2)},vec3(1./2.2)),vis*fade);`).replace('#include <colorspace_fragment>',''); }; return c; };
+      gl_FragColor=vec4(pow(got*gain*${(room.shade||1).toFixed(2)},vec3(1./2.2)),vis<1.?vis*fade:1.-clamp((focus/length(vViewPosition)-1.12)*.7,0.,1.)*soft*.94);   /* opaque: alpha carries how much out of focus */`).replace('#include <colorspace_fragment>',''); }; return c; };
   const crowd=new THREE.Group(), black=new THREE.MeshBasicMaterial({color:0xffffff}); scene.add(crowd); const men=[];
   Promise.resolve(opt.visitors()).then(buf=>{ const L=new DataView(buf).getUint32(0,true), list=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,L))), B=4+L, NB=22;
     return Promise.all(folk.map(async(p,i)=>{ const d=list.find(q=>q.name===p.who), g=new THREE.BufferGeometry(), n=d.n;
@@ -188,6 +189,14 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       ${grid?`a=max(bar(w.x-.10,.20,.0055),bar(w.z,.20,.0055)); if(a<.004) discard;`:''}
       for(int i=0;i<${PN.length};i++) for(int j=0;j<3;j++){ vec3 P; vec3 c=lamp(i,j,P); vec3 L=P-w; float d2=dot(L,L); vec3 l=L/sqrt(d2); float f=max(dot(-l,N[i])*.85+.15,0.)/(d2+.5); e+=c*f*open_(w,P,i)*${grid?'(.45*max(-l.y,0.)+.4*length(l.xz))':'max(dot(n,l),0.)'}*area(i); }
       ${rib?`{ float x=lo.x/${rib.toFixed(3)}, f=fwidth(x), q=.5+.5*cos(x*6.2832); e*=mix(.55,.12+.88*smoothstep(.12,.6,q),1.-smoothstep(.25,.8,f)); }`:''}${room.day?`e+=vec3(1.,.93,.82)*${room.day.toFixed(3)}*(.5+.5*smoothstep(0.,4.5,w.y))${rib?`*mix(.7,.35+.65*smoothstep(.1,.6,.5+.5*cos(lo.x/${rib.toFixed(3)}*6.2832)),1.-smoothstep(.25,.8,fwidth(lo.x)/${rib.toFixed(3)}))`:''}/${glow.toFixed(2)};`:''}vec3 col=e*tone*gain*smoothstep(${((room.reach||26)*.65).toFixed(1)},${((room.reach||26)*.19).toFixed(1)},length(w.xz-vec2(0.,${(ZC).toFixed(2)}))); col=pow(col,vec3(1./2.2)); col+=(h2(gl_FragCoord.xy)-.5)/255.; gl_FragColor=vec4(col,a); }` });
+  /* the closed ceiling of Winter Time, from its installation photographs: black panels, wide joints that go towards the screens, double rails across, small round lamps, off */
+  const panels=()=>{ const m=paint(.2); m.fragmentShader=m.fragmentShader.replace('vec3 col=e*tone*gain',`
+      { vec2 f=max(fwidth(w.xz),1e-5); float gx=abs(fract(w.x/2.4+.5)-.5)*2.4, gz=abs(fract(w.z/1.2+.5)-.5)*1.2;
+        #define LN(d,h,f) (clamp((h-d)/f+.5,0.,1.)*min(1.,2.*h/f))
+        float joint=LN(gx,.035,f.x), bed=LN(gz,.045,f.y), rail=LN(abs(gz-.022),.006,f.y);
+        vec2 c=vec2(fract(w.x/1.2)-.5,fract(w.z/1.2)-.5)*1.2; c.x+=(h2(floor(w.xz/1.2))-.5)*.5; float on_=step(.45,h2(floor(w.xz/1.2)+7.)), q=length(c), fq=max(f.x,f.y), ring=LN(abs(q-.052),.007,fq)*on_, hole=clamp((.046-q)/fq+.5,0.,1.)*on_;
+        float t=.82+.36*h2(floor(vec2(w.x/2.4+.5,w.z/1.2+.5))); t=mix(t,.25,bed); t=mix(t,6.,rail); t=mix(t,.04,joint); t=mix(t,.3,hole); t=mix(t,3.2,ring); e*=t; }
+      vec3 col=e*tone*gain`); return m; };
   { const add=(g,m,x,y,z)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); roof.add(o); return o; }, skin=paint(.15), pipe=paint(.24), far=paint(.04);
     if(!room.top){ add(new THREE.PlaneGeometry(36,36).rotateX(Math.PI/2),paint(.17,true),0,Y,ZC);                               /* thin bars, every 20 cm: small, the room looks bigger */
     const N=22, st=.8, beam=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),skin,(2*N+1)*2), M=new THREE.Matrix4(); let c=0;
@@ -199,7 +208,8 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     add(new THREE.BoxGeometry(.56,.24,14),pipe,-7.6,T,5); add(new THREE.BoxGeometry(14,.22,.44),pipe,1,T+.25,9.6);
     for(const [x,z] of [[-1.55,3.6],[1.75,5.7],[-1.55,8.4],[4.6,3.4]]) for(let i=0;i<7;i++) add(new THREE.BoxGeometry(.022,.03,.72),pipe,x+i*.043,Y+.06,z);     /* air vents */
     }
-    if(room.top!=='none') add(new THREE.PlaneGeometry(40,40).rotateX(Math.PI/2),far,0,Y+(room.top==='rods'?.5:room.top?1.25:.95),ZC);
+    if(room.top==='panels') add(new THREE.PlaneGeometry(40,40).rotateX(Math.PI/2),panels(),0,Y,ZC);
+    else if(room.top!=='none') add(new THREE.PlaneGeometry(40,40).rotateX(Math.PI/2),far,0,Y+(room.top==='rods'?.5:room.top?1.25:.95),ZC);
     if(room.top==='slats'){ const o=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),paint(.4),64), Mx=new THREE.Matrix4(); for(let i=0;i<64;i++) o.setMatrixAt(i,Mx.makeScale(.035,.2,15).setPosition((i-31.5)*.24,Y-.1,7.6)); o.frustumCulled=false; roof.add(o); }
     if(room.top==='rods'){ const [x0,x1,z0,z1]=room.rods, st=.155, P=[]; let sd=7; const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;          /* thin rods of different lengths, each with a point of light at its tip */
       for(let x=x0;x<x1;x+=st) for(let z=z0+.1;z<z1-.05;z+=st) P.push([x+(rnd()-.5)*.07,z+(rnd()-.5)*.07,.28+rnd()*.42]);
@@ -222,15 +232,33 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     /* the spots, off, below the grid */
     if(!room.top){ let c=0; const M=new THREE.Matrix4(), can=new THREE.InstancedMesh(new THREE.CylinderGeometry(.038,.043,.125,16),skin,77), arm=new THREE.InstancedMesh(new THREE.BoxGeometry(.011,.1,.025),skin,77), Q=new THREE.Quaternion(), one1=new THREE.Vector3(1,1,1);
     for(let a=0;a<7;a++) for(let b=0;b<11;b++){ const x=(a-3)*2.4+.1, z=-1.1+b*1.6+(a%2)*.8, t=(a*37+b*61)%17/17; can.setMatrixAt(c,M.compose(new THREE.Vector3(x,Y-.145,z),Q.setFromEuler(new THREE.Euler((t-.5)*.9,0,((t*7)%1-.5)*.8)),one1)); arm.setMatrixAt(c++,M.makeTranslation(x+.043,Y-.07,z)); } can.frustumCulled=arm.frustumCulled=false; roof.add(can,arm); } }
+  /* the camera: what is drawn in shot is finished here */
+  const shot=new THREE.WebGLRenderTarget(8,8,{samples:phone?0:4,generateMipmaps:false}), hA=new THREE.WebGLRenderTarget(8,8,{depthBuffer:false}), hB=new THREE.WebGLRenderTarget(8,8,{depthBuffer:false});
+  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2)), qs=new THREE.Scene(); quad.frustumCulled=false; qs.add(quad); const VQ='varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', full=(f,un)=>new THREE.ShaderMaterial({vertexShader:VQ,fragmentShader:'precision highp float; varying vec2 u;'+f,uniforms:un,depthTest:false,depthWrite:false});
+  const pick=full(`uniform sampler2D t; uniform vec2 px; void main(){ vec3 c=vec3(0); for(int y=0;y<2;y++) for(int x=0;x<2;x++) c+=texture2D(t,u+(vec2(x,y)-.5)*2.*px).rgb; c*=.25; float l=dot(c,vec3(.3,.6,.1)); gl_FragColor=vec4(c*smoothstep(.45,.95,l),1.); }`,{t:{value:shot.texture},px:{value:new THREE.Vector2()}});
+  const blur=full(`uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=vec3(0); float s=0.; for(int i=-8;i<=8;i++){ float x=float(i), w=exp(-x*x/22.); c+=texture2D(t,u+d*x).rgb*w; s+=w; } gl_FragColor=vec4(c/s,1.); }`,{t:{value:null},d:{value:new THREE.Vector2()}});
+  const fin=full(`uniform sampler2D t, halo; uniform vec2 px; uniform float R, amt, grain, time;
+    float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+    void main(){ vec4 c0=texture2D(t,u); vec3 c=c0.rgb; float cp=(1.-c0.a)*R;
+      if(R>.3){ vec3 F=vec3(0), B=vec3(0); float A=0., nb=0., j=h(gl_FragCoord.xy)*6.283; const int N=${phone?16:30};
+        for(int i=0;i<N;i++){ float a=float(i)*2.39996+j, r=sqrt((float(i)+.5)/float(N))*R; vec4 s=texture2D(t,u+vec2(cos(a),sin(a))*r*px); float cs=(1.-s.a)*R; if(cs>.3){ if(r<=max(cs,.6)){ float w=min(R*R/(cs*cs),float(N)*.5)/float(N); F+=s.rgb*w; A+=w; } } else if(r<=cp){ B+=s.rgb; nb+=1.; } }
+        vec3 bg=cp>.3?(nb>0.?B/nb:c):c; c=A>1.?F/A:F+bg*(1.-A); }
+      vec3 H=texture2D(halo,u).rgb; float l=dot(c,vec3(.3,.6,.1)), hl=dot(H,vec3(.3,.6,.1)); c+=(vec3(1.,.36,.13)*hl*.8+H*.2)*amt*pow(max(1.-l,0.),3.5);
+      float f=floor(time*24.); vec2 g=gl_FragCoord.xy+vec2(f*17.13,f*9.71); float n=(h(g)+h(g+31.7)+h(floor(g*.62)+91.3))/3.-.5; l=dot(c,vec3(.3,.6,.1)); c+=n*grain*(.35+1.3*sqrt(clamp(l,0.,1.))*(1.-.65*l)); gl_FragColor=vec4(c,1.); }`,{t:{value:shot.texture},halo:{value:hA.texture},px:{value:new THREE.Vector2()},R:{value:0},amt:{value:0},grain:{value:0},time:{value:0}});
+  const pass=(m,to)=>{ quad.material=m; gl.setRenderTarget(to); gl.render(qs,fcam); };
+  function develop(q){ const W2=shot.width, H2=shot.height; pick.uniforms.px.value.set(1/W2,1/H2); pass(pick,hA); const st=H2*.0021; blur.uniforms.t.value=hA.texture; blur.uniforms.d.value.set(st/W2,0); pass(blur,hB); blur.uniforms.t.value=hB.texture; blur.uniforms.d.value.set(0,st/H2); pass(blur,hA);
+    const U=fin.uniforms; U.px.value.set(1/W2,1/H2); U.R.value=LOOK.soft*H2*Math.max(1,.75*W2/H2/1.2); U.amt.value=LOOK.halo*q; U.grain.value=LOOK.grain*q; U.time.value=grainT%60; pass(fin,null); }
+  let grainT=0;
   const maskRT=new THREE.WebGLRenderTarget(8,8,{depthBuffer:true}); S.mask.value=maskRT.texture; const mcam=new THREE.PerspectiveCamera();
 
   /* the camera: it turns only when the visitor turns it, around the vertical; on a phone it can follow the device, from the middle of the room */
   let dead=false, k=0, want=1, yaw=0, yw=room.camera?room.camera.start:-.2, pw=0, pitch=0, gyro=null, gz=null, inside=0, wantIn=0; const base=new THREE.Quaternion(), qa=new THREE.Quaternion(), qb=new THREE.Quaternion(), e=new THREE.Euler(), look=new THREE.Vector3(), pos=new THREE.Vector3(), pI=new THREE.Vector3();
-  function size(){ const w=box.clientWidth,h=box.clientHeight; gl.setPixelRatio(Math.min(devicePixelRatio,phone?1.25:1.5)*(opt.scale||1)); gl.setSize(w,h,false); cam.aspect=w/h; gl.getDrawingBufferSize(S.res.value); maskRT.setSize(Math.ceil(S.res.value.x/3),Math.ceil(S.res.value.y/3)); }
-  size(); addEventListener('resize',size);
+  function size(){ let w=box.clientWidth,h=box.clientHeight; { const c=gl.domElement.style; if(host&&!full_()){ [w,h]=opt.view(); c.inset='auto'; c.left='0'; c.width=w+'px'; c.height=h+'px'; c.top='50%'; c.transform='translateY(-50%)'; box.style.touchAction='pan-y'; } else { c.inset='0'; c.width=c.height='100%'; c.transform='none'; if(host) box.style.touchAction='none'; } }   /* the picture has the size of the room's frame from the start; the frame of the page opens around it */ gl.setPixelRatio(Math.min(devicePixelRatio,phone?1.25:1.5)*(opt.scale||1)); gl.setSize(w,h,false); cam.aspect=w/h; gl.getDrawingBufferSize(S.res.value); maskRT.setSize(Math.ceil(S.res.value.x/3),Math.ceil(S.res.value.y/3)); shot.setSize(S.res.value.x,S.res.value.y); [hA,hB].forEach(q=>q.setSize(Math.ceil(S.res.value.x/4),Math.ceil(S.res.value.y/4))); }
+  size(); addEventListener('resize',size); const fsc=()=>{ dress_(); size(); wake(); }; document.addEventListener('fullscreenchange',fsc); let seen=true; const eye=host&&new IntersectionObserver(q=>seen=q[q.length-1].isIntersecting); if(eye) eye.observe(host);
   let drag=null, moved=0; const cv=gl.domElement;
   cv.addEventListener('pointerdown',ev=>{ drag={x:ev.clientX,y:ev.clientY,yaw,pitch}; moved=0; cv.setPointerCapture(ev.pointerId); });
   cv.addEventListener('pointermove',ev=>{ if(!drag) return; const dx=ev.clientX-drag.x, dy=ev.clientY-drag.y; moved=Math.max(moved,Math.hypot(dx,dy)); if(moved<6) return; yaw=drag.yaw+dx*.0045; if(!wantIn) { const t=room.camera?room.camera.turn:[-.6,.6]; yaw=Math.max(t[0],Math.min(t[1],yaw)); }; });
+  cv.addEventListener('pointercancel',()=>drag=null);
   cv.addEventListener('pointerup',()=>{ if(drag&&moved<6) toggle(); drag=null; });
   /* the device's orientation, as a rotation of the camera; the first reading is "straight ahead" */
   const z=new THREE.Vector3(0,0,1), q1=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2), qz=new THREE.Quaternion(), R=Math.PI/180;
@@ -275,10 +303,12 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const bFlat=btn(T.flat,()=>go(0)), bRoom=btn(T.space,()=>go(1)); let bIn=null, bNote=null;
   const first=()=>room.camera?room.camera.start:(act()-1)*.2;
   const act=()=>{ const c=cut(film().currentTime||opt.from||0); return c<0?0:c; };
-  function go(m){ if(!m&&want===0) return; if(m&&oneOn&&!late) leaveOne(()=>{ want=1; wantIn=m===2?1:0; }); else { want=m?1:0; wantIn=m===2?1:0; if(!m){ if(late){ late=oneOn=false; lit=1; spot.visible=false; v.muted=hush; one.muted=true; } callOne(); } } if(m){ yaw=m===2?(room.camera?room.camera.inside[2]:(1-act())*.95):first(); pitch=0; } mark(bFlat,m===0); mark(bRoom,m===1); if(bIn) mark(bIn,m===2); if(m!==2){ removeEventListener('deviceorientation',turn); gyro=null; } }
-  bIn=btn(T.inside,async()=>{ go(2); gz=null; try{ const D=window.DeviceOrientationEvent; if(D&&D.requestPermission&&await D.requestPermission()!=='granted') return; addEventListener('deviceorientation',turn); }catch(x){} });
+  function go(m){ if(!m&&want===0) return; if(m&&oneOn&&!late) leaveOne(()=>{ want=1; wantIn=m===2?1:0; }); else { want=m?1:0; wantIn=m===2?1:0; if(!m){ if(late){ late=oneOn=false; lit=1; spot.visible=false; v.muted=hush; one.muted=true; } callOne(); } } if(m){ yaw=m===2?(room.camera?room.camera.inside[2]:(1-act())*.95):first(); pitch=0; } mark(bFlat,m===0); mark(bRoom,m===1); if(bIn) mark(bIn,m===2); opt.mode&&opt.mode(m); if(m!==2){ removeEventListener('deviceorientation',turn); gyro=null; } }
+  bIn=btn(T.inside,async()=>{ if(wantIn){ go(1); return; } go(2); gz=null; try{ const D=window.DeviceOrientationEvent; if(D&&D.requestPermission&&await D.requestPermission()!=='granted') return; addEventListener('deviceorientation',turn); }catch(x){} });
   bNote=document.createElement('span'); bNote.textContent=T.note; bNote.style.cssText='margin-left:auto;opacity:.4;font-size:12px'; bar.appendChild(bNote);
-  const x=btn('',()=>close()); x.setAttribute('aria-label','Back'); x.style.cssText+=';position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100vh - 80px);padding:20px'; x.innerHTML='<i style="display:block;width:28px;height:1px;background:#fff"></i>'; mark(x,1); x.style.position='absolute'; x.style.bottom='auto'; x.style.top='40px'; box.appendChild(x);
+  /* the − : in the page it is the page's own; full screen it stands in the middle, above the pause, and leaves the full screen */
+  const x=btn('',()=>full_()?document.exitFullscreen():close()); x.setAttribute('aria-label','Back'); x.style.cssText+=';position:absolute;left:50%;top:calc(50% - 84px);transform:translate(-50%,-50%);padding:22px;transition:opacity .6s;z-index:2'; x.innerHTML='<i style="display:block;width:28px;height:1px;background:#fff"></i>'; box.appendChild(x);
+  const dress_=()=>{ const f=!host||full_(); x.style.display=f?'':'none'; bFlat.style.display=f&&!opt.noflat?'':'none'; bRoom.style.display=f?'':'none'; }; dress_();
   const mk=(tag,cls,html)=>{ const q=document.createElement(tag); q.className=cls; q.innerHTML=html; return q; }, $1=(c,q)=>q.querySelector(c);
   const big=mk('div','fbox on','<svg class="go" viewBox="0 0 84 84"><polygon class="pl" points="34,29 55,42 34,55"/><g class="ps"><line x1="37" y1="30" x2="37" y2="54"/><line x1="47" y1="30" x2="47" y2="54"/></g></svg>'); big.style.cssText='position:absolute;inset:0;aspect-ratio:auto;background:none;pointer-events:none'; box.insertBefore(big,foot);
   const ct=mk('div','ctl on','<button class="pp" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd muted" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
@@ -289,7 +319,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const show=()=>show_();
   function toggle(){ playing=!playing; [v,one].forEach(f=>{ if(f&&(f===film()||(f===v&&late))) playing?f.play().catch(()=>{}):f.pause(); }); if(!playing&&film().paused) show(); wake(); }
   const show_=()=>{ big.classList.toggle('paused',!playing); $1('.pp',ct).classList.toggle('paused',!playing); if(!playing) wake(); };
-  function wake(){ box.classList.remove('idle'); foot.style.opacity=1; clearTimeout(idle); idle=setTimeout(()=>{ if(playing&&!grab&&!dead){ box.classList.add('idle'); foot.style.opacity=0; } },2600); }
+  function wake(){ box.classList.remove('idle'); foot.style.opacity=1; x.style.opacity=1; opt.idle&&opt.idle(false,!playing); clearTimeout(idle); idle=setTimeout(()=>{ if(playing&&!grab&&!dead){ box.classList.add('idle'); foot.style.opacity=0; x.style.opacity=0; opt.idle&&opt.idle(true,false); } },2600); }
   function wire(f){ ['play','playing','pause'].forEach(n=>f.addEventListener(n,()=>{ if(f===film()) show(); })); ['timeupdate','durationchange'].forEach(n=>f.addEventListener(n,()=>{ if(f===film()&&!grab) tell(f.currentTime); })); }
   wire(v); $1('.pp',ct).onclick=toggle; let aim=0, sent=0;
   const seek=(ev,end)=>{ const f=film(), b=line.getBoundingClientRect(); if(!f.duration) return; aim=Math.max(0,Math.min(.999,(ev.clientX-b.left)/b.width))*f.duration; tell(aim); const now=performance.now(); if(end||now-sent>180&&!f.seeking){ sent=now; f.currentTime=aim; } };
@@ -317,12 +347,13 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     /* the visitors seen in the floor */
     floor.visible=false; const up=roof.visible; roof.visible=false; screens.forEach(s=>s.visible=false); scene.overrideMaterial=black; mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     crowd.scale.y=-1; black.side=THREE.BackSide; gl.setClearColor(0,1); gl.setRenderTarget(maskRT); gl.clear(); gl.render(scene,cam); crowd.scale.y=1; crowd.updateMatrixWorld(true); scene.overrideMaterial=null; floor.visible=true; roof.visible=up; screens.forEach(s=>s.visible=true);
-    gl.setRenderTarget(null); gl.render(scene,cam); }
-  const loop=now=>{ if(dead) return; if(rest) last=now; else frame(now); requestAnimationFrame(loop); };
-  function close(){ if(dead) return; const at=film().currentTime; dead=true; clearTimeout(idle); clearInterval(reelT); v.srcObject=null; if(document.fullscreenElement) document.exitFullscreen(); removeEventListener('resize',size); removeEventListener('deviceorientation',turn); removeEventListener('keydown',key,true); v.pause(); if(one) one.pause(); if(oneH) oneH.destroy(); if(hls) hls.destroy(); v.removeAttribute('src'); v.load(); box.style.opacity=0; setTimeout(()=>{ gl.dispose(); small.dispose(); maskRT.dispose(); box.remove(); },800); opt.closed&&opt.closed(at,!hush); }
-  const key=ev=>{ ev.stopPropagation(); if(ev.key==='Escape'||ev.key==='-') close(); if(ev.key===' '){ ev.preventDefault(); toggle(); } }; addEventListener('keydown',key,true);
+    const q=smooth(Math.max(0,Math.min(1,(k-.1)/.8)))*lit; grainT+=dt*run; S.soft.value+=((S.vis.value===1?1:0)-S.soft.value)*(1-Math.exp(-dt*3)); { let f=0; screens.forEach(m=>f+=m.position.distanceTo(cam.position)/screens.length); S.focus.value=f; }
+    if(q<.002){ gl.setRenderTarget(null); gl.render(scene,cam); } else { gl.setRenderTarget(shot); gl.render(scene,cam); develop(q); } }
+  const loop=now=>{ if(dead) return; if(rest||!seen) last=now; else frame(now); requestAnimationFrame(loop); };
+  function close(){ if(dead) return; const at=film().currentTime; dead=true; clearTimeout(idle); clearInterval(reelT); v.srcObject=null; if(full_()) document.exitFullscreen(); removeEventListener('resize',size); document.removeEventListener('fullscreenchange',fsc); if(eye) eye.disconnect(); removeEventListener('deviceorientation',turn); removeEventListener('keydown',key,true); v.pause(); if(one) one.pause(); if(oneH) oneH.destroy(); if(hls) hls.destroy(); v.removeAttribute('src'); v.load(); box.style.opacity=0; setTimeout(()=>{ gl.dispose(); small.dispose(); maskRT.dispose(); [shot,hA,hB].forEach(q=>q.dispose()); box.remove(); },800); opt.closed&&opt.closed(at,!hush); }
+  const key=ev=>{ if(ev.key===' '&&seen){ ev.stopPropagation(); ev.preventDefault(); toggle(); } else if(full_()){ ev.stopPropagation(); if(ev.key==='-') document.exitFullscreen(); } else if(!host&&(ev.key==='Escape'||ev.key==='-')){ ev.stopPropagation(); close(); } }; addEventListener('keydown',key,true);
   if(solo) panel=cut(opt.from||0);
   go(1); wake(); show(); if(opt.sound){ hush=false; v.muted=false; $1('.snd',ct).classList.remove('muted'); } if(opt.manual) want=0; requestAnimationFrame(()=>{ box.style.opacity=1; });
   if(!opt.manual) requestAnimationFrame(loop);
-  return { frame, go, state:()=>({k,inside,panel,oneOn,rest,run,vis:S.vis.value,t:v.currentTime,t1:one&&one.currentTime,r1:one&&one.readyState}), close, video:v, men, set(o){ if('k' in o){ k=want=o.k; } if('inside' in o) inside=wantIn=o.inside; if('yaw' in o){ yaw=yw=o.yaw; } if('pitch' in o) pitch=pw=o.pitch; }, gl };
+  return { host, ratio:solo?W/H:FW/FH, size, wake, frame, go, state:()=>({k,inside,panel,oneOn,rest,run,vis:S.vis.value,t:v.currentTime,t1:one&&one.currentTime,r1:one&&one.readyState}), close, video:v, men, set(o){ if('k' in o){ k=want=o.k; } if('inside' in o) inside=wantIn=o.inside; if('yaw' in o){ yaw=yw=o.yaw; } if('pitch' in o) pitch=pw=o.pitch; }, gl };
 }
