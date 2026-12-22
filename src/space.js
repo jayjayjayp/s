@@ -18,6 +18,11 @@ export const ROOMS = {
     walls:[ [9.6,3.6,[-6.92,1.8,6],90], [7.2,3.6,[6.93,1.8,7.2],-90] ],
     camera:{ mid:[.2,1.9], out:[12.4,11.6], look:1.95, start:.1, turn:[-.5,.5], inside:[.3,6.4,.15] },
     people:[ { who:'coat', x:-3.7, z:4.2, a:188, thin:.96, t:12 }, { who:'jacket', x:.75, z:6.7, a:172, thin:.84, t:17 }, { who:'long', x:1.5, z:6.2, a:166, thin:.97, t:4 }, { who:'slim', x:-5.3, z:6.3, a:168, thin:.86, t:9 }, { who:'bob', x:5.2, z:6.1, a:190, thin:.97, t:0 } ] },
+  'afterimage': { ceiling:4.4, glow:.3, matte:.5, shade:.4, reach:26,                /* from the plan of the Busan Museum (0526), on its 1 m grid: three squares of 3 x 3 m, parallel; the left one stands 3 m in front of the middle one, the right one 1.7 m. Seen from the entrance their edges meet */
+    screens:[ { cut:[0,1/3,0,1], h:3, at:[-2.91,1.62,2.99], turn:0 }, { cut:[1/3,2/3,0,1], h:3, at:[0,1.62,0], turn:0 }, { cut:[2/3,1,0,1], h:3, at:[3.03,1.62,1.7], turn:0 } ],
+    walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3.07,3.6,[-2.91,1.8,2.97],0], [3.07,3.6,[3.03,1.8,1.68],0], [1.7,3.6,[2.2,1.8,.83],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
+    camera:{ mid:[0,1.7], out:[9.9,9.6], look:1.65, start:.16, turn:[-.5,.5], inside:[.1,6.3,.1] },
+    people:[ { who:'coat', x:-1.2, z:4.1, a:176, thin:.96, t:12 }, { who:'slim', x:1.35, z:6.1, a:196, thin:.86, t:9 }, { who:'bob', x:-4.1, z:5.9, a:166, thin:.97, t:0 }, { who:'long', x:3.4, z:4.5, a:184, thin:.97, t:4 } ] },
   'from-the-hands': { flat:3.4, ceiling:6.3, glow:.8, matte:.4, shade:.6, reach:30,           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
     screens:[ { cut:[0,.615,.38,1], h:3.2, at:[0,2.42,.12], turn:0, round:true }, { cut:[.155,.464,0,.31], h:1.6, at:[0,.26,2.5], turn:0, tilt:-75, round:true }, { cut:[.691,1,.534,.844], h:1.6, at:[4.98,2.42,2.5], turn:-90, round:true } ],
     walls:[ [11.2,4.85,[-.5,2.425,0],0], [11,4.85,[5.1,2.425,5.5],-90] ],
