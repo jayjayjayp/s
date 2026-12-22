@@ -37,7 +37,13 @@ button{all:unset;cursor:pointer}
 /* header: the name, what he is (→ about), the works (→ the strip), the languages */
 #hd{position:fixed;left:var(--m);right:var(--m);top:0;height:calc(var(--m)*1.6);display:flex;align-items:center;gap:1.6em;z-index:20;font-size:15px;line-height:1;transition:color .6s;pointer-events:none}
 #hd>*{pointer-events:auto;white-space:nowrap}
-body.portrait #hd{font-size:13px;gap:1em}
+/* phone: two lines, so that everything fits: the name and the languages, then the two links under the name */
+body.portrait #hd{height:auto;top:20px;font-size:14px;display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:1.3em;row-gap:0}
+body.portrait #hd>a{padding:8px 0}
+body.portrait #hd .nm{grid-column:1/3;grid-row:1;margin:0}
+body.portrait #hd .ln{grid-row:2;font-size:13px}
+body.portrait #lang{position:absolute;right:-10px;top:0;margin:0} body.portrait #lang button{padding:9px 10px;font-size:14px;opacity:.6} body.portrait #lang button.on{opacity:1}
+body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways under the finger */
 #hd{transition:color .6s,opacity .4s}
 #hd .nm{margin-right:.4em}
 #hd .ln{opacity:.62;transition:opacity .3s} #hd .ln:hover{opacity:1}
@@ -235,18 +241,29 @@ body.loading #hd,body.loading .sl .ttl{opacity:0}
 #pm .minus{left:0;transform:translate(calc(-50% - 45px),-50%);transition:transform .55s var(--ez)}
 body[data-level="page"] #pm .minus{transform:translate(-50%,-50%)}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
-#pm button:hover svg{width:66px;height:66px}   /* the two centres never move: the sign grows only up to its neighbour's centre */
-body[data-level="page"] #pm .minus:hover svg{width:90px;height:90px}
+@media (hover:hover){
+body:not(.portrait) #pm button:hover svg{width:66px;height:66px}   /* the two centres never move: the sign grows only up to its neighbour's centre */
+body:not(.portrait)[data-level="page"] #pm .minus:hover svg{width:90px;height:90px}
+}
 /* under the hand, each sign leans a little toward where it leads: the + toward the page on the right, the − back to the left */
 #pm .plus svg,#pm .minus svg{transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1),transform .5s cubic-bezier(.22,.8,.3,1)}
 /* under the hand, a sign grows from its centre and its neighbour shrinks to almost a dot, stepping aside */
 #pm .minus{transition:transform .55s var(--ez)} 
-#pm:has(.plus:hover) .minus svg{width:2px;height:2px}
-body[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:2px;height:2px}
+@media (hover:hover){   /* never on a phone: after a tap the finger leaves the + hovered, and the − stayed a dot */
+body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:2px;height:2px}
+body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:2px;height:2px}
+}
 #pm line{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
 body.light #pm line{stroke:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
-body.portrait #pm,body.portrait[data-level] #pm{top:calc(100% - var(--m)*1.6)}
+/* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Thicker, on a soft halo that keeps them readable on any picture */
+body.portrait #pm{top:var(--pmy,60%)} body.portrait[data-level="page"] #pm{top:50%}
+body.portrait #pm svg{width:32px;height:32px} body.portrait #pm line{stroke-width:2px}
+body.portrait #pm button{padding:14px;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,.42) 55%,rgba(0,0,0,0))}
+body.portrait #pm.ontext button{background:radial-gradient(closest-side,#000 72%,rgba(0,0,0,0))}   /* over a text, the black of the page makes room for the − */
+body.portrait.paleclip[data-level="reel"] #pm button{background:radial-gradient(closest-side,rgba(255,255,255,.5),rgba(255,255,255,.3) 55%,rgba(255,255,255,0))}
+body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 34px),-50%)} body.portrait[data-level="reel"] #pm .plus{transform:translate(calc(-50% + 34px),-50%)}
+body.portrait #rail{padding-top:calc(var(--hh) + 56px)} body.portrait .die{top:calc(var(--hh) + 22px)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
@@ -291,10 +308,10 @@ const wrap=(d,n)=>((d%n)+n+n/2)%n-n/2;
 const DUR=matchMedia('(prefers-reduced-motion: reduce)').matches?1:900, EZ='cubic-bezier(.65,0,.35,1)';
 const later=(f,t)=>setTimeout(f,t);
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
-let VW, VH, portrait=false, M=40, G=12;
+let VW, VH, portrait=false, M=40, G=12, HH=64;   /* HH: the height the header takes */
 function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document.body.classList.toggle('portrait',portrait);
   M=Math.round(clamp((portrait?0.055:0.045)*VW,18,88)); G=Math.round(clamp(0.0045*VW,4,10));
-  const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px');
+  const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?84:Math.round(M*1.6); r.setProperty('--hh',HH+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
   r.setProperty('--tw',(portrait? Math.round(VW*0.4) : Math.round(clamp(VW*0.24,240,460)))+'px'); r.setProperty('--cw',(portrait? Math.round(VW*0.44) : Math.round(clamp(VW*0.22,220,380)))+'px'); r.setProperty('--ta','16/9'); }
@@ -341,7 +358,7 @@ setInterval(()=>{ if(level!=='reel'||document.hidden) return; const sl=slides[cu
   try{ const W=toneCv.width, H=toneCv.height, k=Math.max(VW/v.videoWidth,VH/v.videoHeight), dw=v.videoWidth*k, dh=v.videoHeight*k, ox=(VW-dw)/2, oy=(VH-dh)/2;
     toneG.drawImage(v,ox/VW*W,oy/VH*H,dw/VW*W,dh/VH*H);   /* the frame as it is shown, cover */
     const t=$('.ttl',sl).getBoundingClientRect(), X=x=>Math.round(clamp(x/VW*W,0,W)), Y=y=>Math.round(clamp(y/VH*H,0,H));
-    const a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(M*1.6)), c=lum(X(VW/2-80),Y(VH/2-30),X(VW/2+80),Y(VH/2+30));
+    const a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), py=portrait&&PMY||VH/2, c=lum(X(VW/2-80),Y(py-30),X(VW/2+80),Y(py+30));
     const was=sl.classList.contains('pale'); sl.classList.toggle('pale', was? a>.5 : a>.62);
     const wb=document.body.classList.contains('paleclip'), hb=(h+c)/2; document.body.classList.toggle('paleclip', wb? hb>.5 : hb>.62); }catch(e){} },350);
 function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'); if(v&&!v._src){ v._src=1; v.src=CDN+REEL[mod(i)].base+'.mp4'; v.preload='auto'; } return v; }
@@ -364,7 +381,9 @@ const subTx=en=>{ en=(en||'').trim(); if(!en||lang==='en') return en; return en.
 /* a subtitle on two lines: the type, then the place (cut at the first comma) */
 const putSub=(e,sub)=>{ e.innerHTML=''; const k=(sub||'').indexOf(','); [k<0?sub:sub.slice(0,k), k<0?'':sub.slice(k+1)].map(x=>(x||'').trim()).filter(Boolean).forEach(x=>{ const l=el('span'); l.style.display='block'; l.textContent=x; e.appendChild(l); }); };
 const subOf=slug=>{ const r=REEL.find(r=>r.slug===slug); return subTx((r&&r.sub)||CLIPSUB[slug]||''); };   /* on the reel, the line under the title is the subtitle given by get_videos.php, as it is */
-function placeTitle(){ slides.forEach(s=>{ const t=$('.ttl',s); t.style.top=Math.round(VH/2-t.offsetHeight/2)+'px'; }); }
+let PMY=0;
+function placeTitle(){ let hm=0; slides.forEach(s=>{ const t=$('.ttl',s), h=t.offsetHeight; hm=Math.max(hm,h); t.style.top=Math.round(VH/2-h/2)+'px'; });
+  PMY=Math.round(Math.min(VH/2+hm/2+44,VH-70)); document.documentElement.style.setProperty('--pmy',PMY+'px'); }   /* phone: the − + under the tallest title, so they never move from one clip to the next */
 
 /* ============================== the strip: the reel from afar ============================== */
 function buildStrip(){ rail.innerHTML='';
@@ -605,7 +624,7 @@ function aboutPage(p,inn){ p.classList.add('about');
   const rg=section('rights'); rg.style.cssText='font-size:12px;line-height:1.6;opacity:.5;max-width:44em'; rg.textContent=T('rights'); inn.appendChild(rg);
   p._title=null; return p; }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
-function placePage(p){ const inn=$('.in',p), tt=p._title, P0=Math.round(M*1.9);
+function placePage(p){ const inn=$('.in',p), tt=p._title, P0=portrait?HH:Math.round(M*1.9);
   if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? P0+Math.round(M*1.2) : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
     inn.style.paddingTop=P0+'px'; tt.style.top=Math.max(0,ty-P0)+'px';
     let r=p._zr0; while(p._zrow(r)<ty-P0+th+G && r<12) r++; p._lay(r);
@@ -714,9 +733,13 @@ function pageTo(slug){ if(busy||level!=='page'||!page||slug===pageSlug) return; 
 
 /* ============================== − and + , keys, wheel, touch ============================== */
 function overFilm(){ const r=pm.getBoundingClientRect(), x=r.left, y=r.top;
-  const on= level==='page' && page && $$('.fbox',page).some(f=>{ const b=f.getBoundingClientRect(); return x>=b.left-40&&x<=b.right+40&&y>=b.top-40&&y<=b.bottom+40; });
-  pm.classList.toggle('over',!!on); }
-function ui(){ document.body.dataset.level=level; if(level!=='page') pm.classList.remove('over'); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; } else if(!busy) document.body.classList.add('light'); }
+  const on= level==='page' && page && $$('.fbox',page).some(f=>{ const b=f.getBoundingClientRect();
+    if(portrait) return y>=b.top-20&&y<=b.bottom+20&&((f.classList.contains('on')&&!f.classList.contains('paused'))||Math.abs(y-(b.top+b.bottom)/2)<44);   /* phone: only for the play button itself, or a film that plays */
+    return x>=b.left-40&&x<=b.right+40&&y>=b.top-40&&y<=b.bottom+40; });
+  pm.classList.toggle('over',!!on);
+  pm.classList.toggle('ontext',portrait&&level==='page'&&!!page&&!$$('.cell,.fbox,.views img',page).some(f=>{ const b=f.getBoundingClientRect(); return x>=b.left&&x<=b.right&&y>=b.top-10&&y<=b.bottom+10; })); }
+['playing','pause'].forEach(k=>addEventListener(k,()=>later(overFilm,0),true));
+function ui(){ document.body.dataset.level=level; if(level!=='page') pm.classList.remove('over','ontext'); else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; } else if(!busy) document.body.classList.add('light'); }
 $('.minus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='page'? closePage() : toStrip(); });
 $('.plus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='reel'? enter() : backToReel(); });
 reelEl.addEventListener('click',()=>{ if(level==='reel'&&!busy&&REEL[cur]) enter(); });
