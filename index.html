@@ -550,7 +550,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
-  const ql=(w['quote-'+lang]||w.quote||[]).map(x=>String(x).trim()).filter(Boolean);
+  const ql=(w['quote-'+lang]||(w['quote-en']||(w.quote||[]).length>3? [] : w.quote)||[]).map(x=>String(x).trim()).filter(Boolean);   /* a quote in several languages waits for the new content.php */
   if(ql.length){ const q=section('quote'); q.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     let by=''; if(ql.length>1&&/^[—–-]\s*/.test(ql[ql.length-1])) by=ql.pop().replace(/^[—–-]\s*/,'');
     else if(ql.length>1) by=ql.pop();
