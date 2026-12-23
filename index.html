@@ -366,7 +366,7 @@ function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const 
     setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
       setTimeout(()=>document.body.classList.remove('loading'),450); },470); } }
 /* hls.js (the player for the films), fetched only when a film is played */
-let hlsP=null; const needHls=()=>hlsP||(hlsP=new Promise(ok=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; sc.onload=sc.onerror=()=>ok(); document.head.appendChild(sc); }));
+let hlsP=null, hlsDone=false; const needHls=()=>hlsP||(hlsP=new Promise(ok=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; sc.onload=sc.onerror=()=>{ hlsDone=true; ok(); }; document.head.appendChild(sc); }));
 const bufEnd=v=>{ let e=0; for(let i=0;i<v.buffered.length;i++) if(v.buffered.start(i)<=v.currentTime+0.5) e=Math.max(e,v.buffered.end(i)); return e; };
 
 /* ============================== the reel ============================== */
@@ -777,7 +777,7 @@ function filmBox(w,F,grp){ const s=section('film'); s.classList.add('film');
   function load(i,t,play){ k=i; const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
     if(hls){ hls.destroy(); hls=null; }
     const go=()=>{ if(t) try{ v.currentTime=t; }catch(e){} if(play) start(); };
-    if(!window.Hls&&!v.canPlayType('application/vnd.apple.mpegurl')){ needHls().then(()=>{ if(k===i&&!v._go) load(i,t,play); }); return; }   /* the film player is fetched with the first film played */
+    if(!hlsDone){ needHls().then(()=>{ if(k===i&&!v._go) load(i,t,play); }); return; }   /* the film player (hls.js) is fetched with the first film played, then used as before; if it cannot load, the browser plays the film itself */
     v.addEventListener('loadedmetadata',go,{once:true});
     if(window.Hls&&Hls.isSupported()){ hls=new Hls(); hls.loadSource(hu); hls.attachMedia(v); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ hls.destroy(); hls=null; v.src=mu; } }); }
     else v.src= v.canPlayType('application/vnd.apple.mpegurl')? hu : mu;
