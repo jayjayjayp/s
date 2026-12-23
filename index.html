@@ -367,7 +367,8 @@ function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const 
       setTimeout(()=>document.body.classList.remove('loading'),450); },470); } }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
-const COARSE=matchMedia('(pointer:coarse)').matches; let gyroP=null; const gyroAsk=()=>gyroP||(gyroP=(()=>{ const D=window.DeviceOrientationEvent; return D&&D.requestPermission? D.requestPermission().catch(()=>{ gyroP=null; return 'denied'; }) : Promise.resolve('granted'); })());
+const COARSE=matchMedia('(pointer:coarse)').matches; document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock) try{ screen.orientation.unlock(); }catch(e){} });   /* full screen never turns the phone by itself; out of it, the lock goes */
+let gyroP=null; const gyroAsk=()=>gyroP||(gyroP=(()=>{ const D=window.DeviceOrientationEvent; return D&&D.requestPermission? D.requestPermission().catch(()=>{ gyroP=null; return 'denied'; }) : Promise.resolve('granted'); })());
 let hlsP=null, hlsDone=false; const needHls=()=>hlsP||(hlsP=new Promise(ok=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; sc.onload=sc.onerror=()=>{ hlsDone=true; ok(); }; document.head.appendChild(sc); }));
 const bufEnd=v=>{ let e=0; for(let i=0;i<v.buffered.length;i++) if(v.buffered.start(i)<=v.currentTime+0.5) e=Math.max(e,v.buffered.end(i)); return e; };
 
@@ -798,7 +799,7 @@ function filmBox(w,F,grp){ const s=section('film'); s.classList.add('film');
   $('.snd',ct).classList.toggle('muted',muted);
   $('.snd',ct).addEventListener('click',()=>{ muted=!muted; v.muted=muted; $('.snd',ct).classList.toggle('muted',muted); });
   $('.bar',ct).addEventListener('click',e=>{ if(!v.duration) return; const r=e.currentTarget.getBoundingClientRect(); v.currentTime=clamp((e.clientX-r.left)/r.width,0,1)*v.duration; });
-  $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) s.requestFullscreen(); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+  $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) s.requestFullscreen().then(()=>{ if(COARSE&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }).catch(()=>{}); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
   /* the controls show when the hand moves over the film, and fade when it rests while the film plays */
   let idle=null; const wake=()=>{ const was=s.classList.contains('idle'); s.classList.remove('idle'); if(was) overFilm(); clearTimeout(idle); idle=setTimeout(()=>{ if(!v.paused){ s.classList.add('idle'); overFilm(); } },1800); };
   ['mousemove','touchstart','click'].forEach(e=>s.addEventListener(e,wake,{passive:true})); s.addEventListener('mouseleave',()=>{ if(!v.paused){ clearTimeout(idle); s.classList.add('idle'); overFilm(); } });
