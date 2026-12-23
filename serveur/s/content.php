@@ -57,7 +57,8 @@ if ($CFG['repo']) {
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','INDEX','COMMISSIONS','ABOUT','CONTACT'];
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL',
+              'INDEX','COMMISSIONS','ABOUT','CONTACT'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -94,12 +95,24 @@ $POSTERS = @json_decode(@file_get_contents($CACHE . '/posters.json'), true) ?: [
 function poster($g) {
   global $POSTERS, $NEWPOSTERS, $CFG;
   if (isset($POSTERS[$g]) && time() - $POSTERS[$g]['t'] < 7 * 86400) return $POSTERS[$g]['u'];
-  if ($NEWPOSTERS++ >= 6) return $POSTERS[$g]['u'] ?? '';             /* a few at a time, so that no visit waits long */
+  if ($NEWPOSTERS++ >= (isset($GLOBALS['BUDGET']) ? 200 : 6)) { $GLOBALS['PENDING'] = ($GLOBALS['PENDING'] ?? 0) + 1; return $POSTERS[$g]['u'] ?? ''; }             /* a few at a time, so that no visit waits long */
   $h = get("https://player.mediadelivery.net/embed/{$CFG['bunny']}/$g");
   $u = ($h && (preg_match('/og:image["\']\s+content=["\']([^"\']+)/', $h, $m) || preg_match('#(https://[^"\'\s]+/' . preg_quote($g, '#') . '/thumbnail[^"\'\s]*\.jpg)#', $h, $m)))
     ? html_entity_decode($m[1]) : ($POSTERS[$g]['u'] ?? '');
   $POSTERS[$g] = ['u' => $u, 't' => time()];
   return $u;
+}
+/* Bunny gives the posters in 3840 pixels; a copy 1920 wide is kept here in img/_t/posters/, in JPG and WebP */
+function localposter($g, $u) {
+  global $CFG, $WEBP;
+  $base = $CFG['img'] . '/_t/posters/' . preg_replace('/[^\w\-]/', '', $g) . '-' . substr(md5($u), 0, 6);
+  if (is_file($base . '.jpg') && (!$WEBP || is_file($base . '.webp'))) return basename($base);
+  if (!budget() || !function_exists('imagecreatefromstring')) return '';
+  $bin = get($u); if (!$bin || !($src = @imagecreatefromstring($bin))) return '';
+  $W = min(1920, imagesx($src)); $H = (int)round(imagesy($src) * $W / imagesx($src)); $im = imagecreatetruecolor($W, $H);
+  imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+  @mkdir(dirname($base), 0755, true); imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82); if ($WEBP) imagewebp($im, $base . '.webp', 80);
+  imagedestroy($im); return basename($base);
 }
 function work($file) {
   $s = readtxt($file);
@@ -111,6 +124,7 @@ function work($file) {
     $w["subtitle-$l"] = implode(' · ', $parts);
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);
+    /* for the portfolio: a few lines under the title (where, when), and a short text; else the site's own */
   }
   /* in Korean, the names of the credits are written in Korean, from content/_site/names.txt */
   global $NAMES;
@@ -122,8 +136,8 @@ function work($file) {
   $w['title'] = $w['title-en'];
   $w['credits'] = $w['credits-en'];
   $w['films'] = plain($s, 'BUNNY ID');
-  $w['posters'] = [];
-  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) $w['posters'][$g] = $u; }
+  $w['posters'] = []; $w['plocal'] = [];
+  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) { $w['posters'][$g] = $u; if ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
   /* prizes, screenings and broadcast may be written per language (FR / EN / KR), like the credits */
@@ -145,8 +159,71 @@ function imgdir($name) { global $CFG; return ($name && is_dir($CFG['img'] . "/$n
    the number is the picture's number (its order in the film); the letter after it, optional, its priority:
    a full width, b large, c small; no letter, the site chooses the size.
    The older names (jean-julien-pous-<images>-07.jpg, <images>-07.jpg, 1-<images>-07.jpg) and the old flat img/ still work. */
+/* the pictures in several sizes, made here once from the JPG put in img/: img/_t/<width>/<folder>/<name>.jpg and .webp.
+   Each visitor gets the smallest size that fills its square on its screen. WebP is about a sixth lighter than JPG;
+   browsers that do not read it get the JPG. A few pictures are made at each visit, so that no visit waits long. */
+const SIZES = [480, 960, 1600, 2400];
+$T0 = microtime(true); $WEBP = function_exists('imagewebp');
+/* seconds a visit may spend making sizes (prepare.php gives itself more); what is left for later is counted in $PENDING */
+function budget() { global $T0, $BUDGET, $PENDING; $ok = microtime(true) - $T0 < ($BUDGET ?? 4); if (!$ok) $PENDING = ($PENDING ?? 0) + 1; return $ok; }
+function sizes($f, $rel) {
+  global $CFG, $WEBP;
+  $out = []; $z = @getimagesize($f); if (!$z) return $out;
+  $todo = [];
+  foreach (SIZES as $w) {
+    if ($w >= $z[0] * 0.9) break;                                    /* never larger than the picture itself */
+    $d = $CFG['img'] . "/_t/$w/$rel"; $base = substr($d, 0, -4);
+    if (is_file($base . '.jpg') && filemtime($base . '.jpg') >= filemtime($f) && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
+    else $todo[] = $w;
+  }
+  if ($todo && budget() && function_exists('imagecreatefromjpeg') && ($src = @imagecreatefromjpeg($f))) {
+    foreach ($todo as $w) {
+      $h = (int)round($z[1] * $w / $z[0]); $im = imagecreatetruecolor($w, $h);
+      imagecopyresampled($im, $src, 0, 0, 0, 0, $w, $h, $z[0], $z[1]);
+      $base = substr($CFG['img'] . "/_t/$w/$rel", 0, -4); @mkdir(dirname($base), 0755, true);
+      imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82);       /* progressive: the picture comes whole, then sharpens */
+      if ($WEBP) imagewebp($im, $base . '.webp', 80);
+      imagedestroy($im); $out[] = $w;
+    }
+    imagedestroy($src); sort($out);
+  }
+  return $out;
+}
+/* where the subject is in a picture, how much of it it fills, and how light it is: read once from a small copy of the picture.
+   fx, fy: the centre of the subject (0 to 1, from the left and from the top); fill: the share of the frame the subject covers;
+   box: the frame around the subject (left, top, right, bottom); l: the mean lightness (0 black, 1 white). The background is taken as the colour of the edges; the subject is what differs from it. */
+function looks($f) {
+  $src = @imagecreatefromjpeg($f); if (!$src) return null;
+  $W = 64; $H = max(4, (int)round(imagesy($src) * $W / imagesx($src)));
+  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+  $L = []; $edge = []; $sum = 0;
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
+    $c = imagecolorat($im, $x, $y); $l = (($c >> 16 & 255) * .3 + ($c >> 8 & 255) * .59 + ($c & 255) * .11) / 255;
+    $L[$y][$x] = $l; $sum += $l;
+    if ($x < 2 || $y < 2 || $x >= $W - 2 || $y >= $H - 2) $edge[] = $l;
+  }
+  imagedestroy($im);
+  sort($edge); $bg = $edge[intdiv(count($edge), 2)];
+  $S = []; $max = 0;
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
+    $g = abs($L[$y][min($W - 1, $x + 1)] - $L[$y][max(0, $x - 1)]) + abs($L[min($H - 1, $y + 1)][$x] - $L[max(0, $y - 1)][$x]);
+    $s = abs($L[$y][$x] - $bg) + .5 * $g; $S[$y][$x] = $s; if ($s > $max) $max = $s;
+  }
+  $wx = $wy = $wt = 0; $on = 0; $x0 = $W; $y0 = $H; $x1 = $y1 = 0;
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
+    $w = $S[$y][$x] ** 2; $wx += $w * ($x + .5); $wy += $w * ($y + .5); $wt += $w;
+    if ($max > 0 && $S[$y][$x] > .35 * $max) { $on++; $x0 = min($x0, $x); $y0 = min($y0, $y); $x1 = max($x1, $x + 1); $y1 = max($y1, $y + 1); }
+  }
+  $l = round($sum / ($W * $H), 3);
+  if ($wt <= 0 || !$on) return ['fx' => .5, 'fy' => .5, 'box' => [0, 0, 1, 1], 'fill' => 1, 'l' => $l];
+  return ['fx' => round($wx / $wt / $W, 3), 'fy' => round($wy / $wt / $H, 3),                       /* the centre of the subject */
+          'box' => [round($x0 / $W, 3), round($y0 / $H, 3), round($x1 / $W, 3), round($y1 / $H, 3)],  /* the frame around it */
+          'fill' => round($on / ($W * $H), 3), 'l' => $l];
+}
+$LOOKS = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $NEWLOOKS = 0;
+register_shutdown_function(function () { global $LOOKS, $NEWLOOKS, $CACHE; if ($NEWLOOKS) @file_put_contents($CACHE . '/looks.json', json_encode($LOOKS)); });
 function pictures($name, $exclude, $ext) {
-  global $CFG, $ratios;
+  global $CFG, $ratios, $LOOKS, $NEWLOOKS;
   $out = [];
   if (!$name) return $out;
   $dir = imgdir($name); $q = preg_quote($name, '/');
@@ -162,6 +239,9 @@ function pictures($name, $exclude, $ext) {
       $key = $b . '@' . filemtime($f);
       if (!isset($ratios[$key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; }
       $item['r'] = $ratios[$key];
+      $item['sizes'] = sizes($f, $dir . $b);
+      if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromjpeg')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
+      if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
     $out[] = $item;
   }
@@ -235,6 +315,23 @@ if (file_exists($src . '/_site/site.txt')) {
     plain($t, 'CONTACT'))];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }
+/* the CV, content/_site/cv.txt: FR, EN, KR on a line alone, then the first line says who; a line without | is a part
+   (Installations, Awards…), a line with | is a row: year | work | place */
+if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* only for the Google script: the pages do not need it */
+  $lang = null; $cv = [];
+  foreach (preg_split('/\r\n|\n|\r/', file_get_contents($src . '/_site/cv.txt')) as $l) { $l = trim($l); if ($l === '') continue;
+    if (preg_match('/^(FR|EN|KR)$/', $l)) { $lang = strtolower($l); $cv[$lang] = ['intro' => '', 'parts' => []]; continue; }
+    if (!$lang) continue;
+    if ($cv[$lang]['intro'] === '') { $cv[$lang]['intro'] = $l; continue; }
+    if (strpos($l, '|') === false) { $cv[$lang]['parts'][] = ['title' => $l, 'rows' => []]; continue; }
+    if (!$cv[$lang]['parts']) $cv[$lang]['parts'][] = ['title' => '', 'rows' => []];
+    $cv[$lang]['parts'][count($cv[$lang]['parts']) - 1]['rows'][] = array_map('trim', explode('|', $l)); }
+  foreach ($cv as $l => $c) $data['site']["cv-$l"] = $c;
+}
+/* the portfolio and the CV in PDF, made by the Google script and kept in files/ */
+foreach (glob($HERE . '/files/jean-julien-pous-*.pdf') ?: [] as $f)
+  if (preg_match('/-(portfolio|cv)-(fr|en|kr)\.pdf$/', $f, $m)) $data['site']['pdf'][$m[1] . '-' . $m[2]] = 'files/' . basename($f) . '?v=' . filemtime($f);
+$data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
@@ -261,6 +358,52 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $data['works'][$slug] = $w;
 }
 file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
+
+/* the portfolio, content/_site/portfolio.txt, read by the Google script that makes the decks and the PDFs.
+   First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
+   (WORK a + b + c: one page for three works, each then under PART <folder>); under it TITLE, INFO, TEXT
+   with FR / EN / KR lines as in work.txt, VIEW (the line of the link), IMAGE <number> (else the first picture) and WIDE <number> (a second page,
+   the picture alone). RESEARCH starts a page of research: TITLE, TEXT, NOTES, PICTURE (files of img/portfolio/). */
+function portfolio($file) {
+  $front = []; $pages = []; $cur = &$front; $key = null; $lang = null;
+  $heads = ['TITLE', 'INFO', 'TEXT', 'VIEW', 'IMAGE', 'WIDE', 'INTRO', 'ABOUT', 'ABOUT 2', 'QUOTE', 'NOTES', 'PICTURE'];
+  foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) { $l = trim($l); if ($l === '') continue;
+    if (preg_match('/^WORK\s+(.+)$/', $l, $m) || $l === 'RESEARCH') {
+      unset($cur); $pages[] = $l === 'RESEARCH' ? ['kind' => 'research'] : ['works' => array_map('trim', explode('+', $m[1])), 'parts' => []];
+      $cur = &$pages[count($pages) - 1]; $key = null; continue; }
+    if (preg_match('/^PART\s+(\S+)$/', $l, $m) && isset($cur['parts'])) { $cur['parts'][] = ['slug' => $m[1]]; $key = null; continue; }
+    if (in_array($l, $heads, true)) { $key = str_replace(' ', '', strtolower($l)); $lang = null; continue; }
+    if ($key === null) continue;
+    if (!empty($cur['parts'])) $at = &$cur['parts'][count($cur['parts']) - 1]; else $at = &$cur;
+    if ($key === 'image' || $key === 'wide') $at[$key] = (int)$l;
+    elseif ($key === 'picture') $at['pictures'][] = 'img/portfolio/' . basename($l);
+    else { if (preg_match('/^(FR|EN|KR)\s+(.*)$/u', $l, $m)) { $lang = strtolower($m[1]); $l = trim($m[2]); } if ($lang) $at[$key][$lang][] = $l; }
+    unset($at);
+  }
+  unset($cur);
+  return ['front' => $front, 'pages' => $pages];
+}
+/* the picture of a work for the portfolio: the size 2400 of picture n (or the first), else the poster of its film; with its ratio */
+function pfimage($slug, $n = 0) {
+  global $data;
+  $w = $data['works'][$slug] ?? null; if (!$w) return null;
+  foreach ($w['pictures'] as $p) if (!$n || $p['n'] === $n) {
+    $s = $p['sizes'] ?? []; $px = in_array(2400, $s) ? 2400 : ($s ? max($s) : 0);
+    return ['src' => $px ? "img/_t/$px/" . $w['dir'] . substr($p['file'], 0, -4) . '.jpg' : 'img/' . $w['dir'] . $p['file'], 'r' => $p['r']];
+  }
+  foreach ($w['plocal'] ?? [] as $stem) return ['src' => "img/_t/posters/$stem.jpg", 'r' => 1.778];
+  return null;
+}
+if (isset($_GET['portfolio']) && file_exists($src . '/_site/portfolio.txt')) {
+  $data['site']['portfolio'] = portfolio($src . '/_site/portfolio.txt');
+  foreach ($data['site']['portfolio']['pages'] as &$pg) { if (empty($pg['works'])) continue;
+    $pg['img'] = pfimage($pg['works'][0], $pg['image'] ?? 0);
+    if (!empty($pg['wide'])) $pg['wideimg'] = pfimage($pg['works'][0], $pg['wide']);
+    foreach ($pg['parts'] as &$pt) $pt['img'] = pfimage($pt['slug'], $pt['image'] ?? 0);
+    unset($pt);
+  }
+  unset($pg);
+}
 
 
 /* 5. the reel: the clips on Bunny's storage, drawn anew at each visit.
