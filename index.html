@@ -981,7 +981,7 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
       if(/\b(desc|cred|rights|quote)\b/.test(k)) o.replaceWith(n);                 /* text blocks: the new ones */
-      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; } });   /* the others keep their pictures, only their heading changes */
+      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent=nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
     bar(); return; }
   if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
     $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
