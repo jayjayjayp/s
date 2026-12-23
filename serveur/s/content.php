@@ -101,6 +101,18 @@ function poster($g) {
   $POSTERS[$g] = ['u' => $u, 't' => time()];
   return $u;
 }
+/* Bunny gives the posters in 3840 pixels; a copy 1920 wide is kept here in img/_t/posters/, in JPG and WebP */
+function localposter($g, $u) {
+  global $CFG, $WEBP;
+  $base = $CFG['img'] . '/_t/posters/' . preg_replace('/[^\w\-]/', '', $g) . '-' . substr(md5($u), 0, 6);
+  if (is_file($base . '.jpg') && (!$WEBP || is_file($base . '.webp'))) return basename($base);
+  if (!budget() || !function_exists('imagecreatefromstring')) return '';
+  $bin = get($u); if (!$bin || !($src = @imagecreatefromstring($bin))) return '';
+  $W = min(1920, imagesx($src)); $H = (int)round(imagesy($src) * $W / imagesx($src)); $im = imagecreatetruecolor($W, $H);
+  imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+  @mkdir(dirname($base), 0755, true); imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82); if ($WEBP) imagewebp($im, $base . '.webp', 80);
+  imagedestroy($im); return basename($base);
+}
 function work($file) {
   $s = readtxt($file);
   $dur = implode(' ', plain($s, 'DURATION')); $fmt = implode(' ', plain($s, 'FORMAT')); $year = implode(' ', plain($s, 'YEAR'));
@@ -122,8 +134,8 @@ function work($file) {
   $w['title'] = $w['title-en'];
   $w['credits'] = $w['credits-en'];
   $w['films'] = plain($s, 'BUNNY ID');
-  $w['posters'] = [];
-  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) $w['posters'][$g] = $u; }
+  $w['posters'] = []; $w['plocal'] = [];
+  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) { $w['posters'][$g] = $u; if ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
   /* prizes, screenings and broadcast may be written per language (FR / EN / KR), like the credits */
@@ -145,6 +157,35 @@ function imgdir($name) { global $CFG; return ($name && is_dir($CFG['img'] . "/$n
    the number is the picture's number (its order in the film); the letter after it, optional, its priority:
    a full width, b large, c small; no letter, the site chooses the size.
    The older names (jean-julien-pous-<images>-07.jpg, <images>-07.jpg, 1-<images>-07.jpg) and the old flat img/ still work. */
+/* the pictures in several sizes, made here once from the JPG put in img/: img/_t/<width>/<folder>/<name>.jpg and .webp.
+   Each visitor gets the smallest size that fills its square on its screen. WebP is about a sixth lighter than JPG;
+   browsers that do not read it get the JPG. A few pictures are made at each visit, so that no visit waits long. */
+const SIZES = [480, 960, 1600, 2400];
+$T0 = microtime(true); $WEBP = function_exists('imagewebp');
+function budget() { global $T0; return microtime(true) - $T0 < 4; }      /* seconds a visit may spend making sizes */
+function sizes($f, $rel) {
+  global $CFG, $WEBP;
+  $out = []; $z = @getimagesize($f); if (!$z) return $out;
+  $todo = [];
+  foreach (SIZES as $w) {
+    if ($w >= $z[0] * 0.9) break;                                    /* never larger than the picture itself */
+    $d = $CFG['img'] . "/_t/$w/$rel"; $base = substr($d, 0, -4);
+    if (is_file($base . '.jpg') && filemtime($base . '.jpg') >= filemtime($f) && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
+    else $todo[] = $w;
+  }
+  if ($todo && budget() && function_exists('imagecreatefromjpeg') && ($src = @imagecreatefromjpeg($f))) {
+    foreach ($todo as $w) {
+      $h = (int)round($z[1] * $w / $z[0]); $im = imagecreatetruecolor($w, $h);
+      imagecopyresampled($im, $src, 0, 0, 0, 0, $w, $h, $z[0], $z[1]);
+      $base = substr($CFG['img'] . "/_t/$w/$rel", 0, -4); @mkdir(dirname($base), 0755, true);
+      imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82);       /* progressive: the picture comes whole, then sharpens */
+      if ($WEBP) imagewebp($im, $base . '.webp', 80);
+      imagedestroy($im); $out[] = $w;
+    }
+    imagedestroy($src); sort($out);
+  }
+  return $out;
+}
 function pictures($name, $exclude, $ext) {
   global $CFG, $ratios;
   $out = [];
@@ -162,6 +203,7 @@ function pictures($name, $exclude, $ext) {
       $key = $b . '@' . filemtime($f);
       if (!isset($ratios[$key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; }
       $item['r'] = $ratios[$key];
+      $item['sizes'] = sizes($f, $dir . $b);
     }
     $out[] = $item;
   }
@@ -235,6 +277,7 @@ if (file_exists($src . '/_site/site.txt')) {
     plain($t, 'CONTACT'))];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }
+$data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
