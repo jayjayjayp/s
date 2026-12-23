@@ -27,7 +27,7 @@
    Computer: the reel runs left/right, the pages are below.
    Phone: everything turned a quarter turn: the reel runs up/down, the pages are to the right.
    ===================================================================== */
-:root{--m:40px;--g:12px;--ink:#e8e4dc;--dim:rgba(232,228,220,.55);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
+:root{--px:1px;--m:40px;--g:12px;--ink:#e8e4dc;--dim:rgba(232,228,220,.55);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
 html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 button{all:unset;cursor:pointer}
@@ -113,7 +113,7 @@ body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 #rail{position:relative} #rail .die{display:block}
 .die:hover,.die.roll{opacity:1}   /* grey, white under the hand */
 .die svg{display:block;width:17px;height:17px;overflow:visible}
-.die rect{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;opacity:0;transition:opacity .4s ease}
+.die rect{fill:none;stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;opacity:0;transition:opacity .4s ease}
 .die:hover rect,.die.roll rect{opacity:1}   /* only the pips; the square shows under the hand */
 .die circle{fill:#fff;opacity:0;transition:opacity .16s ease}
 .die circle.on{opacity:1}
@@ -179,7 +179,7 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 .fbox .md video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)} .fbox.on .md img{opacity:0;transition:opacity .1s .5s}   /* nothing of the still picture shows at the edges once the film plays */
 .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s;opacity:0}
 .fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1}
-.fbox svg.go *{fill:none;stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke}
+.fbox svg.go *{fill:none;stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke} .fbox svg.go line{shape-rendering:crispEdges}
 /* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
    When the film is paused, the triangle has become the pause sign. */
 .fbox svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
@@ -189,7 +189,7 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 @keyframes breathe{50%{opacity:.08}}
 .go .ps{display:none} .fbox.on.paused .go .pl{display:none} .fbox.on.paused .go .ps{display:inline}
 .fbox.loading{cursor:progress}
-.fbox .lb{position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;opacity:0;transition:width .45s ease,opacity .4s;pointer-events:none}
+.fbox .lb{position:absolute;left:0;bottom:0;height:var(--px);width:0;background:#fff;opacity:0;transition:width .45s ease,opacity .4s;pointer-events:none}
 .fbox .lb{display:none}
 .film{position:relative}
 .ctl{display:flex;align-items:center;gap:18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .6s;
@@ -205,8 +205,8 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 .ctl .snd .i-off,.ctl .snd.muted .i-on{display:none} .ctl .snd.muted .i-off{display:inline}
 .ctl .fs svg{fill:none;stroke:currentColor;stroke-width:1}
 .ctl .bar{flex:1;height:14px;position:relative;cursor:pointer}
-.ctl .bar i{position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.3)}
-.ctl .bar b{position:absolute;left:0;top:50%;height:1px;background:#fff;width:0}
+.ctl .bar i{position:absolute;left:0;right:0;top:50%;height:var(--px);background:rgba(255,255,255,.3)}
+.ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
 .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
@@ -233,9 +233,9 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 /* the scrollbar of a page: one line of 1 px, that goes away when the mouse rests */
 #sb{position:fixed;z-index:19;right:calc(var(--m)/2 - 8px);top:calc(var(--m)*1.9);bottom:calc(var(--m)*1.2);width:17px;opacity:0;transition:opacity 1.1s;cursor:pointer}
 body[data-level="page"] #sb.has.awake,body[data-level="page"] #sb.has.drag{opacity:1;transition:opacity .25s}
-#sb i{position:absolute;left:8px;width:1px;top:0;height:40px;background:var(--ink)}
+#sb i{position:absolute;left:8px;width:var(--px);top:0;height:40px;background:var(--ink)}
 /* phone: only while the page scrolls, close to the edge; it is a mark, not a handle. Over a light picture it turns dark */
-body.portrait #sb{right:4px;width:1px;top:76px;bottom:28px;pointer-events:none;mix-blend-mode:difference}
+body.portrait #sb{right:4px;width:var(--px);top:76px;bottom:28px;pointer-events:none;mix-blend-mode:difference}
 body.portrait #sb i{left:0}
 
 /* − and +: hairlines. On the reel, at the centre; on a page, at the top centre */
@@ -244,7 +244,7 @@ body.portrait #sb i{left:0}
 #pm.busy{opacity:0;pointer-events:none}
 #pm.over{opacity:0;pointer-events:none}   /* over a film that plays and that nobody touches */
 /* the loading line: across the whole screen, it shrinks with the real loading until it is the − and the + */
-#ld{position:fixed;left:0;width:100vw;top:50%;height:1px;background:#fff;z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
+#ld{position:fixed;left:0;width:100vw;top:50%;height:var(--px);background:#fff;z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
 #ld.on{display:block} body.light #ld{background:var(--ink)}
 #pm.ldg{opacity:0;pointer-events:none;transition:none}
 #pm .plus .v{transform-box:fill-box;transform-origin:center;transition:transform .45s ease}
@@ -270,7 +270,7 @@ body:not(.portrait)[data-level="page"] #pm .minus:hover svg{width:90px;height:90
 body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:2px;height:2px}
 body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:2px;height:2px}
 }
-#pm line{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
+#pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
 body.light #pm line{stroke:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
@@ -351,17 +351,20 @@ const tr=(a,v)=>`translate${a}(${v})`;
 function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'none'; e.style.transform=tr(a,v); }
 
 /* ============================== the loading line ============================== */
+/* every line is one real pixel thick, on a phone as on a computer: --px is one CSS pixel divided by the screen's density, kept up to date (zoom, another screen) */
+const hair=()=>{ const r=devicePixelRatio||1; document.documentElement.style.setProperty('--px',1/r+'px'); matchMedia('(resolution: '+r+'dppx)').addEventListener('change',hair,{once:true}); }; hair();
+const onPx=y=>Math.floor(y*(devicePixelRatio||1))/(devicePixelRatio||1);   /* the top of the real pixel row a line at y is drawn on */
 const ld=document.getElementById('ld'); let ldP=1, ldT=null;
 /* the span of the − (and of the + on the reel): where the line ends */
 function ldSpan(){ const dz=document.body.dataset.level==='strip'&&DIEBTN&&$('svg',DIEBTN);
   if(dz){ const r=dz.getBoundingClientRect(); if(r.width) return {l:r.left,r:r.right,y:r.top+r.height/2}; }   /* on the index, the line closes onto the die */
   const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
   const both=document.body.dataset.level==='reel'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
-function ldStart(){ const pmEl=document.getElementById('pm'), sp=ldSpan(); ld.style.transition='none'; ld.style.top=Math.round(sp.y)+'px'; ld.style.left='0px'; ld.style.width=innerWidth+'px';
+function ldStart(){ const pmEl=document.getElementById('pm'), sp=ldSpan(); ld.style.transition='none'; ld.style.top=onPx(sp.y)+'px'; ld.style.left='0px'; ld.style.width=innerWidth+'px';
   ldP=0; ld.classList.add('on'); pmEl.classList.add('ldg'); void ld.offsetWidth; ld.style.transition='';
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),20000); }
 function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const sp=ldSpan(), W=innerWidth;
-  const l=sp.l*ldP, r=W-(W-sp.r)*ldP; ld.style.top=Math.round(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=(r-l).toFixed(1)+'px';
+  const l=sp.l*ldP, r=W-(W-sp.r)*ldP; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=(r-l).toFixed(1)+'px';
   if(ldP>=1){ clearTimeout(ldT); const pmEl=document.getElementById('pm');
     setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
       setTimeout(()=>document.body.classList.remove('loading'),450); },470); } }
