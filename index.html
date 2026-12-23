@@ -276,7 +276,7 @@ body.light #pm line{stroke:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
-body.portrait #pm{top:var(--pmy,60%)} body.portrait[data-level="page"] #pm{top:var(--pgy,50%)}
+/* phone: the − + never leave the exact middle of the screen, always under the same thumb; the titles stand above them */
 body.portrait #pm svg{width:32px;height:32px}
 body.portrait #pm button{padding:14px}
 body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 24px),-50%)} body.portrait[data-level="reel"] #pm .plus{transform:translate(calc(-50% + 24px),-50%)}
@@ -384,7 +384,7 @@ setInterval(()=>{ if(level!=='reel'||document.hidden) return; const sl=slides[cu
   try{ const W=toneCv.width, H=toneCv.height, k=Math.max(VW/v.videoWidth,VH/v.videoHeight), dw=v.videoWidth*k, dh=v.videoHeight*k, ox=(VW-dw)/2, oy=(VH-dh)/2;
     toneG.drawImage(v,ox/VW*W,oy/VH*H,dw/VW*W,dh/VH*H);   /* the frame as it is shown, cover */
     const t=$('.ttl',sl).getBoundingClientRect(), X=x=>Math.round(clamp(x/VW*W,0,W)), Y=y=>Math.round(clamp(y/VH*H,0,H));
-    const a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), py=portrait&&PMY||VH/2, c=lum(X(VW/2-80),Y(py-30),X(VW/2+80),Y(py+30));
+    const a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), py=VH/2, c=lum(X(VW/2-80),Y(py-30),X(VW/2+80),Y(py+30));
     const was=sl.classList.contains('pale'); sl.classList.toggle('pale', was? a>.5 : a>.62);
     const wb=document.body.classList.contains('paleclip'), hb=(h+c)/2; document.body.classList.toggle('paleclip', wb? hb>.5 : hb>.62); }catch(e){} },350);
 function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'); if(v&&!v._src){ v._src=1; v.src=CDN+REEL[mod(i)].base+'.mp4'; v.preload='auto'; } return v; }
@@ -409,9 +409,11 @@ const subTx=en=>{ en=(en||'').trim(); if(!en||lang==='en') return en; return en.
 /* a subtitle on two lines: the type, then the place (cut at the first comma) */
 const putSub=(e,sub)=>{ e.innerHTML=''; const k=(sub||'').indexOf(','); [k<0?sub:sub.slice(0,k), k<0?'':sub.slice(k+1)].map(x=>(x||'').trim()).filter(Boolean).forEach(x=>{ const l=el('span'); l.style.display='block'; l.textContent=x; e.appendChild(l); }); };
 const subOf=slug=>{ const r=REEL.find(r=>r.slug===slug); return subTx((r&&r.sub)||CLIPSUB[slug]||''); };   /* on the reel, the line under the title is the subtitle given by get_videos.php, as it is */
-let PMY=0;
-function placeTitle(){ let hm=0; slides.forEach(s=>{ const t=$('.ttl',s), h=t.offsetHeight; hm=Math.max(hm,h); t.style.top=Math.round(VH/2-h/2)+'px'; });
-  PMY=Math.round(Math.min(VH/2+hm/2+44,VH-70)); document.documentElement.style.setProperty('--pmy',PMY+'px'); }   /* phone: the − + under the tallest title, so they never move from one clip to the next */
+/* phone: a title ends just above the − +, at the same place on the reel and on its page; one that is too tall for a short screen is set a little smaller */
+function titleSpot(t){ const tt=$('.t',t), sp=$('.sp',t), gap=VH<720?34:46, H=()=>t.offsetHeight-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0);
+  tt.style.fontSize=''; let f=parseFloat(getComputedStyle(tt).fontSize); while(H()>VH/2-gap-HH&&f>22) tt.style.fontSize=(f-=1)+'px';
+  const y=Math.max(HH,Math.round(VH/2-gap-H())); if(sp) sp.style.marginTop=Math.round(VH/2+gap-y-H())+'px'; return y; }   /* the line of details comes under the − */
+function placeTitle(){ slides.forEach(s=>{ const t=$('.ttl',s); t.style.top=(portrait? titleSpot(t) : Math.round(VH/2-t.offsetHeight/2))+'px'; }); }
 
 /* ============================== the strip: the reel from afar ============================== */
 function buildStrip(){ rail.innerHTML='';
@@ -696,18 +698,17 @@ function reveal(p){ revObs&&revObs.disconnect(); clearTimeout(revT); if(DUR===1)
   p.addEventListener('scroll',()=>{ if(cur&&gone(cur)) next(); },{passive:true});
   els.forEach(e=>revObs.observe(e)); }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
-/* phone: at the top of a page the − waits under the words of the title, then holds the middle of the screen */
-function pmPage(p){ if(portrait) document.documentElement.style.setProperty('--pgy',Math.round(Math.max(VH/2,Math.min(VH-60,(p._under||0)-p.scrollTop)))+'px'); }
 function placePage(p){ $('#hd').style.transform=''; const inn=$('.in',p), tt=p._title, P0=portrait?HH:Math.round(M*1.9);
-  if(tt){ tt.style.maxWidth='var(--zw)'; const sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? P0+42 : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
+  if(tt){ tt.style.maxWidth='var(--zw)'; const spot=portrait&&p._narrow? titleSpot(tt) : 0, sp=$('.sp',tt), th=tt.offsetHeight, ts=th-(sp?sp.offsetHeight+parseFloat(getComputedStyle(sp).marginTop):0), ty= p._narrow? spot||P0+42 : Math.round(VH/2-ts/2);   /* narrow screens: nothing stands beside the title, so it sits near the top */
     inn.style.paddingTop=P0+'px'; tt.style.top=Math.max(0,ty-P0)+'px';
     let r=p._zr0; const gap=p._narrow?30:G; while(p._zrow(r)<ty-P0+th+gap && r<12) r++; p._lay(r);
     /* narrow screens: the grid comes up under the title instead of waiting for the end of a whole row */
-    const pl=tt.parentNode, up= p._narrow? Math.max(0,Math.round(p._zrow(r)-(ty-P0+th+gap))) : 0; pl.style.marginTop=-up+'px'; tt.style.top=(Math.max(0,ty-P0)+up)+'px'; p._under= p._narrow? ty+th+gap+44 : 0; }
+    const pl=tt.parentNode, up= p._narrow? Math.max(0,Math.round(p._zrow(r)-(ty-P0+th+gap))) : 0; pl.style.marginTop=-up+'px'; tt.style.top=(Math.max(0,ty-P0)+up)+'px';
+    if(spot) p._spot=()=>{ tt.style.top=(titleSpot(tt)-P0+up)+'px'; }; }   /* after a change of language */
   else inn.style.paddingTop=Math.round(P0+VH*0.1)+'px';
   cellObs&&cellObs.disconnect(); cellObs=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ cellObs.unobserve(e.target); loadCell(e.target); } }),{root:p,rootMargin:'300px 0px'});
-  $$('.cell',p).forEach(c=>cellObs.observe(c)); reveal(p); pmPage(p);
-  let last=0; p.addEventListener('scroll',()=>{ const y=p.scrollTop; if(p!==page) return; pmPage(p); $('#hd').style.transform= y>0? 'translateY('+(-Math.min(y,400))+'px)' : ''; last=y; bar(); overFilm(); },{passive:true});
+  $$('.cell',p).forEach(c=>cellObs.observe(c)); reveal(p);
+  let last=0; p.addEventListener('scroll',()=>{ const y=p.scrollTop; if(p!==page) return; $('#hd').style.transform= y>0? 'translateY('+(-Math.min(y,400))+'px)' : ''; last=y; bar(); overFilm(); },{passive:true});
   later(()=>{ if(p===page) bar(); },50);
   $$('.fbox',p).forEach(fb=>fb.classList.add('open')); }
 /* the order of the works: the reel's draw first, in its order, then the others */
@@ -932,7 +933,7 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
   texts(); setTitle(); stripText();
   /* a work's page: only its words change; the planche, the films and the scroll stay as they are */
   if(level==='page'&&page&&pageSlug!=='about'){ const fresh=buildPage(pageSlug);
-    const ot=$('.plan .ttl',page), nt=$('.plan .ttl',fresh); if(ot&&nt) ['.t','.s','.sp'].forEach(k=>{ const a=$(k,ot), b=$(k,nt); if(a&&b) a.innerHTML=b.innerHTML; }); if(ot&&nt) ot.classList.toggle('long',nt.classList.contains('long'));
+    const ot=$('.plan .ttl',page), nt=$('.plan .ttl',fresh); if(ot&&nt) ['.t','.s','.sp'].forEach(k=>{ const a=$(k,ot), b=$(k,nt); if(a&&b) a.innerHTML=b.innerHTML; }); if(ot&&nt) { ot.classList.toggle('long',nt.classList.contains('long')); page._spot&&page._spot(); }
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
