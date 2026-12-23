@@ -1,0 +1,265 @@
+<?php
+/* jjpo.us/s/cms.php : the site's CMS, on a phone as on a computer.
+   The texts are the work.txt files of the GitHub repository: this page opens them as they are, saves them on GitHub,
+   and the site shows them at once. The pictures go into img/<work>/ on this server, named and numbered by themselves.
+   Needs, in config.php (next to this file, never on GitHub): 'cms_password' and 'github_token'.
+   Nothing to edit in this file. */
+const REPO = 'jayjayjayp/s', BRANCH = 'main';
+$HERE = __DIR__; $CACHE = $HERE . '/cache'; $IMG = $HERE . '/img';
+$CONF = is_file($HERE . '/config.php') ? (include $HERE . '/config.php') : [];
+$PASS = (string)($CONF['cms_password'] ?? ''); $TOKEN = (string)($CONF['github_token'] ?? '');
+header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+header('X-Frame-Options: DENY');
+
+/* ---------- signing in: a cookie signed with the password, kept 60 days; changing the password signs everyone out ---------- */
+$KEY = hash('sha256', $PASS . '|jjpo.us cms');
+function sign($s) { global $KEY; return hash_hmac('sha256', $s, $KEY); }
+function signed_in() {
+  global $PASS; if ($PASS === '') return false;
+  $c = explode('.', $_COOKIE['cms'] ?? ''); return count($c) === 2 && (int)$c[0] > time() && hash_equals(sign($c[0]), $c[1]);
+}
+function csrf() { return sign('form|' . explode('.', $_COOKIE['cms'] ?? '')[0]); }
+function check_form() { if (!hash_equals(csrf(), (string)($_POST['k'] ?? ''))) { http_response_code(403); exit('Formulaire expiré : recharge la page.'); } }
+function cookie($v, $t) { setcookie('cms', $v, ['expires' => $t, 'path' => dirname($_SERVER['SCRIPT_NAME']) . '/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); }
+
+if (isset($_POST['password']) && $PASS !== '') {
+  if (hash_equals($PASS, (string)$_POST['password'])) { $t = time() + 60 * 86400; cookie($t . '.' . sign((string)$t), $t); header('Location: cms.php'); exit; }
+  sleep(2); $err = 'Mot de passe incorrect.';
+}
+if (isset($_GET['out'])) { cookie('', 1); header('Location: cms.php'); exit; }
+
+/* ---------- GitHub ---------- */
+function gh($method, $path, $body = null) {
+  global $TOKEN;
+  $ctx = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 15,
+    'header' => "User-Agent: jjpo.us cms\r\nAccept: application/vnd.github+json\r\nAuthorization: Bearer $TOKEN\r\nContent-Type: application/json\r\n",
+    'content' => $body === null ? null : json_encode($body)]]);
+  $r = @file_get_contents('https://api.github.com/repos/' . REPO . '/' . $path, false, $ctx);
+  $code = isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m) ? (int)$m[1] : 0;
+  return [$code, $r ? json_decode($r, true) : null];
+}
+function read_file($path) {                       /* [text, sha], or [null, null] when the file is not there */
+  [$code, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
+  if ($code !== 200 || !isset($j['content'])) return [null, null];
+  return [base64_decode($j['content']), $j['sha']];
+}
+function write_file($path, $text, $sha, $msg) {
+  global $CACHE;
+  $text = str_replace(["\r\n", "\r"], "\n", $text);
+  $body = ['message' => $msg, 'content' => base64_encode($text), 'branch' => BRANCH]; if ($sha) $body['sha'] = $sha;
+  [$code, $j] = gh('PUT', 'contents/' . $path, $body);
+  if (!in_array($code, [200, 201]) || empty($j['content']['sha'])) return $code === 409 ? 'Le fichier a changé ailleurs entre-temps : recharge la page.' : "GitHub a refusé l'enregistrement (code $code).";
+  /* the site's copy is updated at once, so that it does not wait for GitHub's cache */
+  $dest = $CACHE . '/' . $path; @mkdir(dirname($dest), 0755, true); file_put_contents($dest, $text);
+  $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: []; $shas[$path] = $j['content']['sha'];
+  file_put_contents($CACHE . '/shas.json', json_encode($shas));
+  return '';
+}
+
+/* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
+const HEADS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
+               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL'];
+function field($text, $head) {
+  $out = []; $in = false;
+  foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
+    if (in_array($t, HEADS, true)) { if ($in) break; $in = $t === $head; continue; }
+    if ($in && $t !== '') $out[] = $t; }
+  return $out;
+}
+function set_field($text, $head, $value) {        /* replaces the lines of a heading; adds the heading at the end if missing */
+  $lines = preg_split('/\r\n|\n|\r/', $text); $out = []; $skip = false; $found = false;
+  foreach ($lines as $l) { $t = trim($l);
+    if (in_array($t, HEADS, true)) { $skip = false;
+      if ($t === $head) { $found = true; $skip = true; if ($value !== '') { $out[] = $head; $out[] = $value; $out[] = ''; } continue; } }
+    if (!$skip) $out[] = $l; }
+  $s = rtrim(implode("\n", $out)) . "\n";
+  if (!$found && $value !== '') $s .= "\n$head\n$value\n";
+  return $s;
+}
+function title_of($text) { foreach (field($text, 'TITLE') as $l) if (preg_match('/(?:^|\s)EN\s+(.+?)(?:\s+(?:FR|KR)\s|$)/u', $l, $m)) return $m[1]; return ''; }
+
+/* ---------- the pictures of a work, in img/<name>/ ---------- */
+function pics($name) {
+  global $IMG; $out = [];
+  if (!$name || !is_dir("$IMG/$name")) return $out;
+  foreach (scandir("$IMG/$name") as $b)
+    if (preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)(\d+)([abc]?)\.(jpg|mp4)$/i', $b, $m))
+      $out[] = ['file' => $b, 'n' => (int)$m[1], 'p' => strtolower($m[2]), 'ext' => strtolower($m[3])];
+  usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
+  return $out;
+}
+function thumb($name, $f) {                       /* the 480 size when it is made, else the picture itself */
+  global $IMG; $t = "_t/480/$name/$f";
+  return is_file("$IMG/$t") ? "img/$t" : "img/$name/$f";
+}
+function slugify($s) {
+  $s = strtolower(trim(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s));
+  return trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-');
+}
+function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+/* ---------- actions ---------- */
+$msg = ''; $ok = '';
+$slug = preg_replace('/[^a-z0-9\-]/', '', $_GET['w'] ?? '');
+$site = preg_replace('/[^a-z]/', '', $_GET['site'] ?? '');                 /* site, names, subtitles */
+if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+  $msg = 'Envoi trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus en une fois) : envoie les images en plusieurs fois.';
+} elseif (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  check_form(); $a = $_POST['a'] ?? '';
+  if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles'], true))) {
+    $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
+    $msg = write_file($path, (string)$_POST['text'], (string)$_POST['sha'] ?: null, 'CMS: ' . ($slug ?: $site));
+    if (!$msg) { header('Location: cms.php?' . ($slug ? "w=$slug" : "site=$site") . '&ok=1'); exit; }
+  }
+  if ($a === 'new') {
+    $t = trim((string)$_POST['title']); $s = slugify($t);
+    if ($s === '') $msg = 'Il faut un titre.';
+    else { [$exists] = read_file("content/$s/work.txt");
+      if ($exists !== null) $msg = 'Cette œuvre existe déjà.';
+      else { $txt = "TITLE\nEN $t\n\nTYPE\nEN \nFR \nKR \n\nDURATION\n\n\nFORMAT\n\n\nYEAR\n" . date('Y') . "\n\nTEXT\nFR \n\nEN \n\nKR \n\nBUNNY ID\n\n\nCREDITS\nFR\n\nEN\n\nKR\n\nIMAGES\n$s\n";
+        $msg = write_file("content/$s/work.txt", $txt, null, "CMS: new work $s");
+        if (!$msg) { @mkdir("$IMG/$s", 0755, true); header("Location: cms.php?w=$s&ok=1"); exit; } } }
+  }
+  if (($a === 'upload' || $a === 'pic') && $slug) {
+    [$txt, $sha] = read_file("content/$slug/work.txt");
+    if ($txt === null) $msg = "Je ne trouve pas cette œuvre sur GitHub.";
+    else {
+      $name = field($txt, 'IMAGES')[0] ?? '';
+      if ($name === '') { $name = $slug; $txt = set_field($txt, 'IMAGES', $name); $msg = write_file("content/$slug/work.txt", $txt, $sha, "CMS: $slug pictures"); [$txt, $sha] = read_file("content/$slug/work.txt"); }
+      $name = preg_replace('/[^a-z0-9\-]/', '', $name); $dir = "$IMG/$name"; @mkdir($dir, 0755, true);
+      if ($a === 'upload') {
+        $n = 0; foreach (pics($name) as $p) $n = max($n, $p['n']); $added = 0;
+        $F = $_FILES['f'] ?? null;
+        foreach (($F['tmp_name'] ?? []) as $i => $tmp) {
+          if ($F['error'][$i] !== UPLOAD_ERR_OK) { $msg = $F['error'][$i] === UPLOAD_ERR_INI_SIZE ? 'Un fichier dépasse la taille permise par le serveur (' . ini_get('upload_max_filesize') . ').' : "Un fichier n'est pas arrivé."; continue; }
+          $ext = strtolower(pathinfo($F['name'][$i], PATHINFO_EXTENSION));
+          $dest = $dir . '/jean-julien-pous--' . $name . '--' . (++$n);
+          if ($ext === 'mp4') { move_uploaded_file($tmp, "$dest.mp4"); $added++; continue; }
+          $im = @imagecreatefromstring(file_get_contents($tmp));
+          if (!$im) { $msg = $F['name'][$i] . " n'est pas une image que je sais lire (JPG, PNG ou WebP)."; $n--; continue; }
+          $w = imagesx($im); $h = imagesy($im);
+          if ($w > 3840) { $W = 3840; $H = (int)round($h * $W / $w); $s2 = imagecreatetruecolor($W, $H); imagecopyresampled($s2, $im, 0, 0, 0, 0, $W, $H, $w, $h); imagedestroy($im); $im = $s2; }
+          imagejpeg($im, "$dest.jpg", 90); imagedestroy($im); $added++;
+        }
+        if ($added) { header("Location: cms.php?w=$slug&ok=" . $added . "&prep=1"); exit; }
+      }
+      if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
+        $f = basename((string)$_POST['file']); $p = array_values(array_filter(pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
+        if ($p) {
+          if (isset($_POST['hide'])) {
+            $hide = array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE')))));
+            $hide = in_array($p['n'], $hide) ? array_diff($hide, [$p['n']]) : array_merge($hide, [$p['n']]); sort($hide);
+            $msg = write_file("content/$slug/work.txt", set_field($txt, 'HIDE', implode(', ', $hide)), $sha, "CMS: $slug hide");
+          }
+          if (isset($_POST['size'])) {
+            $l = in_array($_POST['size'], ['a', 'b', 'c'], true) ? $_POST['size'] : '';
+            $to = 'jean-julien-pous--' . $name . '--' . $p['n'] . $l . '.' . $p['ext'];
+            if ($to !== $f) rename("$dir/$f", "$dir/$to");
+          }
+          if (!$msg) { header("Location: cms.php?w=$slug#p" . $p['n']); exit; }
+        }
+      }
+    }
+  }
+}
+
+/* ---------- pages ---------- */
+?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
+<style>
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#000;color:#ccc;font:17px/1.5 Georgia,serif;padding:0 5vw 20vh;max-width:980px}
+a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
+header{display:flex;gap:1.2em;align-items:baseline;padding:6vw 0 4vw;flex-wrap:wrap}header b{color:#fff;font-weight:normal;font-size:20px;margin-right:auto}
+h1{font-weight:normal;color:#fff;font-size:28px;margin:.5em 0 .6em}h2{font-weight:normal;color:#fff;font-size:19px;margin:2.2em 0 .6em}
+.list a{display:block;padding:.55em 0;border-top:1px solid #222}.list span{color:#666;font-size:14px;margin-left:.5em}
+textarea{width:100%;min-height:70vh;background:#0b0b0b;color:#eee;border:1px solid #333;padding:14px;font:16px/1.55 Georgia,serif;resize:vertical}
+input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0b0b;color:#eee;border:1px solid #333;padding:12px;font:17px Georgia,serif}
+button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px Georgia,serif;cursor:pointer;margin:.6em .4em .6em 0}
+.bar{position:sticky;bottom:0;background:#000;padding:8px 0;border-top:1px solid #222}
+.msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pic{position:relative}.pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111}
+.pic.off img,.pic.off video{opacity:.25}.pic form{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.pic button{padding:4px 8px;margin:0;font-size:13px;border-color:#555;color:#aaa}.pic button.on{border-color:#fff;color:#fff}
+.pic .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;text-shadow:0 0 3px #000}
+small{color:#777;font-size:14px}
+</style></head><body>
+<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">Le site</a><a href="cms.php?out=1">Sortir</a>'; ?></header>
+<?php
+if ($PASS === '') { echo '<p class="msg">Le CMS attend un mot de passe : ajoute la ligne <b>\'cms_password\' =&gt; \'…\',</b> dans config.php, à côté de ce fichier sur le serveur.</p></body></html>'; exit; }
+if (!signed_in()) { ?>
+  <form method="post"><h1>Entrer</h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
+  <input type="password" name="password" autocomplete="current-password" autofocus><br><button>Entrer</button></form></body></html><?php exit; }
+if ($TOKEN === '') { echo '<p class="msg">Le CMS a besoin d\'un jeton GitHub pour enregistrer : ajoute la ligne <b>\'github_token\' =&gt; \'…\',</b> dans config.php.</p></body></html>'; exit; }
+if ($msg) echo '<p class="msg">' . e($msg) . '</p>';
+$k = e(csrf());
+
+if ($slug || $site) {
+  $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
+  [$txt, $sha] = read_file($path);
+  if ($txt === null) { echo '<p class="msg">Je ne trouve pas ce fichier sur GitHub.</p>'; }
+  else {
+    $label = $slug ? (title_of($txt) ?: $slug) : ['site' => 'Réglages du site', 'names' => 'Noms en coréen', 'subtitles' => 'Traductions des lignes de la reel'][$site] ?? $site;
+    echo '<h1>' . e($label) . '</h1>';
+    if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
+    if (isset($_GET['ok'])) echo '<p class="ok">' . (isset($_GET['prep']) ? e($_GET['ok']) . ' fichier' . ($_GET['ok'] > 1 ? 's' : '') . ' ajouté' . ($_GET['ok'] > 1 ? 's' : '') . '.' : 'Enregistré. Le site est à jour.') . '</p>';
+    if ($slug) echo '<p><a href="./#/' . e($slug) . '" target="_blank">Voir la page</a></p>';
+    ?>
+    <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
+    <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
+    <div class="bar"><button>Enregistrer</button><small>Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.</small></div></form>
+    <?php if ($slug) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
+      $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
+      echo '<h2>Images</h2>'; ?>
+      <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
+      <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4"><button>Ajouter</button>
+      <br><small>JPG, PNG ou WebP, et de petits clips MP4. Ils sont numérotés à la suite et préparés en toutes tailles.</small></form>
+      <p id="prep" class="ok"></p>
+      <script>
+      /* the pictures leave one at a time, made lighter in the browser first (3840 pixels at most, JPG):
+         a phone sends ten photos without waiting, and no server limit is reached */
+      document.getElementById('up').addEventListener('submit',async e=>{ const fm=e.target, files=[...fm.querySelector('input[type=file]').files]; if(!files.length) return;
+        e.preventDefault(); const p=document.getElementById('prep'); let n=0, last='';
+        for(const f of files){ p.textContent='Envoi '+(n+1)+' sur '+files.length+'…'; let blob=f, name=f.name;
+          if(/^image\//.test(f.type)&&window.createImageBitmap){ try{ const b=await createImageBitmap(f), k=Math.min(1,3840/b.width), c=document.createElement('canvas');
+              c.width=Math.round(b.width*k); c.height=Math.round(b.height*k); c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+              blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.92)); name=name.replace(/\.\w+$/,'')+'.jpg'; }catch(err){ blob=f; } }
+          const d=new FormData(); d.append('k',fm.k.value); d.append('a','upload'); d.append('f[]',blob,name);
+          const r=await fetch(location.href,{method:'POST',body:d}); const t=await r.text(); const m=t.match(/class="msg">([^<]*)/); if(m){ last=m[1]; } else n++; }
+        location.href=location.pathname+location.search.replace(/[?&](ok|prep)=[^&]*/g,'')+'&ok='+n+'&prep=1'+(last?'&err='+encodeURIComponent(last):''); });
+      </script>
+      <div class="grid"><?php foreach (pics($name) as $p) { $off = in_array($p['n'], $hide); ?>
+        <div class="pic<?= $off ? ' off' : '' ?>" id="p<?= $p['n'] ?>"><span class="n"><?= $p['n'] ?></span>
+        <?= $p['ext'] === 'mp4' ? '<video src="img/' . e($name . '/' . $p['file']) . '" muted loop playsinline preload="metadata"></video>' : '<img loading="lazy" src="' . e(thumb($name, $p['file'])) . '" alt="">' ?>
+        <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="pic"><input type="hidden" name="file" value="<?= e($p['file']) ?>">
+        <button name="hide" value="1"><?= $off ? 'Montrer' : 'Cacher' ?></button>
+        <?php foreach (['a' => 'Pleine', 'b' => 'Grande', '' => 'Auto', 'c' => 'Petite'] as $l => $t) echo '<button name="size" value="' . $l . '"' . ($p['p'] === $l ? ' class="on"' : '') . '>' . $t . '</button>'; ?>
+        </form></div>
+      <?php } ?></div>
+      <?php if (isset($_GET['prep'])) { ?><script>
+        /* the new pictures are made in all sizes now, so that no visitor waits for them */
+        (function go(){ const p=document.getElementById('prep'); p.textContent='Préparation des tailles…';
+          fetch('prepare.php?json=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j.pending>0) go(); else p.textContent='Les images sont prêtes.'; }).catch(()=>{ p.textContent=''; }); })();
+      </script><?php } ?>
+    <?php }
+  }
+} else {
+  /* the list: the works of the index in their order, then the others */
+  $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
+  $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = in_array($t, ['INDEX', 'COMMISSIONS']); continue; } if ($in && $t !== '') $order[] = $t; } }
+  $all = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); $all[$s] = title_of(file_get_contents($f)) ?: $s; }
+  $rest = array_diff(array_keys($all), $order); sort($rest);
+  echo '<h1>Œuvres</h1><div class="list">';
+  foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) echo '<a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (in_array($s, $order) ? '' : '<span>hors index</span>') . '</a>';
+  echo '</div>';
+  ?>
+  <h2>Nouvelle œuvre</h2>
+  <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="Titre en anglais"><br><button>Créer</button></form>
+  <h2>Réglages</h2><div class="list">
+  <a href="cms.php?site=site">Réglages du site <span>ordre de l'index, à propos, contact</span></a>
+  <a href="cms.php?site=names">Noms en coréen <span>pour les crédits</span></a>
+  <a href="cms.php?site=subtitles">Traductions des lignes de la reel</a>
+  <a href="prepare.php" target="_blank">Préparer toutes les images</a></div>
+<?php } ?>
+</body></html>

@@ -94,7 +94,7 @@ $POSTERS = @json_decode(@file_get_contents($CACHE . '/posters.json'), true) ?: [
 function poster($g) {
   global $POSTERS, $NEWPOSTERS, $CFG;
   if (isset($POSTERS[$g]) && time() - $POSTERS[$g]['t'] < 7 * 86400) return $POSTERS[$g]['u'];
-  if ($NEWPOSTERS++ >= 6) return $POSTERS[$g]['u'] ?? '';             /* a few at a time, so that no visit waits long */
+  if ($NEWPOSTERS++ >= (isset($GLOBALS['BUDGET']) ? 200 : 6)) { $GLOBALS['PENDING'] = ($GLOBALS['PENDING'] ?? 0) + 1; return $POSTERS[$g]['u'] ?? ''; }             /* a few at a time, so that no visit waits long */
   $h = get("https://player.mediadelivery.net/embed/{$CFG['bunny']}/$g");
   $u = ($h && (preg_match('/og:image["\']\s+content=["\']([^"\']+)/', $h, $m) || preg_match('#(https://[^"\'\s]+/' . preg_quote($g, '#') . '/thumbnail[^"\'\s]*\.jpg)#', $h, $m)))
     ? html_entity_decode($m[1]) : ($POSTERS[$g]['u'] ?? '');
@@ -162,7 +162,8 @@ function imgdir($name) { global $CFG; return ($name && is_dir($CFG['img'] . "/$n
    browsers that do not read it get the JPG. A few pictures are made at each visit, so that no visit waits long. */
 const SIZES = [480, 960, 1600, 2400];
 $T0 = microtime(true); $WEBP = function_exists('imagewebp');
-function budget() { global $T0; return microtime(true) - $T0 < 4; }      /* seconds a visit may spend making sizes */
+/* seconds a visit may spend making sizes (prepare.php gives itself more); what is left for later is counted in $PENDING */
+function budget() { global $T0, $BUDGET, $PENDING; $ok = microtime(true) - $T0 < ($BUDGET ?? 4); if (!$ok) $PENDING = ($PENDING ?? 0) + 1; return $ok; }
 function sizes($f, $rel) {
   global $CFG, $WEBP;
   $out = []; $z = @getimagesize($f); if (!$z) return $out;
