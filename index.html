@@ -544,23 +544,30 @@ const SHAPES={
   land: [[2,1,.30],[1,1,.24],[3,2,.16],[2,2,.16],[3,1,.07],[1,2,.07]],
   sq:   [[1,1,.5],[2,2,.4],[2,1,.1]],
   tall: [[1,2,.55],[1,1,.35],[2,3,.10]] };
+const TIGHT=.3;   /* a picture whose subject covers more than this share of the frame is "tight" */
+/* the next picture is never much lighter or darker than the one before: a white picture beside a black one, the grid shouts */
+function calm(xs,first){ if(!xs.some(x=>x.l!=null)) return xs; const out=[], rest=xs.slice(); let prev=first&&first.l!=null? first.l : null;
+  while(rest.length){ let k=0; if(prev!=null){ k=rest.findIndex(x=>x.l==null||Math.abs(x.l-prev)<.3);
+      if(k<0){ k=0; rest.forEach((x,i)=>{ if(Math.abs(x.l-prev)<Math.abs(rest[k].l-prev)) k=i; }); } }
+    const x=rest.splice(k,1)[0]; out.push(x); if(x.l!=null) prev=x.l; }
+  return out; }
 const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
 const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 /* the planche: pictures and clips on a square grid, filled from the top left without holes;
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
-function planche(w,box,C,U,zrows){ const key=w.slug;
+function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes};
       if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,crop:[b[i],b[i+1],R]}); }   /* a split screen: each screen is its own picture, never cropped across the line */
-      else items.push({u,...sz,r:R,n:p.n,p:p.p||0}); });
+      else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
     /* with priorities (1-, 2-, 3- in front of the file name), the sizes follow them; without, the first picture is large */
     const ranked=items.some(x=>x.p);
     const first=ranked? null : items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
     /* always there: the first picture, or those marked a (full width) and b (large); the others share the places left */
     const sure=items.filter(x=>x===first||x.p===1||x.p===2), others=shuffle(items.filter(x=>!sure.includes(x))).slice(0,Math.max(0,MAXPIC-sure.length));
-    const list=(first?[first]:[]).concat(shuffle(sure.concat(others).filter(x=>x!==first)));
+    const list=(first?[first]:[]).concat(calm(shuffle(sure.concat(others).filter(x=>x!==first)),first));
     if(first) first.lead=1;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
       if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,lead:1}); else if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
@@ -575,6 +582,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
   let prev='';
   list.forEach((it,i)=>{ const [r,c]=hole(); const left=list.length-i;
     let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
+    if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
     if(it.lead||it.p===2){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C); opts= bigs.length? bigs : [[Math.min(2,C),Math.min(2,C),1]]; }
     if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
     if(left<=C) opts=opts.filter(([w,h])=>h===1).concat(opts.length?[]:[[1,1,1]]);          /* the last pictures close the grid on one line */
@@ -598,6 +606,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug;
   placed.forEach(p=>{ const c=el('div','cell'); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
     c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2; if(p.it.reel) c.dataset.reel=1; if(p.it.crop) c.dataset.crop=p.it.crop.join(',');
     if(p.it.sizes&&p.it.sizes.length){ c.dataset.fn=p.it.fn; c.dataset.sizes=p.it.sizes.join(','); c.dataset.ir=p.it.crop? p.it.crop[2] : p.it.r; }
+    if(p.it.f&&!p.it.crop){ c.dataset.f=p.it.f.join(','); c.dataset.r=p.it.r; }
     c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
   return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])]}; }
 
@@ -618,6 +627,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   if(c.dataset.crop&&!clip){ const [x0,x1,R]=c.dataset.crop.split(',').map(Number), pw=x1-x0;   /* show one screen of the picture, covering the square */
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; }
     Object.assign(m.style,{inset:'auto',left:L+'px',top:T+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'}); }
+  else if(c.dataset.f&&!clip) m.style.objectPosition=aim(c.dataset.f.split(',').map(Number),+c.dataset.r,w,h);
   const src=clip? u : cellSrc(c);
   if(src!==u){ const err=m.onerror; m.onerror=()=>{ m.onerror=err; m.src=u; }; }   /* a size not made yet: the picture itself */
   c.appendChild(m); m.src=src; }
@@ -625,6 +635,10 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
 function cellSrc(c){ const u=c.dataset.u; if(!c.dataset.sizes) return u; const w=c.clientWidth, h=c.clientHeight, R=+c.dataset.ir||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
   const shown= cr? (w/h>(cr[1]-cr[0])*R ? w/(cr[1]-cr[0]) : h*R) : (w/h<R? h*R : w);   /* the width the whole picture takes on screen */
   return sized(c.dataset.fn,c.dataset.sizes.split(',').map(Number),shown)||u; }
+/* where to hold a picture in its square: on its subject, not on its middle. If the subject is taller than the square, its top stays in view */
+function aim([x0,y0,x1,y1],R,w,h){ const one=(a,b,v)=>{ if(v>=.999) return 50; const c=(a+b)/2;
+    let s= b-a<=v ? c-v/2 : a-.06*v; s=Math.max(0,Math.min(1-v,s)); return +(s/(1-v)*100).toFixed(1); };
+  return w/h<R ? one(x0,x1,(w/h)/R)+'% 50%' : '50% '+one(y0,y1,(h/w)*R)+'%'; }
 const vidObs=new IntersectionObserver(es=>es.forEach(e=>{ e.isIntersecting? e.target.play().catch(()=>{}) : e.target.pause(); }),{threshold:0.15});
 let cellObs=null;
 

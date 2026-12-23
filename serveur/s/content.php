@@ -186,8 +186,41 @@ function sizes($f, $rel) {
   }
   return $out;
 }
+/* where the subject is in a picture, how much of it it fills, and how light it is: read once from a small copy of the picture.
+   fx, fy: the centre of the subject (0 to 1, from the left and from the top); fill: the share of the frame the subject covers;
+   box: the frame around the subject (left, top, right, bottom); l: the mean lightness (0 black, 1 white). The background is taken as the colour of the edges; the subject is what differs from it. */
+function looks($f) {
+  $src = @imagecreatefromjpeg($f); if (!$src) return null;
+  $W = 64; $H = max(4, (int)round(imagesy($src) * $W / imagesx($src)));
+  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+  $L = []; $edge = []; $sum = 0;
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
+    $c = imagecolorat($im, $x, $y); $l = (($c >> 16 & 255) * .3 + ($c >> 8 & 255) * .59 + ($c & 255) * .11) / 255;
+    $L[$y][$x] = $l; $sum += $l;
+    if ($x < 2 || $y < 2 || $x >= $W - 2 || $y >= $H - 2) $edge[] = $l;
+  }
+  imagedestroy($im);
+  sort($edge); $bg = $edge[intdiv(count($edge), 2)];
+  $S = []; $max = 0;
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
+    $g = abs($L[$y][min($W - 1, $x + 1)] - $L[$y][max(0, $x - 1)]) + abs($L[min($H - 1, $y + 1)][$x] - $L[max(0, $y - 1)][$x]);
+    $s = abs($L[$y][$x] - $bg) + .5 * $g; $S[$y][$x] = $s; if ($s > $max) $max = $s;
+  }
+  $wx = $wy = $wt = 0; $on = 0; $x0 = $W; $y0 = $H; $x1 = $y1 = 0;
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
+    $w = $S[$y][$x] ** 2; $wx += $w * ($x + .5); $wy += $w * ($y + .5); $wt += $w;
+    if ($max > 0 && $S[$y][$x] > .35 * $max) { $on++; $x0 = min($x0, $x); $y0 = min($y0, $y); $x1 = max($x1, $x + 1); $y1 = max($y1, $y + 1); }
+  }
+  $l = round($sum / ($W * $H), 3);
+  if ($wt <= 0 || !$on) return ['fx' => .5, 'fy' => .5, 'box' => [0, 0, 1, 1], 'fill' => 1, 'l' => $l];
+  return ['fx' => round($wx / $wt / $W, 3), 'fy' => round($wy / $wt / $H, 3),                       /* the centre of the subject */
+          'box' => [round($x0 / $W, 3), round($y0 / $H, 3), round($x1 / $W, 3), round($y1 / $H, 3)],  /* the frame around it */
+          'fill' => round($on / ($W * $H), 3), 'l' => $l];
+}
+$LOOKS = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $NEWLOOKS = 0;
+register_shutdown_function(function () { global $LOOKS, $NEWLOOKS, $CACHE; if ($NEWLOOKS) @file_put_contents($CACHE . '/looks.json', json_encode($LOOKS)); });
 function pictures($name, $exclude, $ext) {
-  global $CFG, $ratios;
+  global $CFG, $ratios, $LOOKS, $NEWLOOKS;
   $out = [];
   if (!$name) return $out;
   $dir = imgdir($name); $q = preg_quote($name, '/');
@@ -204,6 +237,8 @@ function pictures($name, $exclude, $ext) {
       if (!isset($ratios[$key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; }
       $item['r'] = $ratios[$key];
       $item['sizes'] = sizes($f, $dir . $b);
+      if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromjpeg')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
+      if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
     $out[] = $item;
   }
