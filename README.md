@@ -73,5 +73,6 @@ Une œuvre = un dossier dans `/s/img/`, au nom de la rubrique IMAGES de sa fiche
 
 - Planche : `jean-julien-pous--winter-time--7.jpg` (ou un petit clip `jean-julien-pous--winter-time--8.mp4`).
 - Priorité, facultative, en lettre minuscule après le numéro : `--7a` pleine largeur, `--7b` grande, `--7c` petite. Sans lettre, le site choisit la taille. Le numéro garde l'ordre des images dans le film.
+- Une planche montre 16 images et clips au plus (`MAXPIC` dans `index.html`), tirés au hasard à chaque visite. La première image, ou celles marquées `a` et `b`, sont toujours là.
 - Vues d'installation : `jean-julien-pous--winter-time--space--11.jpg`, pleine largeur après la description.
 - Making of : `jean-julien-pous--winter-time--making--1.jpg` ou `.mp4`, après le film.
