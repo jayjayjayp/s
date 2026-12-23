@@ -42,13 +42,13 @@ def leg(fr, hip, knee, foot, toe, thigh_up, foot_y):
     c = np.cross(d, want); s = np.linalg.norm(c)
     if s > 1e-6: turn(fr, [foot, toe], F, rot(c, np.arcsin(min(1, s / (np.linalg.norm(d) * np.linalg.norm(want))))))
 
-def floor(mo, kinds, drop=None):
+def floor(mo, kinds, drop=None, fy=0.):
     """mo: frames x 22 x 7 (metres, quaternions); kinds: (left, right) each 'long' (stretched forward, knee a little bent) or 'up' (knee raised, foot flat)"""
     out = mo.copy(); seat = out[0, 0, 1]
     for fr in out:
         fr[:, 1] -= seat - .16 if drop is None else drop     # the pelvis about 16 cm above the floor
         for (h, k, f, t), kind in zip([L_LEG, R_LEG], kinds):
-            if kind == 'long': leg(fr, h, k, f, t, 0., .12)
-            elif kind == 'up': leg(fr, h, k, f, t, .75, .09)
-            elif kind == 'mid': leg(fr, h, k, f, t, .35, .09)
+            if kind == 'long': leg(fr, h, k, f, t, 0., .12 + fy)
+            elif kind == 'up': leg(fr, h, k, f, t, .75, .09 + fy)
+            elif kind == 'mid': leg(fr, h, k, f, t, .35, .09 + fy)
     return out

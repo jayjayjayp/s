@@ -1,7 +1,7 @@
 """people.bin gets a few steps for each grown-up (motions only, on the bodies it already has);
 people2.bin, loaded only by the rooms that need it: two young teenagers (Rocketbox children, 6 % taller) and three grown-ups sitting on the floor."""
 import json, struct, base64, numpy as np
-from vis import load_bin, motion_json
+from vis import load_bin, motion_json, mesh_of, skin
 from walk import walk
 from floor import floor
 
@@ -47,6 +47,13 @@ for nm, path, s in [('kid1', '/tmp/kid1.json', 1.06), ('kid2', '/tmp/kid2.json',
     P2.head.append(dict(name=nm, h=round(r['h'] * s, 3), n=r['n'], body=r['body'], hair=r['hair'], F=len(mo), fps=10, bind=[[round(float(x), 5) for x in q] for q in bind],
         p=P2.put(p16.tobytes()), nm=P2.put(D('nm', np.uint8).tobytes()), j=P2.put(D('j', np.uint8).tobytes()), w=P2.put(D('w', np.uint8).tobytes()), uv=P2.put(D('uv', np.uint8).tobytes()), f=P2.put(D('f', np.uint8).tobytes()), m=P2.put(q16(mo).tobytes())))
 for w, kinds in [('long', ('up', 'up')), ('slim', ('up', 'long')), ('bob', ('long', 'mid'))]:
-    mo = melt(motion_json(f'/tmp/sit-{w}.json')[:180]); mo = floor(mo, kinds)
+    raw = melt(motion_json(f'/tmp/sit-{w}.json')[:180]); seat0 = raw[0, 0, 1] - .16
+    # seated on the floor: the lowest point of the seat and of the feet touch it, all along the motion
+    body = mesh_of(J, b, B, w); dom = body['j'][np.arange(len(body['j'])), body['w'].argmax(1)]; seat, feet = np.isin(dom, [0, 14, 18]), np.isin(dom, [16, 17, 20, 21])
+    low = lambda mo, part: min(skin(body, mo[f])[part, 1].min() for f in range(0, len(mo), 6))
+    drop, fy = seat0, 0.
+    for _ in range(3):
+        mo = floor(raw, kinds, drop, fy); drop += low(mo, seat); mo = floor(raw, kinds, drop, fy); fy -= low(mo, feet)
+    mo = floor(raw, kinds, drop, fy); print(w, 'seat', round(low(mo, seat), 3), 'feet', round(low(mo, feet), 3))
     P2.head.append(dict(name=w + '~floor', mesh=w, h=.95, F=len(mo), fps=10, m=P2.put(q16(mo).tobytes())))
 print('people2.bin', P2.write('/home/claude/s/people2.bin') / 1e6, 'MB')
