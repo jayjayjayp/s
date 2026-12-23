@@ -18,14 +18,14 @@ import * as THREE from 'three';
    carpet: a matt floor with a grain, that does not reflect. ground: the colour of the floor. stones: heaps of stones [x0, x1, z0, z1, how many]. columns: [x, z]. rails: glass railings [x0, z0, x1, z1, height of their foot]. lamps: small warm lamps of the place {at, color, power}. camera.el: the camera can also go up and down, angle above the horizon [min, max], up = at the opening. camera.high: height of the eye. people y: standing higher.
    niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
-   people: x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
+   people: who = a body of people.bin ('bob', 'slim', 'long', 'jacket', 'coat'), the same body with another motion ('long~floor': sitting on the floor), or a young teenager ('kid1', 'kid2'; those two in people2.bin); x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
 export const ROOMS = {
   'barren-garden': { hinge:true, height:3.2, ceiling:4.4 },   /* three screens at right angles, each a third of the film; its people are in PEOPLE */
   'winter-time': { top:'panels', carpet:1, ceiling:4.55, glow:.36, matte:.05, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
     screens:[ { cut:[0,.6045,0,1], h:3.6, at:[-2.77,1.82,.62], turn:8.5 }, { cut:[.6045,1,0,1], h:3.6, at:[4.0,1.82,3.13], turn:-5.7 } ],
     walls:[ [9.6,3.6,[-6.92,1.8,6],90], [7.2,3.6,[6.93,1.8,7.2],-90] ],
     camera:{ mid:[.2,1.9], out:[12.4,11.6], look:1.95, start:.1, turn:[-.5,.5], inside:[.3,6.4,.15] },
-    people:[ { who:'coat', x:-3.7, z:4.2, a:188, thin:.96, t:12 }, { who:'jacket', x:.75, z:6.7, a:172, thin:.84, t:17 }, { who:'long', x:1.5, z:6.2, a:166, thin:.97, t:4 }, { who:'slim', x:-5.3, z:6.3, a:168, thin:.86, t:9 }, { who:'bob', x:5.2, z:6.1, a:190, thin:.97, t:0 } ] },
+    people:[ { who:'coat', x:-3.7, z:4.2, a:188, thin:.96, t:12 }, { who:'jacket', x:.75, z:6.7, a:172, thin:.84, t:17 }, { who:'long', x:1.5, z:6.2, a:166, thin:.97, t:4 }, { who:'kid1', x:2.15, z:6.0, a:172, thin:.95, t:3 }, { who:'slim', x:-5.3, z:6.3, a:168, thin:.86, t:9 }, { who:'bob', x:5.2, z:6.1, a:190, thin:.97, t:0 } ] },
   'afterimage': { ceiling:4.4, glow:.3, matte:.5, shade:.4, reach:26,                /* from the plan of the Busan Museum (0526), on its 1 m grid: three squares of 3 x 3 m, parallel; the left one stands 3 m in front of the middle one, the right one 1.7 m. Seen from the entrance their edges meet */
     screens:[ { cut:[0,1/3,0,1], h:3, at:[-2.91,1.5,2.99], turn:0 }, { cut:[1/3,2/3,0,1], h:3, at:[0,1.5,0], turn:0 }, { cut:[2/3,1,0,1], h:3, at:[3.03,1.5,1.7], turn:0 } ],
     walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3,3,[-2.91,1.5,2.98],0], [3,3,[3.03,1.5,1.69],0], [1.7,3,[1.53,1.5,.84],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
@@ -52,7 +52,7 @@ export const ROOMS = {
     walls:[ {w:9.4,h:3.4,at:[0,1.7,0],turn:0,tone:.05}, {w:9.4,h:1.25,at:[0,3.3,.625],turn:0,tilt:90,tone:.2}, {w:1.25,h:3.3,at:[4.62,1.65,.625],turn:-90,tone:.26}, {w:1.25,h:3.3,at:[-4.62,1.65,.625],turn:90,tone:.2}, {w:16,h:.9,at:[0,3.75,1.25],turn:0,tone:.1}, {w:7,h:3.3,at:[8.12,1.65,1.25],turn:0,tone:.3}, {w:7,h:3.3,at:[-8.12,1.65,1.25],turn:0,tone:.1}, {w:20,h:4.2,at:[1.6,2.1,4.5],turn:180,tone:.13}, {w:3.3,h:1.3,at:[11.55,3.55,2.87],turn:-90,tone:.03} ],
     lights:[ {w:3.0,h:2.9,at:[11.6,1.45,3.0],turn:-90,color:[.34,.072,.013]} ], seams:[ {a:[-8.4,4.5],b:[11.6,4.5],wide:.17,color:[.95,.56,.2]}, {a:[11.6,1.5],b:[11.6,4.5],wide:.3,color:[1.1,.6,.2]} ],
     camera:{ mid:[1.4,1.0], out:[8.4,8.8], look:1.55, start:1.2, turn:[-.15,1.27], inside:[-3.4,3.3,-1.02] },
-    people:[ { who:'slim', x:2.3, z:2.35, a:196, thin:.86, t:9 }, { who:'coat', x:7.6, z:2.9, a:100, thin:.96, t:12 } ] },
+    people:[ { who:'slim', x:2.3, z:2.35, a:196, thin:.86, t:9 }, { who:'kid2', x:2.95, z:2.65, a:202, thin:.95, t:6 }, { who:'coat', x:7.6, z:2.9, a:100, thin:.96, t:12 } ] },
   '2030-1500': { top:'none', ceiling:5.4, glow:1.35, matte:.03, shade:.3, reach:70, day:.010, ground:[1,.78,.52], site:1,       /* the excavated streets under Gongpyeong-dong (Insa Historic Sites Museum), from its plans (columns every 8.4 m: 14 = the floor, 5.6 x 10.5 m; 16 = the wall, 6 x 3.75 m, and the drain in front of it, 13.7 x 3.85 m, two projectors side by side) and from photographs. We look south. The ground of the excavation is at 0, the walkway 1.5 m above. site: walkway, glass, stones, pipes: see further down */
     screens:[ { film:0, cut:[0,1,0,1], h:5.6, at:[-7.3,.03,10.5], turn:90, tilt:-90 }, { film:1, cut:[0,1,0,1], h:3.75, at:[0,1.95,.06], turn:0 }, { film:2, cut:[0,1,0,1], h:3.85, at:[.5,.035,2.02], turn:0, tilt:-90, mask:[2.45,2.8] } ],
     walls:[ {w:46,h:4.15,at:[-4,2.07,0],turn:0,tone:.34,tint:[1,.86,.72]}, {w:46,h:1.5,at:[-4,4.9,-.3],turn:0,tone:.05} ],
@@ -63,7 +63,8 @@ export const ROOMS = {
   'mouvement': { cube:1, top:'none', ceiling:7, glow:.32, matte:.35, shade:.3, reach:30,            /* a big cube, 8 m wide, 8 m deep and 5 m high, open in front and above: the film is its pattern laid flat, the left wall, the back wall and the right wall in a row, the floor under the back wall */
     screens:[ { cut:[1/3,2/3,.6154,1], h:5, at:[0,2.5,0], turn:0 }, { cut:[0,1/3,.6154,1], h:5, at:[-4,2.5,4], turn:90 }, { cut:[2/3,1,.6154,1], h:5, at:[4,2.5,4], turn:-90 }, { cut:[1/3,2/3,0,.6154], h:8, at:[0,.012,4], turn:0, tilt:-90 } ],
     camera:{ mid:[0,4.4], out:[11.2,13.2], look:2.1, start:.12, turn:[-.5,.5], inside:[.2,6.6,.1] },
-    people:[ { who:'coat', x:-2.1, z:4.6, a:168, thin:.96, t:12 }, { who:'long', x:1.5, z:3.1, a:205, thin:.97, t:4 }, { who:'jacket', x:2.2, z:3.5, a:215, thin:.84, t:17 }, { who:'slim', x:-.5, z:7.0, a:178, thin:.86, t:9 }, { who:'bob', x:3.0, z:7.4, a:196, thin:.97, t:0 } ] },
+    people:[ { who:'long~floor', x:1.3, z:3.2, a:192, thin:.97, t:4 }, { who:'slim~floor', x:-1.6, z:3.7, a:166, thin:.86, t:9 }, { who:'bob~floor', x:.1, z:4.9, a:184, thin:.97, t:0 },   /* the audience sat on the floor, on the projected floor */
+      { who:'coat', x:-2.8, z:5.8, a:168, thin:.96, t:12 }, { who:'jacket', x:2.9, z:6.8, a:205, thin:.84, t:17 }, { who:'kid2', x:-.9, z:7.3, a:180, thin:.95, t:5 } ] },
   'lighthouse': { top:'none', ceiling:7, glow:.9, matte:.6, shade:.5, reach:34,          /* outside, on the black ribbed front, to the left of the entrance: five displays side by side, one picture of about 10 000 x 1080. Taken as 65-inch displays: 7.2 x .81 m */
     day:.075, joints:5, screens:[ { cut:[0,1,0,1], h:.81, at:[-1.2,1.56,.05], turn:0 } ],
     walls:[ {w:9.6,h:3.9,at:[-1.5,1.95,0],turn:0,tone:.3,rib:.055}, {w:2.7,h:1.25,at:[4.65,3.375,-.35],turn:0,tone:.12}, {w:2.7,h:.5,at:[4.65,3.9,-.2],turn:0,tilt:90,tone:.12}, {w:1.6,h:3.9,at:[6.8,1.95,.0],turn:0,tone:.3,rib:.055}, {w:1.6,h:3.9,at:[3.3,1.95,-.8],turn:90,tone:.12}, {w:1.6,h:3.9,at:[6.0,1.95,-.8],turn:-90,tone:.12}, {w:4,h:3,at:[4.65,1.5,-1.6],turn:0,tone:.05}, {w:26,h:6,at:[0,6.9,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[-10.3,4.5,-.02],turn:0,tone:1.15}, {w:8,h:9,at:[11.6,4.5,-.02],turn:0,tone:1.15} ],
@@ -196,16 +197,48 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
         float rim=pow(1.-abs(dot(wn,to)),4.)*max(dot(-to,l)*.5+.5,0.); got+=c*f*(pow(max(dot(wn,l)*.6+.4,0.),2.)*.0012+rim*.03*max(dot(wn,l)*.5+.5,0.))*area(i); }
       gl_FragColor=vec4(pow(got*gain*${(room.shade||1).toFixed(2)},vec3(1./2.2)),vis<1.?vis*fade:1.-clamp((focus/length(vViewPosition)-1.12)*.7,0.,1.)*soft*.94);   /* opaque: alpha carries how much out of focus */`).replace('#include <colorspace_fragment>',''); }; return c; };
   const crowd=new THREE.Group(), black=new THREE.MeshBasicMaterial({color:0xffffff}); scene.add(crowd); const men=[];
-  Promise.resolve(opt.visitors()).then(buf=>{ const L=new DataView(buf).getUint32(0,true), list=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,L))), B=4+L, NB=22;
-    return Promise.all(folk.map(async(p,i)=>{ const d=list.find(q=>q.name===p.who), g=new THREE.BufferGeometry(), n=d.n;
+  /* a pack: its list of bodies and motions, each knowing its own buffer; people2.bin (young teenagers, people sitting on the floor) is fetched only by the rooms that have them */
+  const unpack=buf=>{ const L=new DataView(buf).getUint32(0,true); return JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,L))).map(d=>({...d,buf,B:4+L})); };
+  Promise.resolve(opt.visitors()).then(async buf=>{ let list=unpack(buf); const NB=22; if(opt.visitors2&&folk.some(p=>!list.find(q=>q.name===p.who))) list=list.concat(unpack(await opt.visitors2()));
+    return Promise.all(folk.map(async(p,i)=>{ const e=list.find(q=>q.name===p.who); if(!e) return; const d=e.mesh?list.find(q=>q.name===e.mesh):e, buf=d.buf, B=d.B, g=new THREE.BufferGeometry(), n=d.n;   /* e: the motion; d: the body it moves (a motion alone borrows a body) */
       const P=new Int16Array(buf,B+d.p,n*4), pos=new Float32Array(n*3); for(let k=0;k<n;k++){ pos[k*3]=P[k*4]/16000; pos[k*3+1]=P[k*4+1]/16000; pos[k*3+2]=P[k*4+2]/16000; }
       g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(buf,B+d.nm,n*4),4,true)); g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(buf,B+d.uv,n*2),2,true)); g.setAttribute('skinIndex',new THREE.BufferAttribute(new Uint8Array(buf,B+d.j,n*4),4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(new Uint8Array(buf,B+d.w,n*4),4,true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf,B+d.f,d.body+d.hair),1));
       g.addGroup(0,d.body,0); const fade={value:1}, cloth=dress(null,fade); let coat=cloth; if(d.a){ const im=await createImageBitmap(new Blob([new Uint8Array(buf,B+d.a,d.al)],{type:'image/png'}),{imageOrientation:'none'}); const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; c.getContext('2d').drawImage(im,0,0); const t=new THREE.CanvasTexture(c); t.flipY=false; t.wrapS=t.wrapT=THREE.RepeatWrapping; coat=dress(t,fade); } g.addGroup(d.body,d.hair,1);
       const bones=d.bind.map(b=>{ const o=new THREE.Bone(); o.position.set(b[0],b[1],b[2]); o.quaternion.set(b[3],b[4],b[5],b[6]); return o; });
       const m=new THREE.SkinnedMesh(g,[cloth,coat]); m.frustumCulled=false; bones.forEach(b=>m.add(b)); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones));
-      const hold=new THREE.Group(); hold.add(m); hold.scale.set(p.thin,1,p.thin); hold.position.set(p.x,p.y||0,p.z); hold.rotation.y=p.a*Math.PI/180; crowd.add(hold); p.h=d.h;
-      men.push({p,i,hold,fade,skin:[...new Set([cloth,coat])],bones,F:d.F,fps:d.fps,mo:new Int16Array(buf,B+d.m,d.F*NB*7),t:p.t}); })); }).catch(x=>console.warn('visitors',x));
-  const live=(m,dt)=>{ m.t+=dt; const x=(m.t*m.fps)%m.F, a=Math.floor(x), f=x-a, A=a*154, C=((a+1)%m.F)*154, M=m.mo; m.bones.forEach((b,k)=>{ const i=A+k*7, j=C+k*7, w=q=>M[i+q]+(M[j+q]-M[i+q])*f; b.position.set(w(0)/16000,w(1)/16000,w(2)/16000); b.quaternion.set(w(3),w(4),w(5),w(6)).normalize(); }); };
+      const hold=new THREE.Group(); hold.add(m); hold.scale.set(p.thin,1,p.thin); hold.position.set(p.x,p.y||0,p.z); hold.rotation.y=p.a*Math.PI/180; crowd.add(hold); p.h=e.h||d.h;
+      const wk=!e.mesh&&list.find(q=>q.name===p.who+'~walk');
+      men.push({p,i,hold,fade,skin:[...new Set([cloth,coat])],bones,F:e.F,fps:e.fps,mo:new Int16Array(e.buf,e.B+e.m,e.F*NB*7),t:p.t,a0:hold.rotation.y,
+        walk:wk&&{F:wk.F,fps:wk.fps,d:wk.d,mo:new Int16Array(wk.buf,wk.B+wk.m,wk.F*NB*7)},go:null}); })); }).catch(x=>console.warn('visitors',x));
+  /* a pose read from a motion (positions in metres, rotations as they are stored), at time t, looping or held at its end */
+  const PA=new Float32Array(154), PB=new Float32Array(154), IN=.7, OUT=.9;
+  const pose=(mo,F,fps,t,loop,o)=>{ let x=t*fps; x=loop?x%F:Math.min(Math.max(x,0),F-1.0001); const a=Math.floor(x), f=x-a, A=a*154, C=(loop?(a+1)%F:a+1)*154; for(let i=0;i<154;i++){ const v=mo[A+i]+(mo[C+i]-mo[A+i])*f; o[i]=i%7<3?v/16000:v; } };
+  const mix=(a,b,s)=>{ for(let k=0;k<22;k++){ const i=k*7; for(let j=0;j<3;j++) a[i+j]+=(b[i+j]-a[i+j])*s; const dq=a[i+3]*b[i+3]+a[i+4]*b[i+4]+a[i+5]*b[i+5]+a[i+6]*b[i+6], g=dq<0?-1:1; for(let j=3;j<7;j++) a[i+j]+=(b[i+j]*g-a[i+j])*s; } };
+  const smooth01=x=>{ x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); };
+  const live=(m,dt)=>{ m.t+=dt; pose(m.mo,m.F,m.fps,m.t,true,PA); const g=m.go;
+    if(g){ g.t+=dt; const W=m.walk, D=W.F/W.fps, t=g.t; let off=1;
+      if(t<IN){ pose(W.mo,W.F,W.fps,0,false,PB); for(let k=0;k<22;k++){ PB[k*7]+=W.d[0]; PB[k*7+2]+=W.d[1]; } mix(PA,PB,smooth01(t/IN)); m.hold.rotation.y=g.a0+(g.a1-g.a0)*smooth01(t/IN); }   /* it turns where it stands, towards where it goes */
+      else if(t<IN+D){ pose(W.mo,W.F,W.fps,t-IN,false,PA); }
+      else { if(!g.moved){ g.moved=true; const c=Math.cos(g.a1), sn=Math.sin(g.a1), th=m.p.thin, dx=W.d[0]*th, dz=W.d[1]*th; m.hold.position.x+=dx*c+dz*sn; m.hold.position.z+=-dx*sn+dz*c; }   /* the body has arrived: the person stands there now */
+        off=0; pose(W.mo,W.F,W.fps,D,false,PB); const s=smooth01((t-IN-D)/OUT); mix(PB,PA,s); PA.set(PB); m.hold.rotation.y=g.a1+(g.a0-g.a1)*s*.6; if(s>=1){ m.go=null; } }
+      if(off&&t>=IN) for(let k=0;k<22;k++){ PA[k*7]+=W.d[0]; PA[k*7+2]+=W.d[1]; }   /* the steps are stored ending where the body stands: until it arrives, they start from here */ }
+    m.bones.forEach((b,k)=>{ const i=k*7; b.position.set(PA[i],PA[i+1],PA[i+2]); b.quaternion.set(PA[i+3],PA[i+4],PA[i+5],PA[i+6]).normalize(); }); };
+  /* now and then, rarely, one person walks a few steps: never through a wall, a screen, someone else or the camera; nothing moves while the film is paused */
+  let stroll=0, next=25+Math.random()*50;
+  const clear=(ax,az,bx,bz,x,z)=>{ const dx=bx-ax, dz=bz-az, l=dx*dx+dz*dz||1, s=Math.min(1,Math.max(0,((x-ax)*dx+(z-az)*dz)/l)); return Math.hypot(ax+dx*s-x,az+dz*s-z); };
+  const walls=(room.walls||[]).map(q=>Array.isArray(q)?{w:q[0],at:q[2],turn:q[3]}:q).filter(q=>!q.tilt);
+  const fits=(m,a1)=>{ const W=m.walk, P=m.hold.position, th=m.p.thin, c=Math.cos(a1), sn=Math.sin(a1), dx=W.d[0]*th, dz=W.d[1]*th, tx=P.x+dx*c+dz*sn, tz=P.z-dx*sn+dz*c;
+    for(const o of men){ if(o===m) continue; const r=/~floor/.test(o.p.who)?1.2:.8; if(clear(P.x,P.z,tx,tz,o.hold.position.x,o.hold.position.z)<r||Math.hypot(tx-o.hold.position.x,tz-o.hold.position.z)<r+.15) return false; }
+    if(clear(P.x,P.z,tx,tz,cam.position.x,cam.position.z)<1.7) return false;
+    for(let i=0;i<PN.length;i++){ const N=S.N.value[i], O=S.O.value[i], U=S.U.value[i]; if(Math.abs(N.y)>.5) continue; const uu=U.lengthSq()||1, side=(x,z)=>(x-O.x)*N.x+(z-O.z)*N.z, along=(x,z)=>((x-O.x)*U.x+(z-O.z)*U.z)/uu;
+      const a=along(tx,tz); if(a>-.25&&a<1.25&&(side(tx,tz)<1.3||side(tx,tz)*side(P.x,P.z)<0)) return false; }
+    for(const q of walls){ const t=q.turn*Math.PI/180, nx=Math.sin(t), nz=Math.cos(t), ux=Math.cos(t), uz=-Math.sin(t), side=(x,z)=>(x-q.at[0])*nx+(z-q.at[2])*nz, al=(x,z)=>(x-q.at[0])*ux+(z-q.at[2])*uz;
+      if(Math.abs(al(tx,tz))<q.w/2+.3&&(Math.abs(side(tx,tz))<.8||side(tx,tz)*side(P.x,P.z)<0)) return false; }
+    return Math.hypot(tx,tz-ZC)<(room.reach||26)*.4; };
+  const wander=dt=>{ if(room.site||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=40+Math.random()*50;
+    const can=men.filter(m=>m.walk&&!m.p.y&&m.fade.value>0).sort(()=>Math.random()-.5);
+    for(const m of can){ for(let k=0;k<6;k++){ const a1=m.a0+(Math.random()-.5)*.7;   /* it may turn a little first, no more, or its feet would slide */ if(fits(m,a1)){ m.go={t:0,a0:m.hold.rotation.y,a1,moved:false}; m.a0=m.hold.rotation.y; return; } } }
+    next=12; };
 
   /* the ceiling of the museum: a grid of beams and thin bars, spots that are off, and the big air ducts above; painted black, seen only by the light of the screens */
   const facing=[];   /* cut-outs: always turned towards us */
@@ -442,7 +475,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     screens.forEach((m,i)=>m.material.color.setScalar((multi?Math.max(seenF[i],smooth(Math.min(1,k*1.6))):1)*(!at1||i===panel?1:smooth(Math.min(1,k*1.15)))*(i===panel?1:lit))); black.color.setScalar(S.vis.value);   /* the other two screens go out */
     sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=low.visible=k>.5; { const h=THREE.MathUtils.clamp((4.7-cam.position.y)/1.2,0,1); skyC.value=sky.value*h; above.visible=h>0; } facing.forEach(m=>m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z)); S.warm.value=lit*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
-    men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
+    if(!opt.still&&S.vis.value>0) wander(dt*run); men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
       const near=Math.hypot(m.hold.position.x-cam.position.x,m.hold.position.z-cam.position.z); m.fade.value=near>.7?1:0; m.skin.forEach(c=>{ const t=S.vis.value<1; if(c.transparent!==t){ c.transparent=t; c.needsUpdate=true; } }); m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible&&!m.p.y?S.vis.value:0); });
     S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow*DIM;
     gl.setRenderTarget(small); gl.render(flat,fcam);
