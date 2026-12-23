@@ -235,7 +235,9 @@ h2{font-size:13px;font-weight:400;margin:0 0 1.2em;opacity:.55;letter-spacing:.0
 #sb{position:fixed;z-index:19;right:calc(var(--m)/2 - 8px);top:calc(var(--m)*1.9);bottom:calc(var(--m)*1.2);width:17px;opacity:0;transition:opacity 1.1s;cursor:pointer}
 body[data-level="page"] #sb.has.awake,body[data-level="page"] #sb.has.drag{opacity:1;transition:opacity .25s}
 #sb i{position:absolute;left:8px;width:1px;top:0;height:40px;background:var(--ink)}
-body.portrait #sb{display:none}
+/* phone: only while the page scrolls, close to the edge; it is a mark, not a handle. Over a light picture it turns dark */
+body.portrait #sb{right:4px;width:1px;top:76px;bottom:28px;pointer-events:none;mix-blend-mode:difference}
+body.portrait #sb i{left:0}
 
 /* − and +: hairlines. On the reel, at the centre; on a page, at the top centre */
 #pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez),translate .35s var(--ez)}
