@@ -57,7 +57,8 @@ if ($CFG['repo']) {
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','INDEX','COMMISSIONS','ABOUT','CONTACT'];
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL',
+              'INDEX','COMMISSIONS','ABOUT','CONTACT'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -123,6 +124,7 @@ function work($file) {
     $w["subtitle-$l"] = implode(' · ', $parts);
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);
+    /* for the portfolio: a few lines under the title (where, when), and a short text; else the site's own */
   }
   /* in Korean, the names of the credits are written in Korean, from content/_site/names.txt */
   global $NAMES;
@@ -313,6 +315,22 @@ if (file_exists($src . '/_site/site.txt')) {
     plain($t, 'CONTACT'))];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }
+/* the CV, content/_site/cv.txt: FR, EN, KR on a line alone, then the first line says who; a line without | is a part
+   (Installations, Awards…), a line with | is a row: year | work | place */
+if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* only for the Google script: the pages do not need it */
+  $lang = null; $cv = [];
+  foreach (preg_split('/\r\n|\n|\r/', file_get_contents($src . '/_site/cv.txt')) as $l) { $l = trim($l); if ($l === '') continue;
+    if (preg_match('/^(FR|EN|KR)$/', $l)) { $lang = strtolower($l); $cv[$lang] = ['intro' => '', 'parts' => []]; continue; }
+    if (!$lang) continue;
+    if ($cv[$lang]['intro'] === '') { $cv[$lang]['intro'] = $l; continue; }
+    if (strpos($l, '|') === false) { $cv[$lang]['parts'][] = ['title' => $l, 'rows' => []]; continue; }
+    if (!$cv[$lang]['parts']) $cv[$lang]['parts'][] = ['title' => '', 'rows' => []];
+    $cv[$lang]['parts'][count($cv[$lang]['parts']) - 1]['rows'][] = array_map('trim', explode('|', $l)); }
+  foreach ($cv as $l => $c) $data['site']["cv-$l"] = $c;
+}
+/* the portfolio and the CV in PDF, made by the Google script and kept in files/ */
+foreach (glob($HERE . '/files/jean-julien-pous-*.pdf') ?: [] as $f)
+  if (preg_match('/-(portfolio|cv)-(fr|en|kr)\.pdf$/', $f, $m)) $data['site']['pdf'][$m[1] . '-' . $m[2]] = 'files/' . basename($f) . '?v=' . filemtime($f);
 $data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
@@ -340,6 +358,52 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $data['works'][$slug] = $w;
 }
 file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
+
+/* the portfolio, content/_site/portfolio.txt, read by the Google script that makes the decks and the PDFs.
+   First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
+   (WORK a + b + c: one page for three works, each then under PART <folder>); under it TITLE, INFO, TEXT
+   with FR / EN / KR lines as in work.txt, VIEW (the line of the link), IMAGE <number> (else the first picture) and WIDE <number> (a second page,
+   the picture alone). RESEARCH starts a page of research: TITLE, TEXT, NOTES, PICTURE (files of img/portfolio/). */
+function portfolio($file) {
+  $front = []; $pages = []; $cur = &$front; $key = null; $lang = null;
+  $heads = ['TITLE', 'INFO', 'TEXT', 'VIEW', 'IMAGE', 'WIDE', 'INTRO', 'ABOUT', 'ABOUT 2', 'QUOTE', 'NOTES', 'PICTURE'];
+  foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) { $l = trim($l); if ($l === '') continue;
+    if (preg_match('/^WORK\s+(.+)$/', $l, $m) || $l === 'RESEARCH') {
+      unset($cur); $pages[] = $l === 'RESEARCH' ? ['kind' => 'research'] : ['works' => array_map('trim', explode('+', $m[1])), 'parts' => []];
+      $cur = &$pages[count($pages) - 1]; $key = null; continue; }
+    if (preg_match('/^PART\s+(\S+)$/', $l, $m) && isset($cur['parts'])) { $cur['parts'][] = ['slug' => $m[1]]; $key = null; continue; }
+    if (in_array($l, $heads, true)) { $key = str_replace(' ', '', strtolower($l)); $lang = null; continue; }
+    if ($key === null) continue;
+    if (!empty($cur['parts'])) $at = &$cur['parts'][count($cur['parts']) - 1]; else $at = &$cur;
+    if ($key === 'image' || $key === 'wide') $at[$key] = (int)$l;
+    elseif ($key === 'picture') $at['pictures'][] = 'img/portfolio/' . basename($l);
+    else { if (preg_match('/^(FR|EN|KR)\s+(.*)$/u', $l, $m)) { $lang = strtolower($m[1]); $l = trim($m[2]); } if ($lang) $at[$key][$lang][] = $l; }
+    unset($at);
+  }
+  unset($cur);
+  return ['front' => $front, 'pages' => $pages];
+}
+/* the picture of a work for the portfolio: the size 2400 of picture n (or the first), else the poster of its film; with its ratio */
+function pfimage($slug, $n = 0) {
+  global $data;
+  $w = $data['works'][$slug] ?? null; if (!$w) return null;
+  foreach ($w['pictures'] as $p) if (!$n || $p['n'] === $n) {
+    $s = $p['sizes'] ?? []; $px = in_array(2400, $s) ? 2400 : ($s ? max($s) : 0);
+    return ['src' => $px ? "img/_t/$px/" . $w['dir'] . substr($p['file'], 0, -4) . '.jpg' : 'img/' . $w['dir'] . $p['file'], 'r' => $p['r']];
+  }
+  foreach ($w['plocal'] ?? [] as $stem) return ['src' => "img/_t/posters/$stem.jpg", 'r' => 1.778];
+  return null;
+}
+if (isset($_GET['portfolio']) && file_exists($src . '/_site/portfolio.txt')) {
+  $data['site']['portfolio'] = portfolio($src . '/_site/portfolio.txt');
+  foreach ($data['site']['portfolio']['pages'] as &$pg) { if (empty($pg['works'])) continue;
+    $pg['img'] = pfimage($pg['works'][0], $pg['image'] ?? 0);
+    if (!empty($pg['wide'])) $pg['wideimg'] = pfimage($pg['works'][0], $pg['wide']);
+    foreach ($pg['parts'] as &$pt) $pt['img'] = pfimage($pt['slug'], $pt['image'] ?? 0);
+    unset($pt);
+  }
+  unset($pg);
+}
 
 
 /* 5. the reel: the clips on Bunny's storage, drawn anew at each visit.

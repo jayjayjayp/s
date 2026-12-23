@@ -3,6 +3,7 @@
    The texts are the work.txt files of the GitHub repository: this page opens them as they are, saves them on GitHub,
    and the site shows them at once. The pictures go into img/<work>/ on this server, named and numbered by themselves.
    Needs, in config.php (next to this file, never on GitHub): 'cms_password' and 'github_token'.
+   It also receives the PDFs of the portfolio and the CV from the Google script (tools/portfolio), with 'portfolio_key'.
    Nothing to edit in this file. */
 const REPO = 'jayjayjayp/s', BRANCH = 'main';
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; $IMG = $HERE . '/img';
@@ -27,6 +28,22 @@ if (isset($_POST['password']) && $PASS !== '') {
   sleep(2); $err = 'Mot de passe incorrect.';
 }
 if (isset($_GET['out'])) { cookie('', 1); header('Location: cms.php'); exit; }
+
+/* ---------- the PDFs of the portfolio and the CV, sent by the Google script in pieces of 2 MB:
+   cms.php?pdf=portfolio-fr&part=0&of=5, the key in the header X-Key, the piece as the body ---------- */
+if (isset($_GET['pdf'])) {
+  header('Content-Type: text/plain; charset=utf-8');
+  $key = (string)($CONF['portfolio_key'] ?? ''); $name = (string)$_GET['pdf']; $part = (int)($_GET['part'] ?? 0); $of = (int)($_GET['of'] ?? 1);
+  if ($key === '' || !hash_equals($key, (string)($_SERVER['HTTP_X_KEY'] ?? ''))) { http_response_code(403); exit('key'); }
+  if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', $name) || $part < 0 || $of < 1 || $of > 40 || $part >= $of) { http_response_code(400); exit('name'); }
+  @mkdir("$HERE/files", 0755, true); $tmp = "$CACHE/pdf-$name.part";
+  file_put_contents($tmp, file_get_contents('php://input'), $part ? FILE_APPEND : 0);
+  if ($part === $of - 1) {
+    if (file_get_contents($tmp, false, null, 0, 5) !== '%PDF-') { @unlink($tmp); http_response_code(400); exit('pdf'); }
+    rename($tmp, "$HERE/files/jean-julien-pous-$name.pdf");
+  }
+  exit('ok');
+}
 
 /* ---------- GitHub ---------- */
 function gh($method, $path, $body = null) {
@@ -97,6 +114,12 @@ function slugify($s) {
   return trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-');
 }
 function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+function pdf_links() {                            /* the PDFs on the site, with the day they were made */
+  global $HERE; $out = []; $t = 0;
+  foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l) { $f = "$HERE/files/jean-julien-pous-$k-$l.pdf"; if (!is_file($f)) continue;
+    $t = max($t, filemtime($f)); $out[] = '<a href="files/' . basename($f) . '?v=' . filemtime($f) . '" target="_blank">' . ($k === 'cv' ? 'CV' : 'Portfolio') . ' ' . strtoupper($l) . '</a>'; }
+  return $out ? '<br><small>PDF du ' . date('d/m/Y', $t) . ' : </small>' . implode(' · ', $out) : '<br><small>Pas encore de PDF sur le site.</small>';
+}
 
 /* ---------- actions ---------- */
 $msg = ''; $ok = '';
@@ -106,7 +129,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   $msg = 'Envoi trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus en une fois) : envoie les images en plusieurs fois.';
 } elseif (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   check_form(); $a = $_POST['a'] ?? '';
-  if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles'], true))) {
+  if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles', 'portfolio', 'cv'], true))) {
     $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
     $msg = write_file($path, (string)$_POST['text'], (string)$_POST['sha'] ?: null, 'CMS: ' . ($slug ?: $site));
     if (!$msg) { header('Location: cms.php?' . ($slug ? "w=$slug" : "site=$site") . '&ok=1'); exit; }
@@ -200,11 +223,12 @@ if ($slug || $site) {
   [$txt, $sha] = read_file($path);
   if ($txt === null) { echo '<p class="msg">Je ne trouve pas ce fichier sur GitHub.</p>'; }
   else {
-    $label = $slug ? (title_of($txt) ?: $slug) : ['site' => 'Réglages du site', 'names' => 'Noms en coréen', 'subtitles' => 'Traductions des lignes de la reel'][$site] ?? $site;
+    $label = $slug ? (title_of($txt) ?: $slug) : ['site' => 'Réglages du site', 'names' => 'Noms en coréen', 'subtitles' => 'Traductions des lignes de la reel', 'portfolio' => 'Portfolio', 'cv' => 'CV'][$site] ?? $site;
     echo '<h1>' . e($label) . '</h1>';
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
     if (isset($_GET['ok'])) echo '<p class="ok">' . (isset($_GET['prep']) ? e($_GET['ok']) . ' fichier' . ($_GET['ok'] > 1 ? 's' : '') . ' ajouté' . ($_GET['ok'] > 1 ? 's' : '') . '.' : 'Enregistré. Le site est à jour.') . '</p>';
     if ($slug) echo '<p><a href="./#/' . e($slug) . '" target="_blank">Voir la page</a></p>';
+    if ($site === 'portfolio' || $site === 'cv') echo '<p><small>Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.</small>' . pdf_links() . '</p>';
     ?>
     <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
@@ -261,5 +285,8 @@ if ($slug || $site) {
   <a href="cms.php?site=names">Noms en coréen <span>pour les crédits</span></a>
   <a href="cms.php?site=subtitles">Traductions des lignes de la reel</a>
   <a href="prepare.php" target="_blank">Préparer toutes les images</a></div>
+  <h2>Portfolio et CV</h2><div class="list">
+  <a href="cms.php?site=portfolio">Portfolio <span>les œuvres, leurs textes et leur ordre</span></a>
+  <a href="cms.php?site=cv">CV</a></div><p><?= pdf_links() ?></p>
 <?php } ?>
 </body></html>

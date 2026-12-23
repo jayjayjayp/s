@@ -1,0 +1,431 @@
+PORTFOLIO
+Le portfolio en FR, EN et KR, fait par le script Google à chaque mise à jour.
+Une œuvre commence par WORK suivi de son nom de dossier (celui de jjpo.us/s/#/nom).
+Sous elle : TITLE, INFO (les lignes sous le titre), TEXT (un paragraphe par ligne), IMAGE (facultatif : le numéro de l'image, sinon la première)
+WIDE (facultatif : le numéro d'une image montrée seule sur une page entière, juste après)
+et VIEW (facultatif : la ligne du lien vers l'œuvre, si elle doit dire plus que « Voir l'oeuvre »).
+Trois œuvres sur une même page : WORK nom + nom + nom, puis PART nom pour chacune.
+Avant les œuvres : INTRO (les lignes sous le nom, sur la couverture), ABOUT et ABOUT 2 (les deux colonnes de la deuxième page), QUOTE (une citation, puis son auteur).
+Après les œuvres : RESEARCH, une page de recherche, avec TITLE, TEXT, NOTES (les légendes) et PICTURE (le nom d'une image du dossier img/portfolio/, une par ligne).
+La table des matières, les numéros de page et le CV (cv.txt) sont faits par le script.
+
+INTRO
+FR Artiste vidéo, né à Wuhan en 1984, entre la France et la Corée.
+Installations permanentes au Musée national de Corée, au Musée national de Gwangju et au Musée d'histoire de Séoul.
+EN Video artist, born in Wuhan in 1984, working between France and Korea.
+Permanent installations at the National Museum of Korea, the Gwangju National Museum and the Seoul Museum of History.
+KR 1984년 중국 우한에서 태어나 프랑스와 한국을 오가며 활동하는 영상 작가.
+국립중앙박물관, 국립광주박물관, 서울역사박물관에 작품이 상설 설치되어 있다.
+
+ABOUT
+FR J’ai toujours essayé de m’intégrer dans des endroits auxquels je n’appartiens pas.
+Wuhan, quittée à six ans, m'a laissé des sensations floues : la nature en contrebas d'une route, des éclats de lumière, les sourires de ma nourrice. Une origine sans documentation. Je crois que tout mon travail consiste à fabriquer des images pour ce qui n'en a pas.
+Adolescent à Hong Kong, je fuyais les fêtes pour les toits de l'école, au-dessus de la baie, la même chanson en boucle, avec le désir violent de partager cette vue avec quelqu'un. Quelques années plus tard, Mongkok : caché dans une salle de bain parce que les parents d’une fille venaient de rentrer. Elle m'attendait dans sa chambre, au-dessus du marché aux fleurs ; l'odeur des fleurs montant avec celle de la peau. Je n'étais que désir. Ces deux scènes contiennent ma démarche entière : être dans un monde qui ne m'appartient pas, le désirer d'autant plus fort que je devrai en sortir, et vouloir le faire voir à quelqu'un.
+Enfant en France, une dame peintre m'a fait copier Turner, la baie de Venise, ces îles à moitié dissoutes dans l'atmosphère. Jeune adulte, j'ai fait Seeking You, primé à Rotterdam, montrant Hong Kong comme un corps : la pluie sur le plastique des parapluies, la carrosserie rouge des taxis, les mains sur les fruits du marché. Depuis, je filme le transitoire : la glace, l'eau, la vapeur, l'encre, la brume, le souffle, la matière saisie au moment où elle change d'état. Et je fais subir la même chose à l'image : héritier de Mind Game et de In the Mood for Love, je fais passer un plan de la photographie au dessin, du dessin à la 3D, du réel au reconstruit, comme l'eau passe de la glace à la vapeur. Rien, dans mes images, ne doit rester dans son état.
+EN I have always tried to fit into places I do not belong to.
+Wuhan, which I left at six, left me with blurred sensations: nature below a road, flashes of light, my nanny's smiles.
+As a teenager in Hong Kong, I ran away from parties to the school rooftops above the bay, the same song on repeat, with a violent desire to share that view with someone.
+As a child in France, a woman painter had me copy Turner, the bay of Venice, those islands half dissolved in the air. As a young adult, I made Seeking You, awarded in Rotterdam, showing Hong Kong as a body: rain on the plastic of umbrellas, the red bodywork of taxis, hands on the fruit at the market. Since then I film the transitory: ice, water, steam, ink, mist, breath, matter caught at the moment it changes state.
+And I put the image through the same process: heir to Mind Game and In the Mood for Love, I move a shot from photography to drawing, from drawing to 3D, from the real to the reconstructed. Nothing in my images may stay in its state.
+What I look for, in life as in my films, is strong and sincere human encounters: the moment people stop protecting themselves. Around twenty, someone told me about my party photos: "on your pictures, we are all beautiful." I am passionate about the real, but driven by the desire to sublimate it. We are surrounded by beauty, in people and in the world, and I want to show it as I see it.
+KR 내가 속하지 않은 곳에 늘 스며들려 애써 왔다.
+여섯 살에 떠난 우한은 흐릿한 감각으로 남아 있다. 길 아래의 자연, 번쩍이던 빛, 유모의 미소.
+홍콩에서 보낸 십대 시절에는 파티를 빠져나와 만(灣)이 내려다보이는 학교 옥상으로 달아났다. 같은 노래를 반복해 들으며, 그 풍경을 누군가와 나누고 싶다는 격렬한 욕망에 사로잡혔다.
+프랑스에서 보낸 어린 시절, 한 여성 화가가 내게 터너의 그림을 모사하게 했다. 베네치아의 만, 공기 속에 반쯤 녹아든 섬들. 청년이 되어 만든 〈找你〉는 로테르담에서 상을 받았다. 홍콩을 하나의 몸으로 보여 준 작품이다. 우산 비닐에 떨어지는 비, 택시의 붉은 차체, 시장에서 과일을 만지는 손. 그때부터 나는 덧없는 것을 찍는다. 얼음, 물, 수증기, 먹, 안개, 숨, 상태가 바뀌는 순간의 물질을.
+이미지도 같은 과정을 거치게 한다. 〈마인드 게임〉과 〈화양연화〉를 이어받아, 하나의 숏을 사진에서 드로잉으로, 드로잉에서 3D로, 실재에서 재구성된 것으로 옮긴다. 내 이미지 속에서는 무엇도 제 상태에 머물 수 없다.
+삶에서도 영화에서도 내가 찾는 것은 강렬하고 진실한 만남, 사람들이 더는 자신을 방어하지 않는 순간이다. 스무 살 무렵, 내가 찍은 파티 사진을 보고 누군가 말했다. “네 사진 속에서는 우리 모두 아름다워.” 나는 실재에 열광하지만, 나를 움직이는 것은 그것을 승화하려는 욕망이다. 우리는 사람과 세상의 아름다움에 둘러싸여 있고, 나는 그것을 내가 보는 그대로 보여 주고 싶다.
+
+ABOUT 2
+FR Depuis 2016, la Corée me confie ce que son histoire a laissé sans images : l'exil intérieur du calligraphe Chusa devenu blizzard mental, le souffle d'un trait d'encre, quatre siècles de Séoul. On m'ouvre le coffre-fort d'un musée, les palais avant l'aube. La commande me libère parce qu'elle est une porte ouverte de l'intérieur : quelqu'un m'attend. C'est le contraire exact de la salle de bain de Mongkok, et c'est le même homme qui entre. Cycle, Lighthouse et Breath sont des installations permanentes du Musée national de Corée ; Instant Karma a couvert la façade de la mairie de Paris Centre le temps d'une Nuit Blanche.
+Je porte souvent cette image : j'avance dans un noir sans bord en tenant mes enfants par la main, sans voir moi-même le chemin. Alors je construis le noir.
+EN Since 2016, Korea has entrusted me with what its history left without images: the inner exile of the calligrapher Chusa turned into a mental blizzard, the breath of a stroke of ink, four centuries of Seoul. A museum opens its vault to me, the palaces on the days they are closed to the public. The commission frees me because it is a door opened from the inside: someone is waiting for me.
+I often carry this image: I walk through a darkness without edges, holding my children's hands, without seeing the path myself. So I build the darkness.
+KR 2016년부터 한국은 역사가 이미지로 남기지 못한 것을 내게 맡겨 왔다. 정신의 눈보라가 된 서예가 추사의 내면의 유배, 먹 한 획에 담긴 숨, 서울의 네 세기. 박물관은 내게 수장고를 열어 주고, 궁궐은 관람객이 없는 휴관일에 문을 열어 준다. 커미션은 나를 자유롭게 한다. 안에서 열리는 문이기 때문이다. 누군가 나를 기다리고 있다.
+자주 떠올리는 이미지가 있다. 나는 아이들의 손을 잡고, 나 자신도 길을 보지 못한 채 끝없는 어둠 속을 걷는다. 그래서 나는 어둠을 짓는다.
+
+QUOTE
+KR “푸스에게 이미지는 여전히 몸짓과 에너지와 빛의 일이다.”
+로랑스 디스트, 미술사학자, 국제미술평론가협회(AICA) 회원, 2026
+
+WORK seeking-you
+
+TITLE
+FR Seeking You (2008)
+EN Seeking You (2008)
+KR 找你 Seeking You (2008)
+
+INFO
+FR Court métrage d'animation, couleur, son stéréo, 3mn17
+Prix NPS Best New Arrival au Festival international du film de Rotterdam 2009
+EN Animated short film, colour, stereo sound, 3'17"
+NPS Best New Arrival Award, International Film Festival Rotterdam 2009
+KR 단편 애니메이션, 컬러, 스테레오 사운드, 3분 17초
+로테르담국제영화제 NPS 신인상 (Best New Arrival), 2009
+
+TEXT
+FR Le film auquel je suis le plus attaché, parce qu'il raconte ma vraie histoire : je suis tombé éperdument amoureux de Hong Kong. Cette ville me met à fleur de peau. Alcool, nuits blanches, chaleur étouffante. Premières amours, premières passions. J'ai voulu en faire un poème érotique, un hymne à la ville : explorer Hong Kong comme on explore un corps et son odeur — jungle de flore et de béton, effluves enivrants et remugles du « port parfumé ».
+Les sens décuplés, j'y ai connu des solitudes immenses et des étreintes brèves. Elle m'a beaucoup donné, beaucoup pris, puis m'a jeté : on m'a refusé la résidence permanente, alors que j'étais le seul de ma famille à vouloir y rester. Comme un amant éconduit, je suis parti, sans jamais effacer son souvenir.
+Animation in his hands has more vitality than I had known — it became for me more "Asian". I believe a new visual experience will be shared, a new animated vocabulary will emerge.
+Christopher Doyle, directeur de la photographie
+EN The film I am most attached to, because it tells my true story: I fell madly in love with Hong Kong. This city leaves my nerves bare. Alcohol, sleepless nights, stifling heat. First loves, first passions. I wanted to make it an erotic poem, a hymn to the city: exploring Hong Kong the way one explores a body and its smell, a jungle of plants and concrete, the intoxicating scents and the stale reek of the "fragrant harbour".
+With my senses heightened, I knew immense loneliness there, and brief embraces. The city gave me a lot, took a lot, then threw me out: I was refused permanent residency, though I was the only one in my family who wanted to stay. Like a rejected lover, I left, without ever erasing its memory.
+Animation in his hands has more vitality than I had known — it became for me more "Asian". I believe a new visual experience will be shared, a new animated vocabulary will emerge.
+Christopher Doyle, cinematographer
+KR 가장 애착이 가는 작품이다. 내 진짜 이야기를 담고 있기 때문이다. 나는 홍콩과 미친 듯이 사랑에 빠졌다. 이 도시는 내 신경을 온통 곤두서게 한다. 술, 잠 못 이루는 밤, 숨 막히는 더위. 첫사랑, 첫 열정. 에로틱한 시, 도시에 바치는 찬가를 만들고 싶었다. 몸과 그 체취를 탐험하듯 홍콩을 탐험하는 것. 식물과 콘크리트의 정글, ‘향기로운 항구’의 취할 듯한 향기와 퀴퀴한 악취를.
+감각이 곤두선 채, 나는 그곳에서 깊은 고독과 짧은 포옹을 겪었다. 도시는 내게 많은 것을 주고, 많은 것을 빼앗고, 끝내 나를 내쫓았다. 가족 중 남고 싶어 한 사람은 나뿐이었는데도 영주권을 거절당했다. 버림받은 연인처럼 떠났지만, 그 기억은 한 번도 지우지 못했다.
+“그의 손에서 애니메이션은 내가 알던 것보다 더 큰 생명력을 얻었고, 내게는 더 ‘아시아적’인 것이 되었다.”
+크리스토퍼 도일, 촬영감독, 2010
+
+VIEW
+FR Voir l'oeuvre · Prolongement : Drift Away
+EN View the work · Follow-up: Drift Away
+KR 작품 보기 · 후속작: Drift Away
+
+WORK resonances
+
+TITLE
+FR Résonances (2016)
+EN Résonances (2016)
+KR 울림 Résonances (2016)
+
+INFO
+FR Installation photo & vidéo, film documentaire, 29 min
+Exposition personnelle, Galerie Keumsan (2016)
+Prix du public, Jeju Film Festival (2017)
+Festival Jean Rouch, Paris (2024)
+EN Photo & video installation, documentary film, 29 min
+Solo exhibition, Keumsan Gallery (2016)
+Audience Award, Jeju Film Festival (2017)
+Jean Rouch Festival, Paris (2024)
+KR 사진·영상 설치, 다큐멘터리, 29분
+금산갤러리 개인전 (2016)
+제주영화제 관객상 (2017)
+장 루슈 영화제, 파리 (2024)
+
+TEXT
+FR Projet s’inscrivant dans l’année France-Corée 2016, j’ai juxtaposé deux mondes éloignés, aux pratiques rurales en disparition, qui partagent un rapport à la nature : les femmes plongeuses de l'île de Jeju, et celui de bergers d'un village des Pyrénées.
+Avec Seo Jung-Hee (production), Kayip et Loïc Gendry (musique)
+EN Made for the France-Korea Year 2016, this project sets side by side two distant worlds with vanishing rural practices, which share a relationship with nature: the women divers of Jeju Island, and the shepherds of a village in the Pyrenees.
+With Seo Jung-Hee (production), Kayip and Loïc Gendry (music)
+KR 2016년 한불 상호교류의 해를 맞아 만든 작업으로, 멀리 떨어진 두 세계를 나란히 놓는다. 제주의 해녀와 피레네 산골 마을의 목동. 두 세계의 생업은 사라져 가고 있으며, 자연과 맺는 관계에서 서로 닮아 있다.
+서정희(프로듀서), 카입·Loïc Gendry(음악)와 함께
+
+WORK winter-time
+
+TITLE
+FR Winter Time (2020)
+EN Winter Time (2020)
+KR 세한의 시간 Winter Time (2020)
+
+INFO
+FR Installation vidéo, 2 écrans (8x4 et 5x4m) séparés par un passage
+Exposition After Every Winter Comes Spring
+Musées nationaux de Corée (Séoul) et de Jeju, Busan Museum
+EN Video installation, 2 screens (8x4 and 5x4 m) separated by a passage
+Exhibition After Every Winter Comes Spring
+National Museum of Korea (Seoul), Jeju National Museum, Busan Museum
+KR 2채널 영상 설치 (8x4 m, 5x4 m), 두 화면 사이에 통로
+전시 《한겨울 지나 봄 오듯 - 세한·평안》
+국립중앙박물관, 국립제주박물관, 부산박물관
+
+TEXT
+FR Pour imaginer ce que Chusa, calligraphe condamné à l’exil sur l’île de Jeju, a pu ressentir, j’ai puisé dans mon propre isolement, ma propre solitude d’éternel étranger pour donner à voir Jeju autrement.
+J'ai filmé à la fois sur pellicule et en vidéo numérique, lors de tournages de nuit à Jeju ainsi qu’à la dune du Pyla (Nouvelle-Aquitaine), de par sa similitude de paysages de pins et de sable, où j'ai commencé mon expérimentation visuelle.
+EN To imagine what Chusa, a calligrapher condemned to exile on Jeju Island, may have felt, I drew on my own isolation, my own loneliness as an eternal foreigner, to show Jeju differently.
+I shot both on film and on digital video, at night on Jeju and on the Dune du Pilat in south-west France, whose pines and sand resemble Jeju's landscapes, where I began my visual experiments.
+KR 제주로 유배된 서예가 추사가 느꼈을 마음을 상상하기 위해, 나 자신의 고립과 영원한 이방인으로서의 고독에서 출발해 제주를 다르게 보여 주고자 했다.
+필름과 디지털 영상으로, 밤의 제주와 프랑스 남서부의 필라 사구(Dune du Pilat)에서 촬영했다. 소나무와 모래가 제주를 닮은 그곳은 내가 시각적 실험을 시작한 곳이다.
+“추사가 느꼈을 당혹스럽고 혹독한 시간에 대한 시각적 번안”
+김진녕, 스마트K
+
+WIDE
+2
+
+WORK a-room-of-quiet-contemplation
+
+TITLE
+FR Cycle (2021)
+EN Cycle (2021)
+KR 순환 Cycle (2021)
+
+INFO
+FR Vidéo numérique, couleur, son stéréo, 5mn41
+Musée national de Corée, installation permanente,
+A Room of Quiet Contemplation
+EN Digital video, colour, stereo sound, 5'41"
+National Museum of Korea, permanent installation,
+A Room of Quiet Contemplation
+KR 디지털 영상, 컬러, 스테레오 사운드, 5분 41초
+국립중앙박물관 사유의 방, 상설 설치
+
+TEXT
+FR J'ai essayé de transmettre l'idée bouddhiste de l'impermanence perpétuelle des choses à travers des plans de différentes échelles, allant d'expérimentation dans un aquarium aux nuages passant au-dessus des Pyrénées. Chaque élément est en mouvement, se fondant presque imperceptiblement dans un autre. Cela vide l'esprit des visiteurs, les préparant à voir les Statues en bronze doré de Maitreya méditant, pièce la plus estimée de la collection du musée national de Corée.
+EN I tried to convey the Buddhist idea of the perpetual impermanence of things through shots of different scales, from experiments in an aquarium to clouds passing over the Pyrenees. Every element is in motion, melting almost imperceptibly into another. It empties the visitors' minds, preparing them to see the Gilt-bronze Pensive Bodhisattvas, the most treasured pieces in the collection of the National Museum of Korea.
+KR 수조에서의 실험부터 피레네 산맥 위를 지나는 구름까지, 서로 다른 스케일의 장면을 통해 만물이 끊임없이 변한다는 불교의 무상(無常)을 전하고자 했다. 모든 요소는 움직이며, 거의 알아차릴 수 없이 서로에게 녹아든다. 작품은 관람객의 마음을 비워, 국립중앙박물관 소장품 중 가장 귀한 금동반가사유상을 만날 준비를 하게 한다.
+“다른 시선을 가졌으나 중요한 가치를 존중하는 작가로 장줄리앙 푸스를 떠올렸습니다.”
+신소연, 국립중앙박물관 학예연구사, heyPOP, 2022
+
+WORK barren-garden
+
+TITLE
+FR Barren Garden (2022)
+EN Barren Garden (2022)
+KR 불모의 정원 Barren Garden (2022)
+
+INFO
+FR Installation immersive dans une pièce cubique, son
+Asia Culture Center, Gwangju, exposition Paysages du Vide, et Asie
+EN Immersive installation in a cubic room, sound
+Asia Culture Center, Gwangju, exhibition Landscapes of the Void, and Asia
+KR 큐브형 공간의 몰입형 설치, 사운드
+국립아시아문화전당, 광주
+전시 《사유정원, 상상 너머를 거닐다》
+
+TEXT
+FR Les scènes se déroulent dans de vastes espaces manufacturés, vides, stériles. Un bébé, un enfant, une femme, un homme cherchent refuge, un contact physique. Ils portent un cube comme un casque, qui fait apparaître autour d'eux une figure humaine qui les lave lentement, doucement. Puis la connexion se coupe. Au loin, un escalier signalé par une faible lumière au sommet suggère une issue.
+EN The scenes take place in vast manufactured spaces, empty and sterile. A baby, a child, a woman, a man look for shelter, for physical contact. They wear a cube like a helmet, which makes a human figure appear around them and wash them, slowly, gently. Then the connection breaks. In the distance, a staircase marked by a faint light at the top suggests a way out.
+KR 장면들은 텅 비고 메마른, 거대한 인공 공간에서 펼쳐진다. 아기, 아이, 여자, 남자가 쉴 곳을, 몸의 접촉을 찾는다. 그들이 헬멧처럼 큐브를 쓰면 사람의 형상이 나타나 그들을 감싸고, 천천히, 부드럽게 씻겨 준다. 그러다 연결이 끊긴다. 멀리, 꼭대기에 희미한 빛이 비치는 계단이 출구를 암시한다.
+
+WORK a-collectors-mind
+
+TITLE
+FR A Collector's Mind (2024)
+EN A Collector's Mind (2024)
+KR 수집가의 마음 A Collector's Mind (2024)
+
+INFO
+FR Installation vidéo avec son
+Musée de Busan, exposition Généreux collectionneurs : joie du partage, plaisir de collectionner
+Festival international du film de Busan, hors compétition
+EN Video installation with sound
+Busan Museum, exhibition Generous Collectors: the Joy of Sharing, the Pleasure of Collecting
+Busan International Film Festival, out of competition
+KR 영상 설치, 사운드
+부산박물관, 전시 《수집가 전(傳): 수집의 즐거움 공감의 기쁨》
+부산국제영화제, 비경쟁
+
+TEXT
+FR Comme un voyage intérieur, en quête de réponses aux tourments existentiels de l'âme humaine, une silhouette, en transe, déambule dans les méandres de ses pensées. Dans une volonté de voir plus grand que soi, mue par la soif d'un idéal, la silhouette rassemble des visions, les capturant un instant avant de les relâcher, ouvrant autant de fenêtres sur le monde.
+EN Like an inner journey in search of answers to the existential torments of the human soul, a figure in a trance wanders through the meanders of its thoughts. Wishing to see beyond itself, driven by a thirst for an ideal, the figure gathers visions, catching them for a moment before letting them go, opening as many windows onto the world.
+KR 인간 영혼의 실존적 고뇌에 대한 답을 찾아 떠나는 내면의 여행처럼, 무아지경에 빠진 한 인물이 생각의 굽이를 헤맨다. 자신 너머를 보고자 하는 바람과 이상을 향한 갈증에 이끌려, 인물은 환영들을 모으고, 잠시 붙잡았다가 놓아 준다. 그 하나하나가 세계를 향해 열리는 창이 된다.
+
+WORK mouvement
+
+TITLE
+FR Mouvement (2024)
+EN Mouvement (2024)
+KR Mouvement (2024)
+
+INFO
+FR Expérience immersive avec son
+Centre Culturel Coréen, Paris, exposition Noli : Jeux Coréens
+EN Immersive experience with sound
+Korean Cultural Centre, Paris, exhibition Noli: Korean Games
+KR 몰입형 영상, 사운드
+주프랑스한국문화원, 파리, 전시 《놀이 Noli, jeux coréens》
+
+TEXT
+FR Mouvement est une expérience immersive créée à l’occasion des jeux olympiques de Paris. Du vide sidéral naît l’énergie vitale - le Ki 기 (氣). Lignes et courbes se déploient et incarnent les éléments classiques composant la matière de l’univers : eau, air, feu, terre. De ces éléments jaillissent les corps d’athlètes en mouvement : ceux des lutteurs de ssireum (lutte coréenne), de taekwondo et de son ancêtre le taekkyeon, puis de tir à l’arc.
+EN Mouvement is an immersive experience created for the Paris Olympic Games. From the void of space, vital energy is born: Ki 기 (氣). Lines and curves unfold and embody the classical elements that make up the matter of the universe: water, air, fire, earth. From these elements spring the bodies of athletes in motion: ssireum wrestlers (Korean wrestling), taekwondo and its ancestor taekkyeon, then archery.
+KR Mouvement는 파리 올림픽을 맞아 만든 몰입형 작품이다. 우주의 허공에서 생명의 에너지인 기(氣)가 태어난다. 선과 곡선이 펼쳐지며 우주를 이루는 물, 공기, 불, 흙의 원소를 형상화한다. 이 원소들에서 움직이는 선수들의 몸이 솟아난다. 씨름, 태권도와 그 뿌리인 택견, 그리고 활쏘기.
+
+WORK retablir-la-communication-par-la-confiance + voyage-et-rencontre-de-la-delegation-diplomatique + une-nuit-a-akamagaseki
+
+TITLE
+FR Joseon Tongsinsa, triptyque (2025)
+EN Joseon Tongsinsa, triptych (2025)
+KR 조선통신사 3부작 (2025)
+
+INFO
+FR Trois œuvres vidéo, son
+Musée d’histoire de Séoul, exposition Bonds of the Heart, Waves of Resonance
+EN Three video works, sound
+Seoul Museum of History, exhibition Bonds of the Heart, Waves of Resonance
+KR 영상 3점, 사운드
+서울역사박물관, 전시 《마음의 사귐, 여운이 물결처럼》
+
+PART retablir-la-communication-par-la-confiance
+
+TITLE
+FR Rétablir la communication par la confiance
+EN Restoring Communication through Trust
+KR 다시 믿음으로 소통한다
+
+INFO
+FR Œuvre vidéo, son
+EN Video work, sound
+KR 영상, 사운드
+
+TEXT
+FR En 1606, après que le Japon a ravagé la Corée lors de la guerre Imjin, laissant le pays exsangue, un conseil de sécurité de Joseon se réunit pour décider de l'attitude à adopter. Un dilemme se présentait aux hauts fonctionnaires de l'État : la nécessité de rétablir les relations diplomatiques, tout en ignorant les véritables intentions des Japonais, n'ayant reçu aucune lettre officielle du shogun. Les hauts fonctionnaires sont plongés dans un voyage mental, où ils cherchent une issue dans un brouillard diplomatique.
+EN In 1606, after Japan had devastated Korea during the Imjin War, leaving the country bled dry, a Joseon security council met to decide what stance to take. The high officials of the state faced a dilemma: the need to restore diplomatic relations, while not knowing the real intentions of the Japanese, having received no official letter from the shogun. The officials are plunged into a mental journey, looking for a way out of a diplomatic fog.
+KR 1606년, 임진왜란으로 나라가 피폐해진 뒤, 조선의 비변사는 일본에 어떤 태도를 취할지 논의하기 위해 모인다. 대신들은 딜레마에 놓인다. 국교를 회복해야 하지만, 쇼군의 공식 국서를 받지 못해 일본의 진의를 알 수 없다. 대신들은 외교의 안개 속에서 출구를 찾아 정신의 여행에 빠져든다.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+PART voyage-et-rencontre-de-la-delegation-diplomatique
+
+TITLE
+FR Voyage et rencontre de la délégation diplomatique
+EN Journey and Meeting of the Diplomatic Mission
+KR 통신사의 여정과 만남
+
+INFO
+FR Animation, son
+EN Animation, sound
+KR 애니메이션, 사운드
+
+TEXT
+FR Au début du 18ᵉ siècle, afin de rétablir officiellement les relations diplomatiques, Joseon envoie une délégation de centaines de personnes rencontrer le shogun au Japon. On les suit dans un périple qui va les faire traverser mers et terres, de Busan à Edo, en passant par Ainoshima, Osaka et le mont Fuji. Ils seront acclamés par une foule de Japonais, assistant à un rare spectacle encore commémoré aujourd'hui.
+EN At the beginning of the 18th century, to officially restore diplomatic relations, Joseon sent a delegation of hundreds of people to meet the shogun in Japan. We follow them on a journey across seas and lands, from Busan to Edo, by way of Ainoshima, Osaka and Mount Fuji. They are cheered by crowds of Japanese, witnessing a rare spectacle still commemorated today.
+KR 18세기 초, 조선은 국교를 공식적으로 회복하기 위해 수백 명의 사절단을 일본의 쇼군에게 보낸다. 작품은 부산에서 아이노시마, 오사카, 후지산을 지나 에도까지, 바다와 땅을 건너는 이들의 여정을 따라간다. 일본 군중은 오늘날에도 기념되는 이 보기 드문 행렬을 환호로 맞이한다.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+PART une-nuit-a-akamagaseki
+
+TITLE
+FR Une nuit à Akamagaseki
+EN A Night in Akamagaseki
+KR 아카마가세키에서의 하룻밤
+
+INFO
+FR Œuvre vidéo, son
+EN Video work, sound
+KR 영상, 사운드
+
+TEXT
+FR En 1763, après que Joseon – l'ancienne Corée – eut établi des relations diplomatiques avec le Japon, une délégation de Joseon fut envoyée dans la ville d'Akamagaseki au Japon. La nuit, des calligraphes et leurs disciples se rencontrèrent. Un débat intellectuel s'ensuivit sous sa forme la plus sophistiquée, non par la parole, mais par la calligraphie de caractères chinois.
+EN In 1763, after Joseon, the former Korea, had established diplomatic relations with Japan, a Joseon delegation was sent to the city of Akamagaseki in Japan. At night, calligraphers and their disciples met. An intellectual debate followed in its most sophisticated form, not through speech, but through the calligraphy of Chinese characters.
+KR 1763년, 일본과 국교를 맺은 조선은 아카마가세키에 사절단을 보낸다. 밤이 되자 서예가들과 제자들이 만난다. 말이 아니라 한자를 쓰는 붓으로, 가장 세련된 형태의 지적 토론이 이어진다.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+WORK beneath-breath-toward-light
+
+TITLE
+FR Beneath Breath, Toward Light (2025)
+EN Beneath Breath, Toward Light (2025)
+KR 숨 아래, 빛 위로 Beneath Breath, Toward Light (2025)
+
+INFO
+FR Vidéo numérique, animation 3d, couleur, son stéréo, 6mn33
+Montage d'origine, inédit
+EN Digital video, 3D animation, black & white, stereo sound, 6'08"
+Busan Museum & Beomeosa Seongbo Museum
+KR 디지털 영상, 3D 애니메이션, 흑백, 스테레오 사운드, 6분 8초
+부산박물관, 범어사 성보박물관
+
+TEXT
+FR Beomeosa, temple bouddhiste de Busan, fut un foyer de résistance à l'occupation japonaise. J'ai filmé ce lieu comme un palimpseste : dans les gestes des moines et les pierres tombales des résistants, sous la sérénité, affleurent les traces d'une douleur indicible.
+EN Beomeosa, a Buddhist temple in Busan, was a centre of resistance to the Japanese occupation. I filmed the place as a palimpsest: in the monks' gestures and the gravestones of the resistance fighters, beneath the serenity, traces of an unspeakable pain come to the surface.
+KR 부산의 사찰 범어사는 항일 운동의 거점이었다. 나는 이곳을 팔림프세스트, 겹겹이 지우고 다시 쓴 양피지처럼 촬영했다. 스님들의 몸짓과 독립운동가들의 묘비에서, 고요함 아래로 말할 수 없는 고통의 흔적이 떠오른다.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+WORK breath
+
+TITLE
+FR Breath (2026), diptyque
+EN Breath (2026), diptych
+KR 숨 Breath (2026), 2면 영상
+
+INFO
+FR Vidéo numérique, suie sur papier de mûrier, Musée national de Corée, galerie de la calligraphie, installation permanente
+EN Digital video, soot on mulberry paper, National Museum of Korea, calligraphy gallery, permanent installation
+KR 디지털 영상, 닥종이에 그을음
+국립중앙박물관 서화실, 상설 설치
+
+TEXT
+FR Pour la réouverture de la galerie de calligraphie du Musée national de Corée, j'ai cherché à m'approprier l'état d'esprit du calligraphe à travers le concept de souffle : la vie insufflée à travers un pinceau et figée en une trace. En m'appuyant sur les éléments bruts qui fondent cet art (pierre, eau, encre, pinceau) et en échangeant avec des calligraphes rencontrés en Chine, en France et en Corée, j'ai voulu capter le souffle des artisans, des matières et de la nature. Un moment de tournage a cristallisé ma démarche : la suie récoltée dans le four d'un fabricant d'encre, tamisée sur du papier coréen, dessinait spontanément des paysages. Comme la calligraphie elle-même, qui matérialise d'un souffle des mondes abstraits.
+EN For the reopening of the calligraphy gallery at the National Museum of Korea, I tried to take on the calligrapher's state of mind through the idea of breath: life blown through a brush and frozen into a trace. Working from the raw elements this art is built on (stone, water, ink, brush) and from conversations with calligraphers I met in China, France and Korea, I wanted to capture the breath of the craftsmen, of the materials and of nature. One moment of the shoot crystallised the whole approach: soot collected from an ink-maker's kiln, sifted onto Korean paper, spontaneously drew landscapes. Like calligraphy itself, which gives abstract worlds a body in a single breath.
+KR 국립중앙박물관 서화실의 재개관을 맞아, 숨이라는 개념을 통해 서예가의 마음 상태에 다가가고자 했다. 붓을 통해 불어넣은 생명이 흔적으로 굳는 것. 이 예술의 바탕이 되는 돌, 물, 먹, 붓, 그리고 중국, 프랑스, 한국에서 만난 서예가들과의 대화에서 출발해 장인과 재료와 자연의 숨을 담고 싶었다. 촬영 중 한순간에 작업 전체가 응축되었다. 먹 장인의 가마에서 모은 그을음을 한지 위에 체로 치자, 저절로 풍경이 그려졌다. 단숨에 추상의 세계에 몸을 주는 서예처럼.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+WORK 2030-1500
+
+TITLE
+FR 2030-1500 (2026)
+EN 2030-1500 (2026)
+KR 2030-1500 (2026)
+
+INFO
+FR Triptyque vidéo synchronisé : sol 12×6 m, mur 6×3 m, drain 7×2 m
+Animation 2d-3d, cartographies, photogrammétrie, n&b, son quadri, 4mn30
+Insa Historic Sites Museum, Séoul, installation permanente
+EN Synchronised video triptych: floor 12×6 m, wall 6×3 m, drain 7×2 m
+2D-3D animation, maps, photogrammetry, b&w, quadraphonic sound, 4'30"
+Insa Historic Sites Museum, Seoul, permanent installation
+KR 동기화 3채널 영상: 바닥 12×6 m, 벽 6×3 m, 배수로 7×2 m
+2D·3D 애니메이션, 지도, 사진측량, 흑백, 4채널 사운드, 4분 30초
+서울역사박물관 인사도시유적전시관, 상설 설치
+
+TEXT
+FR Un voyage à rebours jusqu'en 1500, prenant pour axe le pimatgil d'Insadong, la ruelle des roturiers. Les immeubles contemporains se défont pour redevenir les maisons à tuiles de Joseon ; les cartes anciennes et nouvelles s'entremêlent. La ville est un palimpseste : chaque couche reste hantée par la précédente. Le film suggère ce que l'entonnoir documentaire a effacé. Quand je suis retourné vivre dans la ville natale de mon épouse, elle m'a montré la rue où elle est née : il n'en reste rien. Ni les bâtiments, ni le tracé. Cette œuvre est née de là.
+EN A journey back in time to 1500, following the pimatgil of Insadong, the commoners' alley. Contemporary buildings come undone and turn back into the tile-roofed houses of Joseon; old and new maps intertwine. The city is a palimpsest: each layer stays haunted by the one before. The film suggests what the record has filtered out. When I went back to live in my wife's hometown, she showed me the street where she was born: nothing is left of it. Not the buildings, not even the line of the street. This work was born from that.
+KR 인사동의 서민 골목 피맛길을 따라 1500년으로 거슬러 오르는 여행. 현대의 건물들이 해체되어 조선의 기와집으로 돌아가고, 옛 지도와 새 지도가 뒤얽힌다. 도시는 팔림프세스트다. 각 층에는 이전 층이 유령처럼 남아 있다. 영화는 기록이 걸러 낸 것을 넌지시 보여 준다. 아내의 고향으로 돌아가 살게 되었을 때, 아내는 자신이 태어난 거리를 보여 주었다. 아무것도 남아 있지 않았다. 건물도, 길의 선조차도. 이 작품은 거기서 태어났다.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+WORK afterimage
+
+TITLE
+FR Afterimage (2026)
+EN Afterimage (2026)
+KR 잔상 Afterimage (2026)
+
+INFO
+FR Installation vidéo, 3 écrans carrés synchronisés de 3x3 m, noir & blanc, 6mn37
+Musée de Busan, pour le sommet mondial de l’Unesco
+EN Video installation, 3 synchronised square screens of 3x3 m, black & white, 6'37"
+Busan Museum, for the UNESCO World Heritage Committee
+KR 영상 설치, 동기화 정사각형 스크린 3면 (각 3x3 m), 흑백, 6분 37초
+부산박물관, 유네스코 세계유산위원회
+
+TEXT
+FR Le musée de Busan m'a commandé cette oeuvre dans le cadre du sommet mondial de l'Unesco, dans l'idée de présenter le patrimoine coréen sous un autre regard. L'œuvre montre deux lieux emblématiques de Séoul : le palais de Changdeokgung et le sanctuaire Jongmyo. Ces lieux sont remarquables par la relation que l'architecture entretient avec la nature environnante. Arbres centenaires, jardin et plans d'eau se mêlent aux palais et sanctuaires, dans un silence végétal en plein cœur de Séoul. J'ai longtemps voulu filmer en couleur, filmer les frontières. Car si ces lieux sont étonnamment calmes, ils se trouvent au cœur de Séoul, à proximité immédiate avec cette mer de béton, bruyante et chaotique. En me concentrant sur les lieux mêmes, j'ai évacué ce qui les ramenait dans le présent : la couleur, l'arrière-plan urbain. Le noir et blanc, associé à l'isolation du fond, libère les lieux de leur époque. Il amène à réfléchir en termes de masses d'ombre et de lumière. En m'inspirant des natures mortes traditionnelles d'étagères et de livres, ou Chaekgeori, j'ai cherché une forme de minimalisme, en limitant détails et points de fuite.
+EN The Busan Museum commissioned this work for the UNESCO World Heritage Committee, to show Korean heritage from a different angle. The work shows two emblematic places in Seoul: Changdeokgung Palace and Jongmyo Shrine. They are remarkable for the relationship their architecture has with the nature around it. Centuries-old trees, gardens and ponds blend with palaces and shrines, in a vegetal silence in the heart of Seoul. For a long time I was interested in the borders. Because if these places are strangely calm, they sit in the middle of Seoul, right next to its sea of concrete, noisy and chaotic. By focusing on the places themselves, I removed what pulled them back into the present: colour, the urban background. Black and white, together with the isolated background, frees the places from their era. It makes you think in masses of shadow and light. Drawing on the traditional still lifes of shelves and books, or chaekgeori, I looked for a kind of minimalism, limiting detail and vanishing points.
+KR 부산박물관이 유네스코 세계유산위원회를 위해 의뢰한 작품으로, 한국의 유산을 다른 시각에서 보여 준다. 서울을 상징하는 두 장소, 창덕궁과 종묘를 담았다. 두 곳은 건축이 주변의 자연과 맺는 관계가 특별하다. 수백 년 된 나무와 정원, 연못이 궁궐과 사당에 어우러져, 서울 한복판에 식물의 고요를 이룬다. 나는 오랫동안 경계에 관심을 가졌다. 이상하리만큼 고요한 이 장소들이 시끄럽고 혼란스러운 콘크리트의 바다 바로 곁, 서울의 한가운데에 있기 때문이다. 장소 자체에 집중하면서, 그곳을 현재로 끌어당기는 색과 도시의 배경을 걷어 냈다. 흑백과 비워 낸 배경은 장소를 시대에서 해방한다. 그림자와 빛의 덩어리로 생각하게 한다. 책과 책장을 그린 전통 정물화 책거리에서 착안해, 디테일과 소실점을 줄이며 일종의 미니멀리즘을 추구했다.
+
+VIEW
+FR Voir l'oeuvre (mot de passe après 30 s : voir)
+EN View the work (pass after 30” : voir)
+KR 작품 보기 (30초 후 비밀번호: voir)
+
+RESEARCH
+
+TITLE
+FR Recherches en cours (2026)
+EN Current research (2026)
+KR 진행 중인 작업 (2026)
+
+TEXT
+EN An animated autofiction in progress, joining the two cities that shaped me. Wuhan up to June 1989, at a child's height, as my parents and their friends tell it in recorded interviews. Hong Kong around 2000, the sequel to Seeking You: high school, first loves, my friends from that time remembering with me. Both stories end with the disappearance of freedom.
+KR 나를 만든 두 도시를 잇는 자전적 허구의 애니메이션. 우한은 1989년 6월까지, 아이의 눈높이에서 그려진다. 부모님과 그 친구들이 녹음된 인터뷰에서 들려주는 이야기다. 홍콩은 2000년 무렵, 〈找你〉의 후속편이다. 고등학교, 첫사랑, 나와 함께 기억을 더듬는 그 시절의 친구들. 두 이야기 모두 자유가 사라지며 끝난다.
+
+NOTES
+FR 1. Diapositive, mon père à Wuhan, 1983
+2. Premier test d'animation, Hong Kong : Samuel, un plan de Seeking You repris en 3D : la silhouette retracée à la main marche de dos dans un lieu reconstitué.
+EN 1. Slide, my father in Wuhan, 1983
+2. First animation test, Hong Kong: Samuel, a shot from Seeking You remade in 3D: the hand-traced figure walks away from us through a reconstructed place.
+KR 1. 슬라이드 필름, 우한의 아버지, 1983
+2. 첫 애니메이션 테스트, 홍콩: Samuel. 〈找你〉의 한 숏을 3D로 다시 만들었다. 손으로 따라 그린 인물이 재구성된 장소를 가로질러 우리에게서 멀어진다.

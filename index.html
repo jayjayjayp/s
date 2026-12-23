@@ -698,6 +698,10 @@ function aboutPage(p,inn){ p.classList.add('about');
       a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
     else { a.textContent=x.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''); a.href=x; a.target='_blank'; a.rel='noopener'; }
     dv.appendChild(a); c.appendChild(dv); });
+  /* the portfolio and the CV in PDF, in the page's language, when the Google script has made them */
+  const pdf=SITE.pdf||{};
+  [['portfolio',{fr:'Portfolio',en:'Portfolio',kr:'포트폴리오'}],['cv',{fr:'CV',en:'CV',kr:'약력'}]].forEach(([k,n])=>{ const u=pdf[k+'-'+lang]||pdf[k+'-en']; if(!u) return;
+    const a=el('a'), dv=el('div'); a.textContent=n[lang]||n.en; a.href=u; a.target='_blank'; a.rel='noopener'; dv.appendChild(a); c.appendChild(dv); });
   inn.appendChild(c);
   /* the newsletter, sent to the same Mailchimp list as the old site, without leaving the page */
   const nl=section('nl'), nh=el('h3'), fm=el('form'), inp=el('input'), bt=el('button'), msg=el('div','msg');
