@@ -1156,7 +1156,19 @@ const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Mat
 /* get_videos.php draws among all the clips, commissions included: three draws together give enough clips of the selected works */
 const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>a.concat(b,c));
 const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : VIDEOS();   /* asked at once, together with the texts */
-ldStart(); CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||VIDEOS()).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+/* ?sheet=<clip name without its number>: all the clips of one work side by side, looping, with the places of the words and signs drawn over them
+   (red: computer, the band between the dashed lines: what a phone shows). Only to look at the clips by eye, clip by clip */
+const SHEET=decodeURIComponent((location.search.match(/[?&]sheet=([^&]+)/)||[])[1]||'');
+if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#222;color:#fff;font:12px monospace;margin:0;padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px';
+  const Z=[[.045,.04,.34,.085],[.89,.04,.955,.085],[.045,.39,.33,.54],[.045,.56,.2,.62],[.45,.48,.51,.52]];
+  for(let n=1;n<=9;n++){ const d=document.createElement('div'); d.style.cssText='position:relative;aspect-ratio:16/9;background:#000;overflow:hidden';
+    d.innerHTML=`<video src="${CDN+SHEET}-${n}.mp4" muted autoplay loop playsinline style="width:100%;height:100%;object-fit:cover"></video>`
+      +Z.map(([a,b,c,e])=>`<i style="position:absolute;left:${a*100}%;top:${b*100}%;width:${(c-a)*100}%;height:${(e-b)*100}%;outline:1px solid #f00"></i>`).join('')
+      +'<i style="position:absolute;left:34%;top:0;bottom:0;border-left:1px dashed #0f0"></i><i style="position:absolute;left:66%;top:0;bottom:0;border-left:1px dashed #0f0"></i>'
+      +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
+    const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
+    document.body.appendChild(d); } }
+else ldStart(), CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||VIDEOS()).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
