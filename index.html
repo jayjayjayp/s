@@ -45,7 +45,7 @@ body.portrait #lang{margin:0 -6px 0 0;gap:0;justify-self:end} body.portrait #lan
 body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways under the finger */
 #hd{transition:color .6s,opacity .4s}
 #hd .nm{margin-right:.4em}
-#hd .ln{opacity:.62;transition:opacity .3s;position:relative} #hd .ln:hover{opacity:1}
+#hd .ln{opacity:.62;transition:opacity .3s,color .7s ease;position:relative} #hd .ln:hover{opacity:1}
 #hd .ln::after{content:'';position:absolute;left:0;right:0;bottom:-.38em;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .45s var(--ez)} #hd .ln.here{opacity:1} #hd .ln.here::after{transform:scaleX(1)}   /* the page you are on: About, or Selected works (a work's page too) */
 body.portrait #hd .ln::after{bottom:calc(10px - .38em)}
 #lang{margin-left:auto;display:flex;gap:2px} #lang button{padding:4px 5px;font-size:13px;opacity:.45;transition:opacity .3s} #lang button.on{opacity:1}
@@ -70,11 +70,12 @@ body.portrait .ttl .s{margin-top:16px;font-size:14px;line-height:1.6} body.portr
 /* each clip carries its own title: it travels with its clip */
 .sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s;text-shadow:0 0 18px rgba(0,0,0,.35)}
 #reel.nott .ttl{opacity:0}
-/* over a light clip, the words turn dark */
-.sl .ttl{transition:opacity .4s,color .7s ease,text-shadow .7s ease}
-.sl.pale .ttl{color:var(--black);text-shadow:0 0 18px rgba(255,255,255,.35)}
-#hd,#pm line{transition:color .7s ease,stroke .7s ease}
-body.paleclip[data-level="reel"] #hd{color:var(--black)}
+/* over a light clip, the words turn dark: each line of the title, each line under it, the name, each word of the menu and the languages, on their own */
+.sl .ttl .w,.sl .ttl .s span{transition:color .7s ease,text-shadow .7s ease}
+.sl .ttl .s span{width:fit-content}
+.sl .ttl .pale{color:var(--black);text-shadow:0 0 18px rgba(255,255,255,.35)}
+#hd .nm,#lang,#pm line{transition:color .7s ease,stroke .7s ease}
+body[data-level="reel"] #hd .pale{color:var(--black)}
 body.palepm[data-level="reel"] #pm line{stroke:var(--black)} body.palepm[data-level="reel"] #ld{background:var(--black)}
 
 /* the strip: the reel from afar */
@@ -253,6 +254,15 @@ body.portrait #sb i{left:0}
 #pm.grow .plus .v{transform:scaleY(0);transition:none}
 #pm.grow{transition:none}
 body.loading #hd,body.loading .sl .ttl{opacity:0}
+/* when the site opens: the name, the menu, the languages, then the title and the lines under it, each a little after the other */
+@keyframes fin{from{opacity:0}} @keyframes rin{from{opacity:0;translate:0 16px}}
+body.intro #hd,body.intro .sl .ttl{transition:none}
+body.intro #hd .nm{animation:fin .8s ease-out both}
+body.intro #hd .ln{animation:fin .8s ease-out .14s both} body.intro #hd .ln+.ln{animation-delay:.24s}
+body.intro #lang{animation:fin .8s ease-out .36s both}
+body.intro .sl .ttl .t{animation:rin .9s cubic-bezier(.2,.7,.3,1) .5s both}
+body.intro .sl .ttl .s{animation:rin .9s cubic-bezier(.2,.7,.3,1) .68s both}
+@media (prefers-reduced-motion:reduce){ body.intro #hd *,body.intro .sl .ttl *{animation:none!important} }
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
 /* the sign that acts is always at the centre, under a mouse that has not moved: on the reel the +, on a page the −
    (which slides from the left of the + to the centre while the + fades away) */
@@ -369,7 +379,7 @@ function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const 
   const l=sp.l*ldP, r=W-(W-sp.r)*ldP; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=(r-l).toFixed(1)+'px';
   if(ldP>=1){ clearTimeout(ldT); const pmEl=document.getElementById('pm');
     setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
-      setTimeout(()=>document.body.classList.remove('loading'),450); },470); } }
+      setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro'),2200); },450); },470); } }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
 const COARSE=matchMedia('(pointer:coarse)').matches; document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock) try{ screen.orientation.unlock(); }catch(e){} });   /* full screen never turns the phone by itself; out of it, the lock goes */
@@ -391,19 +401,35 @@ function buildReel(){ trackEl.innerHTML=''; slides.length=0;
     else if(r.still){ const im=new Image(); im.src=r.still; im.alt=altOf(w); d.appendChild(im); }
     d.appendChild(el('div','ttl','<div class="t"></div><div class="s"></div>'));
     trackEl.appendChild(d); slides.push(d); }); }
-/* how light the clip is under its title (and under the menu): measured on the picture itself, a few times a second */
-const toneCv=document.createElement('canvas'); toneCv.width=48; toneCv.height=27; const toneG=toneCv.getContext('2d',{willReadFrequently:true});
-function lum(x0,y0,x1,y1){ const d=toneG.getImageData(x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0)).data; let s=0; for(let i=0;i<d.length;i+=4) s+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2]; return s/(d.length/4)/255; }
-setInterval(()=>{ if(level!=='reel'||document.hidden||stepLock) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
-  let src=v, sw=v.videoWidth, sh=v.videoHeight; if(v.readyState<2||!sw){ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } src=sl._still; sw=src&&src.naturalWidth; sh=src&&src.naturalHeight; if(!sw) return; }   /* before the clip plays, its still */
-  try{ const W=toneCv.width, H=toneCv.height, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k, ox=(VW-dw)/2, oy=(VH-dh)/2;
-    toneG.drawImage(src,ox/VW*W,oy/VH*H,dw/VW*W,dh/VH*H);   /* the frame as it is shown, cover */
-    const t=$('.ttl',sl).getBoundingClientRect(), X=x=>Math.round(clamp(x/VW*W,0,W)), Y=y=>Math.round(clamp(y/VH*H,0,H));
-    const pr=pm.getBoundingClientRect(), a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), c=lum(X(pr.left-100),Y(pr.top-30),X(pr.left+45),Y(pr.top+30));
-    const g=sl===toneOf? .5 : 1; toneOf=sl; tone.a+=(a-tone.a)*g; tone.h+=(h-tone.h)*g; tone.c+=(c-tone.c)*g;   /* a little memory, so that a flicker in the picture does not make them blink */
-    const turn=(on,v)=>on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (luma .42: as readable in black as in white); the gap between the two thresholds keeps it from hesitating */
-    sl.classList.toggle('pale',turn(sl.classList.contains('pale'),tone.a)); const B=document.body.classList; B.toggle('paleclip',turn(B.contains('paleclip'),tone.h)); B.toggle('palepm',turn(B.contains('palepm'),tone.c)); }catch(e){} },350);
-let toneOf=null; const tone={a:0,h:0,c:0};
+/* how light the clip is behind each thing written over it (each line of the title and under it, the name, each word of the menu, the languages, the − and the +),
+   read on the picture itself a few times a second. Light (luma) is half the average and half the brighter quarter: a word over a white patch must turn dark
+   even if the rest of its line is dark. A clip that cannot be read (some phones give back an empty frame) is read on its still instead */
+const TW=96, TH=54, toneCv=document.createElement('canvas'); toneCv.width=TW; toneCv.height=TH; const toneG=toneCv.getContext('2d',{willReadFrequently:true});
+let toneD=null, toneOf=null, toneSrc='';
+function lum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math.ceil(r.r/VW*TW),x0+1,TW), y0=clamp(Math.floor(r.t/VH*TH),0,TH-1), y1=clamp(Math.ceil(r.b/VH*TH),y0+1,TH), a=[];
+  for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){ const i=(y*TW+x)*4; a.push((.2126*toneD[i]+.7152*toneD[i+1]+.0722*toneD[i+2])/255); }
+  a.sort((p,q)=>p-q); return .5*a.reduce((p,q)=>p+q,0)/a.length + .5*a[Math.floor(.75*(a.length-1))]; }
+const turn=(on,v)=>on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
+function shade(els,r,fresh){ const e=els[0]; if(!e) return; const v=lum(r); e._v= fresh||e._v==null? v : e._v+(v-e._v)*.5;   /* a little memory: a flicker in the picture does not make them blink */
+  const on=turn(e.classList.contains('pale'),e._v); els.forEach(x=>x.classList.toggle('pale',on)); }
+const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r.right+pad,t:r.top-pad,b:r.bottom+pad}; };
+function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
+  const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
+  let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); if(!src) return; toneSrc= src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
+  try{ const sw=src.videoWidth||src.naturalWidth, sh=src.videoHeight||src.naturalHeight, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k;
+    toneG.fillStyle='#000'; toneG.fillRect(0,0,TW,TH); toneG.drawImage(src,(VW-dw)/2/VW*TW,(VH-dh)/2/VH*TH,dw/VW*TW,dh/VH*TH);   /* the frame as it is shown, cover */
+    toneD=toneG.getImageData(0,0,TW,TH).data; }catch(e){ if(src===v){ sl._bad=1; toneSrc='video unreadable: '+e.name; } return; }
+  if(src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; return; } }   /* black for four seconds while it plays: this phone does not let the frame be read */
+  const fresh=sl!==toneOf; toneOf=sl; const t=$('.ttl',sl), L=t.offsetLeft, T=t.offsetTop;
+  const lines=new Map(); $$('.t .w',t).forEach(w=>{ const k=Math.round(w.offsetTop/4); if(!lines.has(k)) lines.set(k,[]); lines.get(k).push(w); });   /* the title, line by line, where it stands in its clip (also while it slides) */
+  lines.forEach(ws=>{ const l=Math.min(...ws.map(w=>w.offsetLeft)), r=Math.max(...ws.map(w=>w.offsetLeft+w.offsetWidth)), y=ws[0].offsetTop; shade(ws,{l:L+l-10,r:L+r+10,t:T+y,b:T+y+ws[0].offsetHeight},fresh); });
+  $$('.s span',t).forEach(e=>shade([e],{l:L+e.offsetLeft-8,r:L+e.offsetLeft+e.offsetWidth+8,t:T+e.offsetTop-2,b:T+e.offsetTop+e.offsetHeight+2},fresh));
+  [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang')].forEach(e=>e&&shade([e],box(e,6),fresh));
+  const pr=pm.getBoundingClientRect(), c={l:pr.left-100,r:pr.left+45,t:pr.top-30,b:pr.top+30}; pm._v= fresh||pm._v==null? lum(c) : pm._v+(lum(c)-pm._v)*.5; document.body.classList.toggle('palepm',turn(document.body.classList.contains('palepm'),pm._v));
+  if(TONEDBG) TONEDBG.textContent=toneSrc+' · title '+$$('.t .w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · ± '+pm._v.toFixed(2); }
+setInterval(()=>{ if(!stepLock) toneTick(); },350);
+/* ?tone in the address: what the measure sees, written at the bottom of the screen */
+const TONEDBG=/[?&]tone/.test(location.search)? document.body.appendChild(Object.assign(document.createElement('div'),{style:'position:fixed;left:8px;bottom:8px;z-index:99;font:11px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none'})) : null;
 function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'); if(v&&!v._src){ v._src=1; v.src=CDN+REEL[mod(i)].base+'.mp4'; v.preload='auto'; } return v; }
 function layReel(anim){ REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
   s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ}`:'none';
@@ -418,12 +444,17 @@ let stepLock=false;
 /* from the reel, a work opens at once */
 function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
 function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d); layReel(true); playCur(false,was);
-  const out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]); if(out!==inn){ out.style.transition='opacity .22s ease-in,color .7s ease,text-shadow .7s ease'; out.style.opacity=0; inn.style.transition='none'; inn.style.opacity=0; inn.style.translate='0 '+(d>0?22:-22)+'px'; void inn.offsetWidth;
-    later(()=>{ inn.style.transition='opacity .55s ease-out,translate .7s cubic-bezier(.2,.7,.3,1),color .7s ease,text-shadow .7s ease'; inn.style.opacity=''; inn.style.translate=''; },DUR*.72); later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>{ inn.style.transition=''; },DUR*.72+800); }   /* the title that leaves fades before it reaches the name; the one that comes fades in in the second half */
+  const out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]); if(out!==inn&&DUR>1){ out.style.transition='opacity .22s ease-in'; out.style.opacity=0;
+    const parts=[$('.t',inn),$('.s',inn)]; parts.forEach(p=>{ p.style.transition='none'; p.style.opacity=0; p.style.translate='0 '+(d>0?22:-22)+'px'; }); void inn.offsetWidth;
+    later(()=>parts.forEach((p,k)=>{ p.style.transition=`opacity .6s ease-out ${k*.18}s,translate .75s cubic-bezier(.2,.7,.3,1) ${k*.18}s`; p.style.opacity=''; p.style.translate=''; }),DUR*.72);
+    later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>parts.forEach(p=>p.style.transition=''),DUR*.72+1200);
+    later(toneTick,DUR*.5); }   /* the title that leaves fades before it reaches the name; the one that comes rises and fades in at the end, then the lines under it; their colours are read on the new clip before they show */
   later(()=>stepLock=false,DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
-function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
+function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); words($('.t',t)); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
+/* a title of the reel, one span a word (each line of it can turn dark on its own) */
+function words(e){ const x=e.textContent; e.textContent=''; x.split(/(\s+)/).forEach(p=>{ if(!p) return; if(/^\s+$/.test(p)) e.append(p); else e.appendChild(el('span','w')).textContent=p; }); }
 /* the subtitle of a work comes from the name of its clips on Bunny ("Video Installation, Jinju National Museum"),
    translated piece by piece with content/_site/subtitles.txt; a piece not in the table stays in English */
 let SUBD={}, CLIPSUB={};
