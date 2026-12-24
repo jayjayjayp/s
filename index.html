@@ -516,6 +516,7 @@ function reelBox(r,anim){ const s=reelEl.style; s.transform='none'; s.transition
   if(!r&&!anim) Object.assign(s,{left:'',top:'',right:'',bottom:'',width:'',height:''}); }
 function toStrip(instant){ if(busy||level==='strip') return;
   if(level==='page'){ fromPageToStrip(); return; }
+  if(stepLock) layReel(false);   /* asked during a slide: the slide ends at once, so that the clip that shrinks is the one its frame waits for */
   busy=true; level='strip'; nav('index'); ui();
   const slug=(REEL[cur]||{}).slug; stripEl.classList.add('on'); stripEl.style.transition='none'; stripEl.style.opacity=1; centreStrip(slug); stripPlay(true);   /* no fade: the strip is there */
   if(instant){ reelEl.classList.add('nott'); reelEl.style.visibility='hidden'; pauseReel(); busy=false; ui(); return; }
