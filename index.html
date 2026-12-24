@@ -682,7 +682,7 @@ const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
 /* ?discs (test only, not seen by visitors): works filmed as several round screens get one disc per square, cut where the discs are in each picture.
    Per picture number: the discs as [kind, left, top, right, bottom] (fractions of the picture), 'whole' (a view of the room, kept entire) or 'hide' */
-const DISCTEST=/[?&]discs\b/.test(location.search);
+const DISCTEST=/[?&]discs\b/.test(location.search), DISCFLOAT=/[?&]discs=2\b/.test(location.search);   /* ?discs=2: the small discs float in their square, at their scale in the film */
 const DISCS={
   'from-the-hands':{ 1:'whole', 10:'hide',
     3:[['big',0,0,.615,.618],['small',.6925,.156,1,.465],['small',.154,.691,.461,1]],
@@ -698,8 +698,8 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     const DK=DISCTEST&&DISCS[w.slug];
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px};
       const dk=DK&&DK[p.n]; if(dk==='hide') return;
-      if(dk==='whole'){ items.push({u,...sz,r:R,n:p.n,p:2,f:p.f,fill:p.fill,l:p.l}); return; }
-      if(Array.isArray(dk)){ dk.forEach(([k,x0,y0,x1,y1],i)=>items.push({u,...sz,r:(x1-x0)*R/(y1-y0),n:p.n+i/10,p:k==='big'?2:3,rect:[x0,y0,x1,y1,R],disc:1})); return; }   /* one disc, alone in its square */
+      if(dk==='whole'){ items.push({u,...sz,r:R,n:p.n,p:2,whole:1}); return; }   /* a view of the room: seen entire in its square */
+      if(Array.isArray(dk)){ dk.forEach(([k,x0,y0,x1,y1],i)=>items.push({u,...sz,r:(x1-x0)*R/(y1-y0),n:p.n+i/10,p:k==='big'?2:3,rect:[x0,y0,x1,y1,R],small:k!=='big'})); return; }   /* one disc, alone in its square */
       if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,crop:[b[i],b[i+1],R]}); }   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
@@ -759,7 +759,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     rowsAll=rows+add; }
   const X=c=>c*(U+G), S=k=>k*U+(k-1)*G;
   placed.forEach(p=>{ const c=el('div','cell'); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
-    c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2; if(p.it.reel) c.dataset.reel=1; if(p.it.crop) c.dataset.crop=p.it.crop.join(','); if(p.it.rect) c.dataset.rect=p.it.rect.join(',');
+    c.dataset.u=p.it.u; if(p.it.u2) c.dataset.u2=p.it.u2; if(p.it.reel) c.dataset.reel=1; if(p.it.crop) c.dataset.crop=p.it.crop.join(','); if(p.it.rect) c.dataset.rect=p.it.rect.join(','); if(p.it.whole) c.dataset.whole=1; if(p.it.small&&DISCFLOAT) c.dataset.float=p.it.n;
     if(p.it.sizes&&p.it.sizes.length){ c.dataset.fn=p.it.fn; c.dataset.sizes=p.it.sizes.join(','); c.dataset.ir=p.it.crop? p.it.crop[2] : p.it.rect? p.it.rect[4] : p.it.r; }
     if(p.it.f&&!p.it.crop&&!p.it.rect){ c.dataset.f=p.it.f.join(','); c.dataset.r=p.it.r; }
     if(!p.it.clip&&pxOf(p.it)){ c.dataset.px=Math.round(pxOf(p.it)); c.dataset.r=p.it.crop? (p.it.crop[1]-p.it.crop[0])*p.it.crop[2] : p.it.r; }   /* with a rect, r is already the shape of the cut */
@@ -781,9 +781,11 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     m.addEventListener('loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
   else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   if(c.dataset.rect&&!clip){ const [x0,y0,x1,y1,R]=c.dataset.rect.split(',').map(Number), d=GRIDDPR||Math.max(1,devicePixelRatio||1), rr=(x1-x0)*R/(y1-y0);
-    let dw=Math.max(w,h*rr); if(c.dataset.px) dw=Math.min(dw,+c.dataset.px/d); const dh=dw/rr, W=dw/(x1-x0), H=W/R;   /* the cut covers the square, or less if it has fewer pixels */
-    Object.assign(m.style,{inset:'auto',left:((w-dw)/2-x0*W)+'px',top:((h-dh)/2-y0*H)+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'});
-    if(dw<w||dh<h) c.style.clipPath=`inset(${Math.max(0,(h-dh)/2)}px ${Math.max(0,(w-dw)/2)}px)`; }   /* nothing of the picture outside its disc's square */
+    let dw=Math.max(w,h*rr); if(c.dataset.float) dw*=.62; if(c.dataset.px) dw=Math.min(dw,+c.dataset.px/d); const dh=dw/rr, W=dw/(x1-x0), H=W/R;   /* the cut covers the square, or less if it has fewer pixels */
+    let ox=(w-dw)/2, oy=(h-dh)/2; if(c.dataset.float){ const q=seeded(Math.round(+c.dataset.float*1000)); ox=(w-dw)*(.1+.8*q()); oy=(h-dh)*(.1+.8*q()); }   /* a small disc floats somewhere in its square, never against its edge */
+    Object.assign(m.style,{inset:'auto',left:(ox-x0*W)+'px',top:(oy-y0*H)+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'});
+    if(dw<w||dh<h) c.style.clipPath=`inset(${Math.max(0,oy)}px ${Math.max(0,w-dw-ox)}px ${Math.max(0,h-dh-oy)}px ${Math.max(0,ox)}px)`; }   /* nothing of the picture outside its disc's square */
+  else if(c.dataset.whole&&!clip) m.style.objectFit='contain';   /* nothing of the picture outside its disc's square */
   else if(c.dataset.crop&&!clip){ const [x0,x1,R]=c.dataset.crop.split(',').map(Number), pw=x1-x0;   /* show one screen of the picture, covering the square */
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; }
     Object.assign(m.style,{inset:'auto',left:L+'px',top:T+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'}); }
