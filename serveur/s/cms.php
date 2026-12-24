@@ -113,7 +113,8 @@ function gh($method, $path, $body = null) {
     'header' => "User-Agent: jjpo.us cms\r\nAccept: application/vnd.github+json\r\nAuthorization: Bearer $TOKEN\r\nContent-Type: application/json\r\n",
     'content' => $body === null ? null : json_encode($body)]]);
   $r = @file_get_contents('https://api.github.com/repos/' . REPO . '/' . $path, false, $ctx);
-  $code = isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m) ? (int)$m[1] : 0;
+  $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);   /* the old variable is deprecated in PHP 8.5 */
+  $code = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0;
   return [$code, $r ? json_decode($r, true) : null];
 }
 function read_file($path) {                       /* [text, sha], or [null, null] when the file is not there */
@@ -269,7 +270,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;text-shadow:0 0 3px #000}
 small{color:#777;font-size:14px}
 </style></head><body>
-<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">Le site</a><a href="cms.php?setup">Mot de passe</a><a href="cms.php?out=1">Sortir</a>'; ?></header>
+<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">Le site</a><a href="maj.php">Mettre à jour le site</a><a href="cms.php?setup">Mot de passe</a><a href="cms.php?out=1">Sortir</a>'; ?></header>
 <?php
 if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? 'Installer le CMS' : 'Mot de passe et jeton'; ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
