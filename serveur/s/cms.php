@@ -150,7 +150,7 @@ function write_file($path, $text, $sha, $msg) {
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL'];
+               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER'];
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);

@@ -58,7 +58,7 @@ if ($CFG['repo']) {
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL',
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
               'INDEX','COMMISSIONS','ABOUT','CONTACT'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
@@ -137,8 +137,9 @@ function work($file) {
   $w['title'] = $w['title-en'];
   $w['credits'] = $w['credits-en'];
   $w['films'] = plain($s, 'BUNNY ID');
+  $w['player'] = strtolower(trim(implode(' ', plain($s, 'PLAYER'))));   /* 'tabs': all the films of the work in one player, one tab each */
   $w['posters'] = []; $w['plocal'] = [];
-  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if ($g !== '' && ($u = poster($g))) { $w['posters'][$g] = $u; if ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }
+  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if (preg_match('/^[0-9a-f-]{30,}$/i', $g) && ($u = poster($g))) { $w['posters'][$g] = $u; if ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
   /* prizes, screenings and broadcast may be written per language (FR / EN / KR), like the credits */
