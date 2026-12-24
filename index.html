@@ -405,7 +405,15 @@ function buildReel(){ trackEl.innerHTML=''; slides.length=0;
    even if the rest of its line is dark. A clip that cannot be read (some phones give back an empty frame) is read on its still instead */
 const TW=96, TH=54, toneCv=document.createElement('canvas'); toneCv.width=TW; toneCv.height=TH; const toneG=toneCv.getContext('2d',{willReadFrequently:true});
 let toneD=null, toneOf=null, toneSrc='';
-function lum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math.ceil(r.r/VW*TW),x0+1,TW), y0=clamp(Math.floor(r.t/VH*TH),0,TH-1), y1=clamp(Math.ceil(r.b/VH*TH),y0+1,TH), a=[];
+/* clip by clip, by hand: where a clip is always light, as boxes of its frame [left, top, right, bottom] from 0 to 1.
+   The words over these places turn dark even where a phone does not let the site read the picture */
+const TONEFIX={ 'beneath-breath-toward-light':[[.45,.11,.56,.37],[.33,.33,.66,1]] };   /* the monk in his white robe, in the middle of the frame, all along the clip */
+let toneMask=null;
+function maskLum(r){ const m=toneMask, k=Math.max(VW/m.w,VH/m.h), dw=m.w*k, dh=m.h*k, ox=(VW-dw)/2, oy=(VH-dh)/2, area=Math.max(1,(r.r-r.l)*(r.b-r.t)); let on=0;
+  m.rects.forEach(([a,b,c,d])=>{ const w=Math.min(r.r,ox+c*dw)-Math.max(r.l,ox+a*dw), h=Math.min(r.b,oy+d*dh)-Math.max(r.t,oy+b*dh); if(w>0&&h>0) on+=w*h; });
+  return Math.min(1,on/area); }   /* the share of the place behind a word that the boxes cover */
+function lum(r){ const live=toneD? liveLum(r) : 0; return toneMask? Math.max(live,maskLum(r)) : live; }
+function liveLum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math.ceil(r.r/VW*TW),x0+1,TW), y0=clamp(Math.floor(r.t/VH*TH),0,TH-1), y1=clamp(Math.ceil(r.b/VH*TH),y0+1,TH), a=[];
   for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){ const i=(y*TW+x)*4; a.push((.2126*toneD[i]+.7152*toneD[i+1]+.0722*toneD[i+2])/255); }
   a.sort((p,q)=>p-q); return .5*a.reduce((p,q)=>p+q,0)/a.length + .5*a[Math.floor(.75*(a.length-1))]; }
 const turn=(on,v)=>on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
@@ -414,11 +422,14 @@ function shade(els,r,fresh){ const e=els[0]; if(!e) return; const v=lum(r); e._v
 const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r.right+pad,t:r.top-pad,b:r.bottom+pad}; };
 function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
   const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
-  let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); if(!src) return; toneSrc= src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
-  try{ const sw=src.videoWidth||src.naturalWidth, sh=src.videoHeight||src.naturalHeight, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k;
+  const fix=TONEFIX[REEL[cur]&&REEL[cur].slug]; toneMask= fix? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
+  let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); toneD=null; toneSrc= !src? 'no picture' : src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
+  if(!src&&!toneMask) return;
+  if(src) try{ const sw=src.videoWidth||src.naturalWidth, sh=src.videoHeight||src.naturalHeight, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k;
     toneG.fillStyle='#000'; toneG.fillRect(0,0,TW,TH); toneG.drawImage(src,(VW-dw)/2/VW*TW,(VH-dh)/2/VH*TH,dw/VW*TW,dh/VH*TH);   /* the frame as it is shown, cover */
-    toneD=toneG.getImageData(0,0,TW,TH).data; }catch(e){ if(src===v){ sl._bad=1; toneSrc='video unreadable: '+e.name; } return; }
-  if(src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; return; } }   /* black for four seconds while it plays: this phone does not let the frame be read */
+    toneD=toneG.getImageData(0,0,TW,TH).data; }catch(e){ toneD=null; if(src===v){ sl._bad=1; toneSrc='video unreadable: '+e.name; } if(!toneMask) return; }
+  if(toneD&&src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; toneD=null; if(!toneMask) return; } }
+  if(toneMask) toneSrc+=' + boxes by hand';   /* black for four seconds while it plays: this phone does not let the frame be read */
   const fresh=sl!==toneOf; toneOf=sl; const t=$('.ttl',sl), L=t.offsetLeft, T=t.offsetTop;
   $$('.w',t).forEach(w=>shade([w],{l:L+w.offsetLeft-6,r:L+w.offsetLeft+w.offsetWidth+6,t:T+w.offsetTop,b:T+w.offsetTop+w.offsetHeight},fresh));   /* where each word stands in its clip (also while it slides) */
   [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus svg',pm),$('.plus svg',pm)].forEach(e=>e&&shade([e.closest('button')||e],box(e,e.closest('#pm')?14:6),fresh));
