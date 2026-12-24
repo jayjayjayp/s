@@ -2,32 +2,92 @@
 /* jjpo.us/s/cms.php : the site's CMS, on a phone as on a computer.
    The texts are the work.txt files of the GitHub repository: this page opens them as they are, saves them on GitHub,
    and the site shows them at once. The pictures go into img/<work>/ on this server, named and numbered by themselves.
-   Needs, in config.php (next to this file, never on GitHub): 'cms_password' and 'github_token'.
-   It also receives the PDFs of the portfolio and the CV from the Google script (tools/portfolio), with 'portfolio_key'.
+   The password and the GitHub token are chosen on the page cms.php?setup (it opens by itself the first time).
+   It also receives the PDFs of the portfolio and the CV from the Google script (tools/portfolio), with 'portfolio_key' in config.php.
    Nothing to edit in this file. */
 const REPO = 'jayjayjayp/s', BRANCH = 'main';
-$HERE = __DIR__; $CACHE = $HERE . '/cache'; $IMG = $HERE . '/img';
+$HERE = __DIR__; $CACHE = $HERE . '/cache'; $IMG = $HERE . '/img'; @mkdir($CACHE, 0755, true);
 $CONF = is_file($HERE . '/config.php') ? (include $HERE . '/config.php') : [];
-$PASS = (string)($CONF['cms_password'] ?? ''); $TOKEN = (string)($CONF['github_token'] ?? '');
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
 header('X-Frame-Options: DENY');
 
-/* ---------- signing in: a cookie signed with the password, kept 60 days; changing the password signs everyone out ---------- */
-$KEY = hash('sha256', $PASS . '|jjpo.us cms');
+/* ---------- the password and the GitHub token ----------
+   Chosen once on cms.php?setup and kept in secrets.php, next to this file (a .php file: the web gets nothing from it; it never goes to GitHub).
+   The password is kept only as a hash (password_hash), so it can be checked but not read back. The token is encrypted with a key
+   that comes from the password: secrets.php alone gives neither. A session's cookie carries that key, itself encrypted with
+   the random key of secrets.php, which also signs the cookie. Choosing a new password signs everyone out.
+   The first time, the page asks for a code written in code-installation.php on the server (readable only by FTP), so that nobody
+   else can choose the password first; that file goes away once the password is chosen.
+   An older config.php with 'cms_password' and 'github_token' keeps working as long as there is no secrets.php. */
+$SECF = "$HERE/secrets.php"; $SEC = is_file($SECF) ? (include $SECF) : null; if (!is_array($SEC)) $SEC = null;
+$OLDPASS = $SEC ? '' : (string)($CONF['cms_password'] ?? '');
+$READY = $SEC !== null || $OLDPASS !== '';
+$KEY = $SEC ? hex2bin($SEC['key']) : hash('sha256', $OLDPASS . '|jjpo.us cms');
+$TOKEN = $SEC ? '' : (string)($CONF['github_token'] ?? '');   /* with secrets.php, signed_in() opens it */
+function b64e($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function b64d($s) { return (string)base64_decode(strtr((string)$s, '-_', '+/')); }
+function seal($plain, $key) { $iv = random_bytes(12); $c = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag); return b64e($iv . $tag . $c); }
+function unseal($box, $key) { $r = b64d($box); if (strlen($r) < 28) return null;
+  $p = openssl_decrypt(substr($r, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($r, 0, 12), substr($r, 12, 16)); return $p === false ? null : $p; }
+function token_key($pw, $salt) { return hash_pbkdf2('sha256', $pw, hex2bin($salt), 200000, 32, true); }
 function sign($s) { global $KEY; return hash_hmac('sha256', $s, $KEY); }
 function signed_in() {
-  global $PASS; if ($PASS === '') return false;
-  $c = explode('.', $_COOKIE['cms'] ?? ''); return count($c) === 2 && (int)$c[0] > time() && hash_equals(sign($c[0]), $c[1]);
+  global $READY, $SEC, $KEY, $TOKEN; static $in = null; if ($in !== null) return $in; $in = false; if (!$READY) return false;
+  $c = explode('.', $_COOKIE['cms'] ?? '');
+  if (!$SEC) return $in = count($c) === 2 && (int)$c[0] > time() && hash_equals(sign($c[0]), $c[1]);
+  if (count($c) !== 3 || (int)$c[0] <= time() || !hash_equals(sign($c[0] . '.' . $c[1]), $c[2])) return false;
+  $tk = unseal($c[1], $KEY); if ($tk === null) return false;
+  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); return $in = true;
 }
+function session_key() { global $KEY; $c = explode('.', $_COOKIE['cms'] ?? ''); return count($c) === 3 ? unseal($c[1], $KEY) : null; }
 function csrf() { return sign('form|' . explode('.', $_COOKIE['cms'] ?? '')[0]); }
 function check_form() { if (!hash_equals(csrf(), (string)($_POST['k'] ?? ''))) { http_response_code(403); exit('Formulaire expiré : recharge la page.'); } }
 function cookie($v, $t) { setcookie('cms', $v, ['expires' => $t, 'path' => dirname($_SERVER['SCRIPT_NAME']) . '/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); }
+function open_session($tk) { global $KEY; $t = time() + 60 * 86400;   /* 60 days */
+  if ($tk === null) { cookie($t . '.' . sign((string)$t), $t); return; }
+  $mid = seal($tk, $KEY); cookie($t . '.' . $mid . '.' . sign($t . '.' . $mid), $t); }
+/* at most 5 wrong tries in a quarter of an hour, for the password and for the code, from one address */
+function who() { return substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|jjpo.us'), 0, 16); }
+function tries() { global $CACHE; $j = json_decode((string)@file_get_contents("$CACHE/tries.json"), true); return is_array($j) ? array_values(array_filter($j, function ($x) { return is_array($x) && ($x[2] ?? 0) > time() - 900; })) : []; }
+function too_many($what) { $n = 0; foreach (tries() as $x) if ($x[0] === $what && $x[1] === who()) $n++; return $n >= 5; }
+function failed($what) { global $CACHE; $j = tries(); $j[] = [$what, who(), time()]; file_put_contents("$CACHE/tries.json", json_encode($j), LOCK_EX); sleep(2); }
+$SLOW = "Trop d'essais : réessaie dans un quart d'heure.";
 
-if (isset($_POST['password']) && $PASS !== '') {
-  if (hash_equals($PASS, (string)$_POST['password'])) { $t = time() + 60 * 86400; cookie($t . '.' . sign((string)$t), $t); header('Location: cms.php'); exit; }
-  sleep(2); $err = 'Mot de passe incorrect.';
+if (isset($_POST['password']) && $READY) {
+  $pw = (string)$_POST['password'];
+  if (too_many('password')) $err = $SLOW;
+  elseif ($SEC ? password_verify($pw, $SEC['hash']) : hash_equals($OLDPASS, $pw)) { open_session($SEC ? token_key($pw, $SEC['salt']) : null); header('Location: cms.php'); exit; }
+  else { failed('password'); $err = 'Mot de passe incorrect.'; }
 }
 if (isset($_GET['out'])) { cookie('', 1); header('Location: cms.php'); exit; }
+
+/* ---------- cms.php?setup: the password and the token, the first time (with the code) or later (signed in) ---------- */
+$SETUP = isset($_GET['setup']) || !$READY; $CODEF = "$HERE/code-installation.php";
+function the_code() { global $CODEF; return preg_match('/:\s*([A-Z0-9-]{14})/', (string)@file_get_contents($CODEF), $m) ? $m[1] : ''; }
+if (!$READY && the_code() === '') {
+  $a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $c = ''; for ($i = 0; $i < 12; $i++) $c .= $a[random_int(0, 31)];
+  file_put_contents($CODEF, "<?php /* Code d'installation du CMS : " . implode('-', str_split($c, 4)) . "\n   Ce fichier s'efface tout seul une fois le mot de passe choisi. */\n"); @chmod($CODEF, 0600);
+}
+if ($SETUP && isset($_POST['pw1']) && (!$READY || signed_in())) {
+  $pw = (string)$_POST['pw1']; $tok = trim((string)($_POST['token'] ?? ''));
+  if ($READY) check_form();
+  if (!$READY && too_many('code')) $err = $SLOW;
+  elseif (!$READY && !hash_equals(str_replace('-', '', the_code()), preg_replace('/[^A-Z0-9]/', '', strtoupper((string)($_POST['code'] ?? ''))))) { failed('code'); $err = "Ce n'est pas le code du fichier code-installation.php."; }
+  elseif ((function_exists('mb_strlen') ? mb_strlen($pw) : strlen($pw)) < 10) $err = 'Le mot de passe doit avoir au moins 10 caractères.';
+  elseif ($pw !== (string)($_POST['pw2'] ?? '')) $err = 'Les deux mots de passe ne sont pas les mêmes.';
+  else {
+    if ($tok === '') $tok = $TOKEN;   /* left empty: the token stays the one already there */
+    $salt = bin2hex(random_bytes(16)); $tk = token_key($pw, $salt);
+    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk)];
+    $tmp = "$SECF." . bin2hex(random_bytes(4));
+    $ok_ = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only) and the GitHub token (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
+    @chmod($tmp, 0600);
+    if ($ok_ && rename($tmp, $SECF)) {
+      @unlink($CODEF); $SEC = $new; $KEY = hex2bin($new['key']); open_session($tk); header('Location: cms.php?saved=1'); exit;
+    }
+    @unlink($tmp); $err = "Le serveur n'a pas pu écrire secrets.php à côté de cms.php : vérifie que le dossier s/ accepte l'écriture.";
+  }
+}
 
 /* ---------- the PDFs of the portfolio and the CV, sent by the Google script in pieces of 2 MB:
    cms.php?pdf=portfolio-fr&part=0&of=5, the key in the header X-Key, the piece as the body ---------- */
@@ -208,13 +268,22 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;text-shadow:0 0 3px #000}
 small{color:#777;font-size:14px}
 </style></head><body>
-<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">Le site</a><a href="cms.php?out=1">Sortir</a>'; ?></header>
+<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">Le site</a><a href="cms.php?setup">Mot de passe</a><a href="cms.php?out=1">Sortir</a>'; ?></header>
 <?php
-if ($PASS === '') { echo '<p class="msg">Le CMS attend un mot de passe : ajoute la ligne <b>\'cms_password\' =&gt; \'…\',</b> dans config.php, à côté de ce fichier sur le serveur.</p></body></html>'; exit; }
+if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
+  <form method="post" autocomplete="off"><h1><?php echo $first ? 'Installer le CMS' : 'Mot de passe et jeton'; ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
+  <?php if ($first) { ?><p>Le code d'installation est dans le fichier <b>code-installation.php</b>, à côté de cms.php sur le serveur. Ouvre-le par FTP (dans FileZilla : clic droit, Afficher/Éditer).</p>
+  <p><input type="text" name="code" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false"></p><?php } else { ?><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><?php } ?>
+  <p>Mot de passe (10 caractères au moins)<br><input type="password" name="pw1" autocomplete="new-password"></p>
+  <p>Encore une fois<br><input type="password" name="pw2" autocomplete="new-password"></p>
+  <p>Jeton GitHub<?php if (!$first) echo ' <small>(laisse vide pour garder le jeton actuel)</small>'; ?><br><input type="password" name="token" autocomplete="off" spellcheck="false"><br>
+  <small>Sur github.com : Settings, Developer settings, Fine-grained tokens, Generate new token. Repository access : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write.</small></p>
+  <button>Enregistrer</button></form></body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1>Entrer</h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
   <input type="password" name="password" autocomplete="current-password" autofocus><br><button>Entrer</button></form></body></html><?php exit; }
-if ($TOKEN === '') { echo '<p class="msg">Le CMS a besoin d\'un jeton GitHub pour enregistrer : ajoute la ligne <b>\'github_token\' =&gt; \'…\',</b> dans config.php.</p></body></html>'; exit; }
+if ($TOKEN === '') { echo '<p class="msg">Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?setup">ajoute-le ici</a>.</p></body></html>'; exit; }
+if (isset($_GET['saved'])) echo '<p class="msg ok">Mot de passe et jeton enregistrés.</p>';
 if ($msg) echo '<p class="msg">' . e($msg) . '</p>';
 $k = e(csrf());
 

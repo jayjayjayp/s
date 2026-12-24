@@ -3,5 +3,6 @@ Header set X-Robots-Tag "noindex, nofollow"
 RedirectMatch 403 ^/s/cache/
 RedirectMatch 403 ^/s/content/
 RedirectMatch 403 ^/s/config
+RedirectMatch 403 ^/s/(secrets|code-installation)
 # text and data mining reserved (EU Directive 2019/790, art. 4)
 Header set tdm-reservation "1"
