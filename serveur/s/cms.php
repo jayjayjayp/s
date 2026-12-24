@@ -419,6 +419,11 @@ if ($slug || $site) {
   $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = in_array($t, ['INDEX', 'COMMISSIONS']); continue; } if ($in && $t !== '') $order[] = $t; } }
   $all = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); $all[$s] = title_of(file_get_contents($f)) ?: $s; }
   $rest = array_diff(array_keys($all), $order); sort($rest);
+  /* the version of the site, and a link to the earlier ones */
+  $V = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/version.json'), true); $AU = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/auto.json'), true);
+  echo '<p class="ver"><small>' . (!empty($AU['paused']) ? tr('Automatic updates paused', 'Mises à jour automatiques en pause', '자동 업데이트 일시 정지') : tr('The site updates itself', 'Le site se met à jour tout seul', '사이트가 스스로 업데이트됩니다'))
+    . (!empty($V['sha']) ? ' · ' . tr('version ', 'version ', '버전 ') . e(substr($V['sha'], 0, 7)) . (!empty($V['at']) ? ' (' . e(substr($V['at'], 0, 10)) . ')' : '') : '')
+    . ' · <a href="cms.php?maj&amp;k=' . csrf() . '">' . tr('History', 'Historique', '기록') . '</a></small></p>';
   echo '<h1>' . tr('Works', 'Œuvres', '작품') . '</h1><div class="list">';
   foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) echo '<a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (in_array($s, $order) ? '' : '<span>' . tr('not in the index', 'hors index', '목록에 없음') . '</span>') . '</a>';
   echo '</div>';

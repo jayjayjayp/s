@@ -1,5 +1,5 @@
 <?php
-ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page */
+date_default_timezone_set('Asia/Seoul'); ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page */
 /* jjpo.us/s/maj.php : updates the site's PHP files from GitHub (jayjayjayp/s, branch main, folder serveur/s), from the CMS.
    Only for someone signed in to the CMS. It shows the version installed, the version on GitHub and the files that change,
    and waits for a click. Only these files are ever written: index.php, content.php, prepare.php, cms.php.
@@ -11,8 +11,12 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    if one fails, nothing is replaced. The old files are kept in maj-sauvegarde/ (closed to the web); each file is written
    to a temporary file and then renamed. After the update, content.php must answer with valid data and index.php with the
    page, otherwise the previous version comes back by itself.
+   The site also updates itself: content.php calls maj.php?auto at most every ten minutes, which installs the last version
+   of GitHub with the same checks (and the same way back if the site no longer answers). Every version replaced is kept
+   (the last twenty), and this page lists them: one click puts any of them back. Going back pauses the automatic updates
+   until « Resume » is clicked, so that the next check does not undo it.
    Nothing to edit in this file. */
-const REPO = 'jayjayjayp/s', BRANCH = 'main', DIR = 'serveur/s/', FILES = ['index.php', 'content.php', 'prepare.php', 'cms.php'];
+const REPO = 'jayjayjayp/s', BRANCH = 'main', DIR = 'serveur/s/', FILES = ['index.php', 'content.php', 'prepare.php', 'cms.php'], KEEP = 20;
 $HERE = __DIR__; $BAK = "$HERE/maj-sauvegarde"; $CACHE = "$HERE/cache";
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex'); header('X-Frame-Options: DENY');
 
@@ -49,7 +53,8 @@ function get($url, &$len = null) {
   foreach ((function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : ($http_response_header ?? [])) ?: [] as $h) { if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $code = (int)$m[1]; if (preg_match('/^Content-Length:\s*(\d+)/i', $h, $m)) $len = (int)$m[1]; }
   return $code === 200 && $body !== false ? $body : null;
 }
-function latest() { $j = json_decode((string)get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true); return is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '') ? [$j['sha'], $j['commit']['committer']['date'] ?? ''] : [null, '']; }
+function latest() { $j = json_decode((string)get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
+  return is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '') ? [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")] : [null, '', '']; }
 /* the files of one version, all checked; an error message instead if one of them is not right */
 function fetch_all($sha) {
   $out = [];
@@ -81,58 +86,113 @@ function healthy() {
 }
 function restore($dir) { $n = 0; foreach (FILES as $f) if (is_file("$dir/$f.bak") && put($GLOBALS['HERE'] . "/$f", file_get_contents("$dir/$f.bak"))) $n++; return $n; }
 
+/* the automatic updates: paused or not, and the last check */
+function state() { global $BAK; $j = json_decode((string)@file_get_contents("$BAK/auto.json"), true); return is_array($j) ? $j : []; }
+function set_state($k, $v) { global $BAK; $s = state(); $s[$k] = $v; @file_put_contents("$BAK/auto.json", json_encode($s), LOCK_EX); }
+/* what happened, the last fifty events: [time, how (auto, manual, back), version, message, result] */
+function logit($how, $sha, $m, $res) { global $BAK; $l = json_decode((string)@file_get_contents("$BAK/log.json"), true); if (!is_array($l)) $l = [];
+  array_unshift($l, [time(), $how, substr((string)$sha, 0, 7), mb_substr((string)$m, 0, 140), $res]); @file_put_contents("$BAK/log.json", json_encode(array_slice($l, 0, 50), JSON_UNESCAPED_UNICODE), LOCK_EX); }
+function prepare_bak() { global $BAK; if (!is_dir($BAK)) @mkdir($BAK, 0700, true); @file_put_contents("$BAK/.htaccess", "Require all denied\nDeny from all\n"); }
+/* a copy of the files as they are now, with their version; the folder, or null */
+function keep_current() {
+  global $BAK, $HERE; $dir = "$BAK/" . date('Ymd-His') . '-' . bin2hex(random_bytes(2)); @mkdir($dir, 0700, true);
+  foreach (FILES as $f) if (is_file("$HERE/$f") && !copy("$HERE/$f", "$dir/$f.bak")) { foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir); return null; }
+  @file_put_contents("$dir/version.json", json_encode(installed(), JSON_UNESCAPED_UNICODE)); return $dir;
+}
+function prune() { foreach (array_slice(backups(), KEEP) as $old) { foreach (glob("$old/*") ?: [] as $x) @unlink($x); @rmdir($old); } }
+function drop($dir) { foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir); }
+/* installs one version of GitHub; '' when done, else why nothing changed */
+function install($sha, $m, $how) {
+  global $HERE, $BAK; $new = fetch_all($sha);
+  if (is_string($new)) { logit($how, $sha, $m, $new); return tr('Nothing was replaced. ', "Rien n'a été remplacé. ", '아무것도 바뀌지 않았습니다. ') . $new; }
+  $dir = keep_current();
+  if (!$dir) { logit($how, $sha, $m, 'no copy'); return tr('Nothing was replaced: I could not keep a copy of the current files.', "Rien n'a été remplacé : je n'ai pas pu garder une copie des fichiers actuels.", '아무것도 바뀌지 않았습니다. 지금 파일의 사본을 남기지 못했습니다.'); }
+  $done = 0; foreach ($new as $f => $code) { if (!put("$HERE/$f", $code)) break; $done++; }
+  $bad = $done < count($new) ? tr('a file could not be written.', "un fichier n'a pas pu être écrit.", '파일 하나를 쓰지 못했습니다.') : healthy();
+  if ($bad) { restore($dir); drop($dir); logit($how, $sha, $m, $bad); return tr('The update was cancelled and the previous version put back: ', "La mise à jour a été annulée et l'ancienne version remise : ", '업데이트를 취소하고 이전 버전으로 되돌렸습니다. ') . $bad; }
+  file_put_contents("$BAK/version.json", json_encode(['sha' => $sha, 'at' => date('c'), 'msg' => $m], JSON_UNESCAPED_UNICODE));
+  logit($how, $sha, $m, 'ok'); prune(); return '';
+}
+/* puts back the version kept in one folder of the history; the version of now is kept first, so that one can come back to it */
+function go_back($dir) {
+  global $BAK; $cur = keep_current();
+  if (!$cur) return tr('Nothing was changed: I could not keep a copy of the current files.', "Rien n'a été changé : je n'ai pas pu garder une copie des fichiers actuels.", '아무것도 바뀌지 않았습니다. 지금 파일의 사본을 남기지 못했습니다.');
+  $v = json_decode((string)@file_get_contents("$dir/version.json"), true); $v = is_array($v) ? $v : [];
+  restore($dir); $bad = healthy();
+  if ($bad) { restore($cur); drop($cur); logit('back', $v['sha'] ?? '', $v['msg'] ?? '', $bad); return tr('That version no longer works with the site, so nothing changed: ', "Cette version ne marche plus avec le site, rien n'a changé : ", '그 버전은 사이트와 맞지 않아 아무것도 바뀌지 않았습니다. ') . $bad; }
+  file_put_contents("$BAK/version.json", json_encode($v, JSON_UNESCAPED_UNICODE));
+  set_state('paused', true); logit('back', $v['sha'] ?? '', $v['msg'] ?? '', 'ok'); prune(); return '';
+}
+
+/* maj.php?auto: called by content.php, without being signed in. It can only install the last version of GitHub, checked,
+   at most every ten minutes, and never while the updates are paused. */
+if (isset($_GET['auto'])) {
+  header('Content-Type: text/plain; charset=utf-8'); ignore_user_abort(true); @set_time_limit(120); prepare_bak();
+  $lock = @fopen("$BAK/auto.lock", 'c'); if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit('busy');
+  $s = state(); if (time() - (int)($s['checked'] ?? 0) < 600) exit('wait'); set_state('checked', time());
+  if (!empty($s['paused'])) exit('paused');
+  [$sha, $when, $m] = latest(); if (!$sha) exit('github');
+  $have = installed(); if (($have['sha'] ?? '') === $sha) exit('same');
+  $new = fetch_all($sha); if (is_string($new)) { logit('auto', $sha, $m, $new); exit('bad'); }
+  $ch = false; foreach ($new as $f => $code) if (!is_file("$HERE/$f") || hash_file('sha256', "$HERE/$f") !== hash('sha256', $code)) $ch = true;
+  if (!$ch) { file_put_contents("$BAK/version.json", json_encode(['sha' => $sha, 'at' => $have['at'] ?? date('c'), 'msg' => $m], JSON_UNESCAPED_UNICODE)); exit('same files'); }
+  $r = install($sha, $m, 'auto'); exit($r === '' ? 'ok' : 'cancelled');
+}
+
 $msg = ''; $ok = '';
 if (signed_in() && $_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!hash_equals(csrf(), (string)($_POST['k'] ?? ''))) { http_response_code(403); exit(tr('This form has expired: reload the page.', 'Formulaire expiré : recharge la page.', '양식이 만료되었습니다. 페이지를 새로고침해 주세요.')); }
-  @set_time_limit(120);
-  if (!is_dir($BAK)) @mkdir($BAK, 0700, true);
-  @file_put_contents("$BAK/.htaccess", "Require all denied\nDeny from all\n");   /* closed to the web */
-  if (($_POST['do'] ?? '') === 'update' && preg_match('/^[0-9a-f]{40}$/', (string)($_POST['sha'] ?? ''))) {
-    $sha = $_POST['sha']; $new = fetch_all($sha);
-    if (is_string($new)) $msg = tr('Nothing was replaced. ', "Rien n'a été remplacé. ", '아무것도 바뀌지 않았습니다. ') . $new;
-    else {
-      $dir = "$BAK/" . date('Ymd-His') . '-' . bin2hex(random_bytes(2)); @mkdir($dir, 0700, true); $saved = true;
-      foreach (FILES as $f) if (is_file("$HERE/$f") && !copy("$HERE/$f", "$dir/$f.bak")) $saved = false;
-      @file_put_contents("$dir/version.json", json_encode(installed()));
-      if (!$saved) { foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir); $msg = tr('Nothing was replaced: I could not keep a copy of the current files.', "Rien n'a été remplacé : je n'ai pas pu garder une copie des fichiers actuels.", '아무것도 바뀌지 않았습니다. 지금 파일의 사본을 남기지 못했습니다.'); }
-      else {
-        $done = []; foreach ($new as $f => $code) { if (!put("$HERE/$f", $code)) break; $done[] = $f; }
-        $bad = count($done) < count($new) ? tr('a file could not be written.', "un fichier n'a pas pu être écrit.", '파일 하나를 쓰지 못했습니다.') : healthy();
-        if ($bad) { restore($dir); foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir); $msg = tr('The update was cancelled and the previous version put back: ', "La mise à jour a été annulée et l'ancienne version remise : ", '업데이트를 취소하고 이전 버전으로 되돌렸습니다. ') . $bad; }
-        else { file_put_contents("$BAK/version.json", json_encode(['sha' => $sha, 'at' => date('c')])); $ok = tr('The site is up to date (version ', 'Le site est à jour (version ', '사이트가 최신 버전입니다 (버전 ') . substr($sha, 0, 7) . ').'; }
-      }
-      foreach (array_slice(backups(), 10) as $old) { foreach (glob("$old/*") ?: [] as $x) @unlink($x); @rmdir($old); }   /* the last ten copies are kept */
-    }
-  } elseif (($_POST['do'] ?? '') === 'back' && ($b = backups())) {
-    $dir = $b[0]; $n = restore($dir); $v = json_decode((string)@file_get_contents("$dir/version.json"), true);
-    file_put_contents("$BAK/version.json", json_encode(is_array($v) ? $v : []));
-    foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($dir);
-    $ok = tr("Previous version put back ($n files).", "Version précédente remise ($n fichiers).", "이전 버전으로 되돌렸습니다 (파일 {$n}개).");
-  }
+  @set_time_limit(120); prepare_bak(); $do = (string)($_POST['do'] ?? '');
+  if ($do === 'update' && preg_match('/^[0-9a-f]{40}$/', (string)($_POST['sha'] ?? ''))) {
+    $r = install($_POST['sha'], (string)($_POST['m'] ?? ''), 'manual');
+    if ($r) $msg = $r; else $ok = tr('The site is up to date (version ', 'Le site est à jour (version ', '사이트가 최신 버전입니다 (버전 ') . substr($_POST['sha'], 0, 7) . ').';
+  } elseif ($do === 'back') {
+    $want = basename((string)($_POST['dir'] ?? '')); $dir = null; foreach (backups() as $b) if (basename($b) === $want) $dir = $b;
+    if (!$dir) $msg = tr('This version is no longer in the history.', "Cette version n'est plus dans l'historique.", '이 버전은 더 이상 기록에 없습니다.');
+    elseif ($r = go_back($dir)) $msg = $r;
+    else $ok = tr('That version is back. The automatic updates are paused, so that they do not undo it.', 'Cette version est remise. Les mises à jour automatiques sont en pause, pour ne pas la défaire.', '그 버전으로 되돌렸습니다. 자동 업데이트가 되돌린 것을 덮어쓰지 않도록 일시 정지했습니다.');
+  } elseif ($do === 'pause') { set_state('paused', true); $ok = tr('Automatic updates paused.', 'Mises à jour automatiques en pause.', '자동 업데이트를 일시 정지했습니다.'); }
+  elseif ($do === 'resume') { set_state('paused', false); set_state('checked', 0); $ok = tr('Automatic updates resumed: the next visit to the site checks GitHub.', 'Mises à jour automatiques reprises : la prochaine visite du site vérifie GitHub.', '자동 업데이트를 다시 켰습니다. 다음 방문 때 GitHub을 확인합니다.'); }
 }
 ?><!DOCTYPE html><!-- MAJ-PAGE-OK --><html lang="<?= $LANG === 'kr' ? 'ko' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title><?= tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') ?> · Jean-Julien Pous</title>
 <style>body{margin:0;background:#000;color:#ccc;font:17px/1.5 Georgia,serif;padding:6vw 5vw 20vh;max-width:820px}a{color:#fff}
 h1{font-weight:normal;color:#fff;font-size:28px;margin:0 0 .8em}button{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px Georgia,serif;cursor:pointer;margin:.6em .4em .6em 0}
 button.quiet{border-color:#555;color:#aaa}.msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}ul{padding-left:1.2em}small{color:#777}
-.lang{float:right;font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}</style></head><body>
+.lang{float:right;font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}h2{font-weight:normal;color:#fff;font-size:20px;margin:1.6em 0 .4em}.hist{list-style:none;padding:0}.hist li{margin:.7em 0}.hist button{padding:4px 12px;font-size:14px;margin:.2em 0 0}summary{cursor:pointer;color:#aaa;margin-top:1.5em}</style></head><body>
 <p><?= langbar() ?><a href="cms.php">← CMS</a></p><h1><?= tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') ?></h1>
 <?php
 if (!signed_in()) { echo '<p>' . tr('Sign in to the <a href="cms.php">CMS</a> first.', 'Connecte-toi d\'abord au <a href="cms.php">CMS</a>.', '먼저 <a href="cms.php">CMS</a>에 로그인해 주세요.') . '</p></body></html>'; exit; }
 if ($msg) echo '<p class="msg">' . e($msg) . '</p>'; if ($ok) echo '<p class="msg ok">' . e($ok) . '</p>';
-$k = e(csrf()); $have = installed(); [$sha, $when] = latest();
-echo '<p>' . tr('Version installed: ', 'Version installée : ', '설치된 버전: ') . '<b>' . ($have ? e(substr($have['sha'], 0, 7)) . ' <small>(' . e(substr($have['at'], 0, 10)) . ')</small>' : tr('unknown (files sent by FTP)', 'inconnue (fichiers envoyés par FTP)', '알 수 없음 (FTP로 보낸 파일)')) . '</b><br>';
-echo tr('Version on GitHub: ', 'Version sur GitHub : ', 'GitHub 버전: ') . '<b>' . ($sha ? e(substr($sha, 0, 7)) . ' <small>(' . e(substr($when, 0, 10)) . ')</small>' : tr('GitHub is not answering for now', 'GitHub ne répond pas pour l\'instant', 'GitHub이 지금 응답하지 않습니다')) . '</b></p>';
-if ($sha) {
+$k = e(csrf()); $have = installed(); $st = state(); [$sha, $when, $m] = latest();
+function day($t) { global $LANG; return $LANG === 'kr' ? date('Y.m.d H:i', $t) : ($LANG === 'fr' ? date('d/m/Y à H\hi', $t) : date('d/m/Y, H:i', $t)); }
+function vers($v) { return $v && !empty($v['sha']) ? '<b>' . e(substr($v['sha'], 0, 7)) . '</b>' . (!empty($v['msg']) ? ' <small>' . e(mb_substr($v['msg'], 0, 110)) . '</small>' : '') : '<small>' . tr('version unknown (files sent by FTP)', 'version inconnue (fichiers envoyés par FTP)', '알 수 없는 버전 (FTP로 보낸 파일)') . '</small>'; }
+$form = function ($do, $label, $extra = '', $cls = '') use ($k) { return '<form method="post" style="display:inline"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="do" value="' . $do . '">' . $extra . '<button' . ($cls ? ' class="' . $cls . '"' : '') . '>' . $label . '</button></form>'; };
+/* automatic updates */
+echo '<p>' . (!empty($st['paused'])
+  ? tr('Automatic updates: <b>paused</b>.', 'Mises à jour automatiques : <b>en pause</b>.', '자동 업데이트: <b>일시 정지</b>.') . ' ' . $form('resume', tr('Resume', 'Reprendre', '다시 켜기'))
+  : tr('Automatic updates: <b>on</b>. The site installs each new version by itself, at most ten minutes after it is on GitHub.', 'Mises à jour automatiques : <b>activées</b>. Le site installe tout seul chaque nouvelle version, au plus dix minutes après son arrivée sur GitHub.', '자동 업데이트: <b>켜짐</b>. 새 버전이 GitHub에 올라오면 10분 안에 사이트가 스스로 설치합니다.') . ' ' . $form('pause', tr('Pause', 'Mettre en pause', '일시 정지'), '', 'quiet'))
+  . (!empty($st['checked']) ? '<br><small>' . tr('Last check: ', 'Dernière vérification : ', '마지막 확인: ') . e(day((int)$st['checked'])) . '</small>' : '') . '</p>';
+/* now */
+echo '<h2>' . tr('Now', 'Maintenant', '현재') . '</h2><p>' . vers($have) . (!empty($have['at']) ? ' <small>· ' . tr('installed ', 'installée le ', '설치 ') . e(day(strtotime($have['at']))) . '</small>' : '') . '</p>';
+if ($sha && ($have['sha'] ?? '') !== $sha) {
   $new = fetch_all($sha);
-  if (is_string($new)) echo '<p class="msg">' . tr('This version cannot be installed: ', 'Cette version ne peut pas être installée : ', '이 버전은 설치할 수 없습니다. ') . e($new) . '</p>';
-  else {
-    $ch = []; foreach ($new as $f => $code) if (!is_file("$HERE/$f") || hash_file('sha256', "$HERE/$f") !== hash('sha256', $code)) $ch[] = $f;
-    if (!$ch) echo '<p>' . tr('The files on the server are already those of this version.', 'Les fichiers du serveur sont déjà ceux de cette version.', '서버의 파일이 이미 이 버전입니다.') . '</p>';
-    else { echo '<p>' . tr('Files that change:', 'Fichiers qui changent :', '바뀌는 파일:') . '</p><ul>'; foreach ($ch as $f) echo '<li>' . e($f) . ' <small>(' . strlen($new[$f]) . tr(' bytes', ' octets', '바이트') . ')</small></li>'; echo '</ul>';
-      echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="do" value="update"><input type="hidden" name="sha" value="' . e($sha) . '"><button>' . tr('Update', 'Mettre à jour', '업데이트') . '</button></form>'; }
-  }
-}
-if ($b = backups()) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="do" value="back"><button class="quiet">' . tr('Go back to the previous version', 'Revenir à la version précédente', '이전 버전으로 되돌리기') . '</button> <small>' . tr('copy of ', 'copie du ', '사본 ') . e(preg_replace('/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*/', $LANG === 'kr' ? '$1.$2.$3 $4:$5' : ($LANG === 'fr' ? '$3/$2/$1 à $4 h $5' : '$3/$2/$1, $4:$5'), basename($b[0]))) . '</small></form>';
-echo '<p><small>' . tr('Only index.php, content.php, prepare.php and cms.php are replaced. config.php, secrets.php and the pictures are never touched.', 'Seuls index.php, content.php, prepare.php et cms.php sont remplacés. config.php, secrets.php et les images ne sont jamais touchés.', 'index.php, content.php, prepare.php, cms.php만 바뀝니다. config.php, secrets.php, 이미지는 절대 건드리지 않습니다.') . '</small></p>';
+  if (is_string($new)) echo '<p class="msg">' . tr('The version on GitHub cannot be installed: ', 'La version sur GitHub ne peut pas être installée : ', 'GitHub의 버전은 설치할 수 없습니다. ') . e($new) . '</p>';
+  else echo '<p>' . tr('Newer on GitHub: ', 'Plus récente sur GitHub : ', 'GitHub의 새 버전: ') . vers(['sha' => $sha, 'msg' => $m]) . '<br>' . $form('update', tr('Install now', 'Installer maintenant', '지금 설치'), '<input type="hidden" name="sha" value="' . e($sha) . '"><input type="hidden" name="m" value="' . e($m) . '">') . '</p>';
+} elseif (!$sha) echo '<p><small>' . tr('GitHub is not answering for now.', "GitHub ne répond pas pour l'instant.", 'GitHub이 지금 응답하지 않습니다.') . '</small></p>';
+/* the history: every version replaced, newest first, each one can come back */
+$bs = backups();
+echo '<h2>' . tr('Earlier versions', 'Versions précédentes', '이전 버전') . '</h2>';
+if (!$bs) echo '<p><small>' . tr('None yet: each version replaced will be kept here.', 'Aucune pour l\'instant : chaque version remplacée sera gardée ici.', '아직 없습니다. 바뀐 버전은 모두 여기에 남습니다.') . '</small></p>';
+else { echo '<ul class="hist">';
+  foreach ($bs as $b) { $v = json_decode((string)@file_get_contents("$b/version.json"), true); $t = preg_match('/^(\d{8}-\d{6})/', basename($b), $mm) ? DateTime::createFromFormat('Ymd-His', $mm[1])->getTimestamp() : 0;
+    echo '<li>' . vers(is_array($v) ? $v : []) . '<br><small>' . tr('replaced ', 'remplacée le ', '교체 ') . e(day($t)) . '</small> ' . $form('back', tr('Put back', 'Remettre', '되돌리기'), '<input type="hidden" name="dir" value="' . e(basename($b)) . '">', 'quiet') . '</li>'; }
+  echo '</ul>'; }
+/* what happened */
+$log = json_decode((string)@file_get_contents("$BAK/log.json"), true);
+if (is_array($log) && $log) { $how = ['auto' => tr('automatic', 'automatique', '자동'), 'manual' => tr('by hand', 'à la main', '수동'), 'back' => tr('going back', 'retour en arrière', '되돌리기')];
+  echo '<details><summary>' . tr('Journal', 'Journal', '기록') . '</summary><ul class="hist">';
+  foreach (array_slice($log, 0, 20) as $x) echo '<li><small>' . e(day((int)$x[0])) . ' · ' . e($how[$x[1]] ?? $x[1]) . ' · ' . e($x[2]) . ' · ' . ($x[4] === 'ok' ? 'OK' : e($x[4])) . '</small></li>';
+  echo '</ul></details>'; }
+echo '<p><small>' . tr('Only index.php, content.php, prepare.php and cms.php are replaced. config.php, secrets.php and the pictures are never touched. The texts and pictures of the works are not concerned: they come from GitHub as they are.', 'Seuls index.php, content.php, prepare.php et cms.php sont remplacés. config.php, secrets.php et les images ne sont jamais touchés. Les textes et images des œuvres ne sont pas concernés : ils viennent de GitHub tels quels.', 'index.php, content.php, prepare.php, cms.php만 바뀝니다. config.php, secrets.php, 이미지는 절대 건드리지 않습니다. 작품의 글과 이미지는 해당되지 않습니다. GitHub에서 그대로 옵니다.') . '</small></p>';
 ?></body></html>
