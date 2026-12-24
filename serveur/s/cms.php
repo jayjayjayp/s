@@ -162,14 +162,26 @@ function pics($name) {
   global $IMG; $out = [];
   if (!$name || !is_dir("$IMG/$name")) return $out;
   foreach (scandir("$IMG/$name") as $b)
-    if (preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)(\d+)([abc]?)\.(jpg|mp4)$/i', $b, $m))
-      $out[] = ['file' => $b, 'n' => (int)$m[1], 'p' => strtolower($m[2]), 'ext' => strtolower($m[3])];
-  usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
+    if (preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)(\d+)([abc]?)\.(jpe?g|png|webp|mp4)$/i', $b, $m)) {
+      $x = ['file' => $b, 'n' => (int)$m[1], 'p' => strtolower($m[2]), 'ext' => strtolower($m[3])];
+      $k = ($x['ext'] === 'mp4' ? 'v' : 'i') . $x['n'];   /* the same number twice (a JPG and a PNG): the newer one, as on the site */
+      if (!isset($out[$k]) || filemtime("$IMG/$name/$b") > filemtime("$IMG/$name/" . $out[$k]['file'])) $out[$k] = $x;
+    }
+  $out = array_values($out); usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
   return $out;
 }
 function thumb($name, $f) {                       /* the 480 size when it is made, else the picture itself */
-  global $IMG; $t = "_t/480/$name/$f";
-  return is_file("$IMG/$t") ? "img/$t" : "img/$name/$f";
+  global $IMG; $t = "_t/480/$name/" . preg_replace('/\.\w+$/', '', $f);
+  foreach (['.jpg', '.png', '.webp'] as $x) if (is_file("$IMG/$t$x")) return "img/$t$x";
+  return "img/$name/$f";
+}
+/* a picture with transparency: some pixel not fully opaque, looked for on a small copy */
+function has_alpha($im) {
+  $w = imagesx($im); $h = imagesy($im); $k = min(1, 96 / max($w, $h)); $W = max(1, (int)round($w * $k)); $H = max(1, (int)round($h * $k));
+  $s = imagecreatetruecolor($W, $H); imagealphablending($s, false); imagesavealpha($s, true);
+  imagefill($s, 0, 0, imagecolorallocatealpha($s, 0, 0, 0, 127)); imagecopyresampled($s, $im, 0, 0, 0, 0, $W, $H, $w, $h);
+  for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) if ((imagecolorat($s, $x, $y) >> 24) & 127) return true;
+  return false;
 }
 function slugify($s) {
   $s = strtolower(trim(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s));
@@ -222,9 +234,14 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           if ($ext === 'mp4') { move_uploaded_file($tmp, "$dest.mp4"); $added++; continue; }
           $im = @imagecreatefromstring(file_get_contents($tmp));
           if (!$im) { $msg = $F['name'][$i] . " n'est pas une image que je sais lire (JPG, PNG ou WebP)."; $n--; continue; }
-          $w = imagesx($im); $h = imagesy($im);
-          if ($w > 3840) { $W = 3840; $H = (int)round($h * $W / $w); $s2 = imagecreatetruecolor($W, $H); imagecopyresampled($s2, $im, 0, 0, 0, 0, $W, $H, $w, $h); $im = $s2; }
-          imagejpeg($im, "$dest.jpg", 90); $added++;
+          if (!imageistruecolor($im)) imagepalettetotruecolor($im);
+          $w = imagesx($im); $h = imagesy($im); $alpha = has_alpha($im);   /* a transparent PNG or WebP stays transparent, in PNG */
+          if ($w > 3840) { $W = 3840; $H = (int)round($h * $W / $w); $s2 = imagecreatetruecolor($W, $H);
+            if ($alpha) { imagealphablending($s2, false); imagesavealpha($s2, true); imagefill($s2, 0, 0, imagecolorallocatealpha($s2, 0, 0, 0, 127)); }
+            imagecopyresampled($s2, $im, 0, 0, 0, 0, $W, $H, $w, $h); $im = $s2; }
+          if ($alpha) { imagealphablending($im, false); imagesavealpha($im, true); imagepng($im, "$dest.png", 6); }
+          else imagejpeg($im, "$dest.jpg", 90);
+          $added++;
         }
         if ($added) { header("Location: cms.php?w=$slug&ok=" . $added . "&prep=1"); exit; }
       }
@@ -312,14 +329,17 @@ if ($slug || $site) {
       <br><small>JPG, PNG ou WebP, et de petits clips MP4. Ils sont numérotés à la suite et préparés en toutes tailles.</small></form>
       <p id="prep" class="ok"></p>
       <script>
-      /* the pictures leave one at a time, made lighter in the browser first (3840 pixels at most, JPG):
+      /* the pictures leave one at a time, made lighter in the browser first (3840 pixels at most, JPG, or PNG when the picture has transparency):
          a phone sends ten photos without waiting, and no server limit is reached */
       document.getElementById('up').addEventListener('submit',async e=>{ const fm=e.target, files=[...fm.querySelector('input[type=file]').files]; if(!files.length) return;
         e.preventDefault(); const p=document.getElementById('prep'); let n=0, last='';
         for(const f of files){ p.textContent='Envoi '+(n+1)+' sur '+files.length+'…'; let blob=f, name=f.name;
           if(/^image\//.test(f.type)&&window.createImageBitmap){ try{ const b=await createImageBitmap(f), k=Math.min(1,3840/b.width), c=document.createElement('canvas');
               c.width=Math.round(b.width*k); c.height=Math.round(b.height*k); c.getContext('2d').drawImage(b,0,0,c.width,c.height);
-              blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.92)); name=name.replace(/\.\w+$/,'')+'.jpg'; }catch(err){ blob=f; } }
+              const t=document.createElement('canvas'), q=Math.min(1,96/Math.max(b.width,b.height)); t.width=Math.max(1,Math.round(b.width*q)); t.height=Math.max(1,Math.round(b.height*q));
+              const tc=t.getContext('2d'); tc.drawImage(b,0,0,t.width,t.height); const px=tc.getImageData(0,0,t.width,t.height).data; let alpha=false;
+              for(let i=3;i<px.length;i+=4) if(px[i]<255){ alpha=true; break; }   /* a transparent picture stays transparent: PNG */
+              blob=await new Promise(ok=>c.toBlob(ok,alpha?'image/png':'image/jpeg',.92)); name=name.replace(/\.\w+$/,'')+(alpha?'.png':'.jpg'); }catch(err){ blob=f; } }
           const d=new FormData(); d.append('k',fm.k.value); d.append('a','upload'); d.append('f[]',blob,name);
           const r=await fetch(location.href,{method:'POST',body:d}); const t=await r.text(); const m=t.match(/class="msg">([^<]*)/); if(m){ last=m[1]; } else n++; }
         location.href=location.pathname+location.search.replace(/[?&](ok|prep)=[^&]*/g,'')+'&ok='+n+'&prep=1'+(last?'&err='+encodeURIComponent(last):''); });

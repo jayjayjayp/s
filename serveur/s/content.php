@@ -160,30 +160,50 @@ function imgdir($name) { global $CFG; return ($name && is_dir($CFG['img'] . "/$n
    the number is the picture's number (its order in the film); the letter after it, optional, its priority:
    a full width, b large, c small; no letter, the site chooses the size.
    The older names (jean-julien-pous-<images>-07.jpg, <images>-07.jpg, 1-<images>-07.jpg) and the old flat img/ still work. */
-/* the pictures in several sizes, made here once from the JPG put in img/: img/_t/<width>/<folder>/<name>.jpg and .webp.
-   Each visitor gets the smallest size that fills its square on its screen. WebP is about a sixth lighter than JPG;
-   browsers that do not read it get the JPG. A few pictures are made at each visit, so that no visit waits long. */
+/* the pictures in several sizes, made here once from the JPG, PNG or WebP put in img/: img/_t/<width>/<folder>/<name>.webp,
+   and .jpg for the browsers that do not read WebP (.png when the picture has transparency, which is kept).
+   Each visitor gets the smallest size that fills its square on its screen. WebP is about a sixth lighter than JPG.
+   A few pictures are made at each visit, so that no visit waits long. */
+const PICEXT = 'jpe?g|png|webp';
+/* a picture with transparency (a PNG or a WebP with an alpha channel): read from its first bytes, without opening it */
+function alpha_of($f) {
+  $h = @file_get_contents($f, false, null, 0, 65536); if (!$h || strlen($h) < 30) return false;
+  if (substr($h, 0, 8) === "\x89PNG\r\n\x1a\n") { $t = ord($h[25]); if ($t === 4 || $t === 6) return true;
+    $i = strpos($h, 'IDAT'); $r = strpos($h, 'tRNS'); return $r !== false && ($i === false || $r < $i); }   /* a palette with a transparent colour */
+  if (substr($h, 0, 4) === 'RIFF' && substr($h, 8, 4) === 'WEBP') {
+    if (substr($h, 12, 4) === 'VP8X') return (ord($h[20]) & 0x10) > 0;
+    if (substr($h, 12, 4) === 'VP8L') return ((unpack('V', substr($h, 21, 4))[1] >> 28) & 1) > 0; }
+  return false;
+}
+function img_open($f) { $b = @file_get_contents($f); return $b ? @imagecreatefromstring($b) : false; }
+/* a picture made smaller, its transparency kept */
+function img_scaled($src, $w, $h, $alpha) {
+  $im = imagecreatetruecolor($w, $h);
+  if ($alpha) { imagealphablending($im, false); imagesavealpha($im, true); imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127)); }
+  imagecopyresampled($im, $src, 0, 0, 0, 0, $w, $h, imagesx($src), imagesy($src));
+  return $im;
+}
 const SIZES = [480, 960, 1600, 2400];
 $T0 = microtime(true); $WEBP = function_exists('imagewebp');
 /* seconds a visit may spend making sizes (prepare.php gives itself more); what is left for later is counted in $PENDING */
 function budget() { global $T0, $BUDGET, $PENDING; $ok = microtime(true) - $T0 < ($BUDGET ?? 4); if (!$ok) $PENDING = ($PENDING ?? 0) + 1; return $ok; }
-function sizes($f, $rel) {
+function sizes($f, $rel, $alpha = false) {
   global $CFG, $WEBP;
   $out = []; $z = @getimagesize($f); if (!$z) return $out;
-  $todo = [];
+  $todo = []; $fb = $alpha ? '.png' : '.jpg';                        /* the size for browsers without WebP */
   foreach (SIZES as $w) {
     if ($w >= $z[0] * 0.9) break;                                    /* never larger than the picture itself */
-    $d = $CFG['img'] . "/_t/$w/$rel"; $base = substr($d, 0, -4);
-    if (is_file($base . '.jpg') && filemtime($base . '.jpg') >= filemtime($f) && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
+    $base = preg_replace('/\.\w+$/', '', $CFG['img'] . "/_t/$w/$rel");
+    if (is_file($base . $fb) && filemtime($base . $fb) >= filemtime($f) && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
     else $todo[] = $w;
   }
-  if ($todo && budget() && function_exists('imagecreatefromjpeg') && ($src = @imagecreatefromjpeg($f))) {
+  if ($todo && budget() && function_exists('imagecreatefromstring') && ($src = img_open($f))) {
     foreach ($todo as $w) {
-      $h = (int)round($z[1] * $w / $z[0]); $im = imagecreatetruecolor($w, $h);
-      imagecopyresampled($im, $src, 0, 0, 0, 0, $w, $h, $z[0], $z[1]);
-      $base = substr($CFG['img'] . "/_t/$w/$rel", 0, -4); @mkdir(dirname($base), 0755, true);
-      imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82);       /* progressive: the picture comes whole, then sharpens */
-      if ($WEBP) imagewebp($im, $base . '.webp', 80);
+      $im = img_scaled($src, $w, (int)round($z[1] * $w / $z[0]), $alpha);
+      $base = preg_replace('/\.\w+$/', '', $CFG['img'] . "/_t/$w/$rel"); @mkdir(dirname($base), 0755, true);
+      if ($alpha) imagepng($im, $base . '.png', 6);
+      else { imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82); }   /* progressive: the picture comes whole, then sharpens */
+      if ($WEBP) imagewebp($im, $base . '.webp', 80);                  /* WebP keeps the transparency */
       $out[] = $w;
     }
     sort($out);
@@ -192,9 +212,10 @@ function sizes($f, $rel) {
 }
 /* where the subject is in a picture, how much of it it fills, and how light it is: read once from a small copy of the picture.
    fx, fy: the centre of the subject (0 to 1, from the left and from the top); fill: the share of the frame the subject covers;
-   box: the frame around the subject (left, top, right, bottom); l: the mean lightness (0 black, 1 white). The background is taken as the colour of the edges; the subject is what differs from it. */
+   box: the frame around the subject (left, top, right, bottom); l: the mean lightness (0 black, 1 white). The background is taken as the colour of the edges; the subject is what differs from it.
+   A transparent part counts as the black of the page, where it will be seen. */
 function looks($f) {
-  $src = @imagecreatefromjpeg($f); if (!$src) return null;
+  $src = img_open($f); if (!$src) return null;
   $W = 64; $H = max(4, (int)round(imagesy($src) * $W / imagesx($src)));
   $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
   $L = []; $edge = []; $sum = 0;
@@ -223,32 +244,37 @@ function looks($f) {
 }
 $LOOKS = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $NEWLOOKS = 0;
 register_shutdown_function(function () { global $LOOKS, $NEWLOOKS, $CACHE; if ($NEWLOOKS) @file_put_contents($CACHE . '/looks.json', json_encode($LOOKS)); });
+/* $ext: 'img' for the pictures (JPG, PNG or WebP), 'mp4' for the clips */
 function pictures($name, $exclude, $ext) {
   global $CFG, $ratios, $LOOKS, $NEWLOOKS;
-  $out = [];
+  $out = []; $seen = [];
   if (!$name) return $out;
-  $dir = imgdir($name); $q = preg_quote($name, '/');
-  foreach (glob($CFG['img'] . "/" . $dir . "*$name-*.$ext") ?: [] as $f) {
+  $dir = imgdir($name); $q = preg_quote($name, '/'); $img = $ext === 'img'; $re = $img ? '(' . PICEXT . ')' : '(mp4)';
+  $files = glob($CFG['img'] . "/" . $dir . "*$name-*.*") ?: [];
+  usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
+  foreach ($files as $f) {
     $b = basename($f);
-    if (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $ext . '$/', $b, $m)) continue;   /* installation views and making-of are apart */
+    if (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) continue;   /* installation views and making-of are apart */
     $n = (int)$m[3];
     $l = ($m[4] ?? '') !== '' ? $m[4] : $m[2];                                   /* 1a, and the earlier A1 */
     $m[1] = $l !== '' ? (string)(stripos('abc', $l) + 1) : $m[1];
     if (in_array($n, $exclude)) continue;
+    if (isset($seen[$n])) continue; $seen[$n] = 1;
     $item = ['n' => $n, 'file' => $b, 'p' => (int)$m[1]];
-    if ($ext === 'jpg') {
+    if ($img) {
       $key = $b . '@' . filemtime($f);
-      if (!isset($ratios[$key]) || !isset($ratios['px:' . $key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; $ratios['px:' . $key] = $s ? (int)$s[0] : 0; }
+      if (!isset($ratios[$key]) || !isset($ratios['px:' . $key]) || !isset($ratios['a:' . $key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; $ratios['px:' . $key] = $s ? (int)$s[0] : 0; $ratios['a:' . $key] = alpha_of($f) ? 1 : 0; }
       $item['r'] = $ratios[$key];
       if ($ratios['px:' . $key]) $item['px'] = $ratios['px:' . $key];   /* its width in pixels: the site never shows it larger */
-      $item['sizes'] = sizes($f, $dir . $b);
-      if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromjpeg')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
+      if ($ratios['a:' . $key]) $item['a'] = 1;                          /* it has transparency: its sizes are PNG, not JPG */
+      $item['sizes'] = sizes($f, $dir . $b, !empty($item['a']));
+      if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
     $out[] = $item;
   }
   usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
-  if ($ext === 'jpg') splits($out, $CFG['img'] . '/' . $dir);
+  if ($img) splits($out, $CFG['img'] . '/' . $dir);
   return $out;
 }
 
@@ -260,7 +286,7 @@ $SEAMS = @json_decode(@file_get_contents($CACHE . '/seams.json'), true) ?: []; $
 register_shutdown_function(function () { global $SEAMS, $NEWSEAMS, $CACHE; if ($NEWSEAMS) @file_put_contents($CACHE . '/seams.json', json_encode($SEAMS)); });
 function splits(&$items, $dir) {
   global $SEAMS, $NEWSEAMS;
-  if (!function_exists('imagecreatefromjpeg')) return;
+  if (!function_exists('imagecreatefromstring')) return;
   $groups = [];
   foreach ($items as $i => $it) { if (($it['r'] ?? 0) < 2.2) continue; $f = $dir . $it['file']; $z = @getimagesize($f); if (!$z) continue;
     $groups[$z[0] . 'x' . $z[1]][] = $i; }
@@ -274,7 +300,7 @@ function splits(&$items, $dir) {
 function seams($files) {
   $W = 500; $tot = array_fill(0, $W - 1, 0.0); $n = 0;
   foreach ($files as $f) {
-    $src = @imagecreatefromjpeg($f); if (!$src) continue;
+    $src = img_open($f); if (!$src) continue;
     $H = max(8, (int)round(imagesy($src) * $W / imagesx($src)));
     $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
     $g = []; $hist = array_fill(0, 256, 0);
@@ -337,7 +363,7 @@ $data['site']['webp'] = $WEBP;                          /* the sizes of the pict
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
-  $w['pictures'] = pictures($w['images'], $w['exclude'], 'jpg');
+  $w['pictures'] = pictures($w['images'], $w['exclude'], 'img');
   $w['dir'] = imgdir($w['images']);
   $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4');
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
@@ -391,7 +417,7 @@ function pfimage($slug, $n = 0) {
   $w = $data['works'][$slug] ?? null; if (!$w) return null;
   foreach ($w['pictures'] as $p) if (!$n || $p['n'] === $n) {
     $s = $p['sizes'] ?? []; $px = in_array(2400, $s) ? 2400 : ($s ? max($s) : 0);
-    return ['src' => $px ? "img/_t/$px/" . $w['dir'] . substr($p['file'], 0, -4) . '.jpg' : 'img/' . $w['dir'] . $p['file'], 'r' => $p['r']];
+    return ['src' => $px ? "img/_t/$px/" . $w['dir'] . preg_replace('/\.\w+$/', '', $p['file']) . (empty($p['a']) ? '.jpg' : '.png') : 'img/' . $w['dir'] . $p['file'], 'r' => $p['r']];
   }
   foreach ($w['plocal'] ?? [] as $stem) return ['src' => "img/_t/posters/$stem.jpg", 'r' => 1.778];
   return null;
