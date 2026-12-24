@@ -348,7 +348,8 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
 const el=(tag,cls,html)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const wrap=(d,n)=>((d%n)+n+n/2)%n-n/2;
-const DUR=matchMedia('(prefers-reduced-motion: reduce)').matches?1:900, EZ='cubic-bezier(.65,0,.35,1)';
+const DUR=matchMedia('(prefers-reduced-motion: reduce)').matches?1:900*(/[?&]slow/.test(location.search)?6:1),   /* ?slow: every move six times slower, to look at it frame by frame */
+  EZ='cubic-bezier(.65,0,.35,1)';
 const later=(f,t)=>setTimeout(f,t);
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 let VW, VH, portrait=false, M=40, G=12, HH=64;   /* HH: the height the header takes */
