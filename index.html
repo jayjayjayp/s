@@ -639,23 +639,33 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     set(0,0,zone[0],zone[1],'T');
     const hole=()=>{ for(let r=0;;r++) for(let c=0;c<C;c++) if(!at(r,c)) return [r,c]; };
     let prev='';
-    list.forEach((it,i)=>{ const [r,c]=hole(); const left=list.length-i;
-      let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
-      if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
-      if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
-      if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
-      if(left<=C) opts=opts.filter(([w,h])=>h===1);          /* the last pictures close the grid on one line */
-      opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
-      let ok=opts.filter(([w,h])=>free(r,c,w,h) && !(w*h>=4 && nearBig(r,c,w,h)));
+    /* a picture marked large (or the first one) that finds no room to be large here waits: the next ordinary picture takes its place, so that a large one is never shown small for want of room */
+    const want=x=>x.lead||x.p===2||x.p===1, q=list.slice(), waits=new Map(); let i=0;
+    q.slice(Math.max(0,q.length-C-1)).filter(want).forEach(x=>{ q.splice(q.indexOf(x),1); q.splice(Math.max(0,q.length-C-1),0,x); });   /* nor at the very end, where the last line is a single row */
+    while(q.length){ const [r,c]=hole(); const left=q.length; let it=q[0];
+      const choose=(it,near)=>{
+        let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
+        if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
+        if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
+        if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
+        if(left<=C&&!want(it)) opts=opts.filter(([w,h])=>h===1);            /* the last pictures close the grid on one line */
+        opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
+        let ok=opts.filter(([w,h])=>free(r,c,w,h) && (near || !(w*h>=4 && nearBig(r,c,w,h))));
+        return ok; };
+      let ok=choose(it);
+      if(want(it)&&!ok.some(([w,h])=>w*h>=4)&&left>C+1&&(waits.get(it)||0)<6){ const j=q.findIndex((x,k)=>k>0&&!want(x)); if(j>0){ waits.set(it,(waits.get(it)||0)+1); q.unshift(q.splice(j,1)[0]); it=q[0]; ok=choose(it); } }
+      if(want(it)&&!ok.some(([w,h])=>w*h>=4)){ const nb=choose(it,1).filter(([w,h])=>w*h>=4); if(nb.length) ok=nb; }   /* last resort: large beside another large, rather than small */
+      q.shift();
       if(!ok.length) ok=[[1,1,1]];
       const wt=ok.map(([w,h,p])=> p*((w+'x'+h)===prev?0.3:1)); let x=rnd()*wt.reduce((a,b)=>a+b,0), k=0; while(k<ok.length-1&&(x-=wt[k])>0) k++;
-      const [sw,sh]=ok[k], id='i'+i; set(r,c,sw,sh,id); if(sw*sh>=4) big.add(id); prev=sw+'x'+sh; placed.push({it,r,c,w:sw,h:sh}); });
+      const [sw,sh]=ok[k], id='i'+(i++); set(r,c,sw,sh,id); if(sw*sh>=4) big.add(id); prev=sw+'x'+sh; placed.push({it,r,c,w:sw,h:sh}); }
     /* the last line: the last picture stretches to its end, if it can without breaking the two rules */
     const rows=Math.max(zone[1],occ.length), lr=rows-1; let end=0; for(let c=0;c<C;c++) if(at(lr,c)) end=c+1;
     if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl&&fine(pl.it,pl.w+C-end,1)){ pl.w+=C-end; end=C; } }
-    return {placed,rows,gap:end? C-end : 0}; }
+    const missed=placed.filter(p=>want(p.it)&&p.w*p.h<4).length;
+    return {placed,rows,gap:end? C-end : 0,score:(end? C-end : 0)+3*missed}; }
   /* a hole left at the end: another draw of the same planche, never a stretched picture */
-  let best=null; for(let k=0;k<(GRIDOLD?1:30);k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.gap<best.gap) best=t; if(!t.gap) break; }
+  let best=null; for(let k=0;k<(GRIDOLD?1:30);k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.score<best.score) best=t; if(!t.score) break; }
   const {placed,rows}=best;
   /* the pictures of priority 1: full width, on the grid, slipped in where no picture crosses from one line to the next */
   let rowsAll=rows;

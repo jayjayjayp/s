@@ -308,7 +308,10 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           if (isset($_POST['size'])) {
             $l = in_array($_POST['size'], ['a', 'b', 'c'], true) ? $_POST['size'] : '';
             $to = 'jean-julien-pous--' . $name . '--' . $p['n'] . $l . '.' . $p['ext'];
-            if ($to !== $f) rename("$dir/$f", "$dir/$to");
+            if ($to !== $f && rename("$dir/$f", "$dir/$to")) {
+              $a0 = preg_replace('/\.\w+$/', '', $f); $b0 = preg_replace('/\.\w+$/', '', $to);   /* the sizes already made follow the picture */
+              foreach (glob("$IMG/_t/*/$name/" . $a0 . '.*') ?: [] as $t) @rename($t, dirname($t) . '/' . $b0 . substr($t, strrpos($t, '.')));
+            }
           }
           if (!$msg) { header("Location: cms.php?w=$slug#p" . $p['n']); exit; }
         }
@@ -332,11 +335,17 @@ input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0
 button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px Georgia,serif;cursor:pointer;margin:.6em .4em .6em 0}
 .bar{position:sticky;bottom:0;background:#000;padding:8px 0;border-top:1px solid #222}
 .msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
-.pic{position:relative}.pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111}
-.pic.off img,.pic.off video{opacity:.25}.pic form{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.pic button{padding:4px 8px;margin:0;font-size:13px;border-color:#555;color:#aaa}.pic button.on{border-color:#fff;color:#fff}
-.pic .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
+.planche{position:relative;margin:8px 0 4px}.planche .cell,.planche .tz{position:absolute;overflow:hidden}
+.planche .tz{color:#777;font-size:13px;line-height:1.3;padding:2px 0}
+.planche .cell{cursor:pointer;background:#111}.planche .cell img,.planche .cell video{width:100%;height:100%;object-fit:cover;display:block}
+.planche .cell.big::after{content:'';position:absolute;inset:0;background:rgba(255,196,0,.28);pointer-events:none}
+.planche .tag{position:absolute;top:4px;right:6px;background:#000;color:#ffc400;font-size:12px;padding:0 4px}
+.planche .hd{position:absolute;bottom:4px;right:4px;padding:2px 6px;margin:0;font-size:12px;background:#000;border-color:#555;color:#aaa;opacity:0}
+.planche .cell:hover .hd,.planche .cell:focus-within .hd{opacity:1}@media (hover:none){.planche .hd{opacity:.8}}
+.hid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.pic{position:relative}
+.pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111;opacity:.35}
+.pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
+.n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#777;font-size:14px}
 .lang{font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}
 </style></head><body>
@@ -371,9 +380,6 @@ if ($slug || $site) {
     if ($slug) echo '<p><a href="./#/' . e($slug) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
     if ($site === 'portfolio' || $site === 'cv') echo '<p><small>' . tr('The Google script remakes the portfolio and the CV in FR, EN and KR within ten minutes of a change, then puts the PDFs on the site.', 'Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.', '내용을 바꾸면 10분 안에 Google 스크립트가 포트폴리오와 이력서를 FR, EN, KR로 다시 만들어 사이트에 PDF를 올립니다.') . '</small>' . pdf_links() . '</p>';
     ?>
-    <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
-    <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
-    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><?= tr('A line in CAPITALS is a heading; FR, EN or KR at the start of a line gives its language.', "Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.", '대문자로 된 줄은 항목 제목이고, 줄 앞의 FR, EN, KR은 그 줄의 언어입니다.') ?></small></div></form>
     <?php if ($slug) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
       echo '<h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
@@ -398,20 +404,111 @@ if ($slug || $site) {
           const r=await fetch(location.href,{method:'POST',body:d}); const t=await r.text(); const m=t.match(/class="msg">([^<]*)/); if(m){ last=m[1]; } else n++; }
         location.href=location.pathname+location.search.replace(/[?&](ok|prep)=[^&]*/g,'')+'&ok='+n+'&prep=1'+(last?'&err='+encodeURIComponent(last):''); });
       </script>
-      <div class="grid"><?php foreach (pics($name) as $p) { $off = in_array($p['n'], $hide); ?>
-        <div class="pic<?= $off ? ' off' : '' ?>" id="p<?= $p['n'] ?>"><span class="n"><?= $p['n'] ?></span>
-        <?= $p['ext'] === 'mp4' ? '<video src="img/' . e($name . '/' . $p['file']) . '" muted loop playsinline preload="metadata"></video>' : '<img loading="lazy" src="' . e(thumb($name, $p['file'])) . '" alt="">' ?>
-        <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="pic"><input type="hidden" name="file" value="<?= e($p['file']) ?>">
-        <button name="hide" value="1"><?= $off ? tr('Show', 'Montrer', '보이기') : tr('Hide', 'Cacher', '숨기기') ?></button>
-        <?php foreach (['a' => tr('Full', 'Pleine', '전체 폭'), 'b' => tr('Large', 'Grande', '크게'), '' => tr('Auto', 'Auto', '자동'), 'c' => tr('Small', 'Petite', '작게')] as $l => $t) echo '<button name="size" value="' . $l . '"' . ($p['p'] === $l ? ' class="on"' : '') . '>' . $t . '</button>'; ?>
-        </form></div>
-      <?php } ?></div>
+      <?php $looks = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $items = []; $hidden = [];
+        foreach (pics($name) as $p) { $f = "$IMG/$name/" . $p['file']; $it = ['n' => $p['n'], 'file' => $p['file'], 'p' => $p['p'], 'clip' => $p['ext'] === 'mp4' ? 1 : 0,
+            'u' => $p['ext'] === 'mp4' ? 'img/' . $name . '/' . $p['file'] : thumb($name, $p['file']), 'r' => 1.7778];
+          if (!$it['clip'] && ($z = @getimagesize($f))) { $it['r'] = round($z[0] / $z[1], 3); $it['px'] = $z[0]; }
+          $lk = $looks[$p['file'] . '@' . @filemtime($f)] ?? null; if ($lk) { $it['l'] = $lk['l']; $it['fill'] = $lk['fill']; }
+          if (in_array($p['n'], $hide)) $hidden[] = $it; else $items[] = $it; } ?>
+      <form method="post" id="pf"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="pic"><input type="hidden" name="file"><input type="hidden" name="size" disabled><input type="hidden" name="hide" value="1" disabled></form>
+      <p><small><?= tr('Tap a picture to make it larger on the page, tap again to put it back. The site draws a new layout at each visit:', "Appuie sur une image pour la grandir sur la page, appuie encore pour la remettre. Le site tire un nouvel agencement à chaque visite :", '이미지를 누르면 페이지에서 크게, 다시 누르면 원래대로 돌아갑니다. 사이트는 방문할 때마다 배치를 새로 정합니다.') ?> <a href="#grid" id="redraw"><?= tr('another draw', 'un autre tirage', '다른 배치') ?></a></small></p>
+      <div id="grid" class="planche"></div>
+      <?php if ($hidden) { ?><h3><?= tr('Hidden', 'Cachées', '숨김') ?></h3><div class="hid"><?php foreach ($hidden as $it) { ?>
+        <div class="pic off" id="p<?= $it['n'] ?>"><?= $it['clip'] ? '<video src="' . e($it['u']) . '" muted playsinline preload="metadata"></video>' : '<img loading="lazy" src="' . e($it['u']) . '" alt="">' ?>
+        <button type="button" class="hd" data-f="<?= e($it['file']) ?>"><?= tr('Show', 'Montrer', '보이기') ?></button></div>
+      <?php } ?></div><?php } ?>
+      <script>
+      /* the planche as the site lays it out on this screen (index.html, planche): the same shapes and the same two rules
+         (never larger than its pixels, never a standing picture in a lying square), then scaled to fit here */
+      (function(){ const ITEMS=<?= json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>, TITLE=<?= json_encode(title_of($txt) ?: $slug, JSON_UNESCAPED_UNICODE) ?>;
+        const L=<?= json_encode(['hide' => tr('Hide', 'Cacher', '숨기기'), 'big' => tr('Large', 'Grande', '크게'), 'full' => tr('Full width', 'Pleine largeur', '전체 폭'), 'small' => tr('Small', 'Petite', '작게')], JSON_UNESCAPED_UNICODE) ?>;
+        const box=document.getElementById('grid'), form=document.getElementById('pf');
+        const send=(file,size,hide)=>{ form.file.value=file; form.size.disabled=hide; form.hide.disabled=!hide; if(!hide) form.size.value=size; form.submit(); };
+        document.querySelectorAll('.hd').forEach(b=>b.onclick=()=>send(b.dataset.f,'',true));
+        const SHAPES={ wide:[[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]], land:[[2,1,.30],[1,1,.24],[3,2,.16],[2,2,.16],[3,1,.07],[1,2,.07]],
+          sq:[[1,1,.5],[2,2,.4],[2,1,.1]], tall:[[1,2,.55],[1,1,.35],[2,3,.10]] }, TIGHT=.3;
+        const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
+        const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+        const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+        function calm(xs,first){ if(!xs.some(x=>x.l!=null)) return xs; const out=[], rest=xs.slice(); let prev=first&&first.l!=null? first.l : null;
+          while(rest.length){ let k=0; if(prev!=null){ k=rest.findIndex(x=>x.l==null||Math.abs(x.l-prev)<.3);
+              if(k<0){ k=0; rest.forEach((x,i)=>{ if(Math.abs(x.l-prev)<Math.abs(rest[k].l-prev)) k=i; }); } }
+            const x=rest.splice(k,1)[0]; out.push(x); if(x.l!=null) prev=x.l; } return out; }
+        let seed=<?= crc32($slug) % 100000 ?>;
+        function draw(){ box.innerHTML=''; const rnd=seeded(seed), shuf=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+          /* the site's screen: this window's width */
+          const VW=innerWidth, VH=innerHeight, portrait=VW<VH*0.95, M=Math.round(clamp((portrait?0.075:0.045)*VW,18,88)), G=Math.round(clamp(0.0045*VW,4,10));
+          const C= VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2, Wd= C<4? VW : VW-2*M, U=(Wd-(C-1)*G)/C, S1=k=>k*U+(k-1)*G, dpr=Math.max(1,devicePixelRatio||1);
+          const items=ITEMS.map(x=>({...x,m:x.p,p:x.p==='a'?1:x.p==='b'?2:x.p==='c'?3:0}));
+          const ranked=items.some(x=>x.p), first=ranked? null : items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
+          const sure=items.filter(x=>x===first||x.p===1||x.p===2), others=shuf(items.filter(x=>!sure.includes(x)));
+          const all=(first?[first]:[]).concat(calm(shuf(sure.concat(others).filter(x=>x!==first)),first)); if(first) first.lead=1;
+          const sense=(it,w,h)=> it.clip||w===h&&w===1 || (it.r<.95? w<=h : it.r>1.05? w>=h : w===h);
+          const sharp=(it,w,h)=> !!it.clip||!it.px|| dpr*Math.max(S1(w)/it.px,S1(h)/(it.px/it.r))<=1.05;
+          const fine=(it,w,h)=> sense(it,w,h)&&sharp(it,w,h), bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
+          const bands=all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x)), zone=[C>=5?3 : C===4?2 : C, C>=4?2:1];
+          function lay(rnd){ const occ=[], big=new Set(), placed=[]; const at=(r,c)=>occ[r]&&occ[r][c];
+            const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
+            const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
+            const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
+            set(0,0,zone[0],zone[1],'T'); const hole=()=>{ for(let r=0;;r++) for(let c=0;c<C;c++) if(!at(r,c)) return [r,c]; }; 
+let prev='';
+      /* a picture marked large (or the first one) that finds no room to be large here waits: the next ordinary picture takes its place, so that a large one is never shown small for want of room */
+      const want=x=>x.lead||x.p===2||x.p===1, q=list.slice(), waits=new Map(); let i=0;
+      q.slice(Math.max(0,q.length-C-1)).filter(want).forEach(x=>{ q.splice(q.indexOf(x),1); q.splice(Math.max(0,q.length-C-1),0,x); });   /* nor at the very end, where the last line is a single row */
+      while(q.length){ const [r,c]=hole(); const left=q.length; let it=q[0];
+        const choose=(it,near)=>{
+          let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
+          if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
+          if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
+          if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
+          if(left<=C&&!want(it)) opts=opts.filter(([w,h])=>h===1);            /* the last pictures close the grid on one line */
+          opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
+          let ok=opts.filter(([w,h])=>free(r,c,w,h) && (near || !(w*h>=4 && nearBig(r,c,w,h))));
+          return ok; };
+        let ok=choose(it);
+        if(want(it)&&!ok.some(([w,h])=>w*h>=4)&&left>C+1&&(waits.get(it)||0)<6){ const j=q.findIndex((x,k)=>k>0&&!want(x)); if(j>0){ waits.set(it,(waits.get(it)||0)+1); q.unshift(q.splice(j,1)[0]); it=q[0]; ok=choose(it); } }
+        if(want(it)&&!ok.some(([w,h])=>w*h>=4)){ const nb=choose(it,1).filter(([w,h])=>w*h>=4); if(nb.length) ok=nb; }   /* last resort: large beside another large, rather than small */
+        q.shift();
+        if(!ok.length) ok=[[1,1,1]];
+        const wt=ok.map(([w,h,p])=> p*((w+'x'+h)===prev?0.3:1)); let x=rnd()*wt.reduce((a,b)=>a+b,0), k=0; while(k<ok.length-1&&(x-=wt[k])>0) k++;
+        const [sw,sh]=ok[k], id='i'+(i++); set(r,c,sw,sh,id); if(sw*sh>=4) big.add(id); prev=sw+'x'+sh; placed.push({it,r,c,w:sw,h:sh}); }
+            const rows=Math.max(zone[1],occ.length), lr=rows-1; let end=0; for(let c=0;c<C;c++) if(at(lr,c)) end=c+1;
+            if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl&&fine(pl.it,pl.w+C-end,1)){ pl.w+=C-end; end=C; } }
+            const missed=placed.filter(p=>want(p.it)&&p.w*p.h<4).length;
+            return {placed,rows,gap:end? C-end : 0,score:(end? C-end : 0)+3*missed}; }
+          let best=null; for(let k=0;k<30;k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.score<best.score) best=t; if(!t.score) break; }
+          let {placed,rows}=best;
+          if(bands.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]); const cuts=[]; for(let r=zone[1];r<=rows;r++) if(!crosses(r)) cuts.push(r);
+            const at2=bands.map((b,i)=>cuts.length? cuts[Math.min(cuts.length-1,Math.round((i+1)*cuts.length/(bands.length+1)))] : rows);
+            const sh=bands.map((b,i)=>[at2[i],bandH(b),b]).sort((a,b)=>a[0]-b[0]); let add=0;
+            sh.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add&&!p.band) p.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; }); rows+=add; }
+          /* drawn at the width of this column, in proportion */
+          const k=box.clientWidth/Wd, u=U*k, g=Math.max(2,G*k), X=c=>c*(u+g), S=n=>n*u+(n-1)*g;
+          box.style.height=(rows*u+(rows-1)*g)+'px';
+          const t=document.createElement('div'); t.className='tz'; t.textContent=TITLE; Object.assign(t.style,{left:0,top:0,width:S(zone[0])+'px',height:S(zone[1])+'px'}); box.appendChild(t);
+          placed.forEach(p=>{ const it=p.it, c=document.createElement('div'); c.className='cell'+(it.p===1||it.p===2?' big':''); c.id='p'+it.n;
+            Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
+            c.innerHTML=(it.clip? '<video muted loop playsinline autoplay preload="metadata"></video>' : '<img alt="" loading="lazy">')+'<span class="n">'+it.n+'</span>'
+              +(it.p? '<span class="tag">'+(it.p===1?L.full:it.p===2?L.big:L.small)+'</span>' : '')+'<button type="button" class="hd">'+L.hide+'</button>';
+            c.firstChild.src=it.u; c.title=it.file;
+            c.onclick=e=>{ if(e.target.classList.contains('hd')) send(it.file,'',true); else send(it.file, it.p? '' : 'b', false); };
+            box.appendChild(c); }); }
+        draw(); { const h=location.hash&&document.getElementById(location.hash.slice(1)); if(h) h.scrollIntoView({block:'center'}); }   /* back on the picture just changed */
+        let rz; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(draw,200); });
+        document.getElementById('redraw').onclick=e=>{ e.preventDefault(); seed=Math.floor(Math.random()*1e5); draw(); };
+      })();
+      </script>
       <?php if (isset($_GET['prep'])) { ?><script>
         /* the new pictures are made in all sizes now, so that no visitor waits for them */
         (function go(){ const p=document.getElementById('prep'); p.textContent=T.prep;
           fetch('prepare.php?json=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j.pending>0) go(); else p.textContent=T.ready; }).catch(()=>{ p.textContent=''; }); })();
       </script><?php } ?>
-    <?php }
+    <?php } ?>
+    <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
+    <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
+    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><?= tr('A line in CAPITALS is a heading; FR, EN or KR at the start of a line gives its language.', "Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.", '대문자로 된 줄은 항목 제목이고, 줄 앞의 FR, EN, KR은 그 줄의 언어입니다.') ?></small></div></form>
+    <?php
   }
 } else {
   /* the list: the works of the index in their order, then the others */
