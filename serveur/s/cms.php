@@ -1,4 +1,5 @@
 <?php
+ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
 /* jjpo.us/s/cms.php : the site's CMS, on a phone as on a computer.
    The texts are the work.txt files of the GitHub repository: this page opens them as they are, saves them on GitHub,
    and the site shows them at once. The pictures go into img/<work>/ on this server, named and numbered by themselves.
@@ -221,8 +222,8 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           $im = @imagecreatefromstring(file_get_contents($tmp));
           if (!$im) { $msg = $F['name'][$i] . " n'est pas une image que je sais lire (JPG, PNG ou WebP)."; $n--; continue; }
           $w = imagesx($im); $h = imagesy($im);
-          if ($w > 3840) { $W = 3840; $H = (int)round($h * $W / $w); $s2 = imagecreatetruecolor($W, $H); imagecopyresampled($s2, $im, 0, 0, 0, 0, $W, $H, $w, $h); imagedestroy($im); $im = $s2; }
-          imagejpeg($im, "$dest.jpg", 90); imagedestroy($im); $added++;
+          if ($w > 3840) { $W = 3840; $H = (int)round($h * $W / $w); $s2 = imagecreatetruecolor($W, $H); imagecopyresampled($s2, $im, 0, 0, 0, 0, $W, $H, $w, $h); $im = $s2; }
+          imagejpeg($im, "$dest.jpg", 90); $added++;
         }
         if ($added) { header("Location: cms.php?w=$slug&ok=" . $added . "&prep=1"); exit; }
       }

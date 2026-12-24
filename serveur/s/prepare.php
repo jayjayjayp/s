@@ -1,4 +1,5 @@
 <?php
+ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
 /* jjpo.us/s/prepare.php : makes everything the pictures need, in advance, so that no visitor waits:
    the sizes in WebP and JPG, where the subject is in each picture, the posters of the films.
    Open it once after putting new pictures in img/ (the CMS calls it by itself after an upload).

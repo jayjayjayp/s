@@ -1,4 +1,5 @@
 <?php
+ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
 /* jjpo.us : the content of the site, from plain text files.
    Each work is a folder content/<slug>/ with a work.txt (Field: value, fields separated by a line "----").
    The texts live in the GitHub repository; this script keeps a copy here and refreshes it every minute,
@@ -110,9 +111,9 @@ function localposter($g, $u) {
   if (!budget() || !function_exists('imagecreatefromstring')) return '';
   $bin = get($u); if (!$bin || !($src = @imagecreatefromstring($bin))) return '';
   $W = min(1920, imagesx($src)); $H = (int)round(imagesy($src) * $W / imagesx($src)); $im = imagecreatetruecolor($W, $H);
-  imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+  imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
   @mkdir(dirname($base), 0755, true); imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82); if ($WEBP) imagewebp($im, $base . '.webp', 80);
-  imagedestroy($im); return basename($base);
+  return basename($base);
 }
 function work($file) {
   $s = readtxt($file);
@@ -183,9 +184,9 @@ function sizes($f, $rel) {
       $base = substr($CFG['img'] . "/_t/$w/$rel", 0, -4); @mkdir(dirname($base), 0755, true);
       imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82);       /* progressive: the picture comes whole, then sharpens */
       if ($WEBP) imagewebp($im, $base . '.webp', 80);
-      imagedestroy($im); $out[] = $w;
+      $out[] = $w;
     }
-    imagedestroy($src); sort($out);
+    sort($out);
   }
   return $out;
 }
@@ -195,14 +196,14 @@ function sizes($f, $rel) {
 function looks($f) {
   $src = @imagecreatefromjpeg($f); if (!$src) return null;
   $W = 64; $H = max(4, (int)round(imagesy($src) * $W / imagesx($src)));
-  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
   $L = []; $edge = []; $sum = 0;
   for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
     $c = imagecolorat($im, $x, $y); $l = (($c >> 16 & 255) * .3 + ($c >> 8 & 255) * .59 + ($c & 255) * .11) / 255;
     $L[$y][$x] = $l; $sum += $l;
     if ($x < 2 || $y < 2 || $x >= $W - 2 || $y >= $H - 2) $edge[] = $l;
   }
-  imagedestroy($im);
+ 
   sort($edge); $bg = $edge[intdiv(count($edge), 2)];
   $S = []; $max = 0;
   for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) {
@@ -274,12 +275,12 @@ function seams($files) {
   foreach ($files as $f) {
     $src = @imagecreatefromjpeg($f); if (!$src) continue;
     $H = max(8, (int)round(imagesy($src) * $W / imagesx($src)));
-    $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src)); imagedestroy($src);
+    $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
     $g = []; $hist = array_fill(0, 256, 0);
     for ($y = 0; $y < $H; $y++) { $prev = null;
       for ($x = 0; $x < $W; $x++) { $c = imagecolorat($im, $x, $y); $l = (($c >> 16 & 255) * 3 + ($c >> 8 & 255) * 6 + ($c & 255)) / 10;
         if ($prev !== null) { $d = abs($l - $prev); $g[$y][$x - 1] = $d; $hist[min(255, (int)$d)]++; } $prev = $l; } }
-    imagedestroy($im);
+   
     $half = $H * ($W - 1) / 2; $acc = 0; $med = 0; for ($k = 0; $k < 256; $k++) { $acc += $hist[$k]; if ($acc >= $half) { $med = $k; break; } }
     for ($x = 0; $x < $W - 1; $x++) { $s = 0;
       for ($y = 0; $y < $H; $y++) { $nb = max($x > 0 ? $g[$y][$x - 1] : 0, $x < $W - 2 ? $g[$y][$x + 1] : 0); $s += max(0, $g[$y][$x] - $nb); }   /* a step that stands out against its neighbours */

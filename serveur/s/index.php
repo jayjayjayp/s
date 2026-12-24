@@ -1,4 +1,5 @@
 <?php
+ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
 /* jjpo.us/s/ : the site in one answer. This page keeps a copy of index.html from GitHub, refreshed every minute,
    and puts the texts and pictures of content.php inside it, so the visitor waits for nothing else before the first image.
    To look at a version on a branch of GitHub before it goes on the site: jjpo.us/s/index.php?b=name-of-the-branch
