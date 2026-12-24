@@ -238,6 +238,15 @@ function new_maj() {
 }
 if (isset($_GET['maj']) && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Location: maj.php'); exit; }
 
+/* ---------- the reel's clips on Bunny: is the storage key in config.php, and did Bunny answer? (the key itself is never shown) ---------- */
+function bunny_state() {
+  global $CONF, $CACHE; $link = ' <a href="https://dash.bunny.net/storage" target="_blank" rel="noopener">' . tr('Bunny storage', 'Stockage Bunny', 'Bunny 스토리지') . '</a>';
+  if (empty($CONF['bunny_storage_key'])) return tr("The reel cannot read its clips: the Bunny storage key is missing from config.php ('bunny_storage_key', the read-only password of FTP & API Access).", "La reel ne peut pas lire ses clips : la clé du stockage Bunny manque dans config.php ('bunny_storage_key', le mot de passe en lecture seule de FTP & API Access).", "릴이 클립을 읽을 수 없습니다. config.php에 Bunny 스토리지 키('bunny_storage_key', FTP & API Access의 읽기 전용 비밀번호)가 없습니다.") . $link;
+  $j = json_decode((string)@file_get_contents("$CACHE/clips.json"), true); $n = is_array($j) ? count($j['files'] ?? []) : 0;
+  if (!$n) return tr('Bunny has not answered with the storage key of config.php yet: check it.', "Bunny n'a pas encore répondu avec la clé de config.php : vérifie-la.", 'config.php의 키로 Bunny가 아직 응답하지 않았습니다. 키를 확인해 주세요.') . $link;
+  return tr("Bunny: $n clips read on ", "Bunny : $n clips lus le ", "Bunny: 클립 {$n}개, 읽은 날짜 ") . date('d/m/Y', (int)$j['t']) . '.';
+}
+
 /* ---------- actions ---------- */
 $msg = ''; $ok = '';
 $slug = preg_replace('/[^a-z0-9\-]/', '', $_GET['w'] ?? '');
@@ -340,7 +349,7 @@ if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <p><?= tr('Password (10 characters at least)', 'Mot de passe (10 caractères au moins)', '비밀번호 (10자 이상)') ?><br><input type="password" name="pw1" autocomplete="new-password"></p>
   <p><?= tr('Once again', 'Encore une fois', '한 번 더') ?><br><input type="password" name="pw2" autocomplete="new-password"></p>
   <p><?= tr('GitHub token', 'Jeton GitHub', 'GitHub 토큰') ?><?php if (!$first) echo ' <small>' . tr('(leave empty to keep the current token)', '(laisse vide pour garder le jeton actuel)', '(비워 두면 지금 토큰을 그대로 씁니다)') . '</small>'; ?><br><input type="password" name="token" autocomplete="off" spellcheck="false"><br>
-  <small><?= tr('On github.com: Settings, Developer settings, Fine-grained tokens, Generate new token. Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write.', 'Sur github.com : Settings, Developer settings, Fine-grained tokens, Generate new token. Repository access : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write.', 'github.com에서: Settings, Developer settings, Fine-grained tokens, Generate new token. Repository access는 Only select repositories, jayjayjayp/s. Permissions는 Contents, Read and write.') ?></small></p>
+  <small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><?= tr('Make a token on GitHub', 'Faire un jeton sur GitHub', 'GitHub에서 토큰 만들기') ?></a> · <?= tr('Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write. Then Generate token, and paste it here.', 'Repository access : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write. Puis Generate token, et colle-le ici.', 'Repository access는 Only select repositories, jayjayjayp/s, Permissions는 Contents, Read and write로 고른 뒤 Generate token을 누르고 여기에 붙여 넣어 주세요.') ?></small></p>
   <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form></body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -421,6 +430,7 @@ if ($slug || $site) {
   <a href="cms.php?site=names"><?= tr('Names in Korean', 'Noms en coréen', '한국어 이름') ?> <span><?= tr('for the credits', 'pour les crédits', '크레딧용') ?></span></a>
   <a href="cms.php?site=subtitles"><?= tr('Translations of the reel lines', 'Traductions des lignes de la reel', '릴 문구 번역') ?></a>
   <a href="prepare.php" target="_blank"><?= tr('Prepare all the pictures', 'Préparer toutes les images', '모든 이미지 준비') ?></a></div>
+  <p><small><?= bunny_state() ?></small></p>
   <h2><?= tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') ?></h2><div class="list">
   <a href="cms.php?site=portfolio"><?= tr('Portfolio', 'Portfolio', '포트폴리오') ?> <span><?= tr('the works, their texts and their order', 'les œuvres, leurs textes et leur ordre', '작품, 글, 순서') ?></span></a>
   <a href="cms.php?site=cv"><?= tr('CV', 'CV', '이력서') ?></a></div><p><?= pdf_links() ?></p>
