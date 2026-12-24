@@ -410,7 +410,7 @@ let toneD=null, toneOf=null, toneSrc='';
    Where the picture can be read, the reading wins; ?tone=hand shows these boxes alone, to check them */
 const TONEFIX={
   '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-2':[[2.4,99,[[.32,.05,.58,1]]]],                    /* the face lit up in the second half */
-  '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-3':[[0,99,[[.45,.11,.56,.38],[.33,.33,.66,1]]]] };   /* the monk in his white robe, all along the clip */
+  '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-3':[[0,99,[[.45,.11,.56,.36],[.40,.33,.60,.42],[.35,.42,.65,1]]]] };   /* the monk in his white robe, all along the clip */
 const TONEHAND=/[?&]tone=hand/.test(location.search);
 let toneMask=null;
 function maskLum(r){ const m=toneMask, k=Math.max(VW/m.w,VH/m.h), dw=m.w*k, dh=m.h*k, ox=(VW-dw)/2, oy=(VH-dh)/2, area=Math.max(1,(r.r-r.l)*(r.b-r.t)); let on=0;
