@@ -659,9 +659,9 @@ function pageToStrip(){ if(busy||level!=='page'||!page) return; busy=true; const
 
 /* ============================== a page ============================== */
 let GRIDDPR=0, GRIDOLD=false, GRIDEST=false, GRIDCHK=false;   /* ?gridcheck only */
-/* the rule "never larger than its pixels" waits for JJ's choice: visitors keep the grid as it was. To compare (test only):
-   ?grid=css: the limit is the picture's width in CSS pixels, whatever the screen; ?grid=dpr: its width on the screen's density (&dpr=3 imitates a phone) */
-const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
+/* the rule "never larger than its pixels": the limit is the picture's width in CSS pixels, whatever the screen's density.
+   To compare (test only): ?grid=dpr counts the screen's density (&dpr=3 imitates a phone) */
+const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'css', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
 const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.max(1,devicePixelRatio||1));
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
@@ -686,9 +686,11 @@ const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
 /* ?discs (test only, not seen by visitors): works filmed as several round screens get one disc per square, cut where the discs are in each picture.
    Per picture number: the discs as [kind, left, top, right, bottom] (fractions of the picture), 'whole' (a view of the room, kept entire) or 'hide' */
-const DISCTEST=/[?&]discs\b/.test(location.search), DISCFLOAT=/[?&]discs=[23]\b/.test(location.search), DISCNODUP=/[?&]discs=3\b/.test(location.search);   /* ?discs=2: the small discs float in their square, at their scale in the film */
+const DISCTEST=/[?&]discs\b/.test(location.search), DISCFLOAT=/[?&]discs=[234]\b/.test(location.search), DISCNODUP=/[?&]discs=[34]\b/.test(location.search), DISCV4=/[?&]discs=4\b/.test(location.search);
+/* ?discs=2: the small discs float in their square, at their scale in the film; =3: without the doubled silhouette;
+   =4: the view of the room large, a few large discs spread from top to bottom (feat), the other discs one square each, the last line full */
 const DISCS={
-  'from-the-hands':{ 1:'whole', 10:'hide',
+  'from-the-hands':{ 1:'whole', 10:'hide', feat:[9,13,3],
     3:[['big',0,0,.615,.618],['small',.6925,.156,1,.465],['small',.154,.691,.461,1]],
     5:[['big',0,0,.615,.618,'dup'],['small',.154,.691,.461,1]],   /* dup: the same silhouette as in the view of the room */
     7:[['big',0,0,.615,.618],['small',.154,.691,.461,1]],
@@ -700,10 +702,10 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     const DK=DISCTEST&&DISCS[w.slug];
-    (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:(GRIDMODE||GRIDCHK||DISCTEST)?p.px:0};
+    (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px};
       const dk=DK&&DK[p.n]; if(dk==='hide') return;
       if(dk==='whole'){ items.push({u,...sz,r:R,n:p.n,p:2,whole:1}); return; }   /* a view of the room: seen entire in its square */
-      if(Array.isArray(dk)){ dk.forEach(([k,x0,y0,x1,y1,dup],i)=>!(dup&&DISCNODUP)&&items.push({u,...sz,r:(x1-x0)*R/(y1-y0),n:p.n+i/10,p:k==='big'?2:3,rect:[x0,y0,x1,y1,R],small:k!=='big'})); return; }   /* one disc, alone in its square */
+      if(Array.isArray(dk)){ dk.forEach(([k,x0,y0,x1,y1,dup],i)=>!(dup&&DISCNODUP)&&items.push({u,...sz,r:(x1-x0)*R/(y1-y0),n:p.n+i/10,p:k==='big'&&(!DISCV4||DK.feat.includes(p.n))?2:3,rect:[x0,y0,x1,y1,R],small:k!=='big',feat:DISCV4&&k==='big'&&DK.feat.includes(p.n)})); return; }   /* one disc, alone in its square */
       if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,crop:[b[i],b[i+1],R]}); }   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
@@ -712,13 +714,17 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     const first=ranked? null : items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
     /* always there: the first picture, or those marked a (full width) and b (large); the others share the places left */
     const sure=items.filter(x=>x===first||x.p===1||x.p===2), others=shuffle(items.filter(x=>!sure.includes(x))).slice(0,Math.max(0,(DK?99:MAXPIC)-sure.length));
-    const list=(first?[first]:[]).concat(calm(shuffle(sure.concat(others).filter(x=>x!==first)),first));
+    let list=(first?[first]:[]).concat(calm(shuffle(sure.concat(others).filter(x=>x!==first)),first));
+    if(DK&&DISCV4){ const feat=DK.feat.map(n=>list.find(x=>x.feat&&Math.floor(x.n)===n)).filter(Boolean), room=list.find(x=>x.whole), rest=list.filter(x=>!x.feat&&!x.whole);   /* the large ones spread from top to bottom */
+      const at=f=>Math.round(f*rest.length), out=[feat[0]];
+      rest.forEach((x,i)=>{ if(i===at(.2)&&room) out.push(room); if(i===at(.5)&&feat[1]) out.push(feat[1]); if(i===at(.75)&&feat[2]) out.push(feat[2]); out.push(x); });
+      list=out.filter(Boolean); }
     if(first) first.lead=1;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
       if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,lead:1}); else if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
     ORDER[key]={list,seed:Math.floor(Math.random()*1e9)}; }
   const {list:all,seed}=ORDER[key], dpr=gridDpr();
-  /* two rules that no square breaks: a picture is never shown larger than its pixels (the screen's density counted),
+  /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.rect&&pw? pw*(it.rect[2]-it.rect[0]) : it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
   const sense=(it,w,h)=> it.clip||w===h&&w===1 || (it.r<.95? w<=h : it.r>1.05? w>=h : w===h);
@@ -727,7 +733,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
   const bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
   const bands=all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x));   /* full width only when the picture holds it */
   const zone=[C>=5?3 : C===4?2 : C, zrows];
-  function lay(rnd){ const occ=[], big=new Set(), placed=[];
+  function lay(rnd,list){ const occ=[], big=new Set(), placed=[];
     const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
     const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
     const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
@@ -739,7 +745,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
       if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
       if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
       if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
-      if(left<=C) opts=opts.filter(([w,h])=>h===1);          /* the last pictures close the grid on one line */
+      if(left<=C&&!it.feat&&!it.whole) opts=opts.filter(([w,h])=>h===1);          /* the last pictures close the grid on one line */
       opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
       let ok=opts.filter(([w,h])=>free(r,c,w,h) && !(w*h>=4 && nearBig(r,c,w,h)));
       if(!ok.length) ok=[[1,1,1]];
@@ -750,7 +756,11 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl&&fine(pl.it,pl.w+C-end,1)){ pl.w+=C-end; end=C; } }
     return {placed,rows,gap:end? C-end : 0}; }
   /* a hole left at the end: another draw of the same planche, never a stretched picture */
-  let best=null; for(let k=0;k<(GRIDOLD?1:30);k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.gap<best.gap) best=t; if(!t.gap) break; }
+  let best=null; for(let k=0;k<(GRIDOLD?1:30);k++){ const t=lay(seeded(seed+k*7919),list); if(!best||t.gap<best.gap) best=t; if(!t.gap) break; }
+  /* works cut into discs: rather than a last line half empty, a few small discs less */
+  if(best.gap&&DISCV4&&DISCS[w.slug]){ const smalls=list.filter(x=>x.p===3);
+    for(let drop=1;drop<=Math.min(C,smalls.length)&&best.gap;drop++){ const out=new Set(smalls.slice(-drop)), L=list.filter(x=>!out.has(x));
+      for(let k=0;k<30;k++){ const t=lay(seeded(seed+k*7919),L); if(t.gap<best.gap) best=t; if(!t.gap) break; } } }
   const {placed,rows}=best;
   /* the pictures of priority 1: full width, on the grid, slipped in where no picture crosses from one line to the next */
   let rowsAll=rows;
@@ -785,8 +795,10 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     m.addEventListener('loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
   else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   if(c.dataset.rect&&!clip){ const [x0,y0,x1,y1,R]=c.dataset.rect.split(',').map(Number), d=gridDpr(), rr=(x1-x0)*R/(y1-y0);
-    let dw=Math.max(w,h*rr); if(c.dataset.float) dw*=.62; if(c.dataset.px) dw=Math.min(dw,+c.dataset.px/d); const dh=dw/rr, W=dw/(x1-x0), H=W/R;   /* the cut covers the square, or less if it has fewer pixels */
-    let ox=(w-dw)/2, oy=(h-dh)/2; if(c.dataset.float){ const q=seeded(Math.round(+c.dataset.float*1000)); ox=(w-dw)*(.1+.8*q()); oy=(h-dh)*(.1+.8*q()); }   /* a small disc floats somewhere in its square, never against its edge */
+    let dw=Math.max(w,h*rr); if(c.dataset.float) dw*=.62; if(c.dataset.px) dw=Math.min(dw,+c.dataset.px/d);   /* the cut covers the square, or less if it has fewer pixels */
+    const nw=c.closest('.narrow'), L=parseFloat(c.style.left)||0, ml=nw&&L<1? M : 0, mr=nw&&VW-(L+w)<1? M : 0;   /* narrow screens: a disc never touches the edge of the screen, it keeps the page's margin */
+    if(ml||mr) dw=Math.min(dw,w-ml-mr); const dh=dw/rr, W=dw/(x1-x0), H=W/R;
+    let ox=ml+(w-ml-mr-dw)/2, oy=(h-dh)/2; if(c.dataset.float){ const q=seeded(Math.round(+c.dataset.float*1000)); ox=ml+(w-ml-mr-dw)*(.1+.8*q()); oy=(h-dh)*(.1+.8*q()); }   /* a small disc floats somewhere in its square, never against its edge */
     Object.assign(m.style,{inset:'auto',left:(ox-x0*W)+'px',top:(oy-y0*H)+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'});
     if(dw<w||dh<h) c.style.clipPath=`inset(${Math.max(0,oy)}px ${Math.max(0,w-dw-ox)}px ${Math.max(0,h-dh-oy)}px ${Math.max(0,ox)}px)`; }   /* nothing of the picture outside its disc's square */
   else if(c.dataset.whole&&!clip) m.style.objectFit='contain';   /* nothing of the picture outside its disc's square */
@@ -1202,7 +1214,7 @@ function gridCheck(){ const out=document.body.appendChild(Object.assign(document
   const known=slugs.every(s=>WK[s].pictures.every(p=>p.px)); GRIDEST=!known; lines.push(known? 'largeurs réelles des images' : 'largeurs estimées (content.php sans largeurs)');
   const sizes=[[390,3],[820,2],[1280,1],[1440,2],[1920,1],[2576,1],[2576,2]];
   [true,false].forEach(old=>{ GRIDOLD=old; let up=0, against=0, small=0, cells=0;
-    sizes.forEach(([vw,d])=>{ VW=vw; GRIDDPR=d; let u1=0,a1=0;
+    sizes.forEach(([vw,d])=>{ VW=vw; GRIDDPR=GRIDMODE==='dpr'? d : 1; let u1=0,a1=0;
       slugs.forEach(sl=>{ const C=cols(), NW=C<4, Wd=NW?VW:VW-2*M, U=(Wd-(C-1)*G)/C, res=planche(WK[sl],document.createElement('div'),C,U,C>=4?2:1);
         res.placed.forEach(p=>{ const it=p.it; if(it.clip) return; cells++; const pw=res.pxOf(it), w=p.w, h=p.h;
           const k=pw? res.dpr*Math.max(res.S1(w)/pw,res.S1(h)/(pw/it.r)) : 0, one=w===1&&h===1;
