@@ -68,16 +68,14 @@ body:not(.portrait) .ttl .s{margin-top:1.1em}
 body.portrait .ttl .t{font-size:min(40px,11.1vw);line-height:1.18} body.portrait .ttl.long .t{font-size:min(32px,8.9vw)}
 body.portrait .ttl .s{margin-top:16px;font-size:14px;line-height:1.6} body.portrait .ttl .sp{margin-top:12px;text-wrap:balance;font-size:14px;line-height:1.6}
 /* each clip carries its own title: it travels with its clip */
-.sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s;text-shadow:0 0 18px rgba(0,0,0,.35)}
+.sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s}
 #reel.nott .ttl{opacity:0}
 /* over a light clip, the words turn dark, each on its own: the words of the title and of the lines under it, the name, each word of the menu, the languages, the − and the + */
-.sl .ttl .w{transition:color .7s ease,text-shadow .7s ease}
-.sl .ttl .pale{color:var(--black);text-shadow:0 0 18px rgba(255,255,255,.35)}
+.sl .ttl .w{transition:color .7s ease}
+.sl .ttl .pale{color:var(--black)}
 #hd .nm,#lang,#pm line{transition:color .7s ease,stroke .7s ease}
 body[data-level="reel"] #hd .pale{color:var(--black)}
 body[data-level="reel"] #pm .pale line{stroke:var(--black)}
-/* ink on white paper (Breath): a soft paper glow around the black words and signs, so that they still read where a stroke of ink passes behind them */
-.sl.paper .ttl .pale,body.paper[data-level="reel"] #hd .pale{text-shadow:0 0 .5em rgba(235,235,235,.9),0 0 .15em rgba(235,235,235,.95)} body.paper[data-level="reel"] #pm .pale svg{filter:drop-shadow(0 0 2px rgba(235,235,235,.95))} body[data-level="reel"]:has(#pm .plus.pale) #ld{background:var(--black)}
 
 /* the strip: the reel from afar */
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
@@ -434,7 +432,7 @@ const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r
 function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
   const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
   const base=REEL[cur]&&REEL[cur].base||'', at=v.currentTime||0;
-  tonePaper= TONEPAPER.has(base); const set=TONEFIX[base]||(tonePaper? [[0,99,[[0,0,1,1]]]] : null); sl.classList.toggle('paper',tonePaper); document.body.classList.toggle('paper',tonePaper);
+  tonePaper= TONEPAPER.has(base); const set=TONEFIX[base]||(tonePaper? [[0,99,[[0,0,1,1]]]] : null);
   const fix=(set||[]).filter(([a,b])=>at>=a&&at<b).flatMap(f=>f[2]);
   toneMask= set? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
   let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); toneD=null; toneSrc= !src? 'no picture' : src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
