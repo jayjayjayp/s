@@ -405,14 +405,16 @@ function buildReel(){ trackEl.innerHTML=''; slides.length=0;
    even if the rest of its line is dark. A clip that cannot be read (some phones give back an empty frame) is read on its still instead */
 const TW=96, TH=54, toneCv=document.createElement('canvas'); toneCv.width=TW; toneCv.height=TH; const toneG=toneCv.getContext('2d',{willReadFrequently:true});
 let toneD=null, toneOf=null, toneSrc='';
-/* clip by clip, by hand: where a clip is always light, as boxes of its frame [left, top, right, bottom] from 0 to 1.
-   The words over these places turn dark even where a phone does not let the site read the picture */
-const TONEFIX={ 'beneath-breath-toward-light':[[.45,.11,.56,.37],[.33,.33,.66,1]] };   /* the monk in his white robe, in the middle of the frame, all along the clip */
+/* clip by clip, by hand, for the phones that do not let the site read the picture (there the still stands in for the whole clip):
+   per clip file, the moments that are light, [from, to] in seconds, with the boxes of the frame that are light then, [left, top, right, bottom] from 0 to 1.
+   Where the picture can be read, the reading wins; ?tone=hand shows these boxes alone, to check them */
+const TONEFIX={};
+const TONEHAND=/[?&]tone=hand/.test(location.search);
 let toneMask=null;
 function maskLum(r){ const m=toneMask, k=Math.max(VW/m.w,VH/m.h), dw=m.w*k, dh=m.h*k, ox=(VW-dw)/2, oy=(VH-dh)/2, area=Math.max(1,(r.r-r.l)*(r.b-r.t)); let on=0;
   m.rects.forEach(([a,b,c,d])=>{ const w=Math.min(r.r,ox+c*dw)-Math.max(r.l,ox+a*dw), h=Math.min(r.b,oy+d*dh)-Math.max(r.t,oy+b*dh); if(w>0&&h>0) on+=w*h; });
   return Math.min(1,on/area); }   /* the share of the place behind a word that the boxes cover */
-function lum(r){ const live=toneD? liveLum(r) : 0; return toneMask? Math.max(live,maskLum(r)) : live; }
+function lum(r){ return toneD&&!TONEHAND? liveLum(r) : toneMask? maskLum(r) : 0; }
 function liveLum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math.ceil(r.r/VW*TW),x0+1,TW), y0=clamp(Math.floor(r.t/VH*TH),0,TH-1), y1=clamp(Math.ceil(r.b/VH*TH),y0+1,TH), a=[];
   for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){ const i=(y*TW+x)*4; a.push((.2126*toneD[i]+.7152*toneD[i+1]+.0722*toneD[i+2])/255); }
   a.sort((p,q)=>p-q); return .5*a.reduce((p,q)=>p+q,0)/a.length + .5*a[Math.floor(.75*(a.length-1))]; }
@@ -422,18 +424,19 @@ function shade(els,r,fresh){ const e=els[0]; if(!e) return; const v=lum(r); e._v
 const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r.right+pad,t:r.top-pad,b:r.bottom+pad}; };
 function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
   const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
-  const fix=TONEFIX[REEL[cur]&&REEL[cur].slug]; toneMask= fix? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
+  const at=v.currentTime||0, fix=(TONEFIX[REEL[cur]&&REEL[cur].base]||[]).filter(([a,b])=>at>=a&&at<b).flatMap(f=>f[2]);
+  toneMask= fix.length||TONEFIX[REEL[cur]&&REEL[cur].base]? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
   let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); toneD=null; toneSrc= !src? 'no picture' : src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
   if(!src&&!toneMask) return;
   if(src) try{ const sw=src.videoWidth||src.naturalWidth, sh=src.videoHeight||src.naturalHeight, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k;
     toneG.fillStyle='#000'; toneG.fillRect(0,0,TW,TH); toneG.drawImage(src,(VW-dw)/2/VW*TW,(VH-dh)/2/VH*TH,dw/VW*TW,dh/VH*TH);   /* the frame as it is shown, cover */
     toneD=toneG.getImageData(0,0,TW,TH).data; }catch(e){ toneD=null; if(src===v){ sl._bad=1; toneSrc='video unreadable: '+e.name; } if(!toneMask) return; }
-  if(toneD&&src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; toneD=null; if(!toneMask) return; } }
-  if(toneMask) toneSrc+=' + boxes by hand';   /* black for four seconds while it plays: this phone does not let the frame be read */
+  if(toneD&&src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; toneD=null; if(!toneMask) return; } }   /* black for four seconds while it plays: this phone does not let the frame be read */
+  if(toneMask&&(!toneD||TONEHAND)) toneSrc+=' → boxes by hand';
   const fresh=sl!==toneOf; toneOf=sl; const t=$('.ttl',sl), L=t.offsetLeft, T=t.offsetTop;
   $$('.w',t).forEach(w=>shade([w],{l:L+w.offsetLeft-6,r:L+w.offsetLeft+w.offsetWidth+6,t:T+w.offsetTop,b:T+w.offsetTop+w.offsetHeight},fresh));   /* where each word stands in its clip (also while it slides) */
   [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus svg',pm),$('.plus svg',pm)].forEach(e=>e&&shade([e.closest('button')||e],box(e,e.closest('#pm')?14:6),fresh));
-  if(TONEDBG) TONEDBG.textContent=toneSrc+' '+(v.currentTime||0).toFixed(1)+'s · title '+$$('.w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · − '+($('.minus',pm)._v||0).toFixed(2)+' + '+($('.plus',pm)._v||0).toFixed(2); }
+  if(TONEDBG) TONEDBG.textContent=(REEL[cur]&&REEL[cur].base||'').replace(/^.*?-([^-]+)-[^-]*-(\d+)$/,'$1 $2')+' · '+toneSrc+' '+(v.currentTime||0).toFixed(1)+'s · title '+$$('.w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · − '+($('.minus',pm)._v||0).toFixed(2)+' + '+($('.plus',pm)._v||0).toFixed(2); }
 setInterval(()=>{ if(!stepLock) toneTick(); },350);
 /* ?tone in the address: what the measure sees, written at the bottom of the screen */
 const TONEDBG=/[?&]tone/.test(location.search)? document.body.appendChild(Object.assign(document.createElement('div'),{style:'position:fixed;left:8px;bottom:8px;z-index:99;font:11px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none'})) : null;
@@ -1061,9 +1064,11 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
 function makeReel(videos){ REEL.length=0; const seen=new Set();
   (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(REEL.length>12) REEL.length=12;
-  if(CLIPTEST){ const k=REEL.findIndex(r=>r.slug===CLIPTEST); if(k>0) REEL.unshift(...REEL.splice(k,1)); } }
-/* ?clip=<work> in the address: that clip first, and it plays on in a loop (to look at one clip) */
-const CLIPTEST=(location.search.match(/[?&]clip=([\w-]+)/)||[])[1];
+  if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam), s=it&&matchWork(it);
+    if(s){ REEL.forEach((r,j)=>{ if(r.slug===s) REEL.splice(j,1); }); REEL.unshift({slug:s,base:CLIPTEST,sub:(it.subtitle||'').trim()}); }   /* a clip file by its name */
+    else { const k=REEL.findIndex(r=>r.slug===CLIPTEST); if(k>0) REEL.unshift(...REEL.splice(k,1)); } } }
+/* ?clip=<work> or ?clip=<clip file name> in the address: that clip first, and it plays on in a loop (to look at one clip) */
+const CLIPTEST=decodeURIComponent((location.search.match(/[?&]clip=([^&]+)/)||[])[1]||'')||undefined;
 /* a new draw of the reel: the die rolls, the strip fades, the new clips come */
 const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
   .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
