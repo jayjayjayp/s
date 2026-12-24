@@ -658,7 +658,11 @@ function pageToStrip(){ if(busy||level!=='page'||!page) return; busy=true; const
   later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; },DUR); }
 
 /* ============================== a page ============================== */
-let GRIDDPR=0, GRIDOLD=false, GRIDEST=false;   /* ?gridcheck only */
+let GRIDDPR=0, GRIDOLD=false, GRIDEST=false, GRIDCHK=false;   /* ?gridcheck only */
+/* the rule "never larger than its pixels" waits for JJ's choice: visitors keep the grid as it was. To compare (test only):
+   ?grid=css: the limit is the picture's width in CSS pixels, whatever the screen; ?grid=dpr: its width on the screen's density (&dpr=3 imitates a phone) */
+const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
+const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.max(1,devicePixelRatio||1));
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
 function cols(){ return VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2; }
@@ -682,11 +686,11 @@ const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
 /* ?discs (test only, not seen by visitors): works filmed as several round screens get one disc per square, cut where the discs are in each picture.
    Per picture number: the discs as [kind, left, top, right, bottom] (fractions of the picture), 'whole' (a view of the room, kept entire) or 'hide' */
-const DISCTEST=/[?&]discs\b/.test(location.search), DISCFLOAT=/[?&]discs=2\b/.test(location.search);   /* ?discs=2: the small discs float in their square, at their scale in the film */
+const DISCTEST=/[?&]discs\b/.test(location.search), DISCFLOAT=/[?&]discs=[23]\b/.test(location.search), DISCNODUP=/[?&]discs=3\b/.test(location.search);   /* ?discs=2: the small discs float in their square, at their scale in the film */
 const DISCS={
   'from-the-hands':{ 1:'whole', 10:'hide',
     3:[['big',0,0,.615,.618],['small',.6925,.156,1,.465],['small',.154,.691,.461,1]],
-    5:[['big',0,0,.615,.618],['small',.154,.691,.461,1]],
+    5:[['big',0,0,.615,.618,'dup'],['small',.154,.691,.461,1]],   /* dup: the same silhouette as in the view of the room */
     7:[['big',0,0,.615,.618],['small',.154,.691,.461,1]],
     9:[['big',0,0,.615,.618],['small',.6925,.156,1,.465]],
     11:[['big',0,0,.615,.618],['small',.6925,.156,1,.465],['small',.154,.691,.461,1]],
@@ -696,10 +700,10 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     const DK=DISCTEST&&DISCS[w.slug];
-    (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px};
+    (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:(GRIDMODE||GRIDCHK||DISCTEST)?p.px:0};
       const dk=DK&&DK[p.n]; if(dk==='hide') return;
       if(dk==='whole'){ items.push({u,...sz,r:R,n:p.n,p:2,whole:1}); return; }   /* a view of the room: seen entire in its square */
-      if(Array.isArray(dk)){ dk.forEach(([k,x0,y0,x1,y1],i)=>items.push({u,...sz,r:(x1-x0)*R/(y1-y0),n:p.n+i/10,p:k==='big'?2:3,rect:[x0,y0,x1,y1,R],small:k!=='big'})); return; }   /* one disc, alone in its square */
+      if(Array.isArray(dk)){ dk.forEach(([k,x0,y0,x1,y1,dup],i)=>!(dup&&DISCNODUP)&&items.push({u,...sz,r:(x1-x0)*R/(y1-y0),n:p.n+i/10,p:k==='big'?2:3,rect:[x0,y0,x1,y1,R],small:k!=='big'})); return; }   /* one disc, alone in its square */
       if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,crop:[b[i],b[i+1],R]}); }   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
@@ -713,7 +717,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
       if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,lead:1}); else if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
     ORDER[key]={list,seed:Math.floor(Math.random()*1e9)}; }
-  const {list:all,seed}=ORDER[key], dpr=GRIDDPR||Math.max(1,devicePixelRatio||1);
+  const {list:all,seed}=ORDER[key], dpr=gridDpr();
   /* two rules that no square breaks: a picture is never shown larger than its pixels (the screen's density counted),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.rect&&pw? pw*(it.rect[2]-it.rect[0]) : it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
@@ -780,7 +784,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   if(clip){ m=document.createElement('video'); m.muted=true; m.loop=true; m.playsInline=true; m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
     m.addEventListener('loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
   else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
-  if(c.dataset.rect&&!clip){ const [x0,y0,x1,y1,R]=c.dataset.rect.split(',').map(Number), d=GRIDDPR||Math.max(1,devicePixelRatio||1), rr=(x1-x0)*R/(y1-y0);
+  if(c.dataset.rect&&!clip){ const [x0,y0,x1,y1,R]=c.dataset.rect.split(',').map(Number), d=gridDpr(), rr=(x1-x0)*R/(y1-y0);
     let dw=Math.max(w,h*rr); if(c.dataset.float) dw*=.62; if(c.dataset.px) dw=Math.min(dw,+c.dataset.px/d); const dh=dw/rr, W=dw/(x1-x0), H=W/R;   /* the cut covers the square, or less if it has fewer pixels */
     let ox=(w-dw)/2, oy=(h-dh)/2; if(c.dataset.float){ const q=seeded(Math.round(+c.dataset.float*1000)); ox=(w-dw)*(.1+.8*q()); oy=(h-dh)*(.1+.8*q()); }   /* a small disc floats somewhere in its square, never against its edge */
     Object.assign(m.style,{inset:'auto',left:(ox-x0*W)+'px',top:(oy-y0*H)+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'});
@@ -790,7 +794,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; }
     Object.assign(m.style,{inset:'auto',left:L+'px',top:T+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'}); }
   else if(c.dataset.f&&!clip) m.style.objectPosition=aim(c.dataset.f.split(',').map(Number),+c.dataset.r,w,h);
-  if(c.dataset.px&&!clip&&!c.dataset.crop&&!c.dataset.rect){ const d=GRIDDPR||Math.max(1,devicePixelRatio||1), pw=+c.dataset.px/d, ph=pw/(+c.dataset.r||1.6);
+  if(c.dataset.px&&!clip&&!c.dataset.crop&&!c.dataset.rect){ const d=gridDpr(), pw=+c.dataset.px/d, ph=pw/(+c.dataset.r||1.6);
     if(Math.max(w/pw,h/ph)>1.05) Object.assign(m.style,{inset:'auto',left:((w-pw)/2)+'px',top:((h-ph)/2)+'px',width:pw+'px',height:ph+'px',maxWidth:'none',objectFit:'fill'}); }   /* one square is the least a picture takes: a smaller picture stays at its own size, in the middle of it */
   const src=clip? u : cellSrc(c);
   if(src!==u){ const err=m.onerror; m.onerror=()=>{ m.onerror=err; m.src=u; }; }   /* a size not made yet: the picture itself */
@@ -1194,6 +1198,7 @@ function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('sh
    counts the squares larger than their picture and the squares against the sense of their picture. Not seen by visitors */
 function gridCheck(){ const out=document.body.appendChild(Object.assign(document.createElement('pre'),{style:'position:fixed;inset:0;z-index:999;margin:0;padding:10px;background:#000;color:#fff;font:12px monospace;white-space:pre-wrap;overflow:auto'}));
   const keep=[VW,M,G], slugs=Object.keys(WK).filter(s=>(WK[s].pictures||[]).length), lines=[], worst=[];
+  GRIDCHK=true; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
   const known=slugs.every(s=>WK[s].pictures.every(p=>p.px)); GRIDEST=!known; lines.push(known? 'largeurs réelles des images' : 'largeurs estimées (content.php sans largeurs)');
   const sizes=[[390,3],[820,2],[1280,1],[1440,2],[1920,1],[2576,1],[2576,2]];
   [true,false].forEach(old=>{ GRIDOLD=old; let up=0, against=0, small=0, cells=0;
@@ -1205,7 +1210,16 @@ function gridCheck(){ const out=document.body.appendChild(Object.assign(document
           if(!one&&(it.r<.95? w>h : it.r>1.05? w<h : w!==h)){ against++; a1++; if(!old) worst.push(sl+' '+w+'x'+h+' r'+it.r+' @'+vw+'/'+d); } }); });
       lines.push((old?'avant':'après')+' '+vw+'px ×'+d+' : '+u1+' agrandies, '+a1+' à contresens'); });
     lines.push((old?'AVANT':'APRÈS')+' : '+up+' cases plus grandes que leur image, '+against+' cases à contresens'+', '+small+' images plus petites qu\'une seule case'+', sur '+cells+' cases'); });
-  [VW,M,G]=keep; GRIDDPR=0; GRIDOLD=false; GRIDEST=false; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
+  /* the squares where a picture is smaller than its square (it floats in black), by screen and by work: the limit on the density, then in CSS pixels */
+  const phones=[[360,3,'S23'],[390,3,'iPhone'],[820,2,'iPad'],[1280,1,'portable'],[1440,2,'Mac'],[1920,1,'écran HD']];
+  [['densité de l\'écran',0],['pixels CSS (densité 1)',1]].forEach(([name,css])=>{ lines.push('','IMAGES PLUS PETITES QUE LEUR CASE, limite : '+name); const byW={};
+    phones.forEach(([vw,d,lab])=>{ VW=vw; GRIDDPR=css?1:d; let n=0, all=0; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
+      slugs.forEach(sl=>{ const C=cols(), NW=C<4, Wd=NW?VW:VW-2*M, U=(Wd-(C-1)*G)/C, res=planche(WK[sl],document.createElement('div'),C,U,C>=4?2:1);
+        res.placed.forEach(p=>{ const it=p.it; if(it.clip) return; all++; const pw=res.pxOf(it); if(!pw) return;
+          if(res.dpr*Math.max(res.S1(p.w)/pw,res.S1(p.h)/(pw/it.r))>1.05){ n++; byW[sl]=byW[sl]||{}; byW[sl][lab]=(byW[sl][lab]||0)+1; } }); });
+      lines.push(lab+' '+vw+'px ×'+d+' : '+n+' sur '+all+' cases'); });
+    lines.push('par œuvre : '+Object.entries(byW).sort((a,b)=>Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0)).map(([w,o])=>w+' ('+Object.entries(o).map(([l,c])=>l+' '+c).join(', ')+')').join(' ; ')); });
+  [VW,M,G]=keep; GRIDDPR=0; GRIDOLD=false; GRIDEST=false; GRIDCHK=false; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
   out.textContent=lines.join('\n')+'\n\n'+worst.slice(0,40).join('\n'); out.dataset.done=1; }
 function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp);
   if(!content||!content.works) return;
