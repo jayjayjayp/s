@@ -250,7 +250,8 @@ function pictures($name, $exclude, $ext) {
   $out = []; $seen = [];
   if (!$name) return $out;
   $dir = imgdir($name); $q = preg_quote($name, '/'); $img = $ext === 'img'; $re = $img ? '(' . PICEXT . ')' : '(mp4)';
-  $files = glob($CFG['img'] . "/" . $dir . "*$name-*.*") ?: [];
+  /* only the files of the work's folder itself: a folder put inside it is never read (glob does not go down into it, and is_file leaves out a folder whose name looks like a picture) */
+  $files = array_filter(glob($CFG['img'] . "/" . $dir . "*$name-*.*") ?: [], 'is_file');
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
   foreach ($files as $f) {
     $b = basename($f);
@@ -370,7 +371,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
-    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . "*{$w['images']}*$tag*.$ext", GLOB_BRACE) ?: [] as $f) {
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . "*{$w['images']}*$tag*.$ext", GLOB_BRACE) ?: [] as $f) { if (!is_file($f)) continue;   /* never a folder */
       if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))) continue;
       $e = ['file' => basename($f)];
       if (substr($f, -4) === '.jpg') {

@@ -447,9 +447,6 @@ const TONEFIX={
   '2-installations-Aurore-ShortFilm,LouisVuittonJourneyAwards-4':[[0,1.5,[[0,.35,.35,1]]],[2,99,[[0,0,.6,.3]]]],
   '1-installations-SeekingYou-AnimationShort-4':[[0,99,[[.08,0,.35,.85]]]],
   '1-installations-SeekingYou-AnimationShort-5':[[0,1.5,[[.33,0,.55,1],[0,.65,.33,1]]]],
-  '3-installations-Switch-ShortFilm-1':[[0,99,[[0,.4,1,1]]]],
-  '3-installations-Switch-ShortFilm-2':[[2,99,[[.55,0,1,1]]]],
-  '3-installations-Switch-ShortFilm-3':[[0,1.8,[[.18,0,.42,1]]],[1.8,99,[[.5,.15,.88,1]]]],
   '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-1':[[0,99,[[0,0,1,.6],[.4,0,1,1]]]],
   '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-2':[[0,99,[[0,0,1,1]]]],
   '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-3':[[0,1.5,[[0,0,.6,.8]]],[1.5,99,[[0,0,1,.3]]]],
@@ -484,14 +481,16 @@ function liveLum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math
    Without boxes of their own, the whole frame counts as light where the picture cannot be read */
 const TONEPAPER=new Set(['0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-1','0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-2']);
 let tonePaper=false;
-const turn=(on,v)=>tonePaper? (on? v>.15 : v>.22) : on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
+/* the works whose words and signs stay white on every clip, whatever the picture (JJ's choice): Switch */
+const TONEWHITE=/^\d-[^-]+-Switch-/; let toneWhite=false;
+const turn=(on,v)=>toneWhite? false : tonePaper? (on? v>.15 : v>.22) : on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
 function shade(els,r,fresh){ const e=els[0]; if(!e) return; const v=lum(r); e._v= fresh||e._v==null? v : e._v+(v-e._v)*.5;   /* a little memory: a flicker in the picture does not make them blink */
   const on=turn(e.classList.contains('pale'),e._v); els.forEach(x=>x.classList.toggle('pale',on)); }
 const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r.right+pad,t:r.top-pad,b:r.bottom+pad}; };
 function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
   const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
   const base=REEL[cur]&&REEL[cur].base||'', at=v.currentTime||0;
-  tonePaper= TONEPAPER.has(base); const set=TONEFIX[base]||(tonePaper? [[0,99,[[0,0,1,1]]]] : null);
+  tonePaper= TONEPAPER.has(base); toneWhite= TONEWHITE.test(base); const set=TONEFIX[base]||(tonePaper? [[0,99,[[0,0,1,1]]]] : null);
   const fix=(set||[]).filter(([a,b])=>at>=a&&at<b).flatMap(f=>f[2]);
   toneMask= set? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
   let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); toneD=null; toneSrc= !src? 'no picture' : src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
@@ -1224,9 +1223,22 @@ measure(); texts();
 const CONTENT=window.CONTENT_DATA? Promise.resolve(window.CONTENT_DATA) : fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
 /* the reel is drawn by content.php; the old get_videos.php is asked only if content.php has no reel */
 const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Math.random(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
+/* the clips met on earlier visits are kept in this browser for a month: a returning visitor's reel is drawn from them at once, and the list is refreshed behind */
+const CLIPKEY='jjpous-clips';
+const keptClips=()=>{ try{ const k=JSON.parse(localStorage.getItem(CLIPKEY)||'null'); return k&&Array.isArray(k.c)&&Date.now()-k.t<30*864e5? k.c : []; }catch(e){ return []; } };
+const keepClips=v=>{ try{ const m=new Map(keptClips().map(x=>[x.base_filename,x])); v.forEach(x=>x&&x.base_filename&&m.set(x.base_filename,x)); localStorage.setItem(CLIPKEY,JSON.stringify({t:Date.now(),c:[...m.values()].slice(-400)})); }catch(e){} return v; };
+/* the draw of get_videos.php, made here from the kept clips: 0, 1, 1, 0, then 2, 1, 3, 1 twice; an empty group gives way to 1, 0, 2, 3 */
+const drawKept=list=>{ const g=[[],[],[],[]]; shuffle(list.slice()).forEach(c=>{ const i=+c.importance; if(g[i]) g[i].push(c); }); const out=[];
+  for(let k=0;k<3;k++) [0,1,1,0,2,1,3,1,2,1,3,1].forEach(lv=>{ let c=g[lv].shift(); if(!c) for(const fb of [1,0,2,3]) if(g[fb].length){ c=g[fb].shift(); break; } if(c) out.push(c); });
+  return out; };
 /* get_videos.php draws among all the clips, commissions included: three draws together give enough clips of the selected works */
-const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>a.concat(b,c));
-const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : VIDEOS();   /* asked at once, together with the texts */
+const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>keepClips(a.concat(b,c)));
+/* at the opening: the kept clips if there are enough, else the first answer of get_videos.php; never more than four seconds of waiting (then the stills) */
+const VIDEOSFAST=()=>{ const kept=keptClips(); if(kept.length>=24){ VIDEOS(); return Promise.resolve(drawKept(kept)); }
+  return new Promise(ok=>{ let got=[], n=0, done=false; const fin=v=>{ if(!done){ done=true; ok(v); } };
+    [VIDEOS1(),VIDEOS1(),VIDEOS1()].forEach(p=>p.then(v=>{ got=got.concat(v); if(v.length) fin(got.slice()); if(++n===3) keepClips(got); }));
+    setTimeout(()=>fin(got.slice()),4000); }); };
+const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : VIDEOSFAST();   /* asked at once, together with the texts */
 /* ?sheet=<clip name without its number>: all the clips of one work side by side, looping, with the places of the words and signs drawn over them
    (red: computer, the band between the dashed lines: what a phone shows). Only to look at the clips by eye, clip by clip */
 const SHEET=decodeURIComponent((location.search.match(/[?&]sheet=([^&]+)/)||[])[1]||'');
