@@ -514,7 +514,7 @@ function toStrip(instant){ if(busy||level==='strip') return;
   if(instant){ reelEl.classList.add('nott'); reelEl.style.visibility='hidden'; pauseReel(); busy=false; ui(); return; }
   /* the window on the clip shrinks to the frame (the picture stays "cover", never stretched); the frame itself shows nothing until the clip is there */
   const r=frameRect(slug), t=tileOf(slug); reelEl.classList.add('nott'); if(t) t.classList.add('hold');
-  reelBox(null,false); void reelEl.offsetWidth; reelBox(r,true);
+  reelBox({left:0,top:0,width:VW,height:VH},false); void reelEl.offsetWidth; reelBox(r,true);   /* from the whole screen, in pixels, so that it can move */
   later(()=>{ reelEl.style.visibility='hidden'; reelBox(null,false); pauseReel(); if(t) t.classList.remove('hold'); busy=false; ui(); },DUR); }
 /* from a work to the index: the strip is already under the page, which slides away */
 function fromPageToStrip(){ if(busy||!page) return; busy=true; const p=page, a=DP(); stopPage(p);
