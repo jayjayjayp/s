@@ -8,6 +8,7 @@ Trois œuvres sur une même page : WORK nom + nom + nom, puis PART nom pour chac
 Avant les œuvres : INTRO (les lignes sous le nom, sur la couverture), ABOUT et ABOUT 2 (les deux colonnes de la deuxième page), QUOTE (une citation, puis son auteur).
 Après les œuvres : RESEARCH, une page de recherche, avec TITLE, TEXT, NOTES (les légendes) et PICTURE (le nom d'une image du dossier img/portfolio/, une par ligne).
 La table des matières, les numéros de page et le CV (cv.txt) sont faits par le script.
+SOURCE (sous une œuvre, une partie ou RESEARCH) : l'image exacte de la page dans tes portfolios établis (Portfolio 2026 FR, EN, KR), une par ligne : le fichier du dossier _site/portfolio/, sa place sur la page (en % de la page, depuis le coin en haut à gauche) et son recadrage (en % de l'image). La génération automatique part de là.
 
 INTRO
 FR Artiste vidéo, né à Wuhan en 1984, entre la France et la Corée.
@@ -44,10 +45,17 @@ KR 2016년부터 한국은 역사가 이미지로 남기지 못한 것을 내게
 자주 떠올리는 이미지가 있다. 나는 아이들의 손을 잡고, 나 자신도 길을 보지 못한 채 끝없는 어둠 속을 걷는다. 그래서 나는 어둠을 짓는다.
 
 QUOTE
+FR « Pour Pous, l'image reste une affaire de geste, d'énergie et de lumière. »
+Laurence d'Ist, historienne de l'art, membre de l'AICA, 2026
+EN “For Pous, the image remains a matter of gesture, energy and light.”
+Laurence d'Ist, art historian, member of the International Association of Art Critics (AICA), 2026
 KR “푸스에게 이미지는 여전히 몸짓과 에너지와 빛의 일이다.”
 로랑스 디스트, 미술사학자, 국제미술평론가협회(AICA) 회원, 2026
 
 WORK seeking-you
+
+SOURCE
+seeking-you.jpg | place x 0.0 y 42.7 largeur 100.0 hauteur 62.5 | recadrage haut 7.9 bas 22.7
 
 TITLE
 FR Seeking You (2008)
@@ -83,6 +91,9 @@ KR 작품 보기 · 후속작: Drift Away
 
 WORK resonances
 
+SOURCE
+resonances.jpg | place x 0.0 y 34.5 largeur 100.0 hauteur 67.0 | recadrage aucun
+
 TITLE
 FR Résonances (2016)
 EN Résonances (2016)
@@ -111,6 +122,10 @@ KR 2016년 한불 상호교류의 해를 맞아 만든 작업으로, 멀리 떨�
 서정희(프로듀서), 카입·Loïc Gendry(음악)와 함께
 
 WORK winter-time
+
+SOURCE
+winter-time.jpg | place x 0.0 y 34.5 largeur 100.0 hauteur 72.2 | recadrage haut 7.9 bas 18.1
+winter-time-plein.jpg | page suivante, seule | place x 0.0 y 0.0 largeur 100.0 hauteur 100.0 | recadrage haut 3.0 bas 3.0
 
 TITLE
 FR Winter Time (2020)
@@ -143,6 +158,9 @@ WIDE
 
 WORK a-room-of-quiet-contemplation
 
+SOURCE
+cycle.jpg | place x 0.0 y 37.5 largeur 100.0 hauteur 62.5 | recadrage gauche 2.8 droite 7.5
+
 TITLE
 FR Cycle (2021)
 EN Cycle (2021)
@@ -167,6 +185,9 @@ KR 수조에서의 실험부터 피레네 산맥 위를 지나는 구름까지, 
 
 WORK barren-garden
 
+SOURCE
+barren-garden.jpg | place x 0.0 y 31.1 largeur 100.0 hauteur 74.2 | recadrage haut 1.0
+
 TITLE
 FR Barren Garden (2022)
 EN Barren Garden (2022)
@@ -187,6 +208,9 @@ EN The scenes take place in vast manufactured spaces, empty and sterile. A baby,
 KR 장면들은 텅 비고 메마른, 거대한 인공 공간에서 펼쳐진다. 아기, 아이, 여자, 남자가 쉴 곳을, 몸의 접촉을 찾는다. 그들이 헬멧처럼 큐브를 쓰면 사람의 형상이 나타나 그들을 감싸고, 천천히, 부드럽게 씻겨 준다. 그러다 연결이 끊긴다. 멀리, 꼭대기에 희미한 빛이 비치는 계단이 출구를 암시한다.
 
 WORK a-collectors-mind
+
+SOURCE
+a-collectors-mind.jpg | place x 0.0 y 31.2 largeur 100.0 hauteur 69.9 | recadrage haut 5.7 bas 24.3
 
 TITLE
 FR A Collector's Mind (2024)
@@ -210,6 +234,9 @@ EN Like an inner journey in search of answers to the existential torments of the
 KR 인간 영혼의 실존적 고뇌에 대한 답을 찾아 떠나는 내면의 여행처럼, 무아지경에 빠진 한 인물이 생각의 굽이를 헤맨다. 자신 너머를 보고자 하는 바람과 이상을 향한 갈증에 이끌려, 인물은 환영들을 모으고, 잠시 붙잡았다가 놓아 준다. 그 하나하나가 세계를 향해 열리는 창이 된다.
 
 WORK mouvement
+
+SOURCE
+mouvement.jpg | place x 0.0 y 27.8 largeur 100.0 hauteur 75.8 | recadrage haut 25.6 bas 8.5
 
 TITLE
 FR Mouvement (2024)
@@ -246,6 +273,9 @@ KR 영상 3점, 사운드
 
 PART retablir-la-communication-par-la-confiance
 
+SOURCE
+tongsinsa-retablir.jpg | place x 6.2 y 24.3 largeur 27.8 hauteur 25.0 | recadrage aucun
+
 TITLE
 FR Rétablir la communication par la confiance
 EN Restoring Communication through Trust
@@ -267,6 +297,9 @@ EN View the work (pass after 30” : voir)
 KR 작품 보기 (30초 후 비밀번호: voir)
 
 PART voyage-et-rencontre-de-la-delegation-diplomatique
+
+SOURCE
+tongsinsa-voyage.jpg | place x 36.1 y 24.3 largeur 27.8 hauteur 25.0 | recadrage gauche 26.4 droite 26.4
 
 TITLE
 FR Voyage et rencontre de la délégation diplomatique
@@ -290,6 +323,9 @@ KR 작품 보기 (30초 후 비밀번호: voir)
 
 PART une-nuit-a-akamagaseki
 
+SOURCE
+tongsinsa-nuit.jpg | place x 66.0 y 24.3 largeur 27.8 hauteur 25.0 | recadrage haut 5.0 bas 5.0
+
 TITLE
 FR Une nuit à Akamagaseki
 EN A Night in Akamagaseki
@@ -311,6 +347,9 @@ EN View the work (pass after 30” : voir)
 KR 작품 보기 (30초 후 비밀번호: voir)
 
 WORK beneath-breath-toward-light
+
+SOURCE
+beneath-breath.jpg | place x 0.0 y 27.8 largeur 100.0 hauteur 74.2 | recadrage haut 24.9 bas 7.9
 
 TITLE
 FR Beneath Breath, Toward Light (2025)
@@ -337,6 +376,9 @@ KR 작품 보기 (30초 후 비밀번호: voir)
 
 WORK breath
 
+SOURCE
+breath.jpg | place x 0.0 y 37.5 largeur 100.0 hauteur 62.5 | recadrage haut 11.6 bas 19.0
+
 TITLE
 FR Breath (2026), diptyque
 EN Breath (2026), diptych
@@ -359,6 +401,9 @@ EN View the work (pass after 30” : voir)
 KR 작품 보기 (30초 후 비밀번호: voir)
 
 WORK 2030-1500
+
+SOURCE
+2030-1500.jpg | place x 0.0 y 32.9 largeur 100.0 hauteur 70.1 | recadrage haut 17.9
 
 TITLE
 FR 2030-1500 (2026)
@@ -388,6 +433,9 @@ KR 작품 보기 (30초 후 비밀번호: voir)
 
 WORK afterimage
 
+SOURCE
+afterimage.jpg | place x -0.1 y 49.3 largeur 100.0 hauteur 50.7 | recadrage haut 2.5 bas 2.5
+
 TITLE
 FR Afterimage (2026)
 EN Afterimage (2026)
@@ -413,12 +461,17 @@ KR 작품 보기 (30초 후 비밀번호: voir)
 
 RESEARCH
 
+SOURCE
+recherches-hong-kong.jpg | place x 0.0 y 37.5 largeur 100.0 hauteur 62.5 | recadrage haut 8.5 bas 31.8
+recherches-wuhan.jpg | place x 50.8 y 8.6 largeur 16.5 hauteur 26.4 | recadrage aucun
+
 TITLE
 FR Recherches en cours (2026)
 EN Current research (2026)
 KR 진행 중인 작업 (2026)
 
 TEXT
+FR Une autofiction animée en cours, qui relie les deux villes qui m'ont construit. Wuhan jusqu'en juin 1989, à hauteur d'enfant, telle que la racontent mes parents et leurs amis dans des entretiens enregistrés. Hong Kong vers 2000, la suite de Seeking You : le lycée, les premières amours, mes amis de l'époque qui se souviennent avec moi. Les deux histoires s'achèvent sur la disparition de la liberté.
 EN An animated autofiction in progress, joining the two cities that shaped me. Wuhan up to June 1989, at a child's height, as my parents and their friends tell it in recorded interviews. Hong Kong around 2000, the sequel to Seeking You: high school, first loves, my friends from that time remembering with me. Both stories end with the disappearance of freedom.
 KR 나를 만든 두 도시를 잇는 자전적 허구의 애니메이션. 우한은 1989년 6월까지, 아이의 눈높이에서 그려진다. 부모님과 그 친구들이 녹음된 인터뷰에서 들려주는 이야기다. 홍콩은 2000년 무렵, 〈找你〉의 후속편이다. 고등학교, 첫사랑, 나와 함께 기억을 더듬는 그 시절의 친구들. 두 이야기 모두 자유가 사라지며 끝난다.
 

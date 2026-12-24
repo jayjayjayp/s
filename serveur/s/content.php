@@ -393,10 +393,12 @@ file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
    First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
    (WORK a + b + c: one page for three works, each then under PART <folder>); under it TITLE, INFO, TEXT
    with FR / EN / KR lines as in work.txt, VIEW (the line of the link), IMAGE <number> (else the first picture) and WIDE <number> (a second page,
-   the picture alone). RESEARCH starts a page of research: TITLE, TEXT, NOTES, PICTURE (files of img/portfolio/). */
+   the picture alone). RESEARCH starts a page of research: TITLE, TEXT, NOTES, PICTURE (files of img/portfolio/).
+   SOURCE, under a page or a part: the exact picture of that page in JJ's own decks, one per line
+   (file of content/_site/portfolio/ | place on the page in % | crop in %), kept for the decks made later. */
 function portfolio($file) {
   $front = []; $pages = []; $cur = &$front; $key = null; $lang = null;
-  $heads = ['TITLE', 'INFO', 'TEXT', 'VIEW', 'IMAGE', 'WIDE', 'INTRO', 'ABOUT', 'ABOUT 2', 'QUOTE', 'NOTES', 'PICTURE'];
+  $heads = ['TITLE', 'INFO', 'TEXT', 'VIEW', 'IMAGE', 'WIDE', 'INTRO', 'ABOUT', 'ABOUT 2', 'QUOTE', 'NOTES', 'PICTURE', 'SOURCE'];
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) { $l = trim($l); if ($l === '') continue;
     if (preg_match('/^WORK\s+(.+)$/', $l, $m) || $l === 'RESEARCH') {
       unset($cur); $pages[] = $l === 'RESEARCH' ? ['kind' => 'research'] : ['works' => array_map('trim', explode('+', $m[1])), 'parts' => []];
@@ -407,6 +409,7 @@ function portfolio($file) {
     if (!empty($cur['parts'])) $at = &$cur['parts'][count($cur['parts']) - 1]; else $at = &$cur;
     if ($key === 'image' || $key === 'wide') $at[$key] = (int)$l;
     elseif ($key === 'picture') $at['pictures'][] = 'img/portfolio/' . basename($l);
+    elseif ($key === 'source') $at['source'][] = $l;
     else { if (preg_match('/^(FR|EN|KR)\s+(.*)$/u', $l, $m)) { $lang = strtolower($m[1]); $l = trim($m[2]); } if ($lang) $at[$key][$lang][] = $l; }
     unset($at);
   }
