@@ -386,6 +386,7 @@ function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
     if(r.base){ const v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.playsInline=true; v.preload='none'; v.poster=CDN+r.base+'.jpg';
       v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(level==='reel'&&i===cur&&!busy) step(1); });
+      v.addEventListener('timeupdate',()=>{ if(level==='reel'&&i===cur&&!busy&&v.duration&&v.currentTime>1&&v.duration-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
       d.appendChild(v); }
     else if(r.still){ const im=new Image(); im.src=r.still; im.alt=altOf(w); d.appendChild(im); }
     d.appendChild(el('div','ttl','<div class="t"></div><div class="s"></div>'));
@@ -393,9 +394,10 @@ function buildReel(){ trackEl.innerHTML=''; slides.length=0;
 /* how light the clip is under its title (and under the menu): measured on the picture itself, a few times a second */
 const toneCv=document.createElement('canvas'); toneCv.width=48; toneCv.height=27; const toneG=toneCv.getContext('2d',{willReadFrequently:true});
 function lum(x0,y0,x1,y1){ const d=toneG.getImageData(x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0)).data; let s=0; for(let i=0;i<d.length;i+=4) s+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2]; return s/(d.length/4)/255; }
-setInterval(()=>{ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v||v.readyState<2||!v.videoWidth) return;
-  try{ const W=toneCv.width, H=toneCv.height, k=Math.max(VW/v.videoWidth,VH/v.videoHeight), dw=v.videoWidth*k, dh=v.videoHeight*k, ox=(VW-dw)/2, oy=(VH-dh)/2;
-    toneG.drawImage(v,ox/VW*W,oy/VH*H,dw/VW*W,dh/VH*H);   /* the frame as it is shown, cover */
+setInterval(()=>{ if(level!=='reel'||document.hidden||stepLock) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
+  let src=v, sw=v.videoWidth, sh=v.videoHeight; if(v.readyState<2||!sw){ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } src=sl._still; sw=src&&src.naturalWidth; sh=src&&src.naturalHeight; if(!sw) return; }   /* before the clip plays, its still */
+  try{ const W=toneCv.width, H=toneCv.height, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k, ox=(VW-dw)/2, oy=(VH-dh)/2;
+    toneG.drawImage(src,ox/VW*W,oy/VH*H,dw/VW*W,dh/VH*H);   /* the frame as it is shown, cover */
     const t=$('.ttl',sl).getBoundingClientRect(), X=x=>Math.round(clamp(x/VW*W,0,W)), Y=y=>Math.round(clamp(y/VH*H,0,H));
     const pr=pm.getBoundingClientRect(), a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), c=lum(X(pr.left-100),Y(pr.top-30),X(pr.left+45),Y(pr.top+30));
     const g=sl===toneOf? .5 : 1; toneOf=sl; tone.a+=(a-tone.a)*g; tone.h+=(h-tone.h)*g; tone.c+=(c-tone.c)*g;   /* a little memory, so that a flicker in the picture does not make them blink */
@@ -406,7 +408,8 @@ function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'); if(v&&!v
 function layReel(anim){ REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
   s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ}`:'none';
   s.style.transform=tr(AX(),d*100+'%'); s.style.visibility=Math.abs(d)<=1?'':'hidden'; }); }
-function playCur(keep){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&v&&v._src) v.pause(); });
+function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause(); });
+  if(was!==undefined) later(()=>{ const o=slides[was], w=o&&o.querySelector('video'); if(was!==cur&&w) w.pause(); },DUR);   /* the clip that leaves plays on until it is out of sight */
   const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=0; }catch(e){} v.play().catch(()=>{}); }
   const c0=cur, next=()=>{ if(cur===c0) arm(cur+1); };   /* the next clip is fetched once this one can play to its end: one clip at a time on the line */
   if(!v||v.readyState>=4) later(next,600); else { v.addEventListener('canplaythrough',next,{once:true}); later(next,5000); } }
@@ -414,7 +417,10 @@ function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v
 let stepLock=false;
 /* from the reel, a work opens at once */
 function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
-function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; cur=mod(cur+d); layReel(true); playCur(); later(()=>stepLock=false,DUR*0.85); }
+function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d); layReel(true); playCur(false,was);
+  const out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]); if(out!==inn){ out.style.transition='opacity .22s ease-in,color .7s ease,text-shadow .7s ease'; out.style.opacity=0; inn.style.transition='none'; inn.style.opacity=0; void inn.offsetWidth;
+    later(()=>{ inn.style.transition='opacity .5s ease-out,color .7s ease,text-shadow .7s ease'; inn.style.opacity=''; },DUR*.42); later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>{ inn.style.transition=''; },DUR+500); }   /* the title that leaves fades before it reaches the name; the one that comes fades in in the second half */
+  later(()=>stepLock=false,DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
 function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
