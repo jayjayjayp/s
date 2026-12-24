@@ -1217,6 +1217,9 @@ if(/[?&]tonetable/.test(location.search)){ document.body.innerHTML=''; document.
       for(let s=Math.max(n,0);s<16&&n>=0;s++) put(bx+s*16,by,255,0,0);
       v.removeAttribute('src'); v.load(); G.putImageData(out,0,0); }
     G.putImageData(out,0,0); document.title='TONE DONE'; })(); }
+/* ?pfinfo=<work>,<work>: the pictures of these works as the server lists them (number, file, largest size, ratio, transparency), for the portfolio. A tool */
+const PFINFO=decodeURIComponent((location.search.match(/[?&]pfinfo=([^&]+)/)||[])[1]||'');
+if(PFINFO&&window.CONTENT_DATA){ const W_=window.CONTENT_DATA.works||{}; document.body.innerHTML='<pre style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px">PFINFO '+JSON.stringify(PFINFO.split(',').map(sl=>{ const w=W_[sl]; return w? [sl,w.dir||'',(w.pictures||[]).map(p=>[p.n,p.file,Math.max(0,...(p.sizes||[])),+(+p.r||0).toFixed(3),p.a?1:0]),w.plocal||null] : [sl,null]; }))+'</pre>'; }
 const CLIPLIST=/[?&]cliplist/.test(location.search);
 const NOREEL=/[?&]noreel/.test(location.search);   /* ?noreel: as if the server had no reel (no Bunny key), to measure that case */
 if(CLIPLIST){ document.body.innerHTML='<pre id="cl" style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px"></pre>'; const out=$('#cl'), m=new Map();
@@ -1237,7 +1240,7 @@ if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#
       +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
     const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
     document.body.appendChild(d); } }
-else if(!CLIPLIST&&!/[?&]tonetable/.test(location.search)) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length&&!NOREEL)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+else if(!CLIPLIST&&!PFINFO&&!/[?&]tonetable/.test(location.search)) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length&&!NOREEL)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
