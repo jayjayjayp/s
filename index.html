@@ -27,7 +27,7 @@
    Computer: the reel runs left/right, the pages are below.
    Phone: everything turned a quarter turn: the reel runs up/down, the pages are to the right.
    ===================================================================== */
-:root{--pmb:52px;--px:1px;--m:40px;--g:12px;--ink:#e8e4dc;--dim:rgba(232,228,220,.55);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
+:root{--px:1px;--m:40px;--g:12px;--ink:#e8e4dc;--dim:rgba(232,228,220,.55);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
 html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 button{all:unset;cursor:pointer}
@@ -241,7 +241,7 @@ body.portrait #sb{right:4px;width:var(--px);top:76px;bottom:28px;pointer-events:
 body.portrait #sb i{left:0}
 
 /* − and +: hairlines. On the reel, at the centre; on a page, at the top centre */
-#pm{position:fixed;left:50%;top:calc(100% - var(--pmb));width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez),translate .35s var(--ez)}
+#pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez),translate .35s var(--ez)}
 #pm.onfilm{mix-blend-mode:difference} body #pm.onfilm line{stroke:#fff!important}   /* over a film: it stays in the middle, just above the play or pause sign, and fades with the controls */
 #pm.busy{opacity:0;pointer-events:none}
 #pm.over{opacity:0;pointer-events:none}   /* over a film that plays and that nobody touches */
@@ -278,9 +278,9 @@ body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
 /* phone: the − + never leave the exact middle of the screen, always under the same thumb; the titles stand above them */
-body.portrait #pm svg{width:32px;height:32px} body.portrait{--pmb:calc(60px + env(safe-area-inset-bottom))}
+body.portrait #pm svg{width:32px;height:32px}
 body.portrait #pm button{padding:14px}
-body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 24px),-50%)} body.portrait[data-level="reel"] #pm .plus{transform:translate(calc(-50% + 24px),-50%)}
+body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 48px),-50%)}
 /* phone: no hand to hover with, so the frame at mid-height of the screen is the one that lights up; the room at the end lets the last one reach the middle, no more */
 body.portrait .tile{display:block;width:var(--tw)} body.portrait .tile .fr{width:100%;opacity:.8;transition:opacity .9s ease}
 body.portrait .tile .fr video,body.portrait .tile:hover .fr video{filter:grayscale(1)}
@@ -418,8 +418,8 @@ let stepLock=false;
 /* from the reel, a work opens at once */
 function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
 function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d); layReel(true); playCur(false,was);
-  const out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]); if(out!==inn){ out.style.transition='opacity .22s ease-in,color .7s ease,text-shadow .7s ease'; out.style.opacity=0; inn.style.transition='none'; inn.style.opacity=0; void inn.offsetWidth;
-    later(()=>{ inn.style.transition='opacity .5s ease-out,color .7s ease,text-shadow .7s ease'; inn.style.opacity=''; },DUR*.42); later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>{ inn.style.transition=''; },DUR+500); }   /* the title that leaves fades before it reaches the name; the one that comes fades in in the second half */
+  const out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]); if(out!==inn){ out.style.transition='opacity .22s ease-in,color .7s ease,text-shadow .7s ease'; out.style.opacity=0; inn.style.transition='none'; inn.style.opacity=0; inn.style.translate='0 '+(d>0?22:-22)+'px'; void inn.offsetWidth;
+    later(()=>{ inn.style.transition='opacity .55s ease-out,translate .7s cubic-bezier(.2,.7,.3,1),color .7s ease,text-shadow .7s ease'; inn.style.opacity=''; inn.style.translate=''; },DUR*.72); later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>{ inn.style.transition=''; },DUR*.72+800); }   /* the title that leaves fades before it reaches the name; the one that comes fades in in the second half */
   later(()=>stepLock=false,DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
