@@ -409,6 +409,9 @@ let toneD=null, toneOf=null, toneSrc='';
    per clip file, the moments that are light, [from, to] in seconds, with the boxes of the frame that are light then, [left, top, right, bottom] from 0 to 1.
    Where the picture can be read, the reading wins; ?tone=hand shows these boxes alone, to check them */
 const TONEFIX={
+  /* a whole work by its clips' common name, 'paper': ink on white paper. Words and signs are black from the first image,
+     and turn white only over a wide patch of solid ink */
+  '0-installations-Breath-VideoInstallation,NationalMuseumOfKorea':'paper',
   '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-2':[[2.4,99,[[.32,.05,.58,1]]]],                    /* the face lit up in the second half */
   '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-3':[[0,99,[[.45,.11,.56,.36],[.37,.33,.63,.42],[.34,.42,.66,1]]]] };   /* the monk in his white robe, all along the clip */
 const TONEHAND=/[?&]tone=hand/.test(location.search);
@@ -420,14 +423,17 @@ function lum(r){ return toneD&&!TONEHAND? liveLum(r) : toneMask? maskLum(r) : 0;
 function liveLum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math.ceil(r.r/VW*TW),x0+1,TW), y0=clamp(Math.floor(r.t/VH*TH),0,TH-1), y1=clamp(Math.ceil(r.b/VH*TH),y0+1,TH), a=[];
   for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){ const i=(y*TW+x)*4; a.push((.2126*toneD[i]+.7152*toneD[i+1]+.0722*toneD[i+2])/255); }
   a.sort((p,q)=>p-q); return .5*a.reduce((p,q)=>p+q,0)/a.length + .5*a[Math.floor(.75*(a.length-1))]; }
-const turn=(on,v)=>on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
+let tonePaper=false;
+const turn=(on,v)=>tonePaper? (on? v>.15 : v>.22) : on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
 function shade(els,r,fresh){ const e=els[0]; if(!e) return; const v=lum(r); e._v= fresh||e._v==null? v : e._v+(v-e._v)*.5;   /* a little memory: a flicker in the picture does not make them blink */
   const on=turn(e.classList.contains('pale'),e._v); els.forEach(x=>x.classList.toggle('pale',on)); }
 const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r.right+pad,t:r.top-pad,b:r.bottom+pad}; };
 function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
   const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
-  const at=v.currentTime||0, fix=(TONEFIX[REEL[cur]&&REEL[cur].base]||[]).filter(([a,b])=>at>=a&&at<b).flatMap(f=>f[2]);
-  toneMask= fix.length||TONEFIX[REEL[cur]&&REEL[cur].base]? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
+  const base=REEL[cur]&&REEL[cur].base||'', set=TONEFIX[base]||TONEFIX[base.replace(/-\d+$/,'')], at=v.currentTime||0;
+  tonePaper= set==='paper';
+  const fix= tonePaper? [[0,0,1,1]] : (set||[]).filter(([a,b])=>at>=a&&at<b).flatMap(f=>f[2]);
+  toneMask= set? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
   let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); toneD=null; toneSrc= !src? 'no picture' : src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
   if(!src&&!toneMask) return;
   if(src) try{ const sw=src.videoWidth||src.naturalWidth, sh=src.videoHeight||src.naturalHeight, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k;
