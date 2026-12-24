@@ -1064,7 +1064,8 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
 function makeReel(videos){ REEL.length=0; const seen=new Set();
   (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(REEL.length>12) REEL.length=12;
-  if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam), s=it&&matchWork(it);
+  if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), m=CLIPTEST.match(/^\d-([^-]+)-(.+?)-[^-]*-\d+$/),
+      it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam) || (m&&{projectName:m[2],link:'https://jjpo.us/'+m[1]+'/'+m[2]}), s=it&&matchWork(it);
     if(s){ REEL.forEach((r,j)=>{ if(r.slug===s) REEL.splice(j,1); }); REEL.unshift({slug:s,base:CLIPTEST,sub:(it.subtitle||'').trim()}); }   /* a clip file by its name */
     else { const k=REEL.findIndex(r=>r.slug===CLIPTEST); if(k>0) REEL.unshift(...REEL.splice(k,1)); } } }
 /* ?clip=<work> or ?clip=<clip file name> in the address: that clip first, and it plays on in a loop (to look at one clip) */
