@@ -424,8 +424,8 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
 function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src){ v._src=1; const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
   return v; }
-function layReel(anim){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
-  s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ}`:'none';
+function layReel(anim,delay){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
+  s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ} ${delay||0}ms`:'none';
   s.style.transform=tr(AX(),d*100+'%'); s.style.visibility=Math.abs(d)<=1?'':'hidden'; }); }
 function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause(); });
   if(was!==undefined) later(()=>{ const o=slides[was], w=o&&o.querySelector('video'); if(was!==cur&&w) w.pause(); },DUR);   /* the clip that leaves plays on until it is out of sight */
@@ -436,13 +436,19 @@ function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v
 let stepLock=false;
 /* from the reel, a work opens at once */
 function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
-function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d); layReel(true); playCur(false,was);
-  const out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]); if(out!==inn&&DUR>1){ out.style.transition='opacity .22s ease-in'; out.style.opacity=0;
-    const parts=[$('.t',inn),$('.s',inn)]; parts.forEach(p=>{ p.style.transition='none'; p.style.opacity=0; p.style.translate='0 '+(d>0?22:-22)+'px'; }); void inn.offsetWidth;
-    later(()=>parts.forEach((p,k)=>{ p.style.transition=`opacity .6s ease-out ${k*.18}s,translate .75s cubic-bezier(.2,.7,.3,1) ${k*.18}s`; p.style.opacity=''; p.style.translate=''; }),DUR*.72);
-    later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>parts.forEach(p=>p.style.transition=''),DUR*.72+1200);
-    }   /* the title that leaves fades before it reaches the name; the one that comes rises and fades in at the end, then the lines under it */
-  later(()=>stepLock=false,DUR*0.85); }
+/* from one clip to the next, the things move one after the other: the title, the first line under it, the second line, then the clip.
+   Those that leave go first and fade on their way; those that come rise and fade in at the end, in the same order. A gesture during the move
+   waits for its end; with less motion asked for (prefers-reduced-motion), all moves at once */
+const lines=b=>[$('.t',b),...$('.s',b).children];
+function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d);
+  const G=DUR>1?65:0, VD=3*G, out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]), go=lines(out), come=lines(inn);
+  layReel(true,VD); playCur(false,was);
+  if(out!==inn&&DUR>1){
+    go.forEach((p,k)=>{ p.style.transition=`translate ${DUR*.6}ms ${EZ} ${k*G}ms,opacity ${DUR*.35}ms ease-in ${k*G}ms`; p.style.translate='0 '+(-d*44)+'px'; p.style.opacity=0; });
+    come.forEach(p=>{ p.style.transition='none'; p.style.opacity=0; p.style.translate='0 '+(d*22)+'px'; }); void inn.offsetWidth;
+    later(()=>come.forEach((p,k)=>{ p.style.transition=`opacity .6s ease-out ${k*G}ms,translate .75s cubic-bezier(.2,.7,.3,1) ${k*G}ms`; p.style.opacity=''; p.style.translate=''; }),VD+DUR*.62);
+    later(()=>{ go.forEach(p=>{ p.style.transition='none'; p.style.opacity=''; p.style.translate=''; }); },VD+DUR); later(()=>come.forEach(p=>p.style.transition=''),VD+DUR*.62+1200); }
+  later(()=>stepLock=false,VD+DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
 function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); words($('.t',t)); putSub($('.s',t),subTx(REEL[i].sub)); $$('.s span',t).forEach(words); }); placeTitle(); }
