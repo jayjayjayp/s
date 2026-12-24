@@ -238,8 +238,9 @@ function pictures($name, $exclude, $ext) {
     $item = ['n' => $n, 'file' => $b, 'p' => (int)$m[1]];
     if ($ext === 'jpg') {
       $key = $b . '@' . filemtime($f);
-      if (!isset($ratios[$key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; }
+      if (!isset($ratios[$key]) || !isset($ratios['px:' . $key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; $ratios['px:' . $key] = $s ? (int)$s[0] : 0; }
       $item['r'] = $ratios[$key];
+      if ($ratios['px:' . $key]) $item['px'] = $ratios['px:' . $key];   /* its width in pixels: the site never shows it larger */
       $item['sizes'] = sizes($f, $dir . $b);
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromjpeg')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
