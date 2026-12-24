@@ -1240,6 +1240,15 @@ const VIDEOSFAST=()=>{ const kept=keptClips(); if(kept.length>=24){ VIDEOS(); re
     [VIDEOS1(),VIDEOS1(),VIDEOS1()].forEach(p=>p.then(v=>{ got=got.concat(v); if(v.length) fin(got.slice()); if(++n===3) keepClips(got); }));
     setTimeout(()=>fin(got.slice()),4000); }); };
 const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : VIDEOSFAST();   /* asked at once, together with the texts */
+/* ?cliplist in the address: get_videos.php asked forty times, every clip met once, with the weight of its file and whether it can start
+   before it is whole (its index, 'moov', in the first bytes); written on the page as one list, to be put in CLIPS here. A tool, not for visitors */
+const CLIPLIST=/[?&]cliplist/.test(location.search);
+if(CLIPLIST){ document.body.innerHTML='<pre id="cl" style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px"></pre>'; const out=$('#cl'), m=new Map();
+  (async()=>{ for(let k=0;k<40;k++){ (await VIDEOS1()).forEach(x=>x&&x.base_filename&&m.set(x.base_filename,x)); out.textContent='… '+k+' · '+m.size; }
+    const rows=[]; for(const x of m.values()){ let kb=0, fast='?'; try{ const r=await fetch(CDN+x.base_filename+'.mp4',{headers:{Range:'bytes=0-65535'}}); const cr=r.headers.get('content-range')||''; kb=Math.round((+(cr.split('/')[1])||0)/1024);
+        const b=new Uint8Array(await r.arrayBuffer()), t=String.fromCharCode(...b.slice(0,65536)); const mo=t.indexOf('moov'), md=t.indexOf('mdat'); fast= mo>=0&&(md<0||mo<md)? 'y':'n'; }catch(e){ fast='err'; }
+      rows.push([x.base_filename,x.importance,x.projectName,x.subtitle,x.link.replace('https://jjpo.us/',''),kb,fast]); }
+    out.textContent='DONE '+rows.length+'\n'+JSON.stringify(rows); out.dataset.done=1; })(); }
 /* ?sheet=<clip name without its number>: all the clips of one work side by side, looping, with the places of the words and signs drawn over them
    (red: computer, the band between the dashed lines: what a phone shows). Only to look at the clips by eye, clip by clip */
 const SHEET=decodeURIComponent((location.search.match(/[?&]sheet=([^&]+)/)||[])[1]||'');
@@ -1252,7 +1261,7 @@ if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#
       +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
     const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
     document.body.appendChild(d); } }
-else ldStart(), CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||VIDEOS()).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+else if(!CLIPLIST) ldStart(), CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||VIDEOS()).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
