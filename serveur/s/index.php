@@ -32,7 +32,7 @@ if (!empty($PENDING) && function_exists('fastcgi_finish_request')) {
   $stamp = $CACHE . '/prepare-stamp';
   if (!is_file($stamp) || time() - filemtime($stamp) > 60) {
     @touch($stamp); fastcgi_finish_request(); @ignore_user_abort(true); @set_time_limit(60);
-    $url = (($_SERVER['HTTPS'] ?? '') && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/prepare.php?json=1';
+    $url = 'https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/prepare.php?json=1';   /* a fixed host: never one that a visitor's request names */
     @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 40, 'header' => "User-Agent: jjpo.us\r\n"]]));
   }
 }

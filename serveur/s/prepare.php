@@ -12,10 +12,12 @@ $n = 0; $done = 0;
 foreach ($data['works'] as $w) foreach ($w['pictures'] ?? [] as $p) { $n++; if (!empty($p['f']) && isset($p['sizes'])) $done++; }
 if (isset($_GET['json'])) { header('Content-Type: application/json'); echo json_encode(['pending' => $PENDING, 'pictures' => $n]); exit; }
 $again = $PENDING > 0;
-?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+$LANG = in_array($_COOKIE['cmslang'] ?? '', ['en', 'fr', 'kr'], true) ? $_COOKIE['cmslang'] : 'en';   /* the CMS's language, English when nothing was chosen */
+function tr($en, $fr, $kr) { global $LANG; return $LANG === 'fr' ? $fr : ($LANG === 'kr' ? $kr : $en); }
+?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'ko' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><?php if ($again) echo '<meta http-equiv="refresh" content="1">'; ?>
-<title>Préparation des images</title>
+<title><?= tr('Preparing the pictures', 'Préparation des images', '이미지 준비') ?></title>
 <style>body{margin:0;padding:8vw 6vw;background:#000;color:#ddd;font:17px/1.5 Georgia,serif}b{color:#fff;font-weight:normal}</style></head><body>
-<p><?php echo $again ? "Préparation en cours… <b>$done</b> images prêtes sur $n. La page continue toute seule, tu peux la laisser ouverte."
-                     : "Tout est prêt : <b>$n</b> images, en toutes tailles, en WebP et en JPG."; ?></p>
+<p><?php echo $again ? tr("Preparing… <b>$done</b> of $n pictures are ready. The page carries on by itself, you can leave it open.", "Préparation en cours… <b>$done</b> images prêtes sur $n. La page continue toute seule, tu peux la laisser ouverte.", "준비 중… 이미지 {$n}개 중 <b>{$done}</b>개가 준비되었습니다. 페이지가 알아서 계속되니 열어 두기만 하면 됩니다.")
+                     : tr("Everything is ready: <b>$n</b> pictures, in every size.", "Tout est prêt : <b>$n</b> images, en toutes tailles.", "모두 준비되었습니다. 이미지 <b>{$n}</b>개, 모든 크기."); ?></p>
 </body></html>
