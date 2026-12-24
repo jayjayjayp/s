@@ -1219,7 +1219,7 @@ if(/[?&]tonetable/.test(location.search)){ document.body.innerHTML=''; document.
     G.putImageData(out,0,0); document.title='TONE DONE'; })(); }
 /* ?pfinfo=<work>,<work>: the pictures of these works as the server lists them (number, file, largest size, ratio, transparency), for the portfolio. A tool */
 const PFINFO=decodeURIComponent((location.search.match(/[?&]pfinfo=([^&]+)/)||[])[1]||'');
-if(PFINFO&&window.CONTENT_DATA){ const W_=window.CONTENT_DATA.works||{}; document.body.innerHTML='<pre style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px">PFINFO '+JSON.stringify(PFINFO.split(',').map(sl=>{ const w=W_[sl]; return w? [sl,w.dir||'',(w.pictures||[]).map(p=>[p.n,p.file,Math.max(0,...(p.sizes||[])),+(+p.r||0).toFixed(3),p.a?1:0]),w.plocal||null] : [sl,null]; }))+'</pre>'; }
+if(PFINFO&&window.CONTENT_DATA){ const W_=window.CONTENT_DATA.works||{}; document.body.innerHTML='<pre style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px">PFINFO '+JSON.stringify(PFINFO.split(',').map(sl=>{ const w=W_[sl]; return w? [sl,w.dir||'',(w.pictures||[]).map(p=>[p.n,p.file,(p.sizes||[]).includes(2400)?2400:Math.max(0,...(p.sizes||[])),+(+p.r||0).toFixed(3),p.a?1:0]),w.plocal||null] : [sl,null]; }))+'</pre>'; }
 const CLIPLIST=/[?&]cliplist/.test(location.search);
 const NOREEL=/[?&]noreel/.test(location.search);   /* ?noreel: as if the server had no reel (no Bunny key), to measure that case */
 if(CLIPLIST){ document.body.innerHTML='<pre id="cl" style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px"></pre>'; const out=$('#cl'), m=new Map();
