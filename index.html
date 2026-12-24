@@ -374,7 +374,7 @@ function ldSpan(){ const dz=document.body.dataset.level==='strip'&&DIEBTN&&$('sv
   const both=document.body.dataset.level==='reel'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
 function ldStart(){ const pmEl=document.getElementById('pm'), sp=ldSpan(); ld.style.transition='none'; ld.style.top=onPx(sp.y)+'px'; ld.style.left='0px'; ld.style.width=innerWidth+'px';
   ldP=0; ld.classList.add('on'); pmEl.classList.add('ldg'); void ld.offsetWidth; ld.style.transition='';
-  clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),6000); }   /* a clip that does not come (a browser inside an app, a slow line): after six seconds the site shows itself all the same, on the clip's still */
+  clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),4000); }   /* a clip that does not come (a browser inside an app, a slow line): after four seconds the site shows itself all the same, on the clip's still */
 function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const sp=ldSpan(), W=innerWidth;
   const l=sp.l*ldP, r=W-(W-sp.r)*ldP; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=(r-l).toFixed(1)+'px';
   if(ldP>=1){ clearTimeout(ldT); const pmEl=document.getElementById('pm');
@@ -1211,7 +1211,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(/[?&]gridcheck/.test(location.search)) gridCheck();
   const v0=slides[0]&&$('video',slides[0]);
   if(v0){ const up=()=>{ if(v0.duration) ldSet(0.1+0.9*bufEnd(v0)/v0.duration); };
-    v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplaythrough',()=>ldSet(1),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
+    v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplay',()=>later(()=>ldSet(1),300),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
   else ldSet(1);
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')) route(path,true); }
 let rz=null, fsT=0; addEventListener('fullscreenchange',()=>fsT=Date.now()); addEventListener('webkitfullscreenchange',()=>fsT=Date.now());
