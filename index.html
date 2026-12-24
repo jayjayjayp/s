@@ -577,7 +577,7 @@ function pageToStrip(){ if(busy||level!=='page'||!page) return; busy=true; const
   later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; },DUR); }
 
 /* ============================== a page ============================== */
-let GRIDDPR=0, GRIDOLD=false;   /* ?gridcheck only */
+let GRIDDPR=0, GRIDOLD=false, GRIDEST=false;   /* ?gridcheck only */
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
 function cols(){ return VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2; }
@@ -619,7 +619,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
   const {list:all,seed}=ORDER[key], dpr=GRIDDPR||Math.max(1,devicePixelRatio||1);
   /* two rules that no square breaks: a picture is never shown larger than its pixels (the screen's density counted),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
-  const pxOf=it=>{ const pw= it.px || (it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: the largest size made is under 90% of the picture */
+  const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
   const sense=(it,w,h)=> it.clip||w===h&&w===1 || (it.r<.95? w<=h : it.r>1.05? w>=h : w===h);
   const sharp=(it,w,h)=>{ const pw=pxOf(it); return !!it.clip||!pw|| dpr*Math.max(S1(w)/pw,S1(h)/(pw/it.r))<=1.05; };
   const fine=(it,w,h)=> GRIDOLD || sense(it,w,h)&&sharp(it,w,h);
@@ -1087,6 +1087,7 @@ function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('sh
    counts the squares larger than their picture and the squares against the sense of their picture. Not seen by visitors */
 function gridCheck(){ const out=document.body.appendChild(Object.assign(document.createElement('pre'),{style:'position:fixed;inset:0;z-index:999;margin:0;padding:10px;background:#000;color:#fff;font:12px monospace;white-space:pre-wrap;overflow:auto'}));
   const keep=[VW,M,G], slugs=Object.keys(WK).filter(s=>(WK[s].pictures||[]).length), lines=[], worst=[];
+  const known=slugs.every(s=>WK[s].pictures.every(p=>p.px)); GRIDEST=!known; lines.push(known? 'largeurs réelles des images' : 'largeurs estimées (content.php sans largeurs)');
   const sizes=[[390,3],[820,2],[1280,1],[1440,2],[1920,1],[2576,1],[2576,2]];
   [true,false].forEach(old=>{ GRIDOLD=old; let up=0, against=0, small=0, cells=0;
     sizes.forEach(([vw,d])=>{ VW=vw; GRIDDPR=d; let u1=0,a1=0;
@@ -1097,7 +1098,7 @@ function gridCheck(){ const out=document.body.appendChild(Object.assign(document
           if(!one&&(it.r<.95? w>h : it.r>1.05? w<h : w!==h)){ against++; a1++; if(!old) worst.push(sl+' '+w+'x'+h+' r'+it.r+' @'+vw+'/'+d); } }); });
       lines.push((old?'avant':'après')+' '+vw+'px ×'+d+' : '+u1+' agrandies, '+a1+' à contresens'); });
     lines.push((old?'AVANT':'APRÈS')+' : '+up+' cases plus grandes que leur image, '+against+' cases à contresens'+', '+small+' images plus petites qu\'une seule case'+', sur '+cells+' cases'); });
-  [VW,M,G]=keep; GRIDDPR=0; GRIDOLD=false; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
+  [VW,M,G]=keep; GRIDDPR=0; GRIDOLD=false; GRIDEST=false; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
   out.textContent=lines.join('\n')+'\n\n'+worst.slice(0,40).join('\n'); out.dataset.done=1; }
 function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp);
   if(!content||!content.works) return;
