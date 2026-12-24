@@ -70,13 +70,12 @@ body.portrait .ttl .s{margin-top:16px;font-size:14px;line-height:1.6} body.portr
 /* each clip carries its own title: it travels with its clip */
 .sl .ttl{position:absolute;left:var(--m);top:0;max-width:var(--zw);pointer-events:none;transition:opacity .4s;text-shadow:0 0 18px rgba(0,0,0,.35)}
 #reel.nott .ttl{opacity:0}
-/* over a light clip, the words turn dark: each line of the title, each line under it, the name, each word of the menu and the languages, on their own */
-.sl .ttl .w,.sl .ttl .s span{transition:color .7s ease,text-shadow .7s ease}
-.sl .ttl .s span{width:fit-content}
+/* over a light clip, the words turn dark, each on its own: the words of the title and of the lines under it, the name, each word of the menu, the languages, the − and the + */
+.sl .ttl .w{transition:color .7s ease,text-shadow .7s ease}
 .sl .ttl .pale{color:var(--black);text-shadow:0 0 18px rgba(255,255,255,.35)}
 #hd .nm,#lang,#pm line{transition:color .7s ease,stroke .7s ease}
 body[data-level="reel"] #hd .pale{color:var(--black)}
-body.palepm[data-level="reel"] #pm line{stroke:var(--black)} body.palepm[data-level="reel"] #ld{background:var(--black)}
+body[data-level="reel"] #pm .pale line{stroke:var(--black)} body[data-level="reel"]:has(#pm .plus.pale) #ld{background:var(--black)}
 
 /* the strip: the reel from afar */
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
@@ -421,12 +420,9 @@ function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides
     toneD=toneG.getImageData(0,0,TW,TH).data; }catch(e){ if(src===v){ sl._bad=1; toneSrc='video unreadable: '+e.name; } return; }
   if(src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; return; } }   /* black for four seconds while it plays: this phone does not let the frame be read */
   const fresh=sl!==toneOf; toneOf=sl; const t=$('.ttl',sl), L=t.offsetLeft, T=t.offsetTop;
-  const lines=new Map(); $$('.t .w',t).forEach(w=>{ const k=Math.round(w.offsetTop/4); if(!lines.has(k)) lines.set(k,[]); lines.get(k).push(w); });   /* the title, line by line, where it stands in its clip (also while it slides) */
-  lines.forEach(ws=>{ const l=Math.min(...ws.map(w=>w.offsetLeft)), r=Math.max(...ws.map(w=>w.offsetLeft+w.offsetWidth)), y=ws[0].offsetTop; shade(ws,{l:L+l-10,r:L+r+10,t:T+y,b:T+y+ws[0].offsetHeight},fresh); });
-  $$('.s span',t).forEach(e=>shade([e],{l:L+e.offsetLeft-8,r:L+e.offsetLeft+e.offsetWidth+8,t:T+e.offsetTop-2,b:T+e.offsetTop+e.offsetHeight+2},fresh));
-  [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang')].forEach(e=>e&&shade([e],box(e,6),fresh));
-  const pr=pm.getBoundingClientRect(), c={l:pr.left-100,r:pr.left+45,t:pr.top-30,b:pr.top+30}; pm._v= fresh||pm._v==null? lum(c) : pm._v+(lum(c)-pm._v)*.5; document.body.classList.toggle('palepm',turn(document.body.classList.contains('palepm'),pm._v));
-  if(TONEDBG) TONEDBG.textContent=toneSrc+' · title '+$$('.t .w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · ± '+pm._v.toFixed(2); }
+  $$('.w',t).forEach(w=>shade([w],{l:L+w.offsetLeft-6,r:L+w.offsetLeft+w.offsetWidth+6,t:T+w.offsetTop,b:T+w.offsetTop+w.offsetHeight},fresh));   /* where each word stands in its clip (also while it slides) */
+  [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus svg',pm),$('.plus svg',pm)].forEach(e=>e&&shade([e.closest('button')||e],box(e,e.closest('#pm')?14:6),fresh));
+  if(TONEDBG) TONEDBG.textContent=toneSrc+' · title '+$$('.w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · − '+($('.minus',pm)._v||0).toFixed(2)+' + '+($('.plus',pm)._v||0).toFixed(2); }
 setInterval(()=>{ if(!stepLock) toneTick(); },350);
 /* ?tone in the address: what the measure sees, written at the bottom of the screen */
 const TONEDBG=/[?&]tone/.test(location.search)? document.body.appendChild(Object.assign(document.createElement('div'),{style:'position:fixed;left:8px;bottom:8px;z-index:99;font:11px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none'})) : null;
@@ -452,8 +448,8 @@ function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=tru
   later(()=>stepLock=false,DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
-function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); words($('.t',t)); putSub($('.s',t),subTx(REEL[i].sub)); }); placeTitle(); }
-/* a title of the reel, one span a word (each line of it can turn dark on its own) */
+function setTitle(){ reelEl.classList.remove('nott'); slides.forEach((s,i)=>{ const w=WK[REEL[i].slug], t=$('.ttl',s); putTitle(t,tx(w,'title')); words($('.t',t)); putSub($('.s',t),subTx(REEL[i].sub)); $$('.s span',t).forEach(words); }); placeTitle(); }
+/* a title of the reel and the lines under it, one span a word (each word can turn dark on its own) */
 function words(e){ const x=e.textContent; e.textContent=''; x.split(/(\s+)/).forEach(p=>{ if(!p) return; if(/^\s+$/.test(p)) e.append(p); else e.appendChild(el('span','w')).textContent=p; }); }
 /* the subtitle of a work comes from the name of its clips on Bunny ("Video Installation, Jinju National Museum"),
    translated piece by piece with content/_site/subtitles.txt; a piece not in the table stays in English */
