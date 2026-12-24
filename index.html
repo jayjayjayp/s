@@ -394,8 +394,8 @@ const slides=[];
 function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
     if(r.base){ const v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.playsInline=true; v.preload='none'; v.poster=CDN+r.base+'.jpg';
-      v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(level==='reel'&&i===cur&&!busy) step(1); });
-      v.addEventListener('timeupdate',()=>{ if(level==='reel'&&i===cur&&!busy&&v.duration&&v.currentTime>1&&v.duration-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
+      v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(CLIPTEST){ v.currentTime=0; v.play().catch(()=>{}); return; } if(level==='reel'&&i===cur&&!busy) step(1); });
+      v.addEventListener('timeupdate',()=>{ if(!CLIPTEST&&level==='reel'&&i===cur&&!busy&&v.duration&&v.currentTime>1&&v.duration-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
       d.appendChild(v); }
     else if(r.still){ const im=new Image(); im.src=r.still; im.alt=altOf(w); d.appendChild(im); }
     d.appendChild(el('div','ttl','<div class="t"></div><div class="s"></div>'));
@@ -422,7 +422,7 @@ function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides
   const fresh=sl!==toneOf; toneOf=sl; const t=$('.ttl',sl), L=t.offsetLeft, T=t.offsetTop;
   $$('.w',t).forEach(w=>shade([w],{l:L+w.offsetLeft-6,r:L+w.offsetLeft+w.offsetWidth+6,t:T+w.offsetTop,b:T+w.offsetTop+w.offsetHeight},fresh));   /* where each word stands in its clip (also while it slides) */
   [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus svg',pm),$('.plus svg',pm)].forEach(e=>e&&shade([e.closest('button')||e],box(e,e.closest('#pm')?14:6),fresh));
-  if(TONEDBG) TONEDBG.textContent=toneSrc+' · title '+$$('.w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · − '+($('.minus',pm)._v||0).toFixed(2)+' + '+($('.plus',pm)._v||0).toFixed(2); }
+  if(TONEDBG) TONEDBG.textContent=toneSrc+' '+(v.currentTime||0).toFixed(1)+'s · title '+$$('.w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · − '+($('.minus',pm)._v||0).toFixed(2)+' + '+($('.plus',pm)._v||0).toFixed(2); }
 setInterval(()=>{ if(!stepLock) toneTick(); },350);
 /* ?tone in the address: what the measure sees, written at the bottom of the screen */
 const TONEDBG=/[?&]tone/.test(location.search)? document.body.appendChild(Object.assign(document.createElement('div'),{style:'position:fixed;left:8px;bottom:8px;z-index:99;font:11px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none'})) : null;
@@ -1031,7 +1031,10 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
   return SEL.find(s=>s===ls) || SEL.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || SEL.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || SEL.find(s=>ls&&norm(s)===norm(ls)); }
 function makeReel(videos){ REEL.length=0; const seen=new Set();
   (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
-  if(REEL.length>12) REEL.length=12; }
+  if(REEL.length>12) REEL.length=12;
+  if(CLIPTEST){ const k=REEL.findIndex(r=>r.slug===CLIPTEST); if(k>0) REEL.unshift(...REEL.splice(k,1)); } }
+/* ?clip=<work> in the address: that clip first, and it plays on in a loop (to look at one clip) */
+const CLIPTEST=(location.search.match(/[?&]clip=([\w-]+)/)||[])[1];
 /* a new draw of the reel: the die rolls, the strip fades, the new clips come */
 const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
   .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
