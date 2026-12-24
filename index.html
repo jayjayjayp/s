@@ -1286,6 +1286,25 @@ let refreshed=false; const refresh=()=>{ if(!refreshed){ refreshed=true; setTime
 const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : (refresh(), Promise.resolve(drawKept(pool())));
 /* ?cliplist in the address: get_videos.php asked forty times, every clip met once, with the weight of its file and whether it can start
    before it is whole (its index, 'moov', in the first bytes); written on the page as one list, to be put in CLIPS here. A tool, not for visitors */
+/* ?tonetable in the address: every clip of CLIPS0 read second by second (16 samples at most), each frame cut in 16 × 9 cells, the light of
+   each cell written as one grey pixel: 5 clips per band of 9 rows, a sample every 16 pixels; red where a clip has no more samples, blue where
+   it does not load. A screenshot of it is read back to make TONETAB. A tool, not for visitors */
+if(/[?&]tonetable/.test(location.search)){ document.body.innerHTML=''; document.body.style.cssText='margin:0;background:#000;overflow:hidden';
+  const C=document.createElement('canvas'), W=1440, H=800; C.width=W; C.height=H; C.style.cssText='position:fixed;left:0;top:0;width:'+W+'px;height:'+H+'px;image-rendering:pixelated'; document.body.appendChild(C);
+  const G=C.getContext('2d'), out=G.createImageData(W,H), cv=document.createElement('canvas'); cv.width=96; cv.height=54; const g=cv.getContext('2d',{willReadFrequently:true});
+  const put=(x,y,r,gg,b)=>{ const i=(y*W+x)*4; out.data[i]=r; out.data[i+1]=gg; out.data[i+2]=b; out.data[i+3]=255; };
+  for(let i=0;i<W*H;i++) out.data[i*4+3]=255;
+  const seek=(v,t)=>new Promise(ok=>{ const f=()=>ok(); v.addEventListener('seeked',f,{once:true}); setTimeout(f,4000); v.currentTime=t; });
+  (async()=>{ for(let k=0;k<CLIPS0.length;k++){ const bx=(k%5)*264, by=Math.floor(k/5)*10, v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.preload='auto'; v.src=CDN+CLIPS0[k].base_filename+'.mp4';
+      let n=0; try{ await new Promise((ok,no)=>{ v.addEventListener('loadeddata',ok,{once:true}); v.addEventListener('error',no,{once:true}); setTimeout(no,20000); });
+        n=Math.min(16,Math.floor(v.duration)+1);
+        for(let s=0;s<n;s++){ await seek(v,Math.min(s||0.05,v.duration-0.05)); g.drawImage(v,0,0,96,54); const d=g.getImageData(0,0,96,54).data;
+          for(let cy=0;cy<9;cy++) for(let cx=0;cx<16;cx++){ const a=[]; for(let y=cy*6;y<cy*6+6;y++) for(let x=cx*6;x<cx*6+6;x++){ const i=(y*96+x)*4; a.push(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2]); }
+            a.sort((p,q)=>p-q); const L=Math.round(.5*a.reduce((p,q)=>p+q,0)/a.length+.5*a[Math.floor(.75*(a.length-1))]); put(bx+s*16+cx,by+cy,L,L,L); } } }
+      catch(e){ for(let cy=0;cy<9;cy++) put(bx,by+cy,0,0,255); n=-1; }
+      for(let s=Math.max(n,0);s<16&&n>=0;s++) put(bx+s*16,by,255,0,0);
+      v.removeAttribute('src'); v.load(); G.putImageData(out,0,0); }
+    G.putImageData(out,0,0); document.title='TONE DONE'; })(); }
 const CLIPLIST=/[?&]cliplist/.test(location.search);
 const NOREEL=/[?&]noreel/.test(location.search);   /* ?noreel: as if the server had no reel (no Bunny key), to measure that case */
 if(CLIPLIST){ document.body.innerHTML='<pre id="cl" style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px"></pre>'; const out=$('#cl'), m=new Map();
@@ -1306,7 +1325,7 @@ if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#
       +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
     const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
     document.body.appendChild(d); } }
-else if(!CLIPLIST) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length&&!NOREEL)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+else if(!CLIPLIST&&!/[?&]tonetable/.test(location.search)) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length&&!NOREEL)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
