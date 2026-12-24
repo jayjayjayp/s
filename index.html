@@ -88,6 +88,7 @@ body[data-level="reel"] #pm .pale line{stroke:var(--black)}
 .tile .fr video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;filter:grayscale(1);transition:opacity .6s,filter 1.1s ease}
 .tile:hover .fr video{transition:opacity .6s,filter .45s ease}   /* colour comes quickly, leaves slowly */
 .tile .fr video.ok{opacity:1}
+.tile.hold .fr>*{visibility:hidden}
 .tile .fr img.st{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1)}   /* the clip's still, at once, under the clip that comes */
 .tile:hover .fr video{filter:none}
 /* under the hand: the tile comes forward, the others step back */
@@ -510,11 +511,10 @@ function toStrip(instant){ if(busy||level==='strip') return;
   busy=true; level='strip'; nav('index'); ui();
   const slug=(REEL[cur]||{}).slug; stripEl.classList.add('on'); stripEl.style.transition='none'; stripEl.style.opacity=1; centreStrip(slug); stripPlay(true);   /* no fade: the strip is there */
   if(instant){ reelEl.classList.add('nott'); reelEl.style.visibility='hidden'; pauseReel(); busy=false; ui(); return; }
-  const r=frameRect(slug); reelEl.classList.add('nott');
-  if(portrait){ reelBox(null,false); void reelEl.offsetWidth; reelBox(r,true); later(()=>{ reelEl.style.visibility='hidden'; reelBox(null,false); pauseReel(); busy=false; ui(); },DUR); return; }
-  reelEl.style.transformOrigin='0 0'; reelEl.style.transition=`transform ${DUR}ms ${EZ}`;
-  reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
-  later(()=>{ reelEl.style.visibility='hidden'; reelEl.style.transform='none'; pauseReel(); busy=false; ui(); },DUR); }
+  /* the window on the clip shrinks to the frame (the picture stays "cover", never stretched); the frame itself shows nothing until the clip is there */
+  const r=frameRect(slug), t=tileOf(slug); reelEl.classList.add('nott'); if(t) t.classList.add('hold');
+  reelBox(null,false); void reelEl.offsetWidth; reelBox(r,true);
+  later(()=>{ reelEl.style.visibility='hidden'; reelBox(null,false); pauseReel(); if(t) t.classList.remove('hold'); busy=false; ui(); },DUR); }
 /* from a work to the index: the strip is already under the page, which slides away */
 function fromPageToStrip(){ if(busy||!page) return; busy=true; const p=page, a=DP(); stopPage(p);
   const ri=REEL.findIndex(r=>r.slug===pageSlug); if(ri>=0) cur=ri;
@@ -524,14 +524,10 @@ function fromPageToStrip(){ if(busy||!page) return; busy=true; const p=page, a=D
   later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; },DUR); }
 function backToReel(then){ if(busy) return; busy=true; level='reel'; ui(); stripPlay(false);
   const slug=(REEL[cur]||{}).slug; centreStrip(slug); const r=frameRect(slug); layReel(false);
-  if(portrait){ reelBox(r,false); reelEl.style.visibility='visible'; playCur(); setTitle(); reelEl.classList.add('nott'); void reelEl.offsetWidth; reelBox(null,true);
-    stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0;
-    later(()=>{ reelBox(null,false); reelEl.classList.remove('nott'); stripEl.classList.remove('on'); busy=false; ui(); if(then) then(); else nav(''); },DUR); return; }
-  reelEl.style.transition='none'; reelEl.style.transformOrigin='0 0'; reelEl.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/VW},${r.height/VH})`;
-  reelEl.style.visibility='visible'; playCur(); setTitle(); void reelEl.offsetWidth;
-  reelEl.style.transition=`transform ${DUR}ms ${EZ}`; reelEl.style.transform='none';
+  const t=tileOf(slug); if(t) t.classList.add('hold');   /* the frame empties as the clip leaves it: one picture only */
+  reelBox(r,false); reelEl.style.visibility='visible'; playCur(); setTitle(); reelEl.classList.add('nott'); void reelEl.offsetWidth; reelBox(null,true);
   stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0;
-  later(()=>{ stripEl.classList.remove('on'); busy=false; ui(); if(then) then(); else nav(''); },DUR); }
+  later(()=>{ reelBox(null,false); reelEl.classList.remove('nott'); stripEl.classList.remove('on'); if(t) t.classList.remove('hold'); busy=false; ui(); if(then) then(); else nav(''); },DUR); }
 function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===slug);
   if(ri>=0){ cur=ri; backToReel(()=>openPage(slug)); }
   else { /* a work not in this draw: no clip; its page comes up from below the strip */
