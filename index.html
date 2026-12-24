@@ -405,123 +405,24 @@ const slides=[];
 function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
     if(r.base){ d.appendChild(Object.assign(new Image(),{className:'st',alt:'',decoding:'async'}));   /* the clip's still, under it: never a black screen while the clip comes */
-      const v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.playsInline=true; v.preload='none'; v.poster=CDN+r.base+'.jpg';
+      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; v.poster=CDN+r.base+'.jpg';
       v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(CLIPTEST){ v.currentTime=0; v.play().catch(()=>{}); return; } if(level==='reel'&&i===cur&&!busy) step(1); });
       v.addEventListener('timeupdate',()=>{ if(!CLIPTEST&&level==='reel'&&i===cur&&!busy&&v.duration&&v.currentTime>1&&v.duration-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
       d.appendChild(v); }
     else if(r.still){ const im=new Image(); im.src=r.still; im.alt=altOf(w); d.appendChild(im); }
     d.appendChild(el('div','ttl','<div class="t"></div><div class="s"></div>'));
     trackEl.appendChild(d); slides.push(d); }); }
-/* how light the clip is behind each thing written over it (each line of the title and under it, the name, each word of the menu, the languages, the − and the +),
-   read on the picture itself a few times a second. Light (luma) is half the average and half the brighter quarter: a word over a white patch must turn dark
-   even if the rest of its line is dark. A clip that cannot be read (some phones give back an empty frame) is read on its still instead */
-const TW=96, TH=54, toneCv=document.createElement('canvas'); toneCv.width=TW; toneCv.height=TH; const toneG=toneCv.getContext('2d',{willReadFrequently:true});
-let toneD=null, toneOf=null, toneSrc='';
-/* clip by clip, by hand, for the phones that do not let the site read the picture (there the still stands in for the whole clip):
-   per clip file, the moments that are light, [from, to] in seconds, with the boxes of the frame that are light then, [left, top, right, bottom] from 0 to 1.
-   Where the picture can be read, the reading wins; ?tone=hand shows these boxes alone, to check them */
-const TONEFIX={
-  /* hand marks from the clip by clip review (24 Dec): light areas behind the text or the signs */
-  '0-installations-Afterimage-VideoInstallation,BusanMuseum-2':[[0,4.2,[[0,0,.36,.5],[.62,0,1,1]]],[4.2,99,[[.22,.15,.34,.9],[.69,.15,.79,.9]]]],
-  '0-installations-Afterimage-VideoInstallation,BusanMuseum-4':[[0,.8,[[.22,0,.78,.25],[0,.25,.22,.5],[.78,0,1,.8]]],[.8,99,[[0,0,.22,1],[.22,0,.78,.3]]]],
-  '0-installations-Afterimage-VideoInstallation,BusanMuseum-5':[[0,99,[[0,.25,1,1]]]],
-  '0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-2':[[3.8,99,[[.45,0,1,.3]]]],
-  '0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-2':[[0,99,[[0,0,.65,1],[.65,.25,1,1]]]],
-  '0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-3':[[0,99,[[0,0,1,1]]]],
-  '0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-6':[[0,99,[[0,0,.75,.35]]]],
-  '0-installations-UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory-2':[[0,99,[[0,0,.6,1]]]],
-  '0-installations-UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory-4':[[0,99,[[0,.25,.3,1]]]],
-  '1-installations-Soil,Water,Hand-VideoInstallation,JinjuNationalMuseum-2':[[0,99,[[0,0,.15,1]]]],
-  '1-installations-Soil,Water,Hand-VideoInstallation,JinjuNationalMuseum-4':[[0,99,[[.22,0,.95,1]]]],
-  '1-installations-Soil,Water,Hand-VideoInstallation,JinjuNationalMuseum-5':[[0,99,[[0,.45,1,1]]]],
-  '1-installations-Soil,Water,Hand-VideoInstallation,JinjuNationalMuseum-6':[[0,99,[[0,0,1,1]]]],
-  '1-installations-Mouvement-ImmersiveExperience,KoreanCulturalCenterParis-2':[[0,1.8,[[.3,.1,.8,.75]]],[1.8,99,[[.55,.1,.95,.8]]]],
-  '1-installations-Mouvement-ImmersiveExperience,KoreanCulturalCenterParis-3':[[0,99,[[.35,0,.78,.78]]]],
-  '1-installations-ACollector\'sMind-VideoInstallation,BusanMuseum-1':[[0,99,[[.1,.5,1,.95],[.5,.05,1,.5]]]],
-  '1-installations-ACollector\'sMind-VideoInstallation,BusanMuseum-2':[[0,99,[[.03,.1,.97,.85]]]],
-  '1-installations-ACollector\'sMind-VideoInstallation,BusanMuseum-3':[[0,99,[[.35,.2,.65,.8]]]],
-  '1-installations-ACollector\'sMind-VideoInstallation,BusanMuseum-4':[[0,99,[[0,0,.14,1],[.86,0,1,1],[.14,0,.86,.28]]]],
-  '1-installations-FromTheHands-VideoInstallation,NationalMuseumOfKorea-2':[[0,99,[[0,0,.62,.35],[0,.35,.2,1]]]],
-  '1-installations-FromTheHands-VideoInstallation,NationalMuseumOfKorea-3':[[0,1.8,[[.05,.05,.6,1]]]],
-  '1-installations-FromTheHands-VideoInstallation,NationalMuseumOfKorea-4':[[0,99,[[0,0,.33,.85]]]],
-  '1-installations-SongOfTheStones-VideoInstallation,GyeongjuNationalMuseum-2':[[1.5,99,[[.15,0,.85,.25]]]],
-  '1-installations-SongOfTheStones-VideoInstallation,GyeongjuNationalMuseum-7':[[2,99,[[0,.45,.48,.8]]]],
-  '1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-5':[[0,99,[[.68,.25,1,1]]]],
-  '1-installations-WinterTime-ImmersiveVideoInstallation,NationalMuseumOfKorea-2':[[0,99,[[0,.05,.53,.85],[.67,.1,1,.85]]]],
-  '1-installations-WinterTime-ImmersiveVideoInstallation,NationalMuseumOfKorea-3':[[0,99,[[.35,.12,1,.9],[0,.3,.35,.7]]]],
-  '3-installations-Résonances-ShortDocumentary,France-Korea-1':[[0,99,[[0,0,1,.45]]]],
-  '3-installations-Résonances-ShortDocumentary,France-Korea-2':[[0,99,[[0,0,.7,.75]]]],
-  '3-installations-Résonances-ShortDocumentary,France-Korea-4':[[0,99,[[0,0,.5,1]]]],
-  '3-installations-Résonances-ShortDocumentary,France-Korea-5':[[0,99,[[0,.15,1,.7]]]],
-  '3-installations-Résonances-ShortDocumentary,France-Korea-6':[[0,99,[[0,0,.3,.8]]]],
-  '2-installations-Aurore-ShortFilm,LouisVuittonJourneyAwards-2':[[0,99,[[0,0,1,1]]]],
-  '2-installations-Aurore-ShortFilm,LouisVuittonJourneyAwards-4':[[0,1.5,[[0,.35,.35,1]]],[2,99,[[0,0,.6,.3]]]],
-  '1-installations-SeekingYou-AnimationShort-4':[[0,99,[[.08,0,.35,.85]]]],
-  '1-installations-SeekingYou-AnimationShort-5':[[0,1.5,[[.33,0,.55,1],[0,.65,.33,1]]]],
-  '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-1':[[0,99,[[0,0,1,.6],[.4,0,1,1]]]],
-  '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-2':[[0,99,[[0,0,1,1]]]],
-  '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-3':[[0,1.5,[[0,0,.6,.8]]],[1.5,99,[[0,0,1,.3]]]],
-  '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-4':[[0,99,[[0,0,1,1]]]],
-  '2-commissions-ElHierro-OnlineCampaign,SpainTourismBoard-5':[[0,99,[[0,0,1,.6]]]],
-  '3-installations-DriftAway-ShortFilm,HongKong-1':[[0,99,[[0,0,.85,1]]]],
-  '3-installations-DriftAway-ShortFilm,HongKong-2':[[0,1.8,[[.4,0,.9,.8]]],[1.8,99,[[0,.4,.33,.6]]]],
-  '3-commissions-SpacedOut-MusicVideo,HongKong-1':[[0,99,[[0,.05,1,.65]]]],
-  '3-commissions-SpacedOut-MusicVideo,HongKong-3':[[0,1.8,[[.3,0,.75,.55]]]],
-  '3-commissions-SpacedOut-MusicVideo,HongKong-4':[[0,99,[[0,0,1,1]]]],
-  '1-commissions-BelgianDays-Animation,ConsulateOfBelgium-1':[[0,1.8,[[.55,0,1,.8]]]],
-  '2-installations-ACollector\'sGaze-AnimationInstallation,BusanMuseum-1':[[0,99,[[.15,0,.6,.75],[.86,0,1,.6]]]],
-  '2-installations-ACollector\'sGaze-AnimationInstallation,BusanMuseum-2':[[0,99,[[0,0,1,1]]]],
-  '2-installations-CholloChollo-ModernAdaptationOfAPoem,NationalHangeulMuseum-1':[[0,99,[[0,0,1,.5],[0,.5,.6,1]]]],
-  '2-installations-CholloChollo-ModernAdaptationOfAPoem,NationalHangeulMuseum-2':[[1.5,99,[[.3,.15,1,.6]]]],
-  '2-installations-CholloChollo-ModernAdaptationOfAPoem,NationalHangeulMuseum-4':[[0,1.8,[[0,.5,.7,1]]]],
-  '3-installations-SousL\'Eau-ShortFilm-2':[[1.5,99,[[.3,0,1,.45]]]],
-  '3-installations-SousL\'Eau-ShortFilm-3':[[0,99,[[.3,0,1,.65]]]],
-  '0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-2':[[0,99,[[0,0,.27,1],[.73,0,1,1],[.27,0,.73,.1],[.27,.88,.73,1]]]],   /* a wide blot of ink in the middle: only the paper around it is light */
-  '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-2':[[2.4,99,[[.32,.05,.58,1]]]],                    /* the face lit up in the second half */
-  '0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-3':[[0,99,[[.45,.11,.56,.36],[.37,.33,.63,.42],[.34,.42,.66,1]]]] };   /* the monk in his white robe, all along the clip */
-const TONEHAND=/[?&]tone=hand/.test(location.search);
-let toneMask=null;
-function maskLum(r){ const m=toneMask, k=Math.max(VW/m.w,VH/m.h), dw=m.w*k, dh=m.h*k, ox=(VW-dw)/2, oy=(VH-dh)/2, area=Math.max(1,(r.r-r.l)*(r.b-r.t)); let on=0;
-  m.rects.forEach(([a,b,c,d])=>{ const w=Math.min(r.r,ox+c*dw)-Math.max(r.l,ox+a*dw), h=Math.min(r.b,oy+d*dh)-Math.max(r.t,oy+b*dh); if(w>0&&h>0) on+=w*h; });
-  return Math.min(1,on/area); }   /* the share of the place behind a word that the boxes cover */
-function lum(r){ return toneD&&!TONEHAND? liveLum(r) : toneMask? maskLum(r) : 0; }
-function liveLum(r){ const x0=clamp(Math.floor(r.l/VW*TW),0,TW-1), x1=clamp(Math.ceil(r.r/VW*TW),x0+1,TW), y0=clamp(Math.floor(r.t/VH*TH),0,TH-1), y1=clamp(Math.ceil(r.b/VH*TH),y0+1,TH), a=[];
-  for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){ const i=(y*TW+x)*4; a.push((.2126*toneD[i]+.7152*toneD[i+1]+.0722*toneD[i+2])/255); }
-  a.sort((p,q)=>p-q); return .5*a.reduce((p,q)=>p+q,0)/a.length + .5*a[Math.floor(.75*(a.length-1))]; }
-/* the clips of ink on white paper (Breath 1 and 2): words and signs black from the first image, white only over a wide patch of solid ink.
-   Without boxes of their own, the whole frame counts as light where the picture cannot be read */
-const TONEPAPER=new Set(['0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-1','0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-2']);
-let tonePaper=false;
-/* the works whose words and signs stay white on every clip, whatever the picture (JJ's choice): Switch */
-const TONEWHITE=/^\d-[^-]+-Switch-/; let toneWhite=false;
-const turn=(on,v)=>toneWhite? false : tonePaper? (on? v>.15 : v>.22) : on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (as readable in black as in white there); the gap between the two keeps it from hesitating */
-function shade(els,r,fresh){ const e=els[0]; if(!e) return; const v=lum(r); e._v= fresh||e._v==null? v : e._v+(v-e._v)*.5;   /* a little memory: a flicker in the picture does not make them blink */
-  const on=turn(e.classList.contains('pale'),e._v); els.forEach(x=>x.classList.toggle('pale',on)); }
-const box=(e,pad)=>{ const r=e.getBoundingClientRect(); return {l:r.left-pad,r:r.right+pad,t:r.top-pad,b:r.bottom+pad}; };
-function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides[cur], v=sl&&$('video',sl); if(!v) return;
-  const still=()=>{ if(!sl._still&&v.poster){ sl._still=new Image(); sl._still.crossOrigin='anonymous'; sl._still.src=v.poster; } return sl._still&&sl._still.naturalWidth? sl._still : null; };
-  const base=REEL[cur]&&REEL[cur].base||'', at=v.currentTime||0;
-  tonePaper= TONEPAPER.has(base); toneWhite= TONEWHITE.test(base); const set=TONEFIX[base]||(tonePaper? [[0,99,[[0,0,1,1]]]] : null);
-  const fix=(set||[]).filter(([a,b])=>at>=a&&at<b).flatMap(f=>f[2]);
-  toneMask= set? {rects:fix, w:v.videoWidth||16, h:v.videoHeight||9} : null;
-  let src=v.readyState>=2&&v.videoWidth&&!sl._bad? v : still(); toneD=null; toneSrc= !src? 'no picture' : src===v? 'video' : sl._bad? 'still (video unreadable)' : 'still';
-  if(!src&&!toneMask) return;
-  if(src) try{ const sw=src.videoWidth||src.naturalWidth, sh=src.videoHeight||src.naturalHeight, k=Math.max(VW/sw,VH/sh), dw=sw*k, dh=sh*k;
-    toneG.fillStyle='#000'; toneG.fillRect(0,0,TW,TH); toneG.drawImage(src,(VW-dw)/2/VW*TW,(VH-dh)/2/VH*TH,dw/VW*TW,dh/VH*TH);   /* the frame as it is shown, cover */
-    toneD=toneG.getImageData(0,0,TW,TH).data; }catch(e){ toneD=null; if(src===v){ sl._bad=1; toneSrc='video unreadable: '+e.name; } if(!toneMask) return; }
-  if(toneD&&src===v&&!v.paused){ let m=0; for(let i=0;i<toneD.length;i+=4) m=Math.max(m,toneD[i],toneD[i+1],toneD[i+2]); sl._zero= m? 0 : (sl._zero||0)+1; if(sl._zero>12){ sl._bad=1; toneD=null; if(!toneMask) return; } }   /* black for four seconds while it plays: this phone does not let the frame be read */
-  if(toneMask&&(!toneD||TONEHAND)) toneSrc+=' → boxes by hand';
-  const fresh=sl!==toneOf; toneOf=sl; const t=$('.ttl',sl), L=t.offsetLeft, T=t.offsetTop;
-  $$('.w',t).forEach(w=>shade([w],{l:L+w.offsetLeft-6,r:L+w.offsetLeft+w.offsetWidth+6,t:T+w.offsetTop,b:T+w.offsetTop+w.offsetHeight},fresh));   /* where each word stands in its clip (also while it slides) */
-  [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus svg',pm),$('.plus svg',pm)].forEach(e=>e&&shade([e.closest('button')||e],box(e,e.closest('#pm')?14:6),fresh));
-  if(TONEDBG) TONEDBG.textContent=(REEL[cur]&&REEL[cur].base||'').replace(/^.*?-([^-]+)-[^-]*-(\d+)$/,'$1 $2')+' · '+toneSrc+' '+(v.currentTime||0).toFixed(1)+'s · title '+$$('.w',t).map(w=>(w._v==null?'':w._v.toFixed(2))).filter(Boolean).join(' ')+' · name '+($('#hd .nm')._v||0).toFixed(2)+' · − '+($('.minus',pm)._v||0).toFixed(2)+' + '+($('.plus',pm)._v||0).toFixed(2); }
-setInterval(()=>{ if(!stepLock) toneTick(); },350);
-/* ?tone in the address: what the measure sees, written at the bottom of the screen */
-const TONEDBG=/[?&]tone/.test(location.search)? document.body.appendChild(Object.assign(document.createElement('div'),{style:'position:fixed;left:8px;bottom:8px;z-index:99;font:11px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none'})) : null;
+/* the colour of all that is written over the reel (the name, the menu, the languages, the title and its lines, the − and the +): one colour for the
+   whole clip, white; black only for the clips listed here, white nearly all over from start to end. JJ's rule: never white and black together, never
+   a change during a clip, Breath stays white (no clip is clearly whiter than Breath today, so the list is empty). Known before the clip shows */
+const BLACKCLIPS=new Set([]);
+const inkOf=i=>!!(REEL[i]&&BLACKCLIPS.has(REEL[i].base));
+function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.classList.toggle('pale',inkOf(i))));
+  const on=level==='reel'&&inkOf(cur); [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus',pm),$('.plus',pm)].forEach(e=>e&&e.classList.toggle('pale',on)); }
 function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src){ v._src=1; const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
   return v; }
-function layReel(anim){ REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
+function layReel(anim){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
   s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ}`:'none';
   s.style.transform=tr(AX(),d*100+'%'); s.style.visibility=Math.abs(d)<=1?'':'hidden'; }); }
 function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause(); });
@@ -538,7 +439,7 @@ function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=tru
     const parts=[$('.t',inn),$('.s',inn)]; parts.forEach(p=>{ p.style.transition='none'; p.style.opacity=0; p.style.translate='0 '+(d>0?22:-22)+'px'; }); void inn.offsetWidth;
     later(()=>parts.forEach((p,k)=>{ p.style.transition=`opacity .6s ease-out ${k*.18}s,translate .75s cubic-bezier(.2,.7,.3,1) ${k*.18}s`; p.style.opacity=''; p.style.translate=''; }),DUR*.72);
     later(()=>{ out.style.transition='none'; out.style.opacity=''; void out.offsetWidth; out.style.transition=''; },DUR); later(()=>parts.forEach(p=>p.style.transition=''),DUR*.72+1200);
-    later(toneTick,DUR*.5); }   /* the title that leaves fades before it reaches the name; the one that comes rises and fades in at the end, then the lines under it; their colours are read on the new clip before they show */
+    }   /* the title that leaves fades before it reaches the name; the one that comes rises and fades in at the end, then the lines under it */
   later(()=>stepLock=false,DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
@@ -1288,7 +1189,7 @@ const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.
    before it is whole (its index, 'moov', in the first bytes); written on the page as one list, to be put in CLIPS here. A tool, not for visitors */
 /* ?tonetable in the address: every clip of CLIPS0 read second by second (16 samples at most), each frame cut in 16 × 9 cells, the light of
    each cell written as one grey pixel: 5 clips per band of 9 rows, a sample every 16 pixels; red where a clip has no more samples, blue where
-   it does not load. A screenshot of it is read back to make TONETAB. A tool, not for visitors */
+   it does not load. A screenshot of it, read back, ranks the clips by light, to choose BLACKCLIPS. A tool, not for visitors */
 if(/[?&]tonetable/.test(location.search)){ document.body.innerHTML=''; document.body.style.cssText='margin:0;background:#000;overflow:hidden';
   const C=document.createElement('canvas'), W=1440, H=800; C.width=W; C.height=H; C.style.cssText='position:fixed;left:0;top:0;width:'+W+'px;height:'+H+'px;image-rendering:pixelated'; document.body.appendChild(C);
   const G=C.getContext('2d'), out=G.createImageData(W,H), cv=document.createElement('canvas'); cv.width=96; cv.height=54; const g=cv.getContext('2d',{willReadFrequently:true});
