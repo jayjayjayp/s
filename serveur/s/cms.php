@@ -267,7 +267,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic{position:relative}.pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111}
 .pic.off img,.pic.off video{opacity:.25}.pic form{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .pic button{padding:4px 8px;margin:0;font-size:13px;border-color:#555;color:#aaa}.pic button.on{border-color:#fff;color:#fff}
-.pic .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;text-shadow:0 0 3px #000}
+.pic .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#777;font-size:14px}
 </style></head><body>
 <header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">Le site</a><a href="maj.php">Mettre à jour le site</a><a href="cms.php?setup">Mot de passe</a><a href="cms.php?out=1">Sortir</a>'; ?></header>
