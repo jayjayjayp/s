@@ -366,20 +366,29 @@ function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'n
 /* every line is one real pixel thick, on a phone as on a computer: --px is one CSS pixel divided by the screen's density, kept up to date (zoom, another screen) */
 const hair=()=>{ const r=devicePixelRatio||1; document.documentElement.style.setProperty('--px',1/r+'px'); matchMedia('(resolution: '+r+'dppx)').addEventListener('change',hair,{once:true}); }; hair();
 const onPx=y=>Math.floor(y*(devicePixelRatio||1))/(devicePixelRatio||1);   /* the top of the real pixel row a line at y is drawn on */
-const ld=document.getElementById('ld'); let ldP=1, ldT=null;
+const ld=document.getElementById('ld'); let ldP=1, ldS=1, ldT=null, ldF=0, ldEnd=0, ldLast=0, ldFrom=0;
+/* ?timing in the address: when each step of the opening came, in milliseconds, written at the bottom of the screen */
+const TIMING=/[?&]timing/.test(location.search)? [] : null;
+const mark=w=>{ if(!TIMING) return; TIMING.push(w+' '+Math.round(performance.now())); let d=document.getElementById('tmg'); if(!d){ d=document.createElement('div'); d.id='tmg'; d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none;white-space:pre'; document.body.appendChild(d); } d.textContent=TIMING.join('\n'); };
 /* the span of the − (and of the + on the reel): where the line ends */
 function ldSpan(){ const dz=document.body.dataset.level==='strip'&&DIEBTN&&$('svg',DIEBTN);
   if(dz){ const r=dz.getBoundingClientRect(); if(r.width) return {l:r.left,r:r.right,y:r.top+r.height/2}; }   /* on the index, the line closes onto the die */
   const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
   const both=document.body.dataset.level==='reel'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
-function ldStart(){ const pmEl=document.getElementById('pm'), sp=ldSpan(); ld.style.transition='none'; ld.style.top=onPx(sp.y)+'px'; ld.style.left='0px'; ld.style.width=innerWidth+'px';
-  ldP=0; ld.classList.add('on'); pmEl.classList.add('ldg'); void ld.offsetWidth; ld.style.transition='';
+/* the line shrinks a little on every frame from the first one: it runs toward the real steps (the page, the list of clips, the still, the clip
+   as it arrives), slows down as it nears the next one so that it never stops nor goes back, and closes in a quarter of a second once the clip can play */
+function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transition='none'; ldP=0.06; ldS=0; ldEnd=0; ldLast=performance.now(); ld.classList.add('on'); pmEl.classList.add('ldg'); ldDraw(); mark('line');
+  cancelAnimationFrame(ldF); ldF=requestAnimationFrame(ldTick);
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),4000); }   /* a clip that does not come (a browser inside an app, a slow line): after four seconds the site shows itself all the same, on the clip's still */
-function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); const sp=ldSpan(), W=innerWidth;
-  const l=sp.l*ldP, r=W-(W-sp.r)*ldP; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=(r-l).toFixed(1)+'px';
-  if(ldP>=1){ clearTimeout(ldT); const pmEl=document.getElementById('pm');
+function ldDraw(){ const sp=ldSpan(), W=innerWidth, l=sp.l*ldS, r=W-(W-sp.r)*ldS; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=Math.max(0,r-l).toFixed(1)+'px'; }
+function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now;
+  if(ldP>=1){ if(!ldEnd){ ldEnd=now; ldFrom=ldS; } const k=Math.min(1,(now-ldEnd)/250); ldS=ldFrom+(1-ldFrom)*(1-(1-k)*(1-k)); ldDraw(); if(k<1) ldF=requestAnimationFrame(ldTick); else ldDone(); return; }
+  const aim=Math.min(0.94,ldP+0.16);   /* ahead of the last step, never beyond the next */
+  ldS=Math.max(ldS, ldS<ldP? ldS+(ldP-ldS)*Math.min(1,dt*5) : ldS+(aim-ldS)*dt*0.55); ldDraw(); ldF=requestAnimationFrame(ldTick); }
+function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); if(ldP>=1){ clearTimeout(ldT); mark('open'); } }
+function ldDone(){ const pmEl=document.getElementById('pm');
     setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
-      setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro'),2200); },450); },470); } }
+      setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro'),2200); },450); },220); }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
 const COARSE=matchMedia('(pointer:coarse)').matches; document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock) try{ screen.orientation.unlock(); }catch(e){} });   /* full screen never turns the phone by itself; out of it, the lock goes */
@@ -508,7 +517,9 @@ function toneTick(){ if(level!=='reel'||document.hidden) return; const sl=slides
 setInterval(()=>{ if(!stepLock) toneTick(); },350);
 /* ?tone in the address: what the measure sees, written at the bottom of the screen */
 const TONEDBG=/[?&]tone/.test(location.search)? document.body.appendChild(Object.assign(document.createElement('div'),{style:'position:fixed;left:8px;bottom:8px;z-index:99;font:11px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none'})) : null;
-function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src){ v._src=1; if(st) st.src=CDN+REEL[mod(i)].base+'.jpg'; v.src=CDN+REEL[mod(i)].base+'.mp4'; v.preload='auto'; } return v; }
+function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src){ v._src=1; const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
+    v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
+  return v; }
 function layReel(anim){ REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
   s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ}`:'none';
   s.style.transform=tr(AX(),d*100+'%'); s.style.visibility=Math.abs(d)<=1?'':'hidden'; }); }
@@ -1143,8 +1154,7 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 /* ?clip=<work> or ?clip=<clip file name> in the address: that clip first, and it plays on in a loop (to look at one clip) */
 const CLIPTEST=decodeURIComponent((location.search.match(/[?&]clip=([^&]+)/)||[])[1]||'')||undefined;
 /* a new draw of the reel: the die rolls, the strip fades, the new clips come */
-const drawAgain=()=>fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
-  .then(c=>(c&&c.reel&&c.reel.length)? c.reel : VIDEOS());
+const drawAgain=()=>{ refresh(); return Promise.resolve(drawKept(pool())); };   /* drawn here, at once: no network to wait for */
 /* the die above the strip: a cube in thin lines, drawn in 3D; a click throws it, it tumbles, bounces and settles on a face, while a new draw comes */
 /* the die: a small square in a thin line. A click makes its pips come and go at random, faster then slower, until it stops on a face */
 let DIEBTN=null, dieFace=0;
@@ -1157,7 +1167,8 @@ function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('sh
   b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
     b.classList.add('roll'); let got=null, rolled=false;
     const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
-      stripPlay(false); buildReel(); cur=0; layReel(false); buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll');
+      stripPlay(false); buildReel(); cur=0; layReel(false); arm(0); [1,2].forEach(i=>{ const st=slides[i]&&$('img.st',slides[i]); if(st&&REEL[i]) st.src=CDN+REEL[i].base+'.jpg'; });   /* the first clip of the new draw is fetched at once, the stills of the next two */
+      buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll');
       };
     drawAgain().then(v=>{ got=v||[]; go(); });
     /* the pips come and go one by one at random places, then the last ones settle into the new face */
@@ -1210,9 +1221,10 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   if(/[?&]gridcheck/.test(location.search)) gridCheck();
-  const v0=slides[0]&&$('video',slides[0]);
-  if(v0){ const up=()=>{ if(v0.duration) ldSet(0.1+0.9*bufEnd(v0)/v0.duration); };
-    v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplay',()=>later(()=>ldSet(1),300),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
+  const v0=slides[0]&&$('video',slides[0]), st0=slides[0]&&$('img.st',slides[0]); ldSet(0.3); mark('reel built');
+  if(st0) st0.addEventListener('load',()=>{ ldSet(0.5); mark('still'); },{once:true});
+  if(v0){ const up=()=>{ if(v0.duration) ldSet(0.5+0.45*bufEnd(v0)/v0.duration); };
+    v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplay',()=>{ mark('clip can play'); ldSet(1); },{once:true}); v0.addEventListener('playing',()=>mark('clip plays'),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
   else ldSet(1);
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')) route(path,true); }
 let rz=null, fsT=0; addEventListener('fullscreenchange',()=>fsT=Date.now()); addEventListener('webkitfullscreenchange',()=>fsT=Date.now());
@@ -1232,14 +1244,43 @@ const keepClips=v=>{ try{ const m=new Map(keptClips().map(x=>[x.base_filename,x]
 const drawKept=list=>{ const g=[[],[],[],[]]; shuffle(list.slice()).forEach(c=>{ const i=+c.importance; if(g[i]) g[i].push(c); }); const out=[];
   for(let k=0;k<3;k++) [0,1,1,0,2,1,3,1,2,1,3,1].forEach(lv=>{ let c=g[lv].shift(); if(!c) for(const fb of [1,0,2,3]) if(g[fb].length){ c=g[fb].shift(); break; } if(c) out.push(c); });
   return out; };
-/* get_videos.php draws among all the clips, commissions included: three draws together give enough clips of the selected works */
+/* get_videos.php draws among all the clips, commissions included: three draws together, kept in this browser for the next draws */
 const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>keepClips(a.concat(b,c)));
-/* at the opening: the kept clips if there are enough, else the first answer of get_videos.php; never more than four seconds of waiting (then the stills) */
-const VIDEOSFAST=()=>{ const kept=keptClips(); if(kept.length>=24){ VIDEOS(); return Promise.resolve(drawKept(kept)); }
-  return new Promise(ok=>{ let got=[], n=0, done=false; const fin=v=>{ if(!done){ done=true; ok(v); } };
-    [VIDEOS1(),VIDEOS1(),VIDEOS1()].forEach(p=>p.then(v=>{ got=got.concat(v); if(v.length) fin(got.slice()); if(++n===3) keepClips(got); }));
-    setTimeout(()=>fin(got.slice()),4000); }); };
-const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : VIDEOSFAST();   /* asked at once, together with the texts */
+/* the clips of the works, as get_videos.php gave them on December 24, 2026 (importance, name, numbers, title, line under it, page):
+   the reel and the die never wait for a list. content.php's list (pool) and the clips met since are added to them; a clip that
+   no longer loads is left out from then on, and the reel goes on to the next one */
+const CLIPS0=[
+  [0, 'UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory', '1234', 'Une Nuit à Akamagaseki', 'Video Installation, Seoul Museum of History', 'une-nuit-a-akamagaseki'],
+  [1, 'ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea', '123456', 'A Room of Quiet Contemplation', 'Video Installation, National Museum of Korea', 'a-room-of-quiet-contem-plation'],
+  [1, 'SongOfTheStones-VideoInstallation,GyeongjuNationalMuseum', '1234567', 'Song of the Stones', 'Video Installation, Gyeongju National Museum', 'song-of-the-stones'],
+  [0, 'Afterimage-VideoInstallation,BusanMuseum', '12345', 'Afterimage', 'Video Installation, Busan Museum', 'afterimage'],
+  [1, 'SeekingYou-AnimationShort', '123456', 'Seeking You', 'Animation Short', 'seeking-you'],
+  [3, 'Switch-ShortFilm', '123', 'Switch', 'Short Film', 'switch'],
+  [1, "ACollector'sMind-VideoInstallation,BusanMuseum", "1234", "A Collector's Mind", "Video Installation, Busan Museum", "a-collectors-mind"],
+  [2, "ACollector'sGaze-AnimationInstallation,BusanMuseum", "12", "A Collector's Gaze", "Animation Installation, Busan Museum", "a-collectors-gaze"],
+  [0, '2030-1500-VideoInstallation,InsaHistoricSitesMuseum', '12356789', '2030-1500', 'Video Installation, Insa Historic Sites Museum', '2030-1500'],
+  [1, 'DePierreEtDeLumière-VideoInstallation,GyeongjuNationalMuseum', '12345', 'De Pierre et de lumière', 'Video Installation, Gyeongju National Museum', 'de-pierre-et-de-lumiere'],
+  [3, 'Résonances-ShortDocumentary,France-Korea', '1345', 'Résonances', 'Short Documentary, France- Korea', 'resonances'],
+  [2, 'CholloChollo-ModernAdaptationOfAPoem,NationalHangeulMuseum', '1234', 'Chollo Chollo', 'Modern Adaptation of a Poem, National Hangeul Museum', 'chollo-chollo'],
+  [1, 'Soil,Water,Hand-VideoInstallation,JinjuNationalMuseum', '123456', 'Soil, Water, Hand', 'Video Installation, Jinju National Museum', 'soil-water-hand'],
+  [3, "SousL'Eau-ShortFilm", "123", "Sous l' Eau", "Short Film", "sous-l-eau"],
+  [1, 'Mouvement-ImmersiveExperience,KoreanCulturalCenterParis', '123', 'Mouvement', 'Immersive Experience, Korean Cultural Center Paris', 'mouvement'],
+  [1, 'FromTheHands-VideoInstallation,NationalMuseumOfKorea', '1234', 'From the Hands', 'Video Installation, National Museum of Korea', 'from-the-hands'],
+  [1, 'BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju', '123', 'Barren Garden', 'Animation Installation, Asia Culture Center Gwangju', 'barren-garden'],
+  [1, 'WinterTime-ImmersiveVideoInstallation,NationalMuseumOfKorea', '123', 'Winter Time', 'Immersive Video Installation, National Museum of Korea', 'winter-time'],
+  [0, 'VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory', '123456', 'Voyage et rencontre de la délégation diplomatique', 'Animation Installation, Seoul Museum of History', 'voyage-et-rencontre-de-la-delegation-diplomatique'],
+  [2, 'Aurore-ShortFilm,LouisVuittonJourneyAwards', '1234', 'Aurore', 'Short Film, Louis Vuitton Journey Awards', 'aurore'],
+  [0, 'BeneathBreathTowardLight-VideoInstallation,BusanMuseum', '1234', 'Beneath Breath Toward Light', 'Video Installation, Busan Museum', 'beneath-breath-toward-light'],
+  [0, 'Breath-VideoInstallation,NationalMuseumOfKorea', '124', 'Breath', 'Video Installation, National Museum of Korea', 'breath'],
+  [3, 'DriftAway-ShortFilm,HongKong', '123', 'Drift Away', 'Short Film, Hong Kong', 'drift-away'],
+  [3, 'Aurora-AugmentedReality,WooranFoundation', '123', 'Aurora', 'Augmented Reality, Wooran Foundation', 'aurora'],
+  [0, 'RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory', '123', 'Rétablir la communication par la confiance', 'Video Installation, Seoul Museum of History', 'retablir-la-communication-par-la-confiance']
+].flatMap(([i,f,ns,pn,sub,sl])=>[...ns].map(n=>({base_filename:i+'-installations-'+f+'-'+n,importance:i,section:'installations',projectName:pn,subtitle:sub,link:'https://jjpo.us/installations/'+sl})));
+const BADKEY='jjpous-bad', bad=()=>{ try{ return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[]')); }catch(e){ return new Set(); } };
+const markBad=b=>{ try{ const s=bad(); s.add(b); localStorage.setItem(BADKEY,JSON.stringify([...s].slice(-200))); }catch(e){} };
+const pool=()=>{ const m=new Map(), no=bad(); [CLIPS0,(window.CONTENT_DATA&&window.CONTENT_DATA.pool)||[],keptClips()].forEach(l=>l.forEach(x=>x&&x.base_filename&&!no.has(x.base_filename)&&m.set(x.base_filename,x))); return [...m.values()]; };
+let refreshed=false; const refresh=()=>{ if(!refreshed){ refreshed=true; setTimeout(()=>VIDEOS(),3000); } };   /* once per visit, after the opening */
+const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : (refresh(), Promise.resolve(drawKept(pool())));
 /* ?cliplist in the address: get_videos.php asked forty times, every clip met once, with the weight of its file and whether it can start
    before it is whole (its index, 'moov', in the first bytes); written on the page as one list, to be put in CLIPS here. A tool, not for visitors */
 const CLIPLIST=/[?&]cliplist/.test(location.search);
@@ -1261,7 +1302,7 @@ if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#
       +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
     const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
     document.body.appendChild(d); } }
-else if(!CLIPLIST) ldStart(), CONTENT.then(c=>{ ldSet(0.1); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||VIDEOS()).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+else if(!CLIPLIST) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
