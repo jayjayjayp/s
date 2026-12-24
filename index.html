@@ -88,6 +88,7 @@ body[data-level="reel"] #pm .pale line{stroke:var(--black)}
 .tile .fr video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;filter:grayscale(1);transition:opacity .6s,filter 1.1s ease}
 .tile:hover .fr video{transition:opacity .6s,filter .45s ease}   /* colour comes quickly, leaves slowly */
 .tile .fr video.ok{opacity:1}
+.tile .fr img.st{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1)}   /* the clip's still, at once, under the clip that comes */
 .tile:hover .fr video{filter:none}
 /* under the hand: the tile comes forward, the others step back */
 .tile{transition:opacity .45s ease}
@@ -559,12 +560,14 @@ function titleSpot(t){ const tt=$('.t',t), sp=$('.sp',t), gap=VH<720?34:46, H=()
 function placeTitle(){ slides.forEach(s=>{ const t=$('.ttl',s); t.style.top=(portrait? titleSpot(t) : Math.round(VH/2-t.offsetHeight/2))+'px'; }); }
 
 /* ============================== the strip: the reel from afar ============================== */
-function buildStrip(){ rail.innerHTML='';
+let stripMarked=0;
+function buildStrip(){ rail.innerHTML=''; stripMarked=0;
   const add=(slug)=>{ const w=WK[slug]; if(!w) return; const ri=REEL.findIndex(r=>r.slug===slug), r=REEL[ri];
     const a=el('a','tile'+(ri>=0?' drawn':'')); a.href=href(slug); a.dataset.slug=slug; a.style.setProperty('--i',rail.querySelectorAll('.tile').length);
     const fr=el('div','fr'); a.appendChild(fr);
     if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; v.preload='none'; v.setAttribute('aria-label',altOf(w));
-      v.addEventListener('loadeddata',()=>v.classList.add('ok')); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
+      const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
+      v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
       a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!portrait) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!portrait) v.pause(); }); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
     a.addEventListener('click',e=>{ e.preventDefault(); fromStrip(slug); }); };
@@ -1165,23 +1168,23 @@ function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('sh
   b.innerHTML='<svg viewBox="0 0 24 24"><rect x=".5" y=".5" width="23" height="23"/>'+SPOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.35"/>`).join('')+'</svg>';
   showFace(b,5);   /* at first the 5, the face that reads best as a die without its square */
   b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
-    b.classList.add('roll'); let got=null, rolled=false;
+    b.classList.add('roll'); let got=null, rolled=false; mark('die thrown');
     const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
       stripPlay(false); buildReel(); cur=0; layReel(false); arm(0); [1,2].forEach(i=>{ const st=slides[i]&&$('img.st',slides[i]); if(st&&REEL[i]) st.src=CDN+REEL[i].base+'.jpg'; });   /* the first clip of the new draw is fetched at once, the stills of the next two */
-      buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll');
+      buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll'); mark('new draw');
       };
     drawAgain().then(v=>{ got=v||[]; go(); });
     /* the pips come and go one by one at random places, then the last ones settle into the new face */
     const on=new Set($$('circle',b).map((c,i)=>c.classList.contains('on')?i:-1).filter(i=>i>=0));
     let n; do n=1+Math.floor(Math.random()*6); while(n===dieFace); const goal=new Set(FACE_SPOTS[n]);   /* then any face */
     const steps=[]; for(let i=0;i<5;i++) steps.push(Math.floor(Math.random()*7));                  /* a few wandering pips */
-    let wait=110;
+    let wait=75;
     const tog=i=>{ const c=$$('circle',b)[i]; if(on.has(i)){ on.delete(i); c.classList.remove('on'); } else { on.add(i); c.classList.add('on'); } };
     (function next(){
       if(steps.length){ tog(steps.shift()); }
-      else { const diff=[...new Set([...on,...goal])].filter(i=>on.has(i)!==goal.has(i)); if(!diff.length){ dieFace=n; setTimeout(()=>{ rolled=true; go(); },220); return; }
+      else { const diff=[...new Set([...on,...goal])].filter(i=>on.has(i)!==goal.has(i)); if(!diff.length){ dieFace=n; setTimeout(()=>{ rolled=true; go(); },120); return; }
         tog(diff[Math.floor(Math.random()*diff.length)]); }
-      wait=Math.min(320,wait*1.13); setTimeout(next,wait); })(); });
+      wait=Math.min(230,wait*1.13); setTimeout(next,wait); })(); });
   return b; }
 /* ?gridcheck in the address: every planche drawn at several screen widths and densities, with the earlier rules and with the new ones;
    counts the squares larger than their picture and the squares against the sense of their picture. Not seen by visitors */
@@ -1284,6 +1287,7 @@ const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.
 /* ?cliplist in the address: get_videos.php asked forty times, every clip met once, with the weight of its file and whether it can start
    before it is whole (its index, 'moov', in the first bytes); written on the page as one list, to be put in CLIPS here. A tool, not for visitors */
 const CLIPLIST=/[?&]cliplist/.test(location.search);
+const NOREEL=/[?&]noreel/.test(location.search);   /* ?noreel: as if the server had no reel (no Bunny key), to measure that case */
 if(CLIPLIST){ document.body.innerHTML='<pre id="cl" style="white-space:pre-wrap;color:#fff;font:11px monospace;padding:8px"></pre>'; const out=$('#cl'), m=new Map();
   (async()=>{ for(let k=0;k<40;k++){ (await VIDEOS1()).forEach(x=>x&&x.base_filename&&m.set(x.base_filename,x)); out.textContent='… '+k+' · '+m.size; }
     const rows=[]; for(const x of m.values()){ let kb=0, fast='?'; try{ const r=await fetch(CDN+x.base_filename+'.mp4',{headers:{Range:'bytes=0-65535'}}); const cr=r.headers.get('content-range')||''; kb=Math.round((+(cr.split('/')[1])||0)/1024);
@@ -1302,7 +1306,7 @@ if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#
       +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
     const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
     document.body.appendChild(d); } }
-else if(!CLIPLIST) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+else if(!CLIPLIST) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length&&!NOREEL)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
 </script>
 </body>
 </html>
