@@ -401,7 +401,7 @@ setInterval(()=>{ if(level!=='reel'||document.hidden||stepLock) return; const sl
     const t=$('.ttl',sl).getBoundingClientRect(), X=x=>Math.round(clamp(x/VW*W,0,W)), Y=y=>Math.round(clamp(y/VH*H,0,H));
     const pr=pm.getBoundingClientRect(), a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), c=lum(X(pr.left-100),Y(pr.top-30),X(pr.left+45),Y(pr.top+30));
     const g=sl===toneOf? .5 : 1; toneOf=sl; tone.a+=(a-tone.a)*g; tone.h+=(h-tone.h)*g; tone.c+=(c-tone.c)*g;   /* a little memory, so that a flicker in the picture does not make them blink */
-    const turn=(on,v)=>on? v>.44 : v>.56;   /* white text stops reading well on a picture about half light; the gap between the two thresholds keeps it from hesitating */
+    const turn=(on,v)=>on? v>.34 : v>.42;   /* white text stops reading well on a picture a little under half light (luma .42: as readable in black as in white); the gap between the two thresholds keeps it from hesitating */
     sl.classList.toggle('pale',turn(sl.classList.contains('pale'),tone.a)); const B=document.body.classList; B.toggle('paleclip',turn(B.contains('paleclip'),tone.h)); B.toggle('palepm',turn(B.contains('palepm'),tone.c)); }catch(e){} },350);
 let toneOf=null; const tone={a:0,h:0,c:0};
 function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'); if(v&&!v._src){ v._src=1; v.src=CDN+REEL[mod(i)].base+'.mp4'; v.preload='auto'; } return v; }
