@@ -27,7 +27,7 @@
    Computer: the reel runs left/right, the pages are below.
    Phone: everything turned a quarter turn: the reel runs up/down, the pages are to the right.
    ===================================================================== */
-:root{--px:1px;--m:40px;--g:12px;--ink:#e8e4dc;--dim:rgba(232,228,220,.55);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
+:root{--pmb:52px;--px:1px;--m:40px;--g:12px;--ink:#e8e4dc;--dim:rgba(232,228,220,.55);--paper:#000;--black:#141414;--ez:cubic-bezier(.65,0,.35,1);--dur:900ms}
 html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 button{all:unset;cursor:pointer}
@@ -75,7 +75,7 @@ body.portrait .ttl .s{margin-top:16px;font-size:14px;line-height:1.6} body.portr
 .sl.pale .ttl{color:var(--black);text-shadow:0 0 18px rgba(255,255,255,.35)}
 #hd,#pm line{transition:color .7s ease,stroke .7s ease}
 body.paleclip[data-level="reel"] #hd{color:var(--black)}
-body.paleclip[data-level="reel"] #pm line{stroke:var(--black)}
+body.palepm[data-level="reel"] #pm line{stroke:var(--black)} body.palepm[data-level="reel"] #ld{background:var(--black)}
 
 /* the strip: the reel from afar */
 #strip{z-index:1;background:#000;overflow:auto;scrollbar-width:none;opacity:0;visibility:hidden}
@@ -241,7 +241,7 @@ body.portrait #sb{right:4px;width:var(--px);top:76px;bottom:28px;pointer-events:
 body.portrait #sb i{left:0}
 
 /* − and +: hairlines. On the reel, at the centre; on a page, at the top centre */
-#pm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez),translate .35s var(--ez)}
+#pm{position:fixed;left:50%;top:calc(100% - var(--pmb));width:0;height:0;z-index:21;transition:opacity .4s,top .6s var(--ez),translate .35s var(--ez)}
 #pm.onfilm{mix-blend-mode:difference} body #pm.onfilm line{stroke:#fff!important}   /* over a film: it stays in the middle, just above the play or pause sign, and fades with the controls */
 #pm.busy{opacity:0;pointer-events:none}
 #pm.over{opacity:0;pointer-events:none}   /* over a film that plays and that nobody touches */
@@ -278,7 +278,7 @@ body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
 /* phone: the − + never leave the exact middle of the screen, always under the same thumb; the titles stand above them */
-body.portrait #pm svg{width:32px;height:32px}
+body.portrait #pm svg{width:32px;height:32px} body.portrait{--pmb:calc(60px + env(safe-area-inset-bottom))}
 body.portrait #pm button{padding:14px}
 body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 24px),-50%)} body.portrait[data-level="reel"] #pm .plus{transform:translate(calc(-50% + 24px),-50%)}
 /* phone: no hand to hover with, so the frame at mid-height of the screen is the one that lights up; the room at the end lets the last one reach the middle, no more */
@@ -397,9 +397,11 @@ setInterval(()=>{ if(level!=='reel'||document.hidden) return; const sl=slides[cu
   try{ const W=toneCv.width, H=toneCv.height, k=Math.max(VW/v.videoWidth,VH/v.videoHeight), dw=v.videoWidth*k, dh=v.videoHeight*k, ox=(VW-dw)/2, oy=(VH-dh)/2;
     toneG.drawImage(v,ox/VW*W,oy/VH*H,dw/VW*W,dh/VH*H);   /* the frame as it is shown, cover */
     const t=$('.ttl',sl).getBoundingClientRect(), X=x=>Math.round(clamp(x/VW*W,0,W)), Y=y=>Math.round(clamp(y/VH*H,0,H));
-    const a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), py=VH/2, c=lum(X(VW/2-80),Y(py-30),X(VW/2+80),Y(py+30));
-    const was=sl.classList.contains('pale'); sl.classList.toggle('pale', was? a>.5 : a>.62);
-    const wb=document.body.classList.contains('paleclip'), hb=(h+c)/2; document.body.classList.toggle('paleclip', wb? hb>.5 : hb>.62); }catch(e){} },350);
+    const pr=pm.getBoundingClientRect(), a=lum(X(t.left-20),Y(t.top-10),X(t.right+20),Y(t.bottom+10)), h=lum(0,0,W,Y(HH)), c=lum(X(pr.left-100),Y(pr.top-30),X(pr.left+45),Y(pr.top+30));
+    const g=sl===toneOf? .5 : 1; toneOf=sl; tone.a+=(a-tone.a)*g; tone.h+=(h-tone.h)*g; tone.c+=(c-tone.c)*g;   /* a little memory, so that a flicker in the picture does not make them blink */
+    const turn=(on,v)=>on? v>.44 : v>.56;   /* white text stops reading well on a picture about half light; the gap between the two thresholds keeps it from hesitating */
+    sl.classList.toggle('pale',turn(sl.classList.contains('pale'),tone.a)); const B=document.body.classList; B.toggle('paleclip',turn(B.contains('paleclip'),tone.h)); B.toggle('palepm',turn(B.contains('palepm'),tone.c)); }catch(e){} },350);
+let toneOf=null; const tone={a:0,h:0,c:0};
 function arm(i){ const s=slides[mod(i)], v=s&&s.querySelector('video'); if(v&&!v._src){ v._src=1; v.src=CDN+REEL[mod(i)].base+'.mp4'; v.preload='auto'; } return v; }
 function layReel(anim){ REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
   s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ}`:'none';
