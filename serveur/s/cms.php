@@ -576,11 +576,13 @@ if ($slug || $site) {
           const fine=(it,w,h)=> sense(it,w,h)&&sharp(it,w,h), bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
           const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !x.px || x.px>=S1(C);
           const bands= few? all.filter(x=>sense(x,C,bandH(x))&&wideEnough(x)) : all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x)), zone=[C>=5?3 : C===4?2 : C, C>=4?2:1];
+          /* as on the site: a full-width picture that comes first in the film goes right under the title */
+          const leads=bands.filter(b=>!list.some(x=>x.n<b.n)).sort((a,b)=>a.n-b.n), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]), rest=bands.filter(b=>!leads.includes(b));
           function lay(rnd){ const occ=[], big=new Set(), placed=[]; const at=(r,c)=>occ[r]&&occ[r][c];
             const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
             const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
             const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
-            set(0,0,zone[0],zone[1],'T'); const hole=()=>{ for(let r=0;;r++) for(let c=0;c<C;c++) if(!at(r,c)) return [r,c]; }; 
+            set(0,0,zone[0],zone[1],'T'); { let top=zone[1]; leads.forEach((b,k)=>{ const h=bandH(b); set(top,0,C,h,'L'+k); placed.push({it:b,r:top,c:0,w:C,h,band:2}); top+=h; }); } const hole=()=>{ for(let r=0;;r++) for(let c=0;c<C;c++) if(!at(r,c)) return [r,c]; }; 
 let prev='';
       /* a picture marked large (or the first one) that finds no room to be large here waits: the next ordinary picture takes its place, so that a large one is never shown small for want of room */
       const want=x=>x.lead||x.p===2||x.p===1, q=list.slice(), waits=new Map(); let i=0;
@@ -604,13 +606,13 @@ let prev='';
         const [sw,sh]=ok[k], id='i'+(i++); set(r,c,sw,sh,id); if(sw*sh>=4) big.add(id); prev=sw+'x'+sh; placed.push({it,r,c,w:sw,h:sh}); }
             const rows=Math.max(zone[1],occ.length), lr=rows-1; let end=0; for(let c=0;c<C;c++) if(at(lr,c)) end=c+1;
             if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl&&fine(pl.it,pl.w+C-end,1)){ pl.w+=C-end; end=C; } }
-            const missed=placed.filter(p=>want(p.it)&&p.w*p.h<4).length;
+            const missed=placed.filter(p=>!p.band&&want(p.it)&&p.w*p.h<4).length;
             return {placed,rows,gap:end? C-end : 0,score:(end? C-end : 0)+3*missed}; }
           let best=null; for(let k=0;k<30;k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.score<best.score) best=t; if(!t.score) break; }
           let {placed,rows}=best;
-          if(bands.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]); const cuts=[]; for(let r=zone[1];r<=rows;r++) if(!crosses(r)) cuts.push(r);
-            const at2=bands.map(b=>{ const nx=placed.filter(p=>p.it.n>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });
-            const sh=bands.map((b,i)=>[at2[i],bandH(b),b]).sort((a,b)=>a[0]-b[0]); let add=0;
+          if(rest.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]); const cuts=[]; for(let r=leadEnd;r<=rows;r++) if(!crosses(r)) cuts.push(r);
+            const at2=rest.map(b=>{ const nx=placed.filter(p=>p.it.n>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });
+            const sh=rest.map((b,i)=>[at2[i],bandH(b),b]).sort((a,b)=>a[0]-b[0]); let add=0;
             sh.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add&&!p.band) p.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; }); rows+=add; }
           /* drawn at the width of this column, in proportion */
           const k=box.clientWidth/Wd, u=U*k, g=Math.max(2,G*k), X=c=>c*(u+g), S=n=>n*u+(n-1)*g;
