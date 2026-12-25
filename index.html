@@ -212,8 +212,8 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
-.pen{position:fixed;right:var(--m);bottom:3vh;z-index:30;display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .3s;font-size:14px}   /* the pencil (only where the CMS is open) */
-.pen.on{opacity:.62;pointer-events:auto} .pen.on:hover,.pen.ing{opacity:1} .pen button{padding:10px 4px;line-height:1} .pen svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.2}
+.pen{position:fixed;right:var(--m);bottom:3vh;z-index:30;display:flex;align-items:center;gap:14px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility .3s;font-size:14px}   /* the pencil (only where the CMS is open) */
+.pen.on{opacity:.62;visibility:visible;pointer-events:auto} .pen.on:hover,.pen.ing{opacity:1} .pen button{padding:10px 4px;line-height:1} .pen svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.2}
 .pen .x{display:none;font-size:20px} .pen.ing .x{display:block} .pen.ing button:last-child svg{display:none} .pen.ing button:last-child::after{content:'✓';font-size:17px}
 .ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
 .veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .3s ease}   /* the site fades out before full screen, and back in after it */
