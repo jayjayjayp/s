@@ -160,6 +160,9 @@ body[data-level="strip"] #pm{display:none}
 .page p.rv,.page p.rvt{-webkit-mask:linear-gradient(#000 0 38%,transparent 66%) 0 100%/100% 300% no-repeat;mask:linear-gradient(#000 0 38%,transparent 66%) 0 100%/100% 300% no-repeat}
 .page p.rvt{transition:opacity 3.2s cubic-bezier(.3,.1,.3,1),-webkit-mask-position var(--slow,5s) cubic-bezier(.35,.1,.35,1),mask-position var(--slow,5s) cubic-bezier(.35,.1,.35,1)!important} .page p.rvt:not(.rv){-webkit-mask-position:0 0;mask-position:0 0}
 .cell{position:absolute;overflow:hidden}
+body:not(.portrait) .page .plan .cell:not([data-reel]),body:not(.portrait) .page .making .cell{cursor:zoom-in}
+.lb{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .4s;cursor:zoom-out}
+.lb.on{opacity:1;pointer-events:auto} .lb img{position:absolute;opacity:0;transition:opacity .35s} .lb img.in{opacity:1} .lb img.out{opacity:0}   /* a picture seen large, on black */
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .9s ease}   /* a light fade in, always */
 .cell .ok{opacity:1}
 .cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
@@ -1052,6 +1055,30 @@ function saveEdit(){ const j=pen._j, slug=pen._slug, L=LG(), w=WK[slug]; if(!j||
 penGo.addEventListener('click',e=>{ e.stopPropagation(); editing? saveEdit() : startEdit(); });
 penX.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); penSay.textContent=''; });
 pen.addEventListener('keydown',e=>e.stopPropagation()); addEventListener('keydown',e=>{ if(editing&&e.target&&e.target.isContentEditable) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
+
+/* ============================== a picture seen large ==============================
+   A click on a picture of the grid or of the making of opens it on black, never larger than its own resolution.
+   A click, Escape or the phone's back closes it and leaves the page where it was; arrows and a swipe go to the next or the previous one */
+const lb=el('div','lb'); lb.setAttribute('role','dialog'); lb.setAttribute('aria-modal','true'); document.body.appendChild(lb);
+let lbList=[], lbI=0, lbOn=false, lbX=null, lbBack=false;
+const lbOk=c=>c&&c.dataset.u&&!/\.mp4$/i.test(c.dataset.u)&&!c.dataset.reel;
+function lbShow(i,dir){ lbI=(i+lbList.length)%lbList.length; const c=lbList[lbI], im=new Image(); im.alt=c.dataset.alt||'';
+  im.onload=()=>{ const M2=portrait?0:2*M, f=Math.min(1,(innerWidth-M2)/im.naturalWidth,(innerHeight-M2)/im.naturalHeight);
+    im.style.width=Math.round(im.naturalWidth*f)+'px'; im.style.height=Math.round(im.naturalHeight*f)+'px';
+    const old=$('img',lb); if(old){ old.classList.add('out'); setTimeout(()=>old.remove(),350); } lb.appendChild(im); requestAnimationFrame(()=>im.classList.add('in')); };
+  im.src=c.dataset.u; }
+function lbOpen(c){ const box=c.closest('.making')||c.closest('.plan'); lbList=$$('.cell',box).filter(lbOk); if(!lbList.length) return;
+  lbOn=true; lb.classList.add('on'); lbShow(Math.max(0,lbList.indexOf(c)));
+  try{ history.pushState({lb:1},'',location.href); }catch(e){} }
+function lbClose(fromBack){ if(!lbOn) return; lbOn=false; lb.classList.remove('on'); setTimeout(()=>{ if(!lbOn) lb.innerHTML=''; },400);
+  if(!fromBack&&history.state&&history.state.lb) try{ lbBack=true; history.back(); }catch(e){} }
+document.addEventListener('click',e=>{ if(level!=='page'||editing) return; const c=e.target.closest&&e.target.closest('.making .cell,.plan .cell'); if(!lbOk(c)) return; e.preventDefault(); lbOpen(c); });
+lb.addEventListener('click',e=>{ e.stopPropagation(); lbClose(); });
+addEventListener('popstate',e=>{ if(lbBack){ lbBack=false; e.stopImmediatePropagation(); return; } if(lbOn){ e.stopImmediatePropagation(); lbClose(true); } else if(e.state&&e.state.lb) e.stopImmediatePropagation(); });   /* back closes the picture, the page stays */
+addEventListener('keydown',e=>{ if(!lbOn) return; const k=e.key; if(k==='Escape'){ lbClose(); } else if(k==='ArrowRight'||k==='ArrowDown'||k===' ') lbShow(lbI+1); else if(k==='ArrowLeft'||k==='ArrowUp') lbShow(lbI-1); else return; e.preventDefault(); e.stopImmediatePropagation(); },true);
+['wheel','touchmove'].forEach(n=>lb.addEventListener(n,e=>{ e.preventDefault(); e.stopPropagation(); },{passive:false}));
+lb.addEventListener('touchstart',e=>{ e.stopPropagation(); lbX=e.touches[0].clientX; },{passive:true});
+lb.addEventListener('touchend',e=>{ e.stopPropagation(); if(lbX==null) return; const d=e.changedTouches[0].clientX-lbX; lbX=null; if(Math.abs(d)>50){ e.preventDefault(); lbShow(lbI+(d<0?1:-1)); } },{passive:false});
 
 /* ============================== − and + , keys, wheel, touch ============================== */
 function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0, on=false, hide=false;
