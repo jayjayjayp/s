@@ -226,8 +226,8 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
         off=0; pose(W.mo,W.F,W.fps,D,false,PB); const s=smooth01((t-IN-D)/OUT); mix(PB,PA,s); PA.set(PB); m.hold.rotation.y=g.a1+(g.a0-g.a1)*s*.6; if(s>=1){ m.go=null; } }
       if(off&&t>=IN) for(let k=0;k<22;k++){ PA[k*7]+=W.d[0]; PA[k*7+2]+=W.d[1]; }   /* the steps are stored ending where the body stands: until it arrives, they start from here */ }
     m.bones.forEach((b,k)=>{ const i=k*7; b.position.set(PA[i],PA[i+1],PA[i+2]); b.quaternion.set(PA[i+3],PA[i+4],PA[i+5],PA[i+6]).normalize(); }); };
-  /* now and then, rarely, one person walks a few steps: never through a wall, a screen, someone else or the camera; nothing moves while the film is paused */
-  let stroll=0, next=25+Math.random()*50;
+  /* now and then (the first after 6 to 14 s of film, then every 15 to 30 s), one person walks a few steps: never through a wall, a screen, someone else or the camera; nothing moves while the film is paused */
+  let stroll=0, next=6+Math.random()*8;
   const clear=(ax,az,bx,bz,x,z)=>{ const dx=bx-ax, dz=bz-az, l=dx*dx+dz*dz||1, s=Math.min(1,Math.max(0,((x-ax)*dx+(z-az)*dz)/l)); return Math.hypot(ax+dx*s-x,az+dz*s-z); };
   const walls=(room.walls||[]).map(q=>Array.isArray(q)?{w:q[0],at:q[2],turn:q[3]}:q).filter(q=>!q.tilt);
   const fits=(m,a1)=>{ const W=m.walk, P=m.hold.position, th=m.p.thin, c=Math.cos(a1), sn=Math.sin(a1), dx=W.d[0]*th, dz=W.d[1]*th, tx=P.x+dx*c+dz*sn, tz=P.z-dx*sn+dz*c;
@@ -238,10 +238,10 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     for(const q of walls){ const t=q.turn*Math.PI/180, nx=Math.sin(t), nz=Math.cos(t), ux=Math.cos(t), uz=-Math.sin(t), side=(x,z)=>(x-q.at[0])*nx+(z-q.at[2])*nz, al=(x,z)=>(x-q.at[0])*ux+(z-q.at[2])*uz;
       if(Math.abs(al(tx,tz))<q.w/2+.3&&(Math.abs(side(tx,tz))<.8||side(tx,tz)*side(P.x,P.z)<0)) return false; }
     return Math.hypot(tx,tz-ZC)<(room.reach||26)*.4; };
-  const wander=dt=>{ if(room.site||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=40+Math.random()*50;
+  const wander=dt=>{ if(room.site||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=15+Math.random()*15;
     const can=men.filter(m=>m.walk&&!m.p.y&&m.fade.value>0).sort(()=>Math.random()-.5);
     for(const m of can){ for(let k=0;k<6;k++){ const a1=m.a0+(Math.random()-.5)*.7;   /* it may turn a little first, no more, or its feet would slide */ if(fits(m,a1)){ m.go={t:0,a0:m.hold.rotation.y,a1,moved:false}; m.a0=m.hold.rotation.y; return; } } }
-    next=12; };
+    next=6; };
 
   /* the ceiling of the museum: a grid of beams and thin bars, spots that are off, and the big air ducts above; painted black, seen only by the light of the screens */
   const facing=[];   /* cut-outs: always turned towards us */
@@ -431,17 +431,21 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     if(playing&&time-again>.7){ again=time; const f=film(); if(f.paused&&!f.seeking) f.play().catch(()=>{ f.muted=true; hush=true; $1('.snd',ct).classList.add('muted'); f.play().catch(()=>{}); }); } }
 
   const bFlat=btn(T.flat,()=>go(0)), bRoom=btn(T.space,()=>go(1)); let bNote=null;
+  /* full screen: the same words as above the film on the page (opt.tabs: label, m = 1 in the room, f = which film, on = what the page does) */
+  const bTabs=(opt.tabs||[]).map(a=>{ const b=btn(a.t,()=>a.on()); b._a=a; return b; });
+  const markTabs=()=>bTabs.forEach(b=>mark(b,b._a.m? want===1 : want===0&&(b._a.f==null||b._a.f===face)));
   const first=()=>room.camera?room.camera.start:(act()-1)*.2;
   const act=()=>{ const c=cut(film().currentTime||opt.from||0); return c<0?0:c; };
-  function go(m,f){ if(m===1&&opt.deep&&wantIn) return; if(multi&&!m&&f!==undefined&&f!==face&&(want===0||!playing||1)){ const was=want===0; if(was||k<.02) setFace(f); else { setFace(f); } if(was){ opt.mode&&opt.mode(0,face); return; } } if(!m&&want===0) return; if(m&&oneOn&&!late) leaveOne(()=>{ want=1; wantIn=m===2?1:0; }); else { want=m?1:0; wantIn=m===2?1:0; if(!m){ if(late){ late=oneOn=false; lit=1; spot.visible=false; v.muted=hush; one.muted=true; } callOne(); } } if(m&&room.camera&&room.camera.el&&m===2){ lookUp=-.28; } if(m){ yaw=m===2?(room.camera?room.camera.inside[2]:(1-act())*.95):first(); pitch=0; } mark(bFlat,m===0); mark(bRoom,m!==0); orient(m); deep=m===1&&!!opt.deep; deepT=0; if(deep&&opt.gyro) opt.gyro(); opt.mode&&opt.mode(m,face); if(m!==2){ removeEventListener('deviceorientation',turn); gyro=null; } }
+  const goMark=()=>{ if(bTabs.length) setTimeout(markTabs,0); };
+  function go(m,f){ goMark(); if(m===1&&opt.deep&&wantIn) return; if(multi&&!m&&f!==undefined&&f!==face&&(want===0||!playing||1)){ const was=want===0; if(was||k<.02) setFace(f); else { setFace(f); } if(was){ opt.mode&&opt.mode(0,face); return; } } if(!m&&want===0) return; if(m&&oneOn&&!late) leaveOne(()=>{ want=1; wantIn=m===2?1:0; }); else { want=m?1:0; wantIn=m===2?1:0; if(!m){ if(late){ late=oneOn=false; lit=1; spot.visible=false; v.muted=hush; one.muted=true; } callOne(); } } if(m&&room.camera&&room.camera.el&&m===2){ lookUp=-.28; } if(m){ yaw=m===2?(room.camera?room.camera.inside[2]:(1-act())*.95):first(); pitch=0; } mark(bFlat,m===0); mark(bRoom,m!==0); orient(m); deep=m===1&&!!opt.deep; deepT=0; if(deep&&opt.gyro) opt.gyro(); opt.mode&&opt.mode(m,face); if(m!==2){ removeEventListener('deviceorientation',turn); gyro=null; } }
   /* a phone: once the room has unfolded, the camera goes inside by itself and follows the device (the finger turns it too) */
   /* a phone, full screen: the room stays upright (the browser would turn it sideways); flat, the screen follows the hand */
-  function orient(m=want){ if(phone&&full_()&&screen.orientation&&screen.orientation.lock) screen.orientation.lock(m?'portrait':'any').catch(()=>{}); }
+  function orient(){ if(phone&&full_()&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }   /* full screen: the phone may turn, the room and its controls turn with it */
   const inn=()=>{ go(2); gz=null; Promise.resolve(opt.gyro&&opt.gyro()).then(r=>{ if(r!=='denied'&&wantIn) addEventListener('deviceorientation',turn); }); };
   bNote=document.createElement('span'); bNote.textContent=T.note||''; bNote.style.cssText='margin-left:auto;opacity:.4;font-size:12px'; bar.appendChild(bNote);
   /* the − : in the page it is the page's own; full screen it stands in the middle, above the pause, and leaves the full screen */
   const x=btn('',()=>full_()?document.exitFullscreen():close()); x.setAttribute('aria-label','Back'); x.style.cssText+=';position:absolute;left:50%;top:calc(50% - 84px);transform:translate(-50%,-50%);padding:22px;transition:opacity .6s;z-index:2'; x.innerHTML='<i style="display:block;width:28px;height:var(--px,1px);background:#fff"></i>'; box.appendChild(x);
-  const dress_=()=>{ const f=!host||full_(); x.style.display=f?'':'none'; bFlat.style.display=f&&!opt.noflat?'':'none'; bRoom.style.display=f?'':'none'; bar.style.display=f?'flex':'none'; };   /* in the page these words stand above the frame, with the others */ dress_();
+  const dress_=()=>{ const f=!host||full_(), tabs=f&&bTabs.length; x.style.display=f?'':'none'; bFlat.style.display=f&&!opt.noflat&&!tabs?'':'none'; bRoom.style.display=f&&!tabs?'':'none'; bTabs.forEach(b=>b.style.display=tabs?'':'none'); if(tabs) markTabs(); bar.style.display=f?'flex':'none'; };   /* in the page these words stand above the frame, with the others */ dress_();
   const mk=(tag,cls,html)=>{ const q=document.createElement(tag); q.className=cls; q.innerHTML=html; return q; }, $1=(c,q)=>q.querySelector(c);
   const big=mk('div','fbox on','<svg class="go" viewBox="0 0 84 84"><polygon class="pl" points="34,29 55,42 34,55"/><g class="ps"><line x1="37" y1="30" x2="37" y2="54"/><line x1="47" y1="30" x2="47" y2="54"/></g></svg>'); big.style.cssText='position:absolute;inset:0;margin:0;aspect-ratio:auto;background:none;pointer-events:none;transition:opacity .6s'; box.insertBefore(big,foot);
   const ct=mk('div','ctl on','<button class="pp" aria-label="Play"><svg viewBox="0 0 16 16"><g class="i-pause"><rect x="3.5" y="2.5" width="2.6" height="11"/><rect x="9.9" y="2.5" width="2.6" height="11"/></g><polygon class="i-play" points="4,2.5 13.5,8 4,13.5"/></svg></button><div class="bar"><i></i><b></b></div><span class="tc">00:00 / 00:00</span><button class="snd muted" aria-label="Sound"><svg viewBox="0 0 16 16"><g class="i-on"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 5.5q2 2.5 0 5" fill="none" stroke="currentColor"/></g><g class="i-off"><polygon points="2,6 5,6 9,3 9,13 5,10 2,10"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></g></svg></button><button class="fs" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>');
@@ -451,14 +455,15 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const tell=t=>{ const f=film(); done.style.width=(f.duration?t/f.duration*100:0)+'%'; clock.textContent=tc(t)+' / '+tc(f.duration); };
   const show=()=>show_();
   function toggle(){ playing=!playing; if(playing) opt.played&&opt.played(); [v,one].forEach(f=>{ if(f&&(f===film()||(f===v&&late))) playing?f.play().catch(()=>{}):f.pause(); }); if(!playing&&film().paused) show(); wake(); }
-  const show_=()=>{ big.classList.toggle('paused',!playing); $1('.pp',ct).classList.toggle('paused',!playing); if(!playing) wake(); };
-  function wake(){ box.classList.remove('idle'); foot.style.opacity=1; x.style.opacity=1; big.style.opacity=''; opt.idle&&opt.idle(false,!playing); clearTimeout(idle); idle=setTimeout(()=>{ if((playing||want)&&!grab&&!dead){ box.classList.add('idle'); foot.style.opacity=0; x.style.opacity=0; big.style.opacity=0; opt.idle&&opt.idle(true,false); } },2600); }   /* in the room the controls fade out even while paused; flat, only while it plays */
+  const show_=()=>{ big.classList.toggle('paused',!playing); $1('.pp',ct).classList.toggle('paused',!playing); if(!playing){ wake(); big.style.opacity=''; clearTimeout(bigT); bigT=setTimeout(()=>{ if(!playing) big.style.opacity=0; },900); } };   /* the sign shows a moment, then goes: a paused film is not covered by it */
+  let bigT=0;
+  function wake(){ box.classList.remove('idle'); foot.style.opacity=1; x.style.opacity=1; if(playing) big.style.opacity=''; opt.idle&&opt.idle(false,!playing); clearTimeout(idle); idle=setTimeout(()=>{ if((playing||want)&&!grab&&!dead){ box.classList.add('idle'); foot.style.opacity=0; x.style.opacity=0; big.style.opacity=0; opt.idle&&opt.idle(true,false); } },2600); }   /* in the room the controls fade out even while paused; flat, only while it plays */
   function wire(f){ ['play','playing','pause'].forEach(n=>f.addEventListener(n,()=>{ if(f===film()) show(); })); ['timeupdate','durationchange'].forEach(n=>f.addEventListener(n,()=>{ if(f===film()&&!grab) tell(f.currentTime); })); }
   wire(v); $1('.pp',ct).onclick=toggle; let aim=0, sent=0;
   const seek=(ev,end)=>{ const f=film(), b=line.getBoundingClientRect(); if(!f.duration) return; aim=Math.max(0,Math.min(.999,(ev.clientX-b.left)/b.width))*f.duration; tell(aim); const now=performance.now(); if(end||now-sent>180&&!f.seeking){ sent=now; f.currentTime=aim; } };
   line.addEventListener('pointerdown',ev=>{ grab=true; line.setPointerCapture(ev.pointerId); seek(ev); wake(); }); line.addEventListener('pointermove',ev=>{ if(grab){ seek(ev); wake(); } }); ['pointerup','pointercancel'].forEach(n=>line.addEventListener(n,ev=>{ if(!grab) return; if(n==='pointerup') seek(ev,true); grab=false; wake(); }));
   $1('.snd',ct).onclick=()=>{ hush=!hush; film().muted=hush; $1('.snd',ct).classList.toggle('muted',hush); };
-  const fsb=$1('.fs',ct); if(!box.requestFullscreen) fsb.style.display='none'; fsb.onclick=()=>{ document.fullscreenElement?document.exitFullscreen():box.requestFullscreen(); };
+  const fsb=$1('.fs',ct); if(!box.requestFullscreen) fsb.style.display='none'; fsb.onclick=()=>{ document.fullscreenElement? document.exitFullscreen() : opt.toFull? opt.toFull(box) : box.requestFullscreen(); };   /* the page fades out first (opt.toFull) */
   ['pointermove','pointerdown'].forEach(n=>box.addEventListener(n,wake,{passive:true}));
 
   function keepUp(){ for(const w of more){ if(w.readyState<2) continue; if(playing!==!w.paused) playing?w.play().catch(()=>{}):w.pause(); if(v.seeking||w.seeking||v.readyState<2) continue; const d=w.currentTime-v.currentTime, D=v.duration||1e9; if(Math.abs(d)>.6&&Math.abs(d)<D-2){ w.currentTime=v.currentTime+(playing?.12:0); } else w.playbackRate=Math.abs(d)<.03||Math.abs(d)>1?1:1+Math.max(-.2,Math.min(.2,-d*1.5)); if(!playing&&Math.abs(d)>.05&&Math.abs(d)<D-2) w.currentTime=v.currentTime; } }

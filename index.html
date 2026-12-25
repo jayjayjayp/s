@@ -41,14 +41,16 @@ button{all:unset;cursor:pointer}
 body.portrait #hd{height:auto;top:24px;font-size:14px;display:grid;grid-template-columns:auto auto 1fr;gap:0 1.15em;align-items:center}
 body.portrait #hd>a{padding:10px 0;margin:0} body.portrait #hd .ln{opacity:1}
 body.portrait #hd .nm{grid-column:1/-1;font-size:min(27px,7.5vw);line-height:1.2;padding:4px 0 4px}
-body.portrait #lang{margin:0 -6px 0 0;gap:0;justify-self:end} body.portrait #lang button{padding:10px 6px;font-size:15px;opacity:.55} body.portrait #lang button.on{opacity:1}
+body.portrait #lang{margin:0 -8px 0 0;gap:0;justify-self:end} body.portrait #lang button{padding:10px 8px;opacity:1}
 body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways under the finger */
 #hd{transition:color .6s,opacity .4s}
 #hd .nm{margin-right:.4em}
 #hd .ln{opacity:.62;transition:opacity .3s,color .7s ease;position:relative} #hd .ln:hover{opacity:1}
 #hd .ln::after{content:'';position:absolute;left:0;right:0;bottom:-.38em;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .45s var(--ez)} #hd .ln.here{opacity:1} #hd .ln.here::after{transform:scaleX(1)}   /* the page you are on: About, or Selected works (a work's page too) */
 body.portrait #hd .ln::after{bottom:calc(10px - .38em)}
-#lang{margin-left:auto;display:flex;gap:2px} #lang button{padding:4px 5px;font-size:14px;opacity:.55;transition:opacity .3s} #lang button.on{opacity:1}
+/* the languages: only the two one can choose (on EN: FR 한), in the same size and grey as Video artist and Selected works */
+#lang{margin-left:auto;display:flex;gap:0;align-items:baseline} #lang button{padding:8px 6px;margin:-8px 0;font-size:inherit;line-height:1;opacity:.62;transition:opacity .3s} #lang button:hover{opacity:1} #lang button.on{display:none}
+body:not(.portrait) #lang button{opacity:.8} body:not(.portrait) #lang button:hover{opacity:1}
 body.light #hd{color:var(--ink)}
 /* computer: the same three sizes, on one line of text */
 body:not(.portrait) #hd{align-items:baseline;box-sizing:border-box;padding-top:calc(var(--m)*.8 - .8em)}
@@ -208,11 +210,13 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
+.veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .3s ease}   /* the site fades out before full screen, and back in after it */
 .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
 .film:fullscreen .fbox .md{height:100%}
 .film:fullscreen .fbox img{display:none}
 .film:fullscreen .fbox video{object-fit:contain}
-.film:fullscreen .tabs{display:none}
+.film:fullscreen .tabs{position:absolute;top:3.5vh;left:4vw;right:4vw;z-index:6;margin:0;transition:opacity .6s}   /* full screen keeps the words above the film (On site, 3D, Floor...), at the top */
+.film:fullscreen.idle .tabs{opacity:0;pointer-events:none}
 .film:fullscreen .ctl{left:0;right:0;padding:60px 4vw 3.5vh}
 .film:fullscreen.idle{cursor:none}
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:15px;line-height:1.75}
@@ -303,7 +307,7 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 </head>
 <body data-level="reel" class="loading">
 <header id="hd"><a class="nm" href="#" data-go="reel">Jean-Julien Pous</a><a class="ln" href="#" data-go="about"></a><a class="ln" href="#" data-go="strip"></a>
-<div id="lang"><button data-l="en">EN</button><button data-l="fr">FR</button><button data-l="kr">한</button></div></header>
+<div id="lang"><button data-l="en" lang="en" aria-label="English">EN</button><button data-l="fr" lang="fr" aria-label="Français">FR</button><button data-l="kr" lang="ko" aria-label="한국어">한</button></div></header>
 <div id="strip" class="layer"><div id="rail"></div></div>
 <div id="reel" class="layer"><div id="track"></div></div>
 <div id="sb"><i></i></div>
@@ -387,7 +391,12 @@ function ldDone(){ const pmEl=document.getElementById('pm');
       setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro'),2200); },450); },220); }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
-const COARSE=matchMedia('(pointer:coarse)').matches; document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock) try{ screen.orientation.unlock(); }catch(e){} });   /* full screen never turns the phone by itself; out of it, the lock goes */
+const COARSE=matchMedia('(pointer:coarse)').matches;
+/* into full screen and out of it: the site fades to black first, then the film takes the screen; leaving, the site comes back from black,
+   so that one always sees where the film was */
+const veil=document.createElement('div'); veil.className='veil'; document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(veil)); if(document.body) document.body.appendChild(veil);
+function toFull(elm,after){ veil.style.transition='opacity .3s ease'; veil.style.opacity=1; setTimeout(()=>{ const p=elm.requestFullscreen? elm.requestFullscreen() : Promise.reject(); p.then(()=>after&&after()).catch(()=>{}).finally(()=>{ veil.style.opacity=0; }); },300); }
+document.addEventListener('fullscreenchange',()=>{ if(document.fullscreenElement) return; veil.style.transition='none'; veil.style.opacity=1; void veil.offsetWidth; veil.style.transition='opacity .7s ease'; veil.style.opacity=0; }); document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock) try{ screen.orientation.unlock(); }catch(e){} });   /* full screen never turns the phone by itself; out of it, the lock goes */
 let gyroP=null; const gyroAsk=()=>gyroP||(gyroP=(()=>{ const D=window.DeviceOrientationEvent; return D&&D.requestPermission? D.requestPermission().catch(()=>{ gyroP=null; return 'denied'; }) : Promise.resolve('granted'); })());
 let hlsP=null, hlsDone=false; const needHls=()=>hlsP||(hlsP=new Promise(ok=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; sc.onload=sc.onerror=()=>{ hlsDone=true; ok(); }; document.head.appendChild(sc); }));
 const bufEnd=v=>{ let e=0; for(let i=0;i<v.buffered.length;i++) if(v.buffered.start(i)<=v.currentTime+0.5) e=Math.max(e,v.buffered.end(i)); return e; };
@@ -850,10 +859,10 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     const shape=(m,slow)=>{ const [w,h]=view(), fr=(mine()&&SPACE.ratio)||parseFloat(getComputedStyle(fb).getPropertyValue('--fr'))||1.7778, to=m?h:Math.min(h,Math.round(w/fr)); fb.style.height=fb.offsetHeight+'px'; fb.style.aspectRatio='auto'; void fb.offsetHeight; fb.style.transition=slow?'height '+slow+'s cubic-bezier(.45,.05,.25,1)':'none'; fb.style.height=to+'px';
       if(m&&slow){ const sc=fb.closest('.page'), b=fb.getBoundingClientRect(); if(sc&&(b.top<0||b.top+to>VH)) sc.scrollBy({top:b.top+to/2-VH/2,behavior:'smooth'}); } later(overFilm,slow?slow*1000+60:0); };
     let md=1; fb._fit=()=>shape(md,0);
-    B.forEach((b,i)=>b.addEventListener('click',()=>{ const a=acts[i]; if(a.m&&COARSE) gyroAsk(); if(inSp.with&&!a.m){ if(mine()) SPACE.close(); lit(null); v._go? start() : load(k,0,true); return; }   /* On site: another film, from its own start or where it was left */
-      if(site&&!a.m){ if(mine()) SPACE.close(); lit(0,a.f); if(k!==a.f||!v._go){ fb.classList.add('loading'); v._ld=1; load(a.f,0,true); } else start(); return; }
+    B.forEach((b,i)=>b.addEventListener('click',()=>{ const a=acts[i]; if(a.m&&COARSE) gyroAsk(); if(inSp.with&&!a.m){ if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); if(mine()) SPACE.close(); lit(null); v._go? start() : load(k,0,true); return; }   /* On site: another film, from its own start or where it was left */
+      if(site&&!a.m){ if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); if(mine()) SPACE.close(); lit(0,a.f); if(k!==a.f||!v._go){ fb.classList.add('loading'); v._ld=1; load(a.f,0,true); } else start(); return; }
       if(mine()){ SPACE.go(a.m,a.f); return; } if(SPACE===1||!a.m&&!grp) return; if(SPACE&&SPACE.close) SPACE.close(); const t=v._go?v.currentTime:0; let open_=false; lit(a.m,a.f); b.classList.add('wait');
-      openSpace(w.slug,{film:site? inSp.group[0] : (inSp.each||grp)&&F[0].g,more:site? inSp.group.slice(1) : grp&&grp.slice(1).map(g=>g.g),start:a.m,face:a.f||0,host:fb,view,noflat:!!inSp.first||!!grp||!!inSp.with,from:t>1&&!inSp.with?t:0,sound:!muted,
+      openSpace(w.slug,{tabs:acts.map((a_,j)=>({t:a_.t,m:a_.m,f:site&&a_.f!=null?a_.f-1:a_.f,on:()=>B[j].click()})),film:site? inSp.group[0] : (inSp.each||grp)&&F[0].g,more:site? inSp.group.slice(1) : grp&&grp.slice(1).map(g=>g.g),start:a.m,face:a.f||0,host:fb,view,noflat:!!inSp.first||!!grp||!!inSp.with,from:t>1&&!inSp.with?t:0,sound:!muted,
         ready:()=>{ v.pause(); fb.classList.remove('loading'); s.classList.add('spaced'); b.classList.remove('wait'); open_=true; md=a.m; fb._md=a.m?1:0; shape(a.m,1.1); },
         mode:(m,f)=>{ const w0=md; md=m?1:0; fb._md=md; lit(m,site&&!m&&f!=null?f+1:f); if(mine()&&(w0!==md||!m)) shape(md,m?1.1:1.7); },
         idle:(z,paused)=>{ s._z=z; s._p=paused; overFilm(); },
@@ -885,7 +894,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   $('.snd',ct).classList.toggle('muted',muted);
   $('.snd',ct).addEventListener('click',()=>{ muted=!muted; v.muted=muted; $('.snd',ct).classList.toggle('muted',muted); });
   $('.bar',ct).addEventListener('click',e=>{ if(!v.duration) return; const r=e.currentTarget.getBoundingClientRect(); v.currentTime=clamp((e.clientX-r.left)/r.width,0,1)*v.duration; });
-  $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) s.requestFullscreen().then(()=>{ if(COARSE&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }).catch(()=>{}); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+  $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) toFull(s,()=>{ if(COARSE&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
   /* the controls show when the hand moves over the film, and fade when it rests while the film plays */
   let idle=null; const wake=()=>{ const was=s.classList.contains('idle'); s.classList.remove('idle'); if(was) overFilm(); clearTimeout(idle); idle=setTimeout(()=>{ if(!v.paused){ s.classList.add('idle'); overFilm(); } },1800); };
   ['mousemove','touchstart','click'].forEach(e=>s.addEventListener(e,wake,{passive:true})); s.addEventListener('mouseleave',()=>{ if(!v.paused){ clearTimeout(idle); s.classList.add('idle'); overFilm(); } });
@@ -1038,7 +1047,7 @@ function openSpace(id,o={}){ if(SPACE) return; const slug=SPACES[id]?id:'barren-
   const W={en:{flat:'Flat',space:'3D'},fr:{flat:'À plat',space:'3D'},kr:{flat:'평면',space:'3D'}}[lang];
   const tok=++SPTOK, back=(t,snd)=>{ if(tok===SPTOK||SPACE&&SPACE.tok===tok) SPACE=null; o.closed&&o.closed(t,snd); };
   Promise.all([needHls(),fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/space.js').then(r=>r.ok?r.text():Promise.reject())]).then(([,t])=>import(URL.createObjectURL(new Blob([t],{type:'text/javascript'}))))
-  .then(m=>m.open({room:(q.rooms||{})[o.film]||slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, asset:n=>'https://raw.githubusercontent.com/jayjayjayp/s/main/rooms/'+n, more:(o.more||[]).map(g=>STREAM+g+'/playlist.m3u8'), start:o.start, face:o.face, host:o.host, view:o.view, noflat:o.noflat, played:()=>onlyOne('room'), deep:COARSE, gyro:COARSE?gyroAsk:null, mode:o.mode, idle:o.idle, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), visitors2:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people2.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
+  .then(m=>m.open({room:(q.rooms||{})[o.film]||slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, asset:n=>'https://raw.githubusercontent.com/jayjayjayp/s/main/rooms/'+n, more:(o.more||[]).map(g=>STREAM+g+'/playlist.m3u8'), start:o.start, face:o.face, host:o.host, view:o.view, noflat:o.noflat, tabs:o.tabs, toFull, played:()=>onlyOne('room'), deep:COARSE, gyro:COARSE?gyroAsk:null, mode:o.mode, idle:o.idle, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), visitors2:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people2.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
   .then(x=>{ if(tok!==SPTOK||o.host&&!o.host.isConnected){ x.close(); return; } x.tok=tok; SPACE=x; o.ready&&o.ready(); }).catch(x=>{ console.warn(x); back(); alert(lang==='fr'?'La 3D ne démarre pas dans ce navigateur.':'3D does not start in this browser.'); }); }
 function route(path,first){ path=(path||'').replace(/^#?\/?|\/$/g,'');
   if(/^space(\/|$)/.test(path)){ let q=path.split('/')[1]; if(!SPACES[q]) q='barren-garden'; try{ history.replaceState({p:q},'',HTTP?'/'+q:'#/'+q); }catch(e){} route(q,first); return; }   /* the old trial address: now the work's page, where the button is */
