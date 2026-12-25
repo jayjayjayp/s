@@ -315,6 +315,16 @@ function bunny_state() {
   return tr("Bunny: $n clips read on ", "Bunny : $n clips lus le ", "Bunny: 클립 {$n}개, 읽은 날짜 ") . date('d/m/Y', (int)$j['t']) . '.';
 }
 
+/* ---------- the pencil on the site: a page of the site asks, in the same browser, whether the CMS is open, and gets the words of the work to correct ---------- */
+if (isset($_GET['edit'])) {
+  header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
+  $sl = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['edit']);
+  if (!signed_in() || $TOKEN === '' || $sl === '') { echo '{"ok":false}'; exit; }
+  [$txt, $sha] = read_file("content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
+  $f = []; foreach (['TITLE', 'TEXT'] as $h) foreach (['FR', 'EN', 'KR'] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg] = $v; }
+  echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== ''], JSON_UNESCAPED_UNICODE); exit;
+}
+
 /* ---------- actions ---------- */
 $msg = ''; $ok = '';
 $slug = preg_replace('/[^a-z0-9\-]/', '', $_GET['w'] ?? '');
@@ -335,6 +345,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   if ($a === 'fields' && $slug) {               /* the fields of a work, in the language of the CMS; the other languages follow where asked */
     $path = "content/$slug/work.txt"; [$txt, $sha] = read_file($path);
     if ($txt === null) $msg = tr('I cannot find this work on GitHub.', 'Je ne trouve pas cette œuvre sur GitHub.', 'GitHub에서 이 작품을 찾을 수 없습니다.');
+    elseif ($sha !== (string)($_POST['sha'] ?? '') && !empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'msg' => tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.')], JSON_UNESCAPED_UNICODE); exit; }
     elseif ($sha !== (string)($_POST['sha'] ?? '')) $msg = tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
     else {
       $s = tr_state(); tr_seen($s, $slug, $txt); $new = $txt; $changed = []; $done = []; $todo = [];
@@ -345,14 +356,18 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           $new = set_part($new, $h, $lg, $norm($v)); if ($lg === '') continue;
           $k = "$slug|$h|$lg"; $was = $s[$k] ?? [];
           $s[$k] = ['h' => md5((string)part_of($new, $h, $lg))] + (!empty($was['auto']) || !empty($was['hand']) ? ['hand' => 1] : []);   /* a translation corrected by hand stays as it is */
-          foreach ((array)($_POST['t'][$h][$lg] ?? []) as $o) { if (!in_array($o, ['FR', 'EN', 'KR'], true) || $o === $lg || part_of($new, $h, $o) === null) continue; $changed[] = [$h, $lg, $o]; } } }
+          $tt = empty($_POST['ajax']) ? (array)($_POST['t'][$h][$lg] ?? [])
+              : (!empty($was['auto']) || !empty($was['hand']) ? [] : array_values(array_filter(['FR', 'EN', 'KR'], fn($o) => empty($s["$slug|$h|$o"]['hand']))));   /* the pencil: a correction of a translation stays there; otherwise the other languages follow, except those corrected by hand */
+          foreach ($tt as $o) { if (!in_array($o, ['FR', 'EN', 'KR'], true) || $o === $lg || part_of($new, $h, $o) === null) continue; $changed[] = [$h, $lg, $o]; } } }
       foreach ($changed as [$h, $lg, $o]) {
         $src = (string)part_of($new, $h, $lg); if ($src === '') continue;
         $out = deepl(explode("\n", str_replace('· ', '', $src)), $lg, $o);
         if ($out === null) { $s["$slug|$h|$o"] = ($s["$slug|$h|$o"] ?? []) + ['todo' => $lg]; $s["$slug|$h|$o"]['todo'] = $lg; $todo[$o] = 1; continue; }
         $new = set_part($new, $h, $o, implode("\n", $out)); $s["$slug|$h|$o"] = ['h' => md5((string)part_of($new, $h, $o)), 'auto' => 1]; $done[$o] = 1; }
-      if ($new === $txt) { header("Location: cms.php?w=$slug&ok=0"); exit; }
+      $ajax = !empty($_POST['ajax']); $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
+      if ($new === $txt) { if ($ajax) $json(['ok' => true, 'same' => true]); header("Location: cms.php?w=$slug&ok=0"); exit; }
       $msg = write_file($path, $new, $sha, "CMS: $slug");
+      if ($ajax) { if (!$msg) tr_keep($s); $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => array_keys($done), 'todo' => array_keys($todo)]); }
       if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
     }
   }

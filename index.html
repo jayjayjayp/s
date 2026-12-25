@@ -211,6 +211,10 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
+.pen{position:fixed;right:var(--m);bottom:3vh;z-index:30;display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .3s;font-size:14px}   /* the pencil (only where the CMS is open) */
+.pen.on{opacity:.62;pointer-events:auto} .pen.on:hover,.pen.ing{opacity:1} .pen button{padding:10px 4px;line-height:1} .pen svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.2}
+.pen .x{display:none;font-size:20px} .pen.ing .x{display:block} .pen.ing button:last-child svg{display:none} .pen.ing button:last-child::after{content:'✓';font-size:17px}
+.ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
 .veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .3s ease}   /* the site fades out before full screen, and back in after it */
 .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
 .film:fullscreen .fbox .md{height:100%}
@@ -325,9 +329,9 @@ const sized=(fn,sizes,px,a)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR
   return w? IMG+'_t/'+w+'/'+fn.replace(/\.(jpe?g|png|webp)$/i, WEBP?'.webp':a?'.png':'.jpg') : ''; };   /* larger than the largest size: the picture itself; with transparency, PNG where WebP is not read */
 const pad=n=>String(n).padStart(2,'0');
 const L={
- en:{watch:'Watch the film',ch1:'Single-channel video',ch2:'Two-channel video',ch3:'Three-channel video',cube:'Four-channel video, cube of square screens',curved:'Curved screen, floor and ceiling mirrors',film:'Film',Prologue:'Prologue',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'3D',site:'On site',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
- fr:{watch:'Voir le film',ch1:'Vidéo monocanal',ch2:'Vidéo deux canaux',ch3:'Vidéo trois canaux',cube:"Vidéo quatre canaux, cube d'écrans carrés",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
- kr:{watch:'영상 보기',ch1:'싱글채널 비디오',ch2:'2채널 비디오',ch3:'3채널 비디오',cube:'4채널 비디오, 정사각형 스크린 큐브',curved:'곡면 스크린, 바닥과 천장 거울',film:'영상',Prologue:'프롤로그','In space':'공간','Full film':'전체 영상',Trailer:'예고편',Floor:'바닥',Wall:'벽',Drain:'배수로',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'3D',site:'현장',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
+ en:{saving:'Saving…',saved:'Saved.',savedtr:'Saved, and translated into',savedwait:'Saved. The other languages wait for the DeepL key in the CMS.',same:'Nothing changed.',notsaved:'Not saved: try again from the CMS.',watch:'Watch the film',ch1:'Single-channel video',ch2:'Two-channel video',ch3:'Three-channel video',cube:'Four-channel video, cube of square screens',curved:'Curved screen, floor and ceiling mirrors',film:'Film',Prologue:'Prologue',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'3D',site:'On site',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
+ fr:{saving:'Enregistrement…',saved:'Enregistré.',savedtr:'Enregistré, et traduit en',savedwait:'Enregistré. Les autres langues attendent la clé DeepL dans le CMS.',same:'Rien n\'a changé.',notsaved:'Pas enregistré : réessaie depuis le CMS.',watch:'Voir le film',ch1:'Vidéo monocanal',ch2:'Vidéo deux canaux',ch3:'Vidéo trois canaux',cube:"Vidéo quatre canaux, cube d'écrans carrés",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
+ kr:{saving:'저장 중…',saved:'저장했습니다.',savedtr:'저장하고 번역했습니다:',savedwait:'저장했습니다. 다른 언어는 CMS의 DeepL 키를 기다립니다.',same:'바뀐 것이 없습니다.',notsaved:'저장하지 못했습니다. CMS에서 다시 시도해 주세요.',watch:'영상 보기',ch1:'싱글채널 비디오',ch2:'2채널 비디오',ch3:'3채널 비디오',cube:'4채널 비디오, 정사각형 스크린 큐브',curved:'곡면 스크린, 바닥과 천장 거울',film:'영상',Prologue:'프롤로그','In space':'공간','Full film':'전체 영상',Trailer:'예고편',Floor:'바닥',Wall:'벽',Drain:'배수로',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'3D',site:'현장',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
@@ -993,13 +997,49 @@ function pageTo(slug){ if(busy||level!=='page'||!page||slug===pageSlug) return; 
   move(p,a,'100%',false); void p.offsetWidth; move(p,a,'0',true); move(old,a,'-100%',true);
   later(()=>{ old.remove(); page=p; busy=false; ui(); bar(); },DUR); }
 
+/* ============================== the pencil ============================== */
+/* in the browser where the CMS is open (cms.php?edit answers), a pencil at the bottom right of a work's page: a tap, and its title and text
+   can be corrected where they stand; ✓ saves them in the work file, in the language shown, and the other languages follow (DeepL, in the CMS),
+   except those corrected by hand; × puts the words back. Nobody else sees the pencil */
+let EDIT=null, editing=false, edWas=[];   /* EDIT: null not asked yet, false no CMS in this browser, true open */
+const pen=el('div','pen'), penGo=el('button'), penX=el('button'), penSay=el('span','say');
+penGo.innerHTML='<svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3 7.6-7.6 2.4 2.4-7.6 7.6zM9.6 4l2.4 2.4"/></svg>'; penX.textContent='×'; penX.className='x';
+pen.append(penSay,penX,penGo); document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(pen)); if(document.body) document.body.appendChild(pen);
+const LG=()=>lang==='kr'?'KR':lang.toUpperCase();
+function penSync(){ const on=level==='page'&&!busy&&pageSlug&&pageSlug!=='about';
+  if(!on){ if(editing) stopEdit(true); pen.classList.remove('on'); return; }
+  if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ pen.classList.add('on'); return; }
+  const slug=pageSlug; pen._slug=slug; pen._j=null; pen.classList.remove('on');
+  fetch(BASE+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; pen.classList.add('on'); }).catch(()=>{ EDIT=false; }); }
+const edEls=()=>page? [$('.plan .ttl .t',page),...$$('.desc p',page)].filter(Boolean) : [];
+function startEdit(){ if(!page||!pen._j) return; editing=true; pen.classList.add('ing'); penSay.textContent='';
+  edWas=edEls().map(x=>[x,x.innerHTML]); edWas.forEach(([x])=>{ x.classList.remove('rv','rvt'); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
+  edWas[0]&&edWas[0][0].focus(); }
+function stopEdit(back){ editing=false; pen.classList.remove('ing'); edWas.forEach(([x,h])=>{ x.contentEditable='false'; x.classList.remove('ed'); if(back) x.innerHTML=h; }); edWas=[]; }
+function say(t){ penSay.textContent=t; clearTimeout(say.t); say.t=later(()=>penSay.textContent='',6000); }
+function saveEdit(){ const j=pen._j, slug=pen._slug, L=LG(), w=WK[slug]; if(!j||!page) return;
+  const title=($('.plan .ttl .t',page)||{}).innerText||'', ps=$$('.desc p',page).map(x=>x.innerText.trim()).filter(Boolean);
+  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1');
+  if(j.f.TITLE&&j.f.TITLE[L]!=null) fd.append('f[TITLE]['+L+']',title.replace(/\s+/g,' ').trim());
+  if(j.f.TEXT&&j.f.TEXT[L]!=null) fd.append('f[TEXT]['+L+']',ps.join('\n'));
+  penGo.disabled=true; say(T('saving'));
+  fetch(BASE+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
+    if(!a.ok){ say(a.msg||T('notsaved')); return; }
+    stopEdit(false); if(w){ w['title-'+lang]=title.replace(/\s+/g,' ').trim(); w['text-'+lang]=ps.join('\n'); }
+    say(a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : a.tr&&a.tr.length? T('savedtr')+' '+a.tr.join(', ') : T('saved'));
+    pen._j=null; pen._slug=null; penSync(); }).catch(()=>say(T('notsaved'))).finally(()=>{ penGo.disabled=false; }); }
+penGo.addEventListener('click',e=>{ e.stopPropagation(); editing? saveEdit() : startEdit(); });
+penX.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); penSay.textContent=''; });
+pen.addEventListener('keydown',e=>e.stopPropagation()); addEventListener('keydown',e=>{ if(editing&&e.target&&e.target.isContentEditable) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
+
 /* ============================== − and + , keys, wheel, touch ============================== */
 function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0, on=false, hide=false;
   if(level==='page'&&page) for(const f of $$('.fbox',page)){ if(f.closest('.film').parentElement.closest('.film')) continue; const b=f.getBoundingClientRect(); if(y0<b.top-20||y0>b.bottom+20||innerWidth/2<b.left||innerWidth/2>b.right) continue;
     const c=(b.top+b.bottom)/2, s=f.parentElement; if(Math.abs(c-y0)<84) dy=c-84-y0; const y=y0+dy; on=y>b.top&&y<b.bottom; const sp=s.classList.contains('spaced'), plays=sp?!s._p:f.classList.contains('on')&&!f.classList.contains('paused'); hide=on&&plays&&(sp?!!s._z:portrait||s.classList.contains('idle')); break; }
   pm.style.translate='0 '+Math.round(dy)+'px'; pm.classList.toggle('onfilm',on); pm.classList.toggle('over',hide); }
 ['playing','pause'].forEach(k=>addEventListener(k,()=>later(overFilm,0),true));
-function ui(){ document.body.dataset.level=level; { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
+function ui(){ document.body.dataset.level=level; penSync(); { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
 $('.minus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='page'? closePage() : toStrip(); });
 $('.plus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='reel'? enter() : backToReel(); });
 reelEl.addEventListener('click',()=>{ if(level==='reel'&&!busy&&REEL[cur]) enter(); });
