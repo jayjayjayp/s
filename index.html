@@ -46,8 +46,9 @@ body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways
 #hd{transition:color .6s,opacity .4s}
 #hd .nm{margin-right:.4em}
 #hd .ln{opacity:.62;transition:opacity .3s,color .7s ease;position:relative} #hd .ln:hover{opacity:1}
-#hd .ln::after{content:'';position:absolute;left:0;right:0;bottom:-.38em;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .45s var(--ez)} #hd .ln.here{opacity:1} #hd .ln.here::after{transform:scaleX(1)}   /* the page you are on: About, or Selected works (a work's page too) */
+#hd .ln::after{content:'';position:absolute;left:0;right:0;bottom:-.38em;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .45s var(--ez)} #hd .ln.here{opacity:1} #hd .ln.here::after{transform:scaleX(1)}   /* the page you are on: About, or Selected works (a work's page too) */
 body.portrait #hd .ln::after{bottom:calc(10px - .38em)}
+@media (hover:hover){ #hd .ln:hover::after{transform:scaleX(1);transform-origin:left} } #hd .ln:focus-visible::after{transform:scaleX(1);transform-origin:left}   /* on hover, the same line as the page you are on */
 /* the languages: only the two one can choose (on EN: FR 한), in the same size and grey as Video artist and Selected works */
 #lang{margin-left:auto;display:flex;gap:0;align-items:baseline} #lang button{padding:8px 6px;margin:-8px 0;font-size:inherit;line-height:1;opacity:.62;transition:opacity .3s} #lang button:hover{opacity:1} #lang button.on{display:none}
 body:not(.portrait) #lang button{opacity:.8} body:not(.portrait) #lang button:hover{opacity:1}
@@ -164,7 +165,8 @@ body[data-level="strip"] #pm{display:none}
 .cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
 .cell polyline{fill:none;stroke:rgba(255,255,255,.5);stroke-width:1;vector-effect:non-scaling-stroke}
 .cell.done svg{opacity:0}
-.quote p{margin:0 0 1em;font-size:clamp(19px,1.5vw,27px);line-height:1.55;font-style:italic}
+.quote p{margin:0 0 1em;font-size:clamp(19px,1.5vw,27px);line-height:1.55;font-style:italic;font-synthesis:none} .quote p em{font-style:normal}
+.quote.ko p{font-style:normal;opacity:.78} .quote.ko p.by{opacity:1}   /* Korean has no true italic: upright, a little lighter */
 .quote p.by{font-style:normal;font-size:clamp(14px,.9vw,16px);color:var(--dim);margin-top:1.2em} body.portrait .quote p.by{font-size:15px}
 .desc p{margin:0 0 1.15em;max-width:30em;font-size:clamp(17px,1.22vw,22px);line-height:1.7;letter-spacing:.005em}   /* on black, a little larger and airier; about 70 letters a line at most */
 .views img{display:block;width:100%;height:auto;margin-bottom:var(--g);background:rgba(0,0,0,.05);opacity:0;transition:opacity .8s}
@@ -783,7 +785,10 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   if(ql.length){ const q=section('quote'); q.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     let by=''; if(ql.length>1&&/^[—–-]\s*/.test(ql[ql.length-1])) by=ql.pop().replace(/^[—–-]\s*/,'');
     else if(ql.length>1) by=ql.pop();
-    ql.forEach(x=>{ const pp=el('p'); pp.textContent=x; q.appendChild(pp); }); if(by){ const b=el('p','by'); b.textContent=by; q.appendChild(b); } inn.appendChild(q); }
+    if(lang==='kr') q.classList.add('ko');
+    ql.forEach(x=>{ const pp=el('p'); x=x.replace(/^[«“"„]\s*([\s\S]*?)\s*[»”"]$/,'$1');   /* the marks around a quote go: the italic says it */
+      x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; pp.appendChild(e); } else pp.appendChild(document.createTextNode(t)); }); q.appendChild(pp); });
+    if(by){ const b=el('p','by'); b.textContent=by; q.appendChild(b); } inn.appendChild(q); }
   /* 3. the description */
   const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
