@@ -611,12 +611,13 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
        The picture is its poster, shown until the clip plays, and kept if the clip cannot play */
     items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&!x.crop&&x.n===c.n); if(k<0) return; c.poster=items[k].u; c.r=items[k].r; items.splice(k,1); });
     /* a draw, then the order of the film. Few pictures (8 at most): all of them, in order.
-       More: those marked a or b always, and a draw among the others, at most MAXPIC and about 4 in 10 of them, never two neighbours
-       in the film when it can be helped (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike). Then back in the order of the film */
+       More: about half of them (MAXPIC at most), taken at even steps from a random start, so that two neighbours in the film
+       never follow each other (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike); the first picture, and those marked a or b, always */
     const film=items.slice().sort((a,b)=>a.n-b.n);
-    let pick=film; if(film.length>8){ const keep=new Set(film.filter(x=>x.p===1||x.p===2)), room=Math.min(MAXPIC,Math.ceil(film.length/2.4));
-      const nb=x=>{ const i=film.indexOf(x); return keep.has(film[i-1])||keep.has(film[i+1]); };
-      for(const loose of [false,true]) for(const x of shuffle(film.filter(x=>!keep.has(x)))){ if(keep.size>=room) break; if(!keep.has(x)&&(loose||!nb(x))) keep.add(x); }
+    let pick=film; if(film.length>8){ const room=Math.min(MAXPIC,Math.floor(film.length/2)), step=film.length/room, u=Math.random();
+      const keep=new Set(film.filter(x=>x.p===1||x.p===2)); if(!keep.size) keep.add(film.find(x=>!x.clip)||film[0]);
+      for(let i=0;i<room;i++){ const x=film[Math.floor((i+u)*step)]; const k=film.indexOf(x);
+        if(!keep.has(film[k-1])&&!keep.has(film[k+1])) keep.add(x); }   /* a step next to a picture already there is left out */
       pick=film.filter(x=>keep.has(x)); }
     /* with marks (a, b, c after the number), the sizes follow them; without, the first picture is large */
     const ranked=pick.some(x=>x.p), first=ranked? null : pick.find(x=>!x.clip);
