@@ -134,11 +134,6 @@ body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
 body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 }
 body[data-level="strip"] #pm{display:none}
-/* a tile opening: its clip stretches like a clip lengthened in a timeline, showing pictures of the work, which then fly to their places on the planche */
-.fly{position:fixed;z-index:24;overflow:hidden;pointer-events:none;background:#000}
-.fly img{position:absolute;top:0;height:100%;object-fit:cover;display:block}
-.flyimg{position:fixed;z-index:24;object-fit:cover;pointer-events:none;display:block}
-.flyttl{position:fixed;z-index:25;transform-origin:0 0;pointer-events:none;color:#fff}
 .tile:hover .cap{opacity:1}
 .tile.here .cap{opacity:1}
 
@@ -562,41 +557,6 @@ function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===s
   else { /* a work not in this draw: no clip; its page comes up from below the strip */
     stripPlay(false); stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0; openPage(slug,{from:'strip'});
     later(()=>stripEl.classList.remove('on'),DUR); } }
-/* a tile opens: the clip stretches into a strip of pictures of the work, then the pictures fly to their places on the planche, with the title */
-function tileToPage(slug){ busy=true; stripPlay(false); const t=tileOf(slug), r0=$('.fr',t).getBoundingClientRect(), cap=$('.cap',t).getBoundingClientRect();
-  $$('.tile video',rail).forEach(v=>v.pause());
-  level='page'; pageSlug=slug; nav(slug); document.title=tx(WK[slug],'title')+' · Jean-Julien Pous';
-  const p=buildPage(slug); p.style.transform='none'; p.style.opacity='0'; document.body.appendChild(p); placePage(p);
-  const cells=$$('.plan .cell',p).filter(c=>!/\.mp4$/.test(c.dataset.u)).map(c=>({c,r:c.getBoundingClientRect()})).filter(x=>x.r.top<VH).slice(0,8);
-  const N=Math.max(1,cells.length), L=M, Wd=VW-2*M, fw=Wd/N;
-  /* 1. the clip stretches */
-  const fly=el('div','fly'); Object.assign(fly.style,{left:r0.left+'px',top:r0.top+'px',width:r0.width+'px',height:r0.height+'px'});
-  const imgs=cells.map((x,i)=>{ const im=new Image(); im.src=cellSrc(x.c); Object.assign(im.style,{left:(i*fw)+'px',width:fw+'px'}); fly.appendChild(im); return im; });
-  document.body.appendChild(fly); void fly.offsetWidth;
-  fly.style.transition=`left 600ms ${EZ},width 600ms ${EZ}`; fly.style.left=L+'px'; fly.style.width=Wd+'px';
-  stripEl.style.transition='opacity 500ms ease'; stripEl.style.opacity=0;
-  /* the title, from the caption of the tile to its place on the page */
-  const pt=p._title, pr=pt.getBoundingClientRect(), ft=pt.cloneNode(true), k=parseFloat(getComputedStyle($('.cap',t)).fontSize)/parseFloat(getComputedStyle($('.t',pt)).fontSize);
-  ft.className='ttl flyttl'; Object.assign(ft.style,{left:pr.left+'px',top:pr.top+'px',width:pr.width+'px',maxWidth:'none',transform:`translate(${cap.left-pr.left}px,${cap.top-pr.top}px) scale(${k})`,opacity:0});
-  document.body.appendChild(ft); pt.style.visibility='hidden';
-  /* 2. the pictures fly to the planche; the page comes up behind them */
-  later(()=>{ fly.style.background='transparent'; const fr=fly.getBoundingClientRect();
-    imgs.forEach((im,i)=>{ const a=im.getBoundingClientRect(); im.className='flyimg'; Object.assign(im.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px'}); document.body.appendChild(im); });
-    fly.remove(); void document.body.offsetWidth;
-    imgs.forEach((im,i)=>{ const b=cells[i].r; im.style.transition=`left 900ms ${EZ} ${i*45}ms,top 900ms ${EZ} ${i*45}ms,width 900ms ${EZ} ${i*45}ms,height 900ms ${EZ} ${i*45}ms`;
-      Object.assign(im.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); });
-    p.style.transition='opacity 700ms ease 200ms'; p.style.opacity='1'; document.body.classList.add('light');
-    ft.style.transition=`transform 900ms ${EZ},opacity 400ms ease,color 900ms ease`; ft.style.opacity=1; ft.style.transform='none'; ft.style.color='var(--ink)';
-    later(()=>{ imgs.forEach(im=>im.remove()); ft.remove(); pt.style.visibility=''; stripEl.classList.remove('on'); page=p; busy=false; ui(); bar(); }, 900+cells.length*45+150);
-  },650); }
-/* past the end of a page: back to the strip, the whole reel from afar */
-function pageToStrip(){ if(busy||level!=='page'||!page) return; busy=true; const p=page; stopPage(p);
-  const ri=REEL.findIndex(r=>r.slug===pageSlug); if(ri>=0) cur=ri;
-  level='strip'; nav('index'); ui(); stripEl.classList.add('on'); stripEl.style.transition='none'; stripEl.style.opacity=0;
-  centreStrip(pageSlug); $$('.tile',rail).forEach(x=>x.classList.toggle('here',x.dataset.slug===pageSlug)); stripPlay(true); void stripEl.offsetWidth;
-  stripEl.style.transition=`opacity ${DUR*0.6}ms ease ${DUR*0.3}ms`; stripEl.style.opacity=1;
-  move(p,DP(),'-100%',true); p.style.transition+=`,opacity ${DUR}ms ease`; p.style.opacity=0;
-  later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; },DUR); }
 
 /* ============================== a page ============================== */
 let GRIDDPR=0, GRIDOLD=false, GRIDEST=false, GRIDCHK=false;   /* ?gridcheck only */
@@ -607,7 +567,6 @@ const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.max(1,devi
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
 function cols(){ return VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2; }
-/* the shape a picture takes on the square grid: [width, height] in squares; cls 0 small, 1 medium, 2 large */
 /* the shapes a picture can take on the square grid, [width, height, weight], by the shape of the picture */
 const SHAPES={
   wide: [[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]],
@@ -1096,10 +1055,6 @@ $$('#hd [data-go]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(
   if(g==='strip') toStrip();
   else if(g==='about'){ if(level==='page'&&pageSlug!=='about') pageTo('about'); else if(level==='strip') backToReel(()=>openPage('about')); else if(level==='reel') openPage('about'); }
   else if(g==='reel'){ if(level==='page') closePage(); else if(level==='strip') backToReel(); } }));
-/* the strip glides: the wheel moves a target, the strip eases toward it */
-let sGo=null, sTo=0;
-function stripGlide(d){ const max=stripEl.scrollWidth-stripEl.clientWidth; if(sGo===null) sTo=stripEl.scrollLeft; sTo=clamp(sTo+d*1.4,0,max);
-  if(sGo!==null) return; const f=()=>{ const x=stripEl.scrollLeft, dx=sTo-x; if(Math.abs(dx)<0.5){ stripEl.scrollLeft=sTo; sGo=null; return; } stripEl.scrollLeft=x+dx*0.14; sGo=requestAnimationFrame(f); }; sGo=requestAnimationFrame(f); }
 /* the wheel: on the reel, one notch = one work; on a page, the page scrolls freely, and past its end you go back to the strip */
 let acc=0, accT=null, endAcc=0, endT=null;
 function scrollStep(p,dir){ p.scrollBy({top:dir*VH*0.45,behavior:'smooth'}); }
