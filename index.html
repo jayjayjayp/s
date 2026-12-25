@@ -134,7 +134,6 @@ body:not(.portrait) .tile:hover .cap i span:nth-child(2){transition:opacity 1s e
 body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
 body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 }
-body[data-level="strip"] #pm{display:none}
 .tile:hover .cap{opacity:1}
 .tile.here .cap{opacity:1}
 
@@ -183,7 +182,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .fbox .md video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)} .fbox.on .md img{opacity:0;transition:opacity .1s .5s}   /* nothing of the still picture shows at the edges once the film plays */
 .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s;opacity:0}
 .fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1} .film.idle .fbox.on.paused svg.go{opacity:0;transition:opacity .9s}   /* paused and at rest: the sign fades too */
-.fbox svg.go *{fill:none;stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke} .fbox svg.go line{shape-rendering:crispEdges}
+.fbox svg.go *{fill:none;stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke} .fbox svg.go line{shape-rendering:crispEdges}
 /* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
    When the film is paused, the triangle has become the pause sign. */
 .fbox svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
@@ -213,9 +212,9 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
-.pen{position:fixed;right:var(--m);bottom:3vh;z-index:30;display:flex;align-items:center;gap:14px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility .3s;font-size:var(--fx)}   /* the pencil (only where the CMS is open) */
-.pen.on{opacity:.62;visibility:visible;pointer-events:auto} .pen.on:hover,.pen.ing{opacity:1} .pen button{padding:10px 4px;line-height:1} .pen svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.2}
-.pen .x{display:none;font-size:20px} .pen.ing .x{display:block} .pen.ing button:last-child svg{display:none} .pen.ing button:last-child::after{content:'✓';font-size:17px}
+.pn{display:inline-block;vertical-align:middle;margin-left:.45em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1}   /* the pencils (only where the CMS is open) */
+.pn svg,.pk svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:1.2} .ttl .t .pn svg{width:18px;height:18px}
+.pk{display:flex;align-items:center;gap:14px;margin:.3em 0 .8em;font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
 .ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
 .veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .3s ease}   /* the site fades out before full screen, and back in after it */
 .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
@@ -264,7 +263,7 @@ body.portrait #sb i{left:0}
 #pm .plus .v{transform-box:fill-box;transform-origin:center;transition:transform .45s ease}
 #pm.grow .plus .v{transform:scaleY(0);transition:none}
 #pm.grow{transition:none}
-body.loading #hd,body.loading .sl .ttl{opacity:0}
+body.loading #hd,body.loading .sl .ttl,body.loading .page{opacity:0}
 /* when the site opens: the name, the menu, the languages, then the title and the lines under it, each a little after the other */
 @keyframes fin{from{opacity:0}} @keyframes rin{from{opacity:0;translate:0 16px}}
 body.intro #hd,body.intro .sl .ttl{transition:none}
@@ -273,7 +272,9 @@ body.intro #hd .ln{animation:fin .8s ease-out .14s both} body.intro #hd .ln+.ln{
 body.intro #lang{animation:fin .8s ease-out .36s both}
 body.intro .sl .ttl .t{animation:rin .9s cubic-bezier(.2,.7,.3,1) .5s both}
 body.intro .sl .ttl .s{animation:rin .9s cubic-bezier(.2,.7,.3,1) .68s both}
-@media (prefers-reduced-motion:reduce){ body.intro #hd *,body.intro .sl .ttl *{animation:none!important} }
+body.intro .page{transition:none} body.intro .page .plan .ttl{animation:fin .8s ease-out .45s both}
+body.intro .page .plan .cell,body.intro .page>.in>:not(.plan){animation:fin .9s ease-out .65s both}
+@media (prefers-reduced-motion:reduce){ body.intro #hd *,body.intro .sl .ttl *,body.intro .page *{animation:none!important} }
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
 #pm .minus{transition:transform .55s var(--ez),opacity .35s ease} #pm.overtext .minus:not(:focus-visible){opacity:0;pointer-events:none}   /* over a block of text, the − steps aside */
 /* the sign that acts is always at the centre, under a mouse that has not moved: on the reel the +, on a page the −
@@ -295,10 +296,8 @@ body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:30px;height:30px}
 body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:30px;height:30px}
 }
 #pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
-#pm .minus .a{shape-rendering:geometricPrecision;transform-box:fill-box;transform:scale(0);transition:transform .45s var(--ez)} #pm .minus .u{transform-origin:left bottom} #pm .minus .d{transform-origin:left top}
-body[data-level="page"] #pm .minus .a,#pm .minus:focus-visible .a{transform:scale(1)} @media (hover:hover){ #pm .minus:hover .a{transform:scale(1)} }   /* the − says back: two small strokes unfold from its left end; always on a page, where it is alone, on hover elsewhere */
 body.light #pm line{stroke:var(--ink)} body.light .ttl .sp .watch{color:var(--ink)}
-body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
+body[data-level="strip"] #pm{transition:opacity .4s} body[data-level="strip"] #pm .minus{opacity:0;pointer-events:none}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
 /* phone: the − + never leave the exact middle of the screen, always under the same thumb; the titles stand above them */
@@ -326,7 +325,7 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 <div id="reel" class="layer"><div id="track"></div></div>
 <div id="sb"><i></i></div>
 <div id="ld"></div>
-<div id="pm" class="ldg"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="a u" x1="-1" y1="0" x2="-.62" y2="-.38"/><line class="a d" x1="-1" y1="0" x2="-.62" y2=".38"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="v" x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
+<div id="pm" class="ldg"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="v" x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
 <script>
 /* ============================== data ============================== */
 const CDN='https://jjpous.b-cdn.net/', STREAM='https://vz-50877253-d2a.b-cdn.net/';
@@ -338,9 +337,9 @@ const sized=(fn,sizes,px,a)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR
   return w? IMG+'_t/'+w+'/'+fn.replace(/\.(jpe?g|png|webp)$/i, WEBP?'.webp':a?'.png':'.jpg') : ''; };   /* larger than the largest size: the picture itself; with transparency, PNG where WebP is not read */
 const pad=n=>String(n).padStart(2,'0');
 const L={
- en:{saving:'Saving…',saved:'Saved.',savedtr:'Saved, and translated into',savedwait:'Saved. The other languages will follow.',same:'Nothing changed.',notsaved:'Not saved: try again from the CMS.',watch:'Watch the film',ch1:'Single-channel video',ch2:'Two-channel video',ch3:'Three-channel video',cube:'Four-channel video, cube of square screens',curved:'Curved screen, floor and ceiling mirrors',film:'Film',Prologue:'Prologue',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'3D',site:'On site',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
- fr:{saving:'Enregistrement…',saved:'Enregistré.',savedtr:'Enregistré, et traduit en',savedwait:'Enregistré. Les autres langues suivront.',same:'Rien n\'a changé.',notsaved:'Pas enregistré : réessaie depuis le CMS.',watch:'Voir le film',ch1:'Vidéo monocanal',ch2:'Vidéo deux canaux',ch3:'Vidéo trois canaux',cube:"Vidéo quatre canaux, cube d'écrans carrés",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
- kr:{saving:'저장 중…',saved:'저장했습니다.',savedtr:'저장하고 번역했습니다:',savedwait:'저장했습니다. 다른 언어는 곧 이어집니다.',same:'바뀐 것이 없습니다.',notsaved:'저장하지 못했습니다. CMS에서 다시 시도해 주세요.',watch:'영상 보기',ch1:'싱글채널 비디오',ch2:'2채널 비디오',ch3:'3채널 비디오',cube:'4채널 비디오, 정사각형 스크린 큐브',curved:'곡면 스크린, 바닥과 천장 거울',film:'영상',Prologue:'프롤로그','In space':'공간','Full film':'전체 영상',Trailer:'예고편',Floor:'바닥',Wall:'벽',Drain:'배수로',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'3D',site:'현장',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
+ en:{saving:'Saving…',saved:'Saved.',savedtr:'Saved, and translated into',savedwait:'Saved. The other languages will follow.',same:'Nothing changed.',notsaved:'Not saved: try again from the CMS.',watch:'Watch the film',ch1:'Single-channel video',dip:'Video diptych',ch2:'Two-channel video',ch3:'Three-channel video',cube:'Four-channel video, cube of square screens',curved:'Curved screen, floor and ceiling mirrors',film:'Film',Prologue:'Prologue',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'3D',site:'On site',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
+ fr:{saving:'Enregistrement…',saved:'Enregistré.',savedtr:'Enregistré, et traduit en',savedwait:'Enregistré. Les autres langues suivront.',same:'Rien n\'a changé.',notsaved:'Pas enregistré : réessaie depuis le CMS.',watch:'Voir le film',ch1:'Vidéo monocanal',dip:'Diptyque vidéo',ch2:'Vidéo deux canaux',ch3:'Vidéo trois canaux',cube:"Vidéo quatre canaux, cube d'écrans carrés",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
+ kr:{saving:'저장 중…',saved:'저장했습니다.',savedtr:'저장하고 번역했습니다:',savedwait:'저장했습니다. 다른 언어는 곧 이어집니다.',same:'바뀐 것이 없습니다.',notsaved:'저장하지 못했습니다. CMS에서 다시 시도해 주세요.',watch:'영상 보기',ch1:'싱글채널 비디오',dip:'2부작 비디오',ch2:'2채널 비디오',ch3:'3채널 비디오',cube:'4채널 비디오, 정사각형 스크린 큐브',curved:'곡면 스크린, 바닥과 천장 거울',film:'영상',Prologue:'프롤로그','In space':'공간','Full film':'전체 영상',Trailer:'예고편',Floor:'바닥',Wall:'벽',Drain:'배수로',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'3D',site:'현장',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
@@ -516,6 +515,12 @@ function focusStrip(){ if(!portrait||level!=='strip') return; const ts=$$('.tile
   if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>v.pause()); }
   clearTimeout(focT); focT=later(()=>{ if(level!=='strip') return; const v=$('video',best); if(!v) return; if(!v.src){ v.preload='auto'; v.src=v.dataset.src; } if(v.paused) v.play().catch(()=>{}); },140); }   /* its clip plays once the strip rests on it, not on the way */
 stripEl.addEventListener('scroll',focusStrip,{passive:true});
+/* the strip: the + stands on the frame in focus (on a phone the one at mid-height, on a computer the one nearest the middle of the screen) and opens it */
+const stripFocus=()=>{ const ts=$$('.tile',rail); if(!ts.length) return null; if(portrait) return $('.tile.foc',rail)||ts[0];
+  let best=null, bd=1e9; ts.forEach(t=>{ const r=$('.fr',t).getBoundingClientRect(), d=Math.hypot(r.left+r.width/2-VW/2,r.top+r.height/2-VH/2); if(d<bd){ bd=d; best=t; } }); return best; };
+let pmRaf=0;
+function stripPm(){ cancelAnimationFrame(pmRaf); if(level!=='strip'){ pm.style.left=pm.style.top=''; return; } pmRaf=requestAnimationFrame(()=>{ const t=stripFocus(); if(!t) return; const r=$('.fr',t).getBoundingClientRect(); pm.style.left=(r.left+r.width/2)+'px'; pm.style.top=(r.top+r.height/2)+'px'; }); }
+stripEl.addEventListener('scroll',stripPm,{passive:true}); addEventListener('resize',stripPm);
 function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug)||(tx(w,'subtitle')||'').split(' · ')[0];   /* a work without a clip: its type */ $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); if(sub){ const i=el('i'); putSub(i,sub); $('.cap',a).appendChild(i); } }); fitCaps(); }
 /* phone: the caption holds on one line without being cut: type and place, or the place alone, or the type alone, or only the title */
 function fitCaps(){ if(!portrait) return; $$('.tile .cap',rail).forEach(c=>{ const ct=$('.ct',c), i=$('i',c), fits=()=>c.scrollWidth<=c.clientWidth;
@@ -732,7 +737,7 @@ let cellObs=null;
 function section(cls,title){ const s=el('section','sec '+cls); if(title){ const h=el('h2'); h.textContent=title; s.appendChild(h); } return s; }
 /* the grey line: type · duration · format · year. On a phone the type is left out when the line above already says it, so that it holds on one line */
 /* how the film is shown (JJ's own list: ch1 = one screen, ch2 = two...); it opens the line of details, in place of the type when the type is already written above it */
-const CHAN={'winter-time':'ch2', resonances:'ch2', afterimage:'ch3', 'barren-garden':'ch3', breath:'ch1', 'voyage-et-rencontre-de-la-delegation-diplomatique':'ch1',
+const CHAN={'winter-time':'ch2', resonances:'ch2', afterimage:'ch3', 'barren-garden':'ch3', breath:'dip', 'voyage-et-rencontre-de-la-delegation-diplomatique':'ch1',
   'beneath-breath-toward-light':'ch1', 'a-collectors-mind':'ch1', 'retablir-la-communication-par-la-confiance':'ch1', 'une-nuit-a-akamagaseki':'ch1', mouvement:'cube'};   /* Vessels of Light: its line already says curved screen and mirrors */
 const specOf=(w,slug)=>{ const a=tx(w,'subtitle').split(' · '), typ=(subOf(slug).split(',')[0]||'').trim(), same=a.length>1&&typ&&a[0].trim().localeCompare(typ,undefined,{sensitivity:'base'})===0;   /* the type already written above: not twice */
   if(CHAN[slug]&&a.length>1) return (typ? [T(CHAN[slug]),...a.slice(1)] : [a[0],T(CHAN[slug]),...a.slice(1)]).join(' · ');   /* with no type above (a work without a clip), the type stays */
@@ -776,7 +781,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     const G_=grp&&f.g===grp[0]?(sp.with?[sp.with,...grp]:grp).map(g=>films(w).find(x=>x.g===g)).filter(Boolean):null; if(G_) f={g:f.g,l:''}; const s=filmBox(w,[f],G_); if(f.l){ const h=el('h2'); h.textContent=T(f.l)||f.l; s.insertBefore(h,s.firstChild); } inn.appendChild(s); });
   /* 5. credits, prizes, screenings, broadcast, links: a column only when it has something */
   const cr=section('cred'), cols2=[['credits',crOf(w)],['awards',w['awards-'+lang]||w.awards||[]],['screenings',w['screenings-'+lang]||w.screenings||[]],['broadcasting',w['broadcasting-'+lang]||w.broadcasting||[]],['links',w.links||[]]];
-  cols2.forEach(([k,list])=>{ if(!list.length) return; const d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T(k);
+  cols2.forEach(([k,list])=>{ if(!list.length) return; const d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T(k); h.dataset.k=k;
     list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*[|:\-–]?\s*(https?:\/\/\S+)\s*$/);   /* "label | url": the bar is only a separator */
       if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else li.textContent=x; ul.appendChild(li); });
     d.append(h,ul); cr.appendChild(d); });
@@ -983,40 +988,56 @@ function pageTo(slug){ if(busy||level!=='page'||!page||slug===pageSlug) return; 
   later(()=>{ old.remove(); page=p; busy=false; ui(); bar(); },DUR); }
 
 /* ============================== the pencil ============================== */
-/* in the browser where the CMS is open (cms.php?edit answers), a pencil at the bottom right of a work's page: a tap, and its title and text
-   can be corrected where they stand; ✓ saves them in the work file, in the language shown, and the other languages follow (DeepL, in the CMS),
-   except those corrected by hand; × puts the words back. Nobody else sees the pencil */
-let EDIT=null, editing=false, edWas=[];   /* EDIT: null not asked yet, false no CMS in this browser, true open */
-const pen=el('div','pen'), penGo=el('button'), penX=el('button'), penSay=el('span','say');
-penGo.innerHTML='<svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3 7.6-7.6 2.4 2.4-7.6 7.6zM9.6 4l2.4 2.4"/></svg>'; penX.textContent='×'; penX.className='x';
-pen.append(penSay,penX,penGo); document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(pen)); if(document.body) document.body.appendChild(pen);
+/* in the browser where the CMS is open (cms.php?edit answers), a small pencil stands right beside each thing of a work's page that can be corrected:
+   its title, each block of its text, its quote, its credits. A tap, and that field can be corrected where it stands; ✓ beside it saves it in the
+   work file, in the language shown, and the other languages follow, except those corrected by hand; × puts the words back. Nobody else sees the pencils */
+let EDIT=null, editing=null, edWas=[];   /* EDIT: null not asked yet, false no CMS in this browser, true open; editing: the field being corrected */
+const PENSVG='<svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3 7.6-7.6 2.4 2.4-7.6 7.6zM9.6 4l2.4 2.4"/></svg>';
+const pen={_j:null,_slug:null};
 const LG=()=>lang==='kr'?'KR':lang.toUpperCase();
+/* the fields: what is corrected, and where its pencil stands */
+const FIELDS={
+  TITLE:{els:()=>[$('.plan .ttl .t',page)].filter(Boolean)},
+  TEXT:{els:()=>$$('.desc p',page), each:true},
+  QUOTE:{els:()=>$$('.quote p',page), at:els=>els[els.length-1]},
+  CREDITS:{els:()=>{ const h=$$('.cred h2',page).find(x=>x.dataset.k==='credits'); return h? $$('li',h.parentNode) : []; }, at:els=>els[0]&&$('h2',els[0].closest('div'))}};
 function penSync(){ const on=level==='page'&&!busy&&pageSlug&&pageSlug!=='about';
-  if(!on){ if(editing) stopEdit(true); pen.classList.remove('on'); return; }
-  if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ pen.classList.add('on'); return; }
-  const slug=pageSlug; pen._slug=slug; pen._j=null; pen.classList.remove('on');
+  if(!on){ if(editing) stopEdit(true); return; }
+  if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ penMarks(); return; }
+  const slug=pageSlug; pen._slug=slug; pen._j=null;
   fetch(BASE+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-    if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; pen.classList.add('on'); }).catch(()=>{ EDIT=false; }); }
-const edEls=()=>page? [$('.plan .ttl .t',page),...$$('.desc p',page)].filter(Boolean) : [];
-function startEdit(){ if(!page||!pen._j) return; editing=true; pen.classList.add('ing'); penSay.textContent='';
-  edWas=edEls().map(x=>[x,x.innerHTML]); edWas.forEach(([x])=>{ x.classList.remove('rv','rvt'); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
-  edWas[0]&&edWas[0][0].focus(); }
-function stopEdit(back){ editing=false; pen.classList.remove('ing'); edWas.forEach(([x,h])=>{ x.contentEditable='false'; x.classList.remove('ed'); if(back) x.innerHTML=h; }); edWas=[]; }
-function say(t){ penSay.textContent=t; clearTimeout(say.t); say.t=later(()=>penSay.textContent='',6000); }
-function saveEdit(){ const j=pen._j, slug=pen._slug, L=LG(), w=WK[slug]; if(!j||!page) return;
-  const title=($('.plan .ttl .t',page)||{}).innerText||'', ps=$$('.desc p',page).map(x=>x.innerText.trim()).filter(Boolean);
-  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1');
-  if(j.f.TITLE&&j.f.TITLE[L]!=null) fd.append('f[TITLE]['+L+']',title.replace(/\s+/g,' ').trim());
-  if(j.f.TEXT&&j.f.TEXT[L]!=null) fd.append('f[TEXT]['+L+']',ps.join('\n'));
-  penGo.disabled=true; say(T('saving'));
+    if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; penMarks(); }).catch(()=>{ EDIT=false; }); }
+/* the pencils of the page shown, beside each field that exists in its language */
+function penMarks(){ if(!page||!pen._j||editing) return; const L=LG(), f=pen._j.f||{};
+  Object.entries(FIELDS).forEach(([h,F])=>{ if(!f[h]||f[h][L]==null) return; const els=F.els(); if(!els.length) return;
+    (F.each? els : [F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn',PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
+      b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); }); }
+{ const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
+/* the words as written in the file: a title in italics goes back to *its stars* */
+const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
+function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn',page).forEach(b=>b.remove());
+  edWas=FIELDS[h].els().map(x=>[x,x.innerHTML]);
+  edWas.forEach(([x])=>{ x.classList.remove('rv','rvt'); x.textContent=srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
+  /* ✓ and × right beside the field, where its pencil was */
+  const k=el('span','pk'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.after(k);
+  ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
+  (edWas.find(([x])=>x===at)||edWas[0])[0].focus(); }
+function stopEdit(back){ if(!editing) return; editing=null; if(page) $$('.pk',page).forEach(k=>k.remove());
+  edWas.forEach(([x,h])=>{ x.contentEditable='false'; x.classList.remove('ed'); if(back) x.innerHTML=h; }); edWas=[]; penMarks(); }
+function say(sy,t){ sy.textContent=t; }
+function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, L=LG(), w=WK[slug]; if(!j||!page) return;
+  const lines=FIELDS[h].els().map(x=>x.innerText.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean), val= h==='TITLE'? lines.join(' ') : lines.join('\n');
+  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1'); fd.append('f['+h+']['+L+']',val);
+  ok.disabled=true; say(sy,T('saving'));
   fetch(BASE+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
-    if(!a.ok){ say(a.msg||T('notsaved')); return; }
-    stopEdit(false); if(w){ w['title-'+lang]=title.replace(/\s+/g,' ').trim(); w['text-'+lang]=ps.join('\n'); }
-    say(a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : a.tr&&a.tr.length? T('savedtr')+' '+a.tr.join(', ') : T('saved'));
-    pen._j=null; pen._slug=null; penSync(); }).catch(()=>say(T('notsaved'))).finally(()=>{ penGo.disabled=false; }); }
-penGo.addEventListener('click',e=>{ e.stopPropagation(); editing? saveEdit() : startEdit(); });
-penX.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); penSay.textContent=''; });
-pen.addEventListener('keydown',e=>e.stopPropagation()); addEventListener('keydown',e=>{ if(editing&&e.target&&e.target.isContentEditable) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
+    if(!a.ok){ say(sy,a.msg||T('notsaved')); return; }
+    if(w){ const key={TITLE:'title',TEXT:'text',QUOTE:'quote',CREDITS:'credits'}[h]; w[key+'-'+lang]= h==='TITLE'||h==='TEXT'? val : val.split('\n'); }
+    const msg=a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : a.tr&&a.tr.length? T('savedtr')+' '+a.tr.join(', ') : T('saved');
+    edWas.forEach(([x])=>{ const s=srcOf(x); x.textContent=''; s.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; x.appendChild(e); } else x.appendChild(document.createTextNode(t)); }); });
+    edWas=edWas.map(([x])=>[x,x.innerHTML]); stopEdit(false); pen._j=null; pen._slug=null;
+    const n=el('span','say'); n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
+    penSync(); }).catch(()=>say(sy,T('notsaved'))).finally(()=>{ ok.disabled=false; }); }
+addEventListener('keydown',e=>{ if(editing&&e.target&&(e.target.isContentEditable||e.target.closest&&e.target.closest('.pk'))) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
 
 /* ============================== a picture seen large ==============================
    A click on a picture of the grid or of the making of opens it on black, never larger than its own resolution.
@@ -1050,9 +1071,9 @@ function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0,
   let txt=false; if(level==='page'&&page){ const y=y0+dy, x=innerWidth/2; for(const t of $$('.desc p,.quote p,.contact',page)){ const b=t.getBoundingClientRect(); if(y>b.top-48&&y<b.bottom+48&&x>b.left-40&&x<b.right+40){ txt=true; break; } } }
   pm.classList.toggle('overtext',txt); }
 ['playing','pause'].forEach(k=>addEventListener(k,()=>later(overFilm,0),true));
-function ui(){ document.body.dataset.level=level; penSync(); { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
+function ui(){ document.body.dataset.level=level; stripPm(); penSync(); { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
 $('.minus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='page'? closePage() : toStrip(); });
-$('.plus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='reel'? enter() : backToReel(); });
+$('.plus',pm).addEventListener('click',e=>{ e.stopPropagation(); if(level==='reel') enter(); else if(level==='strip'){ const t=stripFocus(); if(t) fromStrip(t.dataset.slug); } else backToReel(); });
 reelEl.addEventListener('click',()=>{ if(level==='reel'&&!busy&&REEL[cur]) enter(); });
 $$('#hd [data-go]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); const g=a.dataset.go;
   if(g==='strip') toStrip();
@@ -1244,7 +1265,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(v0){ const up=()=>{ if(v0.duration) ldSet(0.5+0.45*bufEnd(v0)/v0.duration); };
     v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplay',()=>{ mark('clip can play'); ldSet(1); },{once:true}); v0.addEventListener('playing',()=>mark('clip plays'),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
   else ldSet(1);
-  const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')) route(path,true); }
+  const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')){ route(path,true); if(level==='page') ldSet(1); } }
 let rz=null, fsT=0; addEventListener('fullscreenchange',()=>fsT=Date.now()); addEventListener('webkitfullscreenchange',()=>fsT=Date.now());
 addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFullscreenElement||Date.now()-fsT<2500) return; clearTimeout(rz); rz=later(()=>{ if(document.fullscreenElement||Date.now()-fsT<2500) return; const was=portrait; measure(); if(was!==portrait) texts(); fitCaps(); placeTitle(); layReel(false); bar();
   /* a film playing or a room open on the page: the page is not built again, or the film would stop (a phone turning back after full screen) */

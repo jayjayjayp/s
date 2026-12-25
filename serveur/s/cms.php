@@ -321,7 +321,7 @@ if (isset($_GET['edit'])) {
   $sl = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['edit']);
   if (!signed_in() || $TOKEN === '' || $sl === '') { echo '{"ok":false}'; exit; }
   [$txt, $sha] = read_file("content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
-  $f = []; foreach (['TITLE', 'TEXT'] as $h) foreach (['FR', 'EN', 'KR'] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg] = $v; }
+  $f = []; foreach (['TITLE', 'TEXT', 'QUOTE', 'CREDITS'] as $h) foreach (['FR', 'EN', 'KR'] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg] = $v; }
   echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== ''], JSON_UNESCAPED_UNICODE); exit;
 }
 

@@ -5,7 +5,7 @@ KR 숨
 TYPE
 EN Video diptych
 FR Diptyque vidéo
-KR 2채널 비디오
+KR 2부작 비디오
 
 DURATION
 4mn30 + 3mn15
@@ -25,7 +25,10 @@ KR 국립중앙박물관 서예실 재개관을 위해, 나는 숨이라는 개�
 
 BUNNY ID
 05d6d5be-0da7-4ef7-9d50-3ad84cf00980
-845d5ea8-c0bf-41e7-ac08-aed557dfec51
+845d5ea8-c0bf-41e7-ac08-aed557dfec51 | Prologue · 3mn15
+
+PLAYER
+tabs
 
 CREDITS
 FR
