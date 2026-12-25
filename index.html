@@ -541,7 +541,7 @@ function backToReel(then){ if(busy) return; busy=true; level='reel'; ui(); strip
   stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0;
   later(()=>{ reelBox(null,false); reelEl.classList.remove('nott'); stripEl.classList.remove('on'); if(t) t.classList.remove('hold'); busy=false; ui(); if(then) then(); else nav(''); },DUR); }
 function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===slug);
-  if(ri>=0){ cur=ri; backToReel(()=>openPage(slug)); }
+  if(ri>=0){ cur=ri; backToReel(()=>openPage(slug,{from:'strip'})); }
   else { /* a work not in this draw: no clip; its page comes up from below the strip */
     stripPlay(false); stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0; openPage(slug,{from:'strip'});
     later(()=>stripEl.classList.remove('on'),DUR); } }
@@ -852,7 +852,8 @@ function placePage(p){ $('#hd').style.transform=''; const inn=$('.in',p), tt=p._
   $$('.fbox',p).forEach(fb=>fb.classList.add('open')); }
 /* the order of the works: the reel's draw first, in its order, then the others */
 const order=()=>REEL.map(r=>r.slug).concat(SEL.filter(s=>!REEL.some(r=>r.slug===s)));
-function nextOf(slug,d=1){ const o=order(), i=o.indexOf(slug); return o[((i<0?0:i)+d+o.length)%o.length]; }
+let pageFrom='list';   /* where the open page came from: 'reel', or 'list' (Selected works, or its own address) */
+function nextOf(slug,d=1){ const rl=REEL.map(r=>r.slug), o= pageFrom==='reel'&&rl.includes(slug)? rl : SEL.length? SEL : order(), i=o.indexOf(slug); return o[((i<0?0:i)+d+o.length)%o.length]; }
 
 /* the film: one or more versions (flat, in space…), switched at the same timecode */
 function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film');
@@ -935,7 +936,7 @@ function holdTitle(from,to,dark){ if(!from||!to) return; const r=from.getBoundin
   later(()=>{ to.style.visibility=''; from.style.visibility=''; c.remove(); },DUR); }
 /* reel → page: the camera goes down (computer) or to the right (phone); the page arrives with its title where the reel's was */
 function openPage(slug,opt={}){ if(busy&&!opt.force) return; if(!WK[slug]&&slug!=='about') return;
-  busy=true; const prev=level; level='page'; pageSlug=slug; nav(slug==='about'?'about':slug);
+  busy=true; const prev=level; level='page'; pageSlug=slug; nav(slug==='about'?'about':slug); pageFrom= prev==='reel'&&!opt.from? 'reel' : 'list';
   const ri=REEL.findIndex(r=>r.slug===slug); if(ri>=0&&prev!=='page') cur=ri;
   const p=buildPage(slug); document.body.appendChild(p); placePage(p);
   document.title=(slug==='about'?'About':tx(WK[slug],'title'))+' · Jean-Julien Pous';
@@ -1008,18 +1009,22 @@ addEventListener('wheel',e=>{ const d=Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.d
   if(level==='page'&&page&&!busy){
     if(!page.contains(e.target)){ e.preventDefault(); page.scrollTop+=e.deltaY; }   /* the wheel over the − or the header still scrolls the page */
     const now=performance.now(), fresh=now-lastWheel>250; lastWheel=now;
-    const atEnd=page.scrollTop+page.clientHeight>=page.scrollHeight-4;
+    const atEnd=page.scrollTop+page.clientHeight>=page.scrollHeight-4, atTop=page.scrollTop<=0;
     if(atEnd&&!endSince) endSince=now; if(!atEnd){ endSince=0; armed=false; } if(atEnd&&fresh&&endSince&&now-endSince>300) armed=true;   /* a pause at the end, then a new push */
-    /* past the end of a page, back to the reel: only with a new, insistent push once the end is reached, never in the same flick; past the top, nothing */
-    if(atEnd&&e.deltaY>0&&armed){ if(fresh) endAcc=0; endAcc+=e.deltaY; if(endAcc>600){ endAcc=0; endSince=0; closePage(); } } else if(!atEnd) endAcc=0; } },{passive:false});
-let lastWheel=0, endSince=0, armed=false;
+    if(atTop&&!topSince) topSince=now; if(!atTop){ topSince=0; armedTop=false; } if(atTop&&fresh&&topSince&&now-topSince>300) armedTop=true;
+    /* past the end of a page, the next work; past its top, the previous one: only with a new, insistent push once the edge is reached, never in the same flick.
+       The bio has no next: past its end, back to the reel */
+    if(atEnd&&e.deltaY>0&&armed){ if(fresh) endAcc=0; endAcc+=e.deltaY; if(endAcc>600){ endAcc=0; endSince=0; armed=false; pageSlug==='about'? closePage() : goNext(1); } } else if(!atEnd) endAcc=0;
+    if(atTop&&e.deltaY<0&&armedTop&&pageSlug!=='about'){ if(fresh) topAcc=0; topAcc-=e.deltaY; if(topAcc>600){ topAcc=0; topSince=0; armedTop=false; goNext(-1); } } else if(!atTop) topAcc=0; } },{passive:false});
+let lastWheel=0, endSince=0, armed=false, topSince=0, armedTop=false, topAcc=0;
 addEventListener('keydown',e=>{ const k=e.key;
   if(k==='Escape'||k==='-'){ level==='page'? closePage() : level==='reel'? toStrip() : null; return; }
   if(k==='+'||k==='Enter'){ if(level==='reel'&&REEL[cur]) enter(); else if(level==='strip') backToReel(); return; }
   if(level==='reel'){ if(k==='ArrowDown'){ e.preventDefault(); step(1); } if(k==='ArrowUp'){ e.preventDefault(); step(-1); } if(k==='ArrowRight'&&REEL[cur]) enter(); if(k==='ArrowLeft') toStrip(); return; }
   if(level==='page'&&page){ if(k==='ArrowDown'||k==='PageDown'||k===' '){ e.preventDefault(); scrollStep(page,1); } if(k==='ArrowUp'||k==='PageUp'){ e.preventDefault(); scrollStep(page,-1); }
     if(k==='ArrowLeft') closePage();
-    if((k==='ArrowDown'||k==='PageDown'||k===' ')&&page.scrollTop+page.clientHeight>=page.scrollHeight-4){ if(++endAcc>=2){ endAcc=0; closePage(); } } } });
+    if((k==='ArrowDown'||k==='PageDown'||k===' ')&&page.scrollTop+page.clientHeight>=page.scrollHeight-4){ if(++endAcc>=2){ endAcc=0; pageSlug==='about'? closePage() : goNext(1); } }
+    if((k==='ArrowUp'||k==='PageUp')&&page.scrollTop<=0&&pageSlug!=='about'){ if(++topAcc>=2){ topAcc=0; goNext(-1); } } } });
 let t0=null;
 /* on a phone, a thumb resting on the reel holds the clip, as long as it rests; lifted, the clip goes on */
 let holdT=0, held=0; const curClip=()=>{ const s_=slides[cur]; return s_&&s_.querySelector('video'); };
@@ -1032,7 +1037,8 @@ addEventListener('touchstart',e=>{ const t=e.touches[0], h=SPACE&&SPACE.host;
 addEventListener('touchend',e=>{ if(!t0||busy) return; if(t0.room){ t0=null; return; }   /* a finger moving inside a room in space turns the camera, it never leaves the page */ const t=e.changedTouches[0], dx=t.clientX-t0.x, dy=t.clientY-t0.y, ax=Math.abs(dx), ay=Math.abs(dy);
   if(level==='reel'){ if(ay>50&&ay>ax) step(dy<0?1:-1); else if(ax>60&&dx<0) enter(); }
   else if(level==='page'&&page){ if(ax>80&&ax>ay*1.5&&dx>0) closePage();
-    else if(t0.end&&ay>90&&dy<0&&ay>ax) closePage(); }
+    else if(t0.end&&ay>110&&dy<0&&ay>ax&&page.scrollTop>=t0.st-2) pageSlug==='about'? closePage() : goNext(1);
+    else if(t0.top&&ay>110&&dy>0&&ay>ax&&page.scrollTop<=0&&pageSlug!=='about') goNext(-1); }
   t0=null; },{passive:true});
 
 /* ============================== addresses ============================== */
