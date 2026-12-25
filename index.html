@@ -875,7 +875,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     const go=()=>{ if(t) try{ v.currentTime=t; }catch(e){} if(play) start(); };
     if(!hlsDone){ needHls().then(()=>{ if(k===i&&!v._go) load(i,t,play); }); return; }   /* the film player (hls.js) is fetched with the first film played, then used as before; if it cannot load, the browser plays the film itself */
     v.addEventListener('loadedmetadata',go,{once:true});
-    if(window.Hls&&Hls.isSupported()){ hls=new Hls(); hls.loadSource(hu); hls.attachMedia(v); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ hls.destroy(); hls=null; v.src=mu; } }); }
+    if(window.Hls&&Hls.isSupported()){ hls=new Hls({capLevelToPlayerSize:true,maxBufferLength:30}); hls.loadSource(hu);   /* never a version larger than the player shows (in full screen, the screen) */ hls.attachMedia(v); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ hls.destroy(); hls=null; v.src=mu; } }); }
     else v.src= v.canPlayType('application/vnd.apple.mpegurl')? hu : mu;
     v._go=1; }
   function start(){ v.muted=muted; v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); }); ct.classList.add('on'); }
