@@ -832,11 +832,15 @@ function reveal(p){ revObs&&revObs.disconnect(); clearTimeout(revT); if(DUR===1)
   const show=(e,d,t)=>{ e.classList.add('rvt'); e.style.transitionDelay=d+'ms'; void e.offsetWidth; e.classList.remove('rv'); later(()=>{ e.classList.remove('rvt'); e.style.transitionDelay=''; e.style.removeProperty('--slow'); },d+t); };
   const next=()=>{ clearTimeout(revT); cur=null;
     wait=wait.filter(e=>{ if(gone(e)){ e.classList.remove('rv'); return false; } if(e.getBoundingClientRect().top>VH){ revObs.observe(e); return false; } return true; }).sort((a,b)=>els.indexOf(a)-els.indexOf(b));
-    const e=wait.shift(); if(!e) return; cur=e; const slow=Math.min(8500,4200+e.offsetHeight*9); e.style.setProperty('--slow',slow+'ms'); show(e,0,slow+100); revT=later(next,slow*.64); };
+    const e=wait.shift(); if(!e) return; cur=e; const fast=performance.now()<hurry, slow= fast? 700 : Math.min(8500,4200+e.offsetHeight*9); e.style.setProperty('--slow',slow+'ms'); show(e,0,slow+100); revT=later(next,fast? 120 : slow*.64); };
+  /* someone in a hurry (a fast or long scroll, or reading ahead of the light): the paragraph being lit is there at once, the next ones come in under a second */
+  let hurry=0, y0=p.scrollTop, t0_=performance.now();
+  const rush=()=>{ hurry=performance.now()+1800; if(cur){ cur.classList.remove('rvt','rv'); cur.style.transitionDelay=''; cur.style.removeProperty('--slow'); } next(); };
   revObs=new IntersectionObserver((es,o)=>{ let k=0; es.forEach(e=>{ const t=e.target, above=e.boundingClientRect.bottom<(e.rootBounds?e.rootBounds.top:0);   /* passed at speed: simply there */
     if(!e.isIntersecting&&!above) return; o.unobserve(t); if(above) t.classList.remove('rv'); else if(t.tagName==='P') wait.push(t); else show(t,Math.min(5,k++)*180,2250); });
     if(!cur&&wait.length) next(); },{root:p,rootMargin:'0px 0px -14% 0px'});
-  p.addEventListener('scroll',()=>{ if(cur&&gone(cur)) next(); },{passive:true});
+  p.addEventListener('scroll',()=>{ const now=performance.now(), v=Math.abs(p.scrollTop-y0)/Math.max(16,now-t0_); y0=p.scrollTop; t0_=now;
+    if(cur&&(v>1.2||cur.getBoundingClientRect().top<VH*.3)) rush(); else if(cur&&gone(cur)) next(); },{passive:true});
   els.forEach(e=>revObs.observe(e)); }
 /* the page is laid out once it is in the document: the title sits exactly where it was on the reel */
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('.ttl .watch'); if(!a) return; e.preventDefault(); e.stopPropagation(); const pg=a.closest('.page'), f=pg&&$('.film',pg); if(f) f.scrollIntoView({behavior:'smooth',block:'center'}); },true);
