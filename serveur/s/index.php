@@ -6,25 +6,30 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    Nothing to edit in this file. */
 $REPO = 'jayjayjayp/s'; $TTL = 60;
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
-/* the portfolio and the CV in PDF, from the site's own address: index.php?pdf=portfolio-fr (portfolio or cv, fr, en or kr).
-   The file the Google script put in files/ if there is one, else a copy of the one kept with the site's code on GitHub (pdf/), refreshed every hour */
+/* the portfolio and the CV in PDF, at short addresses: /s/portfolio/ and /s/cv/ in English, /s/portfolio/fr/, /s/cv/kr/... in the other languages.
+   Each is a folder holding one line of PHP that asks this page; this page makes them when they are missing (no .htaccess needed) */
+foreach (['portfolio', 'cv'] as $k) foreach (['', 'fr', 'en', 'kr'] as $l) {
+  $d = "$HERE/$k" . ($l ? "/$l" : '');
+  if (!is_file("$d/index.php") && (is_dir($d) || @mkdir($d, 0755, true)))
+    @file_put_contents("$d/index.php", "<?php \$_GET['pdf'] = '$k-" . ($l ?: 'en') . "'; require dirname(__DIR__" . ($l ? ', 2' : '') . ") . '/index.php';\n");
+}
+/* index.php?pdf=portfolio-fr (portfolio or cv, fr, en or kr): the copy of the PDF kept with the site's code on GitHub (pdf/), refreshed every ten minutes;
+   the file the Google script put in files/ only if GitHub cannot be reached */
 if (isset($_GET['pdf'])) {
   if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', (string)$_GET['pdf'], $m)) { http_response_code(404); exit; }
   $name = 'Jean-Julien-Pous-' . ($m[1] === 'cv' ? 'CV' : 'Portfolio') . '-' . strtoupper($m[2]) . '.pdf';
-  $f = "$HERE/files/jean-julien-pous-{$m[1]}-{$m[2]}.pdf";
-  if (!is_file($f)) {
-    $f = "$CACHE/pdf-{$m[1]}-{$m[2]}.pdf";
-    if (!is_file($f) || time() - filemtime($f) > 3600) {
-      @touch($f);
-      $b = @file_get_contents("https://raw.githubusercontent.com/$REPO/main/pdf/$name", false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 20]]));
-      if ($b !== false && strncmp($b, '%PDF-', 5) === 0) file_put_contents($f, $b);
-    }
-    if (!is_file($f) || filesize($f) < 5) { header('Location: https://raw.githubusercontent.com/' . $REPO . '/main/pdf/' . $name); exit; }
+  $f = "$CACHE/pdf-{$m[1]}-{$m[2]}.pdf";
+  if (!is_file($f) || time() - filemtime($f) > 600) {
+    @touch($f);
+    $b = @file_get_contents("https://raw.githubusercontent.com/$REPO/main/pdf/$name", false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 20]]));
+    if ($b !== false && strncmp($b, '%PDF-', 5) === 0) file_put_contents($f, $b);
   }
+  if (!is_file($f) || filesize($f) < 5) $f = "$HERE/files/jean-julien-pous-{$m[1]}-{$m[2]}.pdf";
+  if (!is_file($f)) { header('Location: https://raw.githubusercontent.com/' . $REPO . '/main/pdf/' . $name); exit; }
   header('Content-Type: application/pdf');
   header('Content-Disposition: attachment; filename="' . $name . '"');
   header('Content-Length: ' . filesize($f));
-  header('Cache-Control: public, max-age=3600');
+  header('Cache-Control: no-cache');
   readfile($f); exit;
 }
 $branch = preg_replace('/[^\w.\-\/]/', '', $_GET['b'] ?? 'main') ?: 'main';
