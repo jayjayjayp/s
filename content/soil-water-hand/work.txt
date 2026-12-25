@@ -1,6 +1,6 @@
 TITLE
 EN Soil, Water, Hand
-KR 흙,물,손
+KR 흙, 물, 손
 
 TYPE
 EN Film

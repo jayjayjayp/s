@@ -285,7 +285,7 @@ tongsinsa-retablir.jpg | place x 6.2 y 24.3 largeur 27.8 hauteur 25.0 | recadrag
 TITLE
 FR Rétablir la communication par la confiance
 EN Restoring Communication through Trust
-KR 다시 믿음으로 소통한다
+KR 다시 믿음으로 소통하다
 
 INFO
 FR Œuvre vidéo, son
