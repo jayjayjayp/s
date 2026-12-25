@@ -736,8 +736,11 @@ function section(cls,title){ const s=el('section','sec '+cls); if(title){ const 
 /* the grey line: type · duration · format · year. On a phone the type is left out when the line above already says it, so that it holds on one line */
 /* how the film is shown (JJ's own list: ch1 = one screen, ch2 = two...); it opens the line of details, in place of the type when the type is already written above it */
 const CHAN={'winter-time':'ch2', resonances:'ch2', afterimage:'ch3', 'barren-garden':'ch3', breath:'ch1', 'voyage-et-rencontre-de-la-delegation-diplomatique':'ch1',
-  'beneath-breath-toward-light':'ch1', 'a-collectors-mind':'ch1', 'retablir-la-communication-par-la-confiance':'ch1', 'une-nuit-a-akamagaseki':'ch1', mouvement:'cube'};   /* Vessels of Light: its line already says curved screen and mirrors */
-const specOf=(w,slug)=>{ const a=tx(w,'subtitle').split(' · '), typ=(subOf(slug).split(',')[0]||'').trim(), same=a.length>1&&typ&&a[0].trim().localeCompare(typ,undefined,{sensitivity:'base'})===0;   /* the type already written above: not twice */
+  'a-room-of-quiet-contemplation':'ch1', 'beneath-breath-toward-light':'ch1', 'a-collectors-mind':'ch1', 'retablir-la-communication-par-la-confiance':'ch1', 'une-nuit-a-akamagaseki':'ch1', mouvement:'cube'};   /* Vessels of Light: its line already says curved screen and mirrors */
+/* a work whose line holds two films joined by +: only one is shown (A Room of Quiet Contemplation: Cycle, the second; the façade, Lighthouse, is hidden).
+   The work file keeps the whole line, to bring it back */
+const ONE={'a-room-of-quiet-contemplation':1};
+const specOf=(w,slug)=>{ const a=tx(w,'subtitle').split(' · ').map(x=> ONE[slug]!=null&&/ \+ /.test(x)? x.split(' + ')[ONE[slug]] : x), typ=(subOf(slug).split(',')[0]||'').trim(), same=a.length>1&&typ&&a[0].trim().localeCompare(typ,undefined,{sensitivity:'base'})===0;   /* the type already written above: not twice */
   if(CHAN[slug]&&a.length>1) return (typ? [T(CHAN[slug]),...a.slice(1)] : [a[0],T(CHAN[slug]),...a.slice(1)]).join(' · ');   /* with no type above (a work without a clip), the type stays */
   if(same) return a.slice(1).join(' · ');
   return a.length>1&&portrait&&!/^\d+\s*(mn|min|h|s|K|분|초)/.test(a[0])&&subOf(slug)? a.slice(1).join(' · ') : a.join(' · '); };
