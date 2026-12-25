@@ -362,8 +362,9 @@ if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* onl
   foreach ($cv as $l => $c) $data['site']["cv-$l"] = $c;
 }
 /* the portfolio and the CV in PDF, made by the Google script and kept in files/ */
-foreach (glob($HERE . '/files/jean-julien-pous-*.pdf') ?: [] as $f)
-  if (preg_match('/-(portfolio|cv)-(fr|en|kr)\.pdf$/', $f, $m)) $data['site']['pdf'][$m[1] . '-' . $m[2]] = 'files/' . basename($f) . '?v=' . filemtime($f);
+foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l) {   /* served by index.php?pdf=, from files/ or from the copy kept with the code */
+  $f = is_file("$HERE/files/jean-julien-pous-$k-$l.pdf") ? "$HERE/files/jean-julien-pous-$k-$l.pdf" : "$CACHE/pdf-$k-$l.pdf";
+  $data['site']['pdf']["$k-$l"] = "index.php?pdf=$k-$l" . (is_file($f) ? '&v=' . filemtime($f) : ''); }
 $data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
