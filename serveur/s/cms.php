@@ -151,7 +151,8 @@ function write_file($path, $text, $sha, $msg) {
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER'];
+               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -355,6 +356,15 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
     }
   }
+  if ($a === 'stars') {                           /* the importance of a work in the reel, 0 to 3 stars, kept in site.txt (IMPORTANCE) */
+    $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); $n = max(0, min(3, (int)($_POST['n'] ?? 0)));
+    [$txt, $sha] = read_file('content/_site/site.txt');
+    if ($txt === null || $w === '') $msg = tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.');
+    else { $st = []; foreach (field($txt, 'IMPORTANCE') as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', $l, $m)) $st[$m[1]] = (int)$m[2];
+      $was = $st[$w] ?? 1; $st[$w] = $n === $was ? $n - 1 : $n; if ($st[$w] < 0) $st[$w] = 0;   /* a tap on the last star lit takes one off */
+      ksort($st); $msg = write_file('content/_site/site.txt', set_field($txt, 'IMPORTANCE', implode("\n", array_map(fn($k, $v) => "$k $v", array_keys($st), $st))), $sha, "CMS: $w " . $st[$w] . ' stars');
+      if (!$msg) { header('Location: cms.php#s-' . $w); exit; } }
+  }
   if ($a === 'todo') {                            /* the translations that waited (no key, or DeepL did not answer), for every work */
     $s = tr_state(); $by = []; foreach ($s as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); $by[$w][] = [$h, $o, $v['todo']]; }
     $n = 0; $left = 0;
@@ -439,7 +449,8 @@ body{margin:0;background:#000;color:#ccc;font:17px/1.5 Georgia,serif;padding:0 5
 a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
 header{display:flex;gap:1.2em;align-items:baseline;padding:6vw 0 4vw;flex-wrap:wrap}header b{color:#fff;font-weight:normal;font-size:20px;margin-right:auto}
 h1{font-weight:normal;color:#fff;font-size:28px;margin:.5em 0 .6em}h2{font-weight:normal;color:#fff;font-size:19px;margin:2.2em 0 .6em}
-.list a{display:block;padding:.55em 0;border-top:1px solid #222}.list span{color:#666;font-size:14px;margin-left:.5em}
+.list a{display:block;padding:.55em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
+.stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;font-size:22px;line-height:1;padding:10px 4px;color:#333}.stars button.on{color:#ffc400}.list span{color:#666;font-size:14px;margin-left:.5em}
 textarea{width:100%;min-height:70vh;background:#0b0b0b;color:#eee;border:1px solid #333;padding:14px;font:16px/1.55 Georgia,serif;resize:vertical}
 input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0b0b;color:#eee;border:1px solid #333;padding:12px;font:17px Georgia,serif}
 button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px Georgia,serif;cursor:pointer;margin:.6em .4em .6em 0}
@@ -678,8 +689,12 @@ let prev='';
   $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
   if ($TD) echo '<form method="post" class="ver"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
     . ($DEEPL === '' ? '<small><a href="cms.php?setup#deepl">' . tr('add a DeepL key', 'ajouter une clé DeepL', 'DeepL 키 추가') . '</a></small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
-  echo '<h1>' . tr('Works', 'Œuvres', '작품') . '</h1><div class="list">';
-  foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) echo '<a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (in_array($s, $order) ? '' : '<span>' . tr('not in the index', 'hors index', '목록에 없음') . '</span>') . '</a>';
+  echo '<h1>' . tr('Works', 'Œuvres', '작품') . '</h1><p><small>' . tr('Stars: how often a work comes in the reel. 3 for the works of this year, which open it; 0, rare, never hidden.', "Étoiles : la place d'une œuvre dans la reel. 3 pour les œuvres de l'année, qui l'ouvrent ; 0, rare, jamais cachée.", '별: 릴에 작품이 나오는 정도. 3은 올해 작품으로 릴을 엽니다. 0은 드물게 나오며 숨겨지지 않습니다.') . '</small></p><div class="list">';
+  $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
+  foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) { $n = $ST[$s] ?? 1;
+    echo '<div class="row" id="s-' . e($s) . '"><form method="post" class="stars"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">★</button>';
+    echo '</form><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (in_array($s, $order) ? '' : '<span>' . tr('not in the index', 'hors index', '목록에 없음') . '</span>') . '</a></div>'; }
   echo '</div>';
   ?>
   <h2><?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></h2>

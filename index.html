@@ -1082,9 +1082,20 @@ const slugOfLink=l=>{ try{ return new URL(l,'https://jjpo.us/').pathname.replace
 const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
   return SEL.find(s=>s===ls) || SEL.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || SEL.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || SEL.find(s=>ls&&norm(s)===norm(ls)); }
+/* the stars of a work (0 to 3, set in the CMS list); without, the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
+const starsOf=(s,clips)=>{ const v=(SITE.importance||{})[s]; return v!=null? +v : [2,1,0,0][Math.min(...clips.map(c=>+c.importance||0))]??1; };
+/* the draw, as content.php makes it: 10 different works among the selection; one of the 3-star works opens it about 9 visits in 10,
+   then the others by weight (more stars, more often: 0 star is rare, never hidden) */
+function drawWorks(list){ const by=new Map(); list.forEach(it=>{ const s=matchWork(it); if(!s||!SEL.includes(s)||!it.base_filename) return; if(!by.has(s)) by.set(s,[]); by.get(s).push(it); });
+  const W=[.5,.85,1,4], st=new Map([...by].map(([s,c])=>[s,starsOf(s,c)])), works=[...by.keys()], tops=works.filter(s=>st.get(s)===3);
+  const first= tops.length&&Math.random()<.85? tops[Math.floor(Math.random()*tops.length)] : null;
+  const rest=works.filter(s=>s!==first).map(s=>[s,Math.pow(Math.random(),1/W[st.get(s)])]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  return (first?[first]:[]).concat(rest).slice(0,10).map(s=>{ const c=by.get(s); return c[Math.floor(Math.random()*c.length)]; }); }
 function makeReel(videos){ REEL.length=0; const seen=new Set();
-  (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&SEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
-  if(REEL.length>10) REEL.length=10;   /* 10 works at each visit, drawn among the selection */
+  /* the server's draw comes as it is (10 works); a longer list (the clips kept in this browser) is drawn here */
+  let list=videos||[]; if(new Set(list.map(matchWork).filter(s=>s&&SEL.includes(s))).size>10) list=drawWorks(list);
+  list.forEach(it=>{ const s=matchWork(it); if(s&&SEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
+  if(REEL.length>10) REEL.length=10;
   if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), m=CLIPTEST.match(/^\d-([^-]+)-(.+?)-[^-]*-\d+$/),
       it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam) || (m&&{projectName:m[2],link:'https://jjpo.us/'+m[1]+'/'+m[2]}), s=it&&matchWork(it);
     if(s){ REEL.forEach((r,j)=>{ if(r.slug===s) REEL.splice(j,1); }); REEL.unshift({slug:s,base:CLIPTEST,sub:(it.subtitle||'').trim()}); }   /* a clip file by its name */
@@ -1150,11 +1161,8 @@ const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Mat
 const CLIPKEY='jjpous-clips';
 const keptClips=()=>{ try{ const k=JSON.parse(localStorage.getItem(CLIPKEY)||'null'); return k&&Array.isArray(k.c)&&Date.now()-k.t<30*864e5? k.c : []; }catch(e){ return []; } };
 const keepClips=v=>{ try{ const m=new Map(keptClips().map(x=>[x.base_filename,x])); v.forEach(x=>x&&x.base_filename&&m.set(x.base_filename,x)); localStorage.setItem(CLIPKEY,JSON.stringify({t:Date.now(),c:[...m.values()].slice(-400)})); }catch(e){} return v; };
-/* the draw made here from the kept clips, as content.php makes it: 0, 1, 1, 0, 2, 1, 3, 1, 2, 1, a work once only; an empty level gives way to 1, 0, 2, 3 (makeReel then keeps the selected works, 10 at most) */
-const drawKept=list=>{ const g=[[],[],[],[]]; shuffle(list.slice()).forEach(c=>{ const i=+c.importance; if(g[i]) g[i].push(c); }); const out=[], seen=new Set();
-  const take=lv=>{ while(g[lv].length){ const c=g[lv].shift(), k=c.link||c.projectName; if(!seen.has(k)){ seen.add(k); return c; } } return null; };   /* a work once only */
-  for(let k=0;k<3;k++) [0,1,1,0,2,1,3,1,2,1].forEach(lv=>{ let c=take(lv); if(!c) for(const fb of [1,0,2,3]) if(c=take(fb)) break; if(c) out.push(c); });
-  return out; };
+/* the clips kept in this browser, when content.php gave no draw: makeReel draws among them (drawWorks) */
+const drawKept=list=>shuffle(list.slice());
 /* get_videos.php draws among all the clips, commissions included: three draws together, kept in this browser for the next draws */
 const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>keepClips(a.concat(b,c)));
 /* the clips of the works, as get_videos.php gave them on December 24, 2026 (importance, name, numbers, title, line under it, page):

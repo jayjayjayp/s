@@ -15,6 +15,30 @@ winter-time
 resonances
 seeking-you
 
+IMPORTANCE
+2030-1500 3
+a-collectors-mind 1
+a-room-of-quiet-contemplation 1
+afterimage 2
+aurore 0
+barren-garden 1
+beneath-breath-toward-light 2
+breath 3
+chollo-chollo 0
+drift-away 0
+from-the-hands 1
+mouvement 1
+resonances 0
+retablir-la-communication-par-la-confiance 2
+seeking-you 1
+soil-water-hand 1
+song-of-the-stones 1
+switch 0
+une-nuit-a-akamagaseki 2
+vessels-of-light 1
+voyage-et-rencontre-de-la-delegation-diplomatique 2
+winter-time 1
+
 COMMISSIONS
 concept-korea
 chine-usa-la-bataille-de-l-oms

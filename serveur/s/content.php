@@ -59,7 +59,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','ABOUT','CONTACT'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -343,6 +343,9 @@ if (file_exists($src . '/_site/site.txt')) {
   $data['site'] = ['index' => plain($t, 'INDEX'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
     fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 && strpos($c, 'mail:') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
     plain($t, 'CONTACT'))];
+  /* IMPORTANCE: one line per work, "slug stars", 0 to 3 stars (3: the works of this year, which open the reel; 0: rare in the reel, not hidden); set in the CMS list */
+  $data['site']['importance'] = [];
+  foreach (plain($t, 'IMPORTANCE') as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $data['site']['importance'][$m[1]] = (int)$m[2];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
 }
 /* the CV, content/_site/cv.txt: FR, EN, KR on a line alone, then the first line says who; a line without | is a part
@@ -519,19 +522,21 @@ function reel() {
     foreach (['title', 'title-en', 'title-fr'] as $k) if (!empty($w[$k])) $known[$norm($w[$k])] = 1;
   }
   if ($known) $clips = array_values(array_filter($clips, fn($c) => isset($known[$norm(basename($c['link']))]) || isset($known[$norm($c['projectName'])])));
-  /* the draw: 10 works, by the levels of importance in the clip names: 0, 1, 1, 0, 2, 1, 3, 1, 2, 1 (the first is always a 0 when there is one);
-     a level with nothing left gives way to 1, 0, 2, 3. A work comes once only: its other clips are left for another visit */
-  $g = [0 => [], 1 => [], 2 => [], 3 => []];
-  foreach ($clips as $c) if (isset($g[$c['importance']])) $g[$c['importance']][] = $c;
-  foreach ($g as &$x) shuffle($x); unset($x);
-  $out = []; $seen = [];
-  $take = function ($lv) use (&$g, &$seen) { while ($g[$lv]) { $c = array_shift($g[$lv]); $k = basename($c['link']); if (!isset($seen[$k])) { $seen[$k] = 1; return $c; } } return null; };
-  foreach (array_merge(...array_fill(0, 3, [0, 1, 1, 0, 2, 1, 3, 1, 2, 1])) as $lv) {
-    if (count($out) >= 10) break;
-    $c = $take($lv);
-    if (!$c) foreach ([1, 0, 2, 3] as $fb) if ($c = $take($fb)) break;
-    if ($c) $out[] = $c;
-  }
+  /* the draw: 10 different works. One of the 3-star works opens it, about 9 visits in 10; then the others by weight, more stars, more often.
+     The stars come from the CMS (IMPORTANCE in site.txt); a work not set there takes the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
+  $slugOf = [];
+  foreach ($data['site']['index'] ?? [] as $slug) { $w = $data['works'][$slug] ?? null; if (!$w) continue;
+    foreach (array_merge([$slug], array_map(fn($o) => basename(trim($o, '/')), $w['old'] ?? []), array_filter([$w['title'] ?? '', $w['title-en'] ?? '', $w['title-fr'] ?? ''])) as $k) $slugOf[$norm($k)] = $slug; }
+  $by = [];
+  foreach ($clips as $c) { $s = $slugOf[$norm(basename($c['link']))] ?? $slugOf[$norm($c['projectName'])] ?? null; if ($s) $by[$s][] = $c; }
+  $stars = []; $W = [0 => .5, 1 => .85, 2 => 1, 3 => 4];
+  foreach ($by as $s => $list) $stars[$s] = $data['site']['importance'][$s] ?? [0 => 2, 1 => 1, 2 => 0, 3 => 0][min(array_map(fn($c) => $c['importance'], $list))] ?? 1;
+  $key = fn($s) => pow(mt_rand(1, PHP_INT_MAX) / PHP_INT_MAX, 1 / $W[$stars[$s]]);   /* a weighted draw: the highest keys win */
+  $works = array_keys($by); $first = null; $tops = array_values(array_filter($works, fn($s) => $stars[$s] === 3));
+  if ($tops && mt_rand(1, 100) <= 85) $first = $tops[array_rand($tops)];
+  $keys = []; foreach ($works as $s) if ($s !== $first) $keys[$s] = $key($s); arsort($keys);
+  $order = array_slice(array_merge($first ? [$first] : [], array_keys($keys)), 0, 10);
+  $out = []; foreach ($order as $s) $out[] = $by[$s][array_rand($by[$s])];   /* one of its clips */
   return $out;
 }
 $data['reel'] = reel();
