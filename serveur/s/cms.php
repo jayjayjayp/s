@@ -586,7 +586,7 @@ if ($slug || $site) {
 let prev='';
       /* a picture marked large (or the first one) that finds no room to be large here waits: the next ordinary picture takes its place, so that a large one is never shown small for want of room */
       const want=x=>x.lead||x.p===2||x.p===1, q=list.slice(), waits=new Map(); let i=0;
-      q.slice(Math.max(0,q.length-C-1)).filter(want).forEach(x=>{ q.splice(q.indexOf(x),1); q.splice(Math.max(0,q.length-C-1),0,x); });   /* nor at the very end, where the last line is a single row */
+      { const cut=q.length-C-1; if(cut>0){ const t=q.slice(cut).filter(want); t.forEach(x=>q.splice(q.indexOf(x),1)); q.splice(Math.min(cut,q.length),0,...t); } }   /* nor at the very end, where the last line is a single row; with few pictures, nothing moves: the order of the film */
       while(q.length){ const [r,c]=hole(); const left=q.length; let it=q[0];
         const choose=(it,near)=>{
           let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
