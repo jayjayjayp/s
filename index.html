@@ -147,6 +147,7 @@ body[data-level="strip"] #pm{display:none}
 .sec{position:relative;margin-top:var(--air)}
 .plan{position:relative;margin-top:0}
 .plan .ttl{position:absolute;left:0}
+.plan .chunk{position:relative} .plan .mix{margin:calc(var(--air)*.7) 0} .plan .mix p:last-child{margin-bottom:0} .page.narrow .plan .mix{padding:0 var(--m)}   /* pictures and text together (MIX) */
 .page.narrow .plan,.page.narrow .making>div,.page.narrow .views,.page.narrow .fbox{margin-left:calc(-1*var(--m));margin-right:calc(-1*var(--m))}
 .page.narrow .fbox{width:auto}
 .page.narrow .plan .ttl{left:var(--m)}
@@ -698,6 +699,19 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G;
     c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
   return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])], placed, S1, dpr, pxOf}; }
 
+/* pictures and text together (a trial, on the works listed here): the planche is cut where no picture crosses from one line to the next,
+   and a paragraph of the text slips into each cut, so that one reads a little, sees a few pictures, reads again */
+const MIX={'a-room-of-quiet-contemplation':1};
+function mixText(plan,res,zr,inn,U){ const d=$('.desc',inn), paras=d? $$('p',d) : [], pl=res.placed, cells=$$('.cell',plan); if(!paras.length||cells.length!==pl.length) return;
+  const rows=Math.max(...pl.map(q=>q.r+q.h)), cuts=[]; for(let r=zr+1;r<rows;r++) if(!pl.some(q=>q.r<r&&q.r+q.h>r)) cuts.push(r);
+  const k=Math.min(paras.length,cuts.length); if(!k) return;
+  const at=[...new Set(Array.from({length:k},(_,i)=>cuts[Math.min(cuts.length-1,Math.floor((i+1)*cuts.length/(k+1)))]))], X=r=>r*(U+G);   /* the cuts, spread evenly down the planche */
+  const bounds=[0,...at,rows]; plan.style.height='auto';
+  bounds.slice(0,-1).forEach((r0,i)=>{ const r1=bounds[i+1], ch=el('div','chunk'); ch.style.height=(X(r1)-X(r0)-G)+'px';
+    pl.forEach((q,j)=>{ if(q.r>=r0&&q.r<r1){ cells[j].style.top=(X(q.r)-X(r0))+'px'; ch.appendChild(cells[j]); } }); plan.appendChild(ch);
+    if(i<at.length){ const m=el('div','desc mix'); m.style.maxWidth=d.style.maxWidth; m.appendChild(paras[i]); plan.appendChild(m); } });
+  if(!$('p',d)) d.remove(); }
+
 /* the loading line: the frame of a square draws itself, clockwise from the top left, as the picture comes */
 function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyline',c), w=c.clientWidth, h=c.clientHeight;
   /* the frame draws itself from its four corners at once, like the marks of a viewfinder, until the sides meet */
@@ -753,7 +767,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); tt.style.maxWidth='var(--zw)'; putTitle(tt,tx(w,'title'));   /* the same width as on the reel from the start: the title never wraps differently on its way */ putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */ plan.appendChild(tt);
   if(films(w).length){ const sp=$('.sp',tt), go=el('a','watch'); go.href='#'; go.textContent=T('watch');   /* the first thing a hurried visitor wants: the film (the click is caught below, on the document, so it survives a change of language) */
     const specs=el('span'); specs.textContent=sp.textContent; sp.textContent=''; if(specs.textContent) sp.append(specs); sp.append(go); }
-  p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
+  p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; if(MIX[w.slug]) mixText(plan,res,zr,inn,U); };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
   const ql=(w['quote-'+lang]||(w['quote-en']||(w.quote||[]).length>3? [] : w.quote)||[]).map(x=>String(x).trim()).filter(Boolean);   /* a quote in several languages waits for the new content.php */
@@ -1106,8 +1120,9 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
-      if(/\b(desc|cred|rights|quote)\b/.test(k)) o.replaceWith(n);                 /* text blocks: the new ones */
+      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); $$('.plan .mix',page).forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
       else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent=nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
+    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .mix',page); if(n&&mx.length){ const np=$$('p',n); mx.forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); } }   /* all the text was between the pictures */
     bar(); return; }
   if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
     $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
