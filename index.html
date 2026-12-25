@@ -273,20 +273,20 @@ body.intro .sl .ttl .s{animation:rin .9s cubic-bezier(.2,.7,.3,1) .68s both}
 /* the sign that acts is always at the centre, under a mouse that has not moved: on the reel the +, on a page the −
    (which slides from the left of the + to the centre while the + fades away) */
 #pm .plus{left:0;transform:translate(-50%,-50%);transition:opacity .45s ease,transform .45s ease}
-#pm .minus{left:0;transform:translate(calc(-50% - 45px),-50%);transition:transform .55s var(--ez),opacity .35s ease}
+#pm .minus{left:0;transform:translate(calc(-50% - 66px),-50%);transition:transform .55s var(--ez),opacity .35s ease}
 body[data-level="page"] #pm .minus{transform:translate(-50%,-50%)}
-#pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
+#pm svg{display:block;width:40px;height:40px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
 @media (hover:hover){
-body:not(.portrait) #pm button:hover svg{width:66px;height:66px}   /* the two centres never move: the sign grows only up to its neighbour's centre */
-body:not(.portrait)[data-level="page"] #pm .minus:hover svg{width:90px;height:90px}
+body:not(.portrait) #pm button:hover svg{width:64px;height:64px}   /* the two centres never move; the sign grows, the other stays near its size, they never touch */
+body:not(.portrait)[data-level="page"] #pm .minus:hover svg{width:64px;height:64px}
 }
 /* under the hand, each sign leans a little toward where it leads: the + toward the page on the right, the − back to the left */
 #pm .plus svg,#pm .minus svg{transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1),transform .5s cubic-bezier(.22,.8,.3,1)}
 /* under the hand, a sign grows from its centre and its neighbour shrinks to almost a dot, stepping aside */
-#pm .minus{transition:transform .55s var(--ez)} 
+
 @media (hover:hover){   /* never on a phone: after a tap the finger leaves the + hovered, and the − stayed a dot */
-body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:2px;height:2px}
-body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:2px;height:2px}
+body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:30px;height:30px}
+body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:30px;height:30px}
 }
 #pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
 body.light #pm line{stroke:var(--ink)} body.light .ttl .sp .watch{color:var(--ink)}
@@ -294,9 +294,9 @@ body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
 /* phone: the − + never leave the exact middle of the screen, always under the same thumb; the titles stand above them */
-body.portrait #pm svg{width:32px;height:32px}
+body.portrait #pm svg{width:46px;height:46px}
 body.portrait #pm button{padding:14px}
-body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 48px),-50%)}
+body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 72px),-50%)}
 /* phone: no hand to hover with, so the frame at mid-height of the screen is the one that lights up; the room at the end lets the last one reach the middle, no more */
 body.portrait .tile{display:block;width:var(--tw)} body.portrait .tile .fr{width:100%;opacity:.8;transition:opacity .9s ease}
 body.portrait .tile .fr video,body.portrait .tile:hover .fr video{filter:grayscale(1)}
@@ -1044,7 +1044,7 @@ pen.addEventListener('keydown',e=>e.stopPropagation()); addEventListener('keydow
 /* ============================== − and + , keys, wheel, touch ============================== */
 function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0, on=false, hide=false;
   if(level==='page'&&page) for(const f of $$('.fbox',page)){ if(f.closest('.film').parentElement.closest('.film')) continue; const b=f.getBoundingClientRect(); if(y0<b.top-20||y0>b.bottom+20||innerWidth/2<b.left||innerWidth/2>b.right) continue;
-    const c=(b.top+b.bottom)/2, s=f.parentElement; if(Math.abs(c-y0)<84) dy=c-84-y0; const y=y0+dy; on=y>b.top&&y<b.bottom; const sp=s.classList.contains('spaced'), plays=sp?!s._p:f.classList.contains('on')&&!f.classList.contains('paused'); hide=on&&plays&&(sp?!!s._z:portrait||s.classList.contains('idle')); break; }
+    const c=(b.top+b.bottom)/2, s=f.parentElement; if(Math.abs(c-y0)<96) dy=c-96-y0; const y=y0+dy; on=y>b.top&&y<b.bottom; const sp=s.classList.contains('spaced'), plays=sp?!s._p:f.classList.contains('on')&&!f.classList.contains('paused'); hide=on&&plays&&(sp?!!s._z:portrait||s.classList.contains('idle')); break; }
   pm.style.translate='0 '+Math.round(dy)+'px'; pm.classList.toggle('onfilm',on); pm.classList.toggle('over',hide);
   let txt=false; if(level==='page'&&page){ const y=y0+dy, x=innerWidth/2; for(const t of $$('.desc p,.quote p',page)){ const b=t.getBoundingClientRect(); if(y>b.top-48&&y<b.bottom+48&&x>b.left-40&&x<b.right+40){ txt=true; break; } } }
   pm.classList.toggle('overtext',txt); }
