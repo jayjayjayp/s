@@ -114,14 +114,6 @@ body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%
 body:not(.portrait) .tile:hover{width:calc(var(--tw)*1.06)}
 body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
 /* the die above the strip */
-.die{position:absolute;left:50%;top:calc(var(--m)*.8);transform:translate(-50%,-50%);z-index:21;display:none;line-height:0;padding:10px;cursor:pointer;opacity:.55;transition:opacity .3s}
-#rail{position:relative} #rail .die{display:block}
-.die:hover,.die.roll{opacity:1}   /* grey, white under the hand */
-.die svg{display:block;width:17px;height:17px;overflow:visible}
-.die rect{fill:none;stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;opacity:0;transition:opacity .4s ease}
-.die:hover rect,.die.roll rect{opacity:1}   /* only the pips; the square shows under the hand */
-.die circle{fill:#fff;opacity:0;transition:opacity .16s ease}
-.die circle.on{opacity:1}
 #rail .tile{transition:width .9s cubic-bezier(.3,.7,.2,1)}
 #rail .tile:hover{transition:width .45s cubic-bezier(.3,.7,.2,1)}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
@@ -304,7 +296,7 @@ body.portrait .tile .cap{box-sizing:border-box;width:100%;padding:8px var(--m) 0
 body.portrait .tile .cap i{margin:0;font-size:15px;opacity:0;transition:opacity .5s ease} body.portrait .tile.foc .cap i{opacity:.72;transition:opacity 1s ease .2s}
 body.portrait .tile .cap i span{display:inline!important} body.portrait .tile .cap i.both span+span:before{content:", "}
 body.portrait .tile .cap i.last span:not(:last-child),body.portrait .tile .cap i.first span:not(:first-child),body.portrait .tile .cap i.none{display:none!important}
-body.portrait #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)} body.portrait .die{top:calc(var(--hh) + 20px)}
+body.portrait #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
@@ -376,8 +368,7 @@ const ld=document.getElementById('ld'); let ldP=1, ldS=1, ldT=null, ldF=0, ldEnd
 const TIMING=/[?&]timing/.test(location.search)? [] : null;
 const mark=w=>{ if(!TIMING) return; TIMING.push(w+' '+Math.round(performance.now())); let d=document.getElementById('tmg'); if(!d){ d=document.createElement('div'); d.id='tmg'; d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none;white-space:pre'; document.body.appendChild(d); } d.textContent=TIMING.join('\n'); };
 /* the span of the − (and of the + on the reel): where the line ends */
-function ldSpan(){ const dz=document.body.dataset.level==='strip'&&DIEBTN&&$('svg',DIEBTN);
-  if(dz){ const r=dz.getBoundingClientRect(); if(r.width) return {l:r.left,r:r.right,y:r.top+r.height/2}; }   /* on the index, the line closes onto the die */
+function ldSpan(){
   const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
   const both=document.body.dataset.level==='reel'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
 /* the line shrinks a little on every frame from the first one: it runs toward the real steps (the page, the list of clips, the still, the clip
@@ -480,10 +471,12 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
       const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
       a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!portrait) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!portrait) v.pause(); }); }
+    else { const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p=(w.pictures||[]).slice().sort((x,y)=>x.n-y.n)[0], f=films(w)[0];
+      st.src= p? IMG+(w.dir||'')+(p.file||'') : f? posterOf(w,f.g) : ''; fr.appendChild(st); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
     a.addEventListener('click',e=>{ e.preventDefault(); fromStrip(slug); }); };
-  rail.appendChild(DIEBTN||(DIEBTN=dieBtn())); rail.style.setProperty('--n',REEL.length);   /* the die sits on the line of the menu, and leaves with the strip when it scrolls */   /* one die for the whole visit: it keeps its face */
-  REEL.forEach(r=>add(r.slug));
+  /* Selected works: all of them, in the order of the list (the most recent first); those of the reel with their clip, the others with a still */
+  rail.style.setProperty('--n',SEL.length); SEL.forEach(add);
   stripText(); }
 /* in the strip, the drawn works play their little clip */
 /* the clips of the strip show a still frame, in grey; they play only under the hand */
@@ -1098,36 +1091,6 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
     else { const k=REEL.findIndex(r=>r.slug===CLIPTEST); if(k>0) REEL.unshift(...REEL.splice(k,1)); } } }
 /* ?clip=<work> or ?clip=<clip file name> in the address: that clip first, and it plays on in a loop (to look at one clip) */
 const CLIPTEST=decodeURIComponent((location.search.match(/[?&]clip=([^&]+)/)||[])[1]||'')||undefined;
-/* a new draw of the reel: the die rolls, the strip fades, the new clips come */
-const drawAgain=()=>{ refresh(); return Promise.resolve(drawKept(pool())); };   /* drawn here, at once: no network to wait for */
-/* the die above the strip: a cube in thin lines, drawn in 3D; a click throws it, it tumbles, bounces and settles on a face, while a new draw comes */
-/* the die: a small square in a thin line. A click makes its pips come and go at random, faster then slower, until it stops on a face */
-let DIEBTN=null, dieFace=0;
-const SPOTS=[[6,6],[18,6],[6,12],[12,12],[18,12],[6,18],[18,18]];   /* the seven places a pip can take */
-const FACE_SPOTS={1:[3],2:[1,5],3:[1,3,5],4:[0,1,5,6],5:[0,1,3,5,6],6:[0,1,2,4,5,6]};
-function showFace(b,n){ dieFace=n; $$('circle',b).forEach((c,i)=>c.classList.toggle('on',FACE_SPOTS[n].includes(i))); }
-function dieBtn(){ const b=el('button','die'); b.setAttribute('aria-label',T('shuffle'));
-  b.innerHTML='<svg viewBox="0 0 24 24"><rect x=".5" y=".5" width="23" height="23"/>'+SPOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.35"/>`).join('')+'</svg>';
-  showFace(b,5);   /* at first the 5, the face that reads best as a die without its square */
-  b.addEventListener('click',e=>{ e.preventDefault(); if(b.classList.contains('roll')||busy) return;
-    b.classList.add('roll'); let got=null, rolled=false; mark('die thrown');
-    const go=()=>{ if(!got||!rolled) return; const old=REEL.slice(); makeReel(got); if(!REEL.length) REEL.push(...old);
-      stripPlay(false); buildReel(); cur=0; layReel(false); arm(0); [1,2].forEach(i=>{ const st=slides[i]&&$('img.st',slides[i]); if(st&&REEL[i]) st.src=CDN+REEL[i].base+'.jpg'; });   /* the first clip of the new draw is fetched at once, the stills of the next two */
-      buildStrip(); centreStrip(REEL[0].slug); stripPlay(true); b.classList.remove('roll'); mark('new draw');
-      };
-    drawAgain().then(v=>{ got=v||[]; go(); });
-    /* the pips come and go one by one at random places, then the last ones settle into the new face */
-    const on=new Set($$('circle',b).map((c,i)=>c.classList.contains('on')?i:-1).filter(i=>i>=0));
-    let n; do n=1+Math.floor(Math.random()*6); while(n===dieFace); const goal=new Set(FACE_SPOTS[n]);   /* then any face */
-    const steps=[]; for(let i=0;i<5;i++) steps.push(Math.floor(Math.random()*7));                  /* a few wandering pips */
-    let wait=75;
-    const tog=i=>{ const c=$$('circle',b)[i]; if(on.has(i)){ on.delete(i); c.classList.remove('on'); } else { on.add(i); c.classList.add('on'); } };
-    (function next(){
-      if(steps.length){ tog(steps.shift()); }
-      else { const diff=[...new Set([...on,...goal])].filter(i=>on.has(i)!==goal.has(i)); if(!diff.length){ dieFace=n; setTimeout(()=>{ rolled=true; go(); },120); return; }
-        tog(diff[Math.floor(Math.random()*diff.length)]); }
-      wait=Math.min(230,wait*1.13); setTimeout(next,wait); })(); });
-  return b; }
 /* ?gridcheck in the address: every planche drawn at several screen widths and densities, with the earlier rules and with the new ones;
    counts the squares larger than their picture and the squares against the sense of their picture. Not seen by visitors */
 function gridCheck(){ const out=document.body.appendChild(Object.assign(document.createElement('pre'),{style:'position:fixed;inset:0;z-index:999;margin:0;padding:10px;background:#000;color:#fff;font:12px monospace;white-space:pre-wrap;overflow:auto'}));
@@ -1187,9 +1150,10 @@ const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Mat
 const CLIPKEY='jjpous-clips';
 const keptClips=()=>{ try{ const k=JSON.parse(localStorage.getItem(CLIPKEY)||'null'); return k&&Array.isArray(k.c)&&Date.now()-k.t<30*864e5? k.c : []; }catch(e){ return []; } };
 const keepClips=v=>{ try{ const m=new Map(keptClips().map(x=>[x.base_filename,x])); v.forEach(x=>x&&x.base_filename&&m.set(x.base_filename,x)); localStorage.setItem(CLIPKEY,JSON.stringify({t:Date.now(),c:[...m.values()].slice(-400)})); }catch(e){} return v; };
-/* the draw of get_videos.php, made here from the kept clips: 0, 1, 1, 0, then 2, 1, 3, 1 twice; an empty group gives way to 1, 0, 2, 3 */
-const drawKept=list=>{ const g=[[],[],[],[]]; shuffle(list.slice()).forEach(c=>{ const i=+c.importance; if(g[i]) g[i].push(c); }); const out=[];
-  for(let k=0;k<3;k++) [0,1,1,0,2,1,3,1,2,1,3,1].forEach(lv=>{ let c=g[lv].shift(); if(!c) for(const fb of [1,0,2,3]) if(g[fb].length){ c=g[fb].shift(); break; } if(c) out.push(c); });
+/* the draw made here from the kept clips, as content.php makes it: 0, 1, 1, 0, 2, 1, 3, 1, 2, 1, a work once only; an empty level gives way to 1, 0, 2, 3 (makeReel then keeps the selected works, 10 at most) */
+const drawKept=list=>{ const g=[[],[],[],[]]; shuffle(list.slice()).forEach(c=>{ const i=+c.importance; if(g[i]) g[i].push(c); }); const out=[], seen=new Set();
+  const take=lv=>{ while(g[lv].length){ const c=g[lv].shift(), k=c.link||c.projectName; if(!seen.has(k)){ seen.add(k); return c; } } return null; };   /* a work once only */
+  for(let k=0;k<3;k++) [0,1,1,0,2,1,3,1,2,1].forEach(lv=>{ let c=take(lv); if(!c) for(const fb of [1,0,2,3]) if(c=take(fb)) break; if(c) out.push(c); });
   return out; };
 /* get_videos.php draws among all the clips, commissions included: three draws together, kept in this browser for the next draws */
 const VIDEOS=()=>Promise.all([VIDEOS1(),VIDEOS1(),VIDEOS1()]).then(([a,b,c])=>keepClips(a.concat(b,c)));

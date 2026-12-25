@@ -519,14 +519,17 @@ function reel() {
     foreach (['title', 'title-en', 'title-fr'] as $k) if (!empty($w[$k])) $known[$norm($w[$k])] = 1;
   }
   if ($known) $clips = array_values(array_filter($clips, fn($c) => isset($known[$norm(basename($c['link']))]) || isset($known[$norm($c['projectName'])])));
-  /* the draw: 0, 1, 1, 0, then 2, 1, 3, 1 twice; an empty group gives way to 1, 0, 2, 3 */
+  /* the draw: 10 works, by the levels of importance in the clip names: 0, 1, 1, 0, 2, 1, 3, 1, 2, 1 (the first is always a 0 when there is one);
+     a level with nothing left gives way to 1, 0, 2, 3. A work comes once only: its other clips are left for another visit */
   $g = [0 => [], 1 => [], 2 => [], 3 => []];
   foreach ($clips as $c) if (isset($g[$c['importance']])) $g[$c['importance']][] = $c;
   foreach ($g as &$x) shuffle($x); unset($x);
-  $out = [];
-  foreach ([0, 1, 1, 0, 2, 1, 3, 1, 2, 1, 3, 1] as $lv) {
-    $c = array_shift($g[$lv]);
-    if (!$c) foreach ([1, 0, 2, 3] as $fb) if ($g[$fb]) { $c = array_shift($g[$fb]); break; }
+  $out = []; $seen = [];
+  $take = function ($lv) use (&$g, &$seen) { while ($g[$lv]) { $c = array_shift($g[$lv]); $k = basename($c['link']); if (!isset($seen[$k])) { $seen[$k] = 1; return $c; } } return null; };
+  foreach (array_merge(...array_fill(0, 3, [0, 1, 1, 0, 2, 1, 3, 1, 2, 1])) as $lv) {
+    if (count($out) >= 10) break;
+    $c = $take($lv);
+    if (!$c) foreach ([1, 0, 2, 3] as $fb) if ($c = $take($fb)) break;
     if ($c) $out[] = $c;
   }
   return $out;
