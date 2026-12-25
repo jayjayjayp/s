@@ -63,8 +63,8 @@ body:not(.portrait) #hd .nm{font-size:clamp(20px,1.65vw,30px);line-height:1} bod
 .sl video{opacity:0;transition:opacity .5s} .sl.live video{opacity:1}
 .ttl .t{font-size:clamp(34px,4.3vw,84px);line-height:1.08;font-weight:400;margin:0}
 .ttl .s{margin-top:.7em;font-size:clamp(14px,.95vw,17px);line-height:1.5}
-.ttl .sp{margin-top:.35em;font-size:clamp(14px,.9vw,16px);line-height:1.5;opacity:.65} .page .ttl .sp{opacity:.72} .ttl .sp:has(.watch){display:flex;flex-wrap:wrap;column-gap:2.4em} .ttl .sp .watch{pointer-events:auto;color:inherit;display:inline-flex;align-items:center;padding:12px 14px;margin:-12px -14px;opacity:1}   /* the film: a triangle of one pixel, like the − and the +, with room for a thumb */
-.ttl .sp .watch svg{width:.62em;height:.74em;display:block;overflow:visible} .ttl .sp .watch path{fill:none;stroke:currentColor;stroke-width:var(--px);vector-effect:non-scaling-stroke;stroke-linejoin:miter} .ttl .sp .watch:hover path{stroke-width:calc(var(--px)*2)}
+.ttl .sp{margin-top:.35em;font-size:clamp(14px,.9vw,16px);line-height:1.5;opacity:.65} .page .ttl .sp{opacity:.72} .ttl .sp:has(.watch){display:flex;flex-wrap:wrap;column-gap:2.4em} .ttl .sp .watch{pointer-events:auto;color:#fff;display:inline-flex;align-items:center;padding:12px 14px;margin:-12px -14px;opacity:1}   /* the film: a triangle of one pixel, like the − and the +, with room for a thumb */
+.ttl .sp:has(.watch){row-gap:16px} .ttl .sp .watch svg{width:15px;height:18px;display:block;overflow:visible} .ttl .sp .watch path{fill:none;stroke:currentColor;stroke-width:var(--px);vector-effect:non-scaling-stroke;stroke-linejoin:miter} .ttl .sp .watch:hover path{stroke-width:calc(var(--px)*2)}
 body:not(.portrait) .ttl.long .t{font-size:clamp(28px,3.1vw,60px)}
 body:not(.portrait) .ttl .s{margin-top:1.1em}
 /* phone: the lines under a title breathe */
@@ -270,10 +270,11 @@ body.intro .sl .ttl .t{animation:rin .9s cubic-bezier(.2,.7,.3,1) .5s both}
 body.intro .sl .ttl .s{animation:rin .9s cubic-bezier(.2,.7,.3,1) .68s both}
 @media (prefers-reduced-motion:reduce){ body.intro #hd *,body.intro .sl .ttl *{animation:none!important} }
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
+#pm .minus{transition:transform .55s var(--ez),opacity .35s ease} #pm.overtext .minus:not(:focus-visible){opacity:0;pointer-events:none}   /* over a block of text, the − steps aside */
 /* the sign that acts is always at the centre, under a mouse that has not moved: on the reel the +, on a page the −
    (which slides from the left of the + to the centre while the + fades away) */
 #pm .plus{left:0;transform:translate(-50%,-50%);transition:opacity .45s ease,transform .45s ease}
-#pm .minus{left:0;transform:translate(calc(-50% - 45px),-50%);transition:transform .55s var(--ez)}
+#pm .minus{left:0;transform:translate(calc(-50% - 45px),-50%);transition:transform .55s var(--ez),opacity .35s ease}
 body[data-level="page"] #pm .minus{transform:translate(-50%,-50%)}
 #pm svg{display:block;width:26px;height:26px;overflow:visible;transition:width .5s cubic-bezier(.22,.8,.3,1),height .5s cubic-bezier(.22,.8,.3,1)}
 @media (hover:hover){
@@ -289,7 +290,7 @@ body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:2px;height:2px}
 body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:2px;height:2px}
 }
 #pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
-body.light #pm line{stroke:var(--ink)}
+body.light #pm line{stroke:var(--ink)} body.light .ttl .sp .watch{color:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
@@ -1041,7 +1042,9 @@ pen.addEventListener('keydown',e=>e.stopPropagation()); addEventListener('keydow
 function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0, on=false, hide=false;
   if(level==='page'&&page) for(const f of $$('.fbox',page)){ if(f.closest('.film').parentElement.closest('.film')) continue; const b=f.getBoundingClientRect(); if(y0<b.top-20||y0>b.bottom+20||innerWidth/2<b.left||innerWidth/2>b.right) continue;
     const c=(b.top+b.bottom)/2, s=f.parentElement; if(Math.abs(c-y0)<84) dy=c-84-y0; const y=y0+dy; on=y>b.top&&y<b.bottom; const sp=s.classList.contains('spaced'), plays=sp?!s._p:f.classList.contains('on')&&!f.classList.contains('paused'); hide=on&&plays&&(sp?!!s._z:portrait||s.classList.contains('idle')); break; }
-  pm.style.translate='0 '+Math.round(dy)+'px'; pm.classList.toggle('onfilm',on); pm.classList.toggle('over',hide); }
+  pm.style.translate='0 '+Math.round(dy)+'px'; pm.classList.toggle('onfilm',on); pm.classList.toggle('over',hide);
+  let txt=false; if(level==='page'&&page){ const y=y0+dy, x=innerWidth/2; for(const t of $$('.desc p,.quote p',page)){ const b=t.getBoundingClientRect(); if(y>b.top-14&&y<b.bottom+14&&x>b.left-20&&x<b.right+20){ txt=true; break; } } }
+  pm.classList.toggle('overtext',txt); }
 ['playing','pause'].forEach(k=>addEventListener(k,()=>later(overFilm,0),true));
 function ui(){ document.body.dataset.level=level; penSync(); { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
 $('.minus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='page'? closePage() : toStrip(); });
