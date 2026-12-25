@@ -3,15 +3,12 @@ EN A Room of Quiet Contemplation
 KR 사유의 방
 
 TYPE
-EN Triptych: media façade, video installation, photography series
-FR Triptyque : façade média, installation vidéo, série photographique
-KR 3부작: 미디어 파사드, 비디오 설치, 사진 연작
-
-DURATION
-2mn54 + 9mn21
+EN Cycle, diptych V + G (5mn41 + 3mn49)
+FR Cycle, diptyque V + G (5mn41 + 3mn49)
+KR Cycle, 2부작 V + G (5분 41초 + 3분 49초)
 
 FORMAT
-10K + 3K
+3K
 
 YEAR
 2021
@@ -43,7 +40,7 @@ FR
 Shin Soyeon, conservatrice au Musée national de Corée, heyPOP, 2022 (traduit du coréen)
 
 BUNNY ID
-248ccdbb-4c4f-4d2b-8163-4e34a879833d | Cycle
+248ccdbb-4c4f-4d2b-8163-4e34a879833d | Cycle V
 d152ba78-d349-4e2f-84d9-13b70a24fbab | Cycle G
 (hidden) 85827f8e-ad46-45a8-a59e-db2d0fdfdb2d | Lighthouse
 
