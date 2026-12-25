@@ -295,6 +295,8 @@ body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:30px;height:30px}
 body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:30px;height:30px}
 }
 #pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
+#pm .minus .a{shape-rendering:geometricPrecision;transform-box:fill-box;transform:scale(0);transition:transform .45s var(--ez)} #pm .minus .u{transform-origin:left bottom} #pm .minus .d{transform-origin:left top}
+body[data-level="page"] #pm .minus .a,#pm .minus:focus-visible .a{transform:scale(1)} @media (hover:hover){ #pm .minus:hover .a{transform:scale(1)} }   /* the − says back: two small strokes unfold from its left end; always on a page, where it is alone, on hover elsewhere */
 body.light #pm line{stroke:var(--ink)} body.light .ttl .sp .watch{color:var(--ink)}
 body[data-level="strip"] #pm{top:calc(var(--m)*.8)}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
@@ -324,7 +326,7 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 <div id="reel" class="layer"><div id="track"></div></div>
 <div id="sb"><i></i></div>
 <div id="ld"></div>
-<div id="pm" class="ldg"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="v" x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
+<div id="pm" class="ldg"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="a u" x1="-1" y1="0" x2="-.62" y2="-.38"/><line class="a d" x1="-1" y1="0" x2="-.62" y2=".38"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="v" x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
 <script>
 /* ============================== data ============================== */
 const CDN='https://jjpous.b-cdn.net/', STREAM='https://vz-50877253-d2a.b-cdn.net/';
