@@ -598,7 +598,7 @@ let prev='';
           let best=null; for(let k=0;k<30;k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.score<best.score) best=t; if(!t.score) break; }
           let {placed,rows}=best;
           if(bands.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]); const cuts=[]; for(let r=zone[1];r<=rows;r++) if(!crosses(r)) cuts.push(r);
-            const at2=bands.map((b,i)=>cuts.length? cuts[Math.min(cuts.length-1,Math.round((i+1)*cuts.length/(bands.length+1)))] : rows);
+            const at2=bands.map(b=>{ const nx=placed.filter(p=>p.it.n>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });
             const sh=bands.map((b,i)=>[at2[i],bandH(b),b]).sort((a,b)=>a[0]-b[0]); let add=0;
             sh.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add&&!p.band) p.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; }); rows+=add; }
           /* drawn at the width of this column, in proportion */
