@@ -181,7 +181,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .fbox video{opacity:0;transition:opacity .4s} .fbox.on video{opacity:1}
 .fbox .md video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)} .fbox.on .md img{opacity:0;transition:opacity .1s .5s}   /* nothing of the still picture shows at the edges once the film plays */
 .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s;opacity:0}
-.fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1}
+.fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1} .film.idle .fbox.on.paused svg.go{opacity:0;transition:opacity .9s}   /* paused and at rest: the sign fades too */
 .fbox svg.go *{fill:none;stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke} .fbox svg.go line{shape-rendering:crispEdges}
 /* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
    When the film is paused, the triangle has become the pause sign. */
@@ -221,8 +221,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .film:fullscreen .fbox .md{height:100%}
 .film:fullscreen .fbox img{display:none}
 .film:fullscreen .fbox video{object-fit:contain}
-.film:fullscreen .tabs{position:absolute;top:3.5vh;left:4vw;right:4vw;z-index:6;margin:0;transition:opacity .6s}   /* full screen keeps the words above the film (On site, 3D, Floor...), at the top */
-.film:fullscreen.idle .tabs{opacity:0;pointer-events:none}
+.film:fullscreen .tabs{position:absolute;top:3.5vh;left:4vw;right:4vw;z-index:6;margin:0;color:#fff;mix-blend-mode:difference}   /* full screen keeps the words above the film (On site, 3D, Floor...), at the top, always: they are there to be used */
 .film:fullscreen .ctl{left:0;right:0;padding:60px 4vw 3.5vh}
 .film:fullscreen.idle{cursor:none}
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:15px;line-height:1.75}
@@ -942,9 +941,13 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   $('.bar',ct).addEventListener('click',e=>{ if(!v.duration) return; const r=e.currentTarget.getBoundingClientRect(); v.currentTime=clamp((e.clientX-r.left)/r.width,0,1)*v.duration; });
   $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) toFull(s,()=>{ if(COARSE&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
   /* the controls show when the hand moves over the film, and fade when it rests while the film plays */
-  let idle=null; const wake=()=>{ const was=s.classList.contains('idle'); s.classList.remove('idle'); if(was) overFilm(); clearTimeout(idle); idle=setTimeout(()=>{ if(!v.paused){ s.classList.add('idle'); overFilm(); } },1800); };
-  ['mousemove','touchstart','click'].forEach(e=>s.addEventListener(e,wake,{passive:true})); s.addEventListener('mouseleave',()=>{ if(!v.paused){ clearTimeout(idle); s.classList.add('idle'); overFilm(); } });
-  v.addEventListener('pause',()=>s.classList.remove('idle')); v.addEventListener('playing',wake);
+  /* at rest, as in the room: the bar, the words and the sign go after a moment, the film paused too (the pause sign shows, then fades);
+     a move or a touch brings them back, and on a phone that first touch only brings them back, it neither plays nor pauses */
+  let idle=null; const wake=()=>{ const was=s.classList.contains('idle'); s.classList.remove('idle'); if(was) overFilm(); clearTimeout(idle); idle=setTimeout(()=>{ if(v._go){ s.classList.add('idle'); overFilm(); } },1800); };
+  s.addEventListener('touchstart',()=>{ s._woke=s.classList.contains('idle'); },{passive:true,capture:true});
+  s.addEventListener('click',e=>{ if(s._woke){ s._woke=false; if(e.target.closest&&e.target.closest('.tabs')) return; e.stopPropagation(); e.preventDefault(); } },true);   /* the words (On site, 3D...) answer the first touch */
+  ['mousemove','touchstart','click'].forEach(e=>s.addEventListener(e,wake,{passive:true})); s.addEventListener('mouseleave',()=>{ if(v._go){ clearTimeout(idle); s.classList.add('idle'); overFilm(); } });
+  v.addEventListener('pause',wake); v.addEventListener('playing',wake);
   const info=apart&&el('p','finfo'); if(info){ s.appendChild(info); info.textContent=F[k].info||''; }   /* separate films (Film, Prologue): what the chosen one is */
   $$('.tabs:not(.sp) button',s).forEach(b=>b.addEventListener('click',()=>{ const i=+b.dataset.i; if(i===k) return; $$('.tabs:not(.sp) button',s).forEach(x=>x.classList.toggle('on',x===b));
     if(apart){ s._stop(); k=i; im.src=posterOf(w,F[i].g); info.textContent=F[i].info||''; return; }   /* another film: the one playing stops, the new one starts from its beginning when played */
