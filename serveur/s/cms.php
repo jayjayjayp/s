@@ -38,6 +38,7 @@ $OLDPASS = $SEC ? '' : (string)($CONF['cms_password'] ?? '');
 $READY = $SEC !== null || $OLDPASS !== '';
 $KEY = $SEC ? hex2bin($SEC['key']) : hash('sha256', $OLDPASS . '|jjpo.us cms');
 $TOKEN = $SEC ? '' : (string)($CONF['github_token'] ?? '');   /* with secrets.php, signed_in() opens it */
+$DEEPL = (string)($CONF['deepl_key'] ?? '');                    /* the DeepL key: in secrets.php too, opened like the token */
 function b64e($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function b64d($s) { return (string)base64_decode(strtr((string)$s, '-_', '+/')); }
 function seal($plain, $key) { $iv = random_bytes(12); $c = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag); return b64e($iv . $tag . $c); }
@@ -46,12 +47,12 @@ function unseal($box, $key) { $r = b64d($box); if (strlen($r) < 28) return null;
 function token_key($pw, $salt) { return hash_pbkdf2('sha256', $pw, hex2bin($salt), 200000, 32, true); }
 function sign($s) { global $KEY; return hash_hmac('sha256', $s, $KEY); }
 function signed_in() {
-  global $READY, $SEC, $KEY, $TOKEN; static $in = null; if ($in !== null) return $in; $in = false; if (!$READY) return false;
+  global $READY, $SEC, $KEY, $TOKEN, $DEEPL; static $in = null; if ($in !== null) return $in; $in = false; if (!$READY) return false;
   $c = explode('.', $_COOKIE['cms'] ?? '');
   if (!$SEC) return $in = count($c) === 2 && (int)$c[0] > time() && hash_equals(sign($c[0]), $c[1]);
   if (count($c) !== 3 || (int)$c[0] <= time() || !hash_equals(sign($c[0] . '.' . $c[1]), $c[2])) return false;
   $tk = unseal($c[1], $KEY); if ($tk === null) return false;
-  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); return $in = true;
+  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); if (!empty($SEC['deepl'])) $DEEPL = (string)(unseal($SEC['deepl'], $tk) ?? ''); return $in = true;
 }
 function session_key() { global $KEY; $c = explode('.', $_COOKIE['cms'] ?? ''); return count($c) === 3 ? unseal($c[1], $KEY) : null; }
 function csrf() { return sign('form|' . explode('.', $_COOKIE['cms'] ?? '')[0]); }
@@ -92,7 +93,7 @@ if ($SETUP && isset($_POST['pw1']) && (!$READY || signed_in())) {
   else {
     if ($tok === '') $tok = $TOKEN;   /* left empty: the token stays the one already there */
     $salt = bin2hex(random_bytes(16)); $tk = token_key($pw, $salt);
-    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk)];
+    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk)];
     $tmp = "$SECF." . bin2hex(random_bytes(4));
     $ok_ = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only) and the GitHub token (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
     @chmod($tmp, 0600);
@@ -169,6 +170,72 @@ function set_field($text, $head, $value) {        /* replaces the lines of a hea
   return $s;
 }
 function title_of($text) { foreach (field($text, 'TITLE') as $l) if (preg_match('/(?:^|\s)EN\s+(.+?)(?:\s+(?:FR|KR)\s|$)/u', $l, $m)) return $m[1]; return ''; }
+/* ---------- the fields of a work: each heading apart, in the language of the CMS ----------
+   work.txt stays the place where everything is kept: a field changed here replaces only its own lines, the rest of the file is left as it was.
+   A field changed in one language is translated into the other languages of that heading (DeepL, with the key given in the settings).
+   A translation the CMS made and that was then corrected by hand is never written over: cache/translations.json keeps, for each field
+   and language, the text as it was at the last translation, and whether the CMS wrote it. */
+const LANGF = ['TITLE', 'TYPE', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS'];        /* headings written in each language */
+const ONELINE = ['TITLE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'BUNNY ID', 'PLAYER', 'OLD URL'];
+const SHOWN = ['TITLE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING', 'LINKS', 'BUNNY ID', 'PLAYER', 'OLD URL'];
+/* the blocks of a file: for each heading, the lines of each language ('' for the lines in no language), by their number in the file */
+function blocks($text) {
+  $L = preg_split('/\r\n|\n|\r/', $text); $b = []; $key = null; $lang = '';
+  foreach ($L as $i => $l) { $t = trim($l);
+    if (in_array($t, HEADS, true)) { $key = $t; $lang = ''; $b[$key] = $b[$key] ?? ['at' => $i, 'end' => $i, 'parts' => []]; continue; }
+    if ($key === null || $t === '') continue;
+    $b[$key]['end'] = $i;
+    if (preg_match('/^(FR|EN|KR)$/', $t, $m)) { $lang = $m[1]; $b[$key]['parts'][$lang]['lines'][] = $i; $b[$key]['parts'][$lang]['text'] = $b[$key]['parts'][$lang]['text'] ?? []; continue; }
+    if (preg_match('/^(FR|EN|KR)\s+(.*)$/u', $t, $m)) {
+      if ($key === 'TITLE' && preg_match_all('/(?:^|\s+)(FR|EN|KR)\s+(.+?)(?=\s+(?:FR|EN|KR)\s|$)/u', $t, $mm, PREG_SET_ORDER) && count($mm) > 1) {
+        foreach ($mm as $x) { $b[$key]['parts'][$x[1]]['lines'][] = $i; $b[$key]['parts'][$x[1]]['text'][] = trim($x[2]); $b[$key]['parts'][$x[1]]['shared'] = 1; }
+        $lang = end($mm)[1]; continue; }
+      $lang = $m[1]; $b[$key]['parts'][$lang]['lines'][] = $i; $b[$key]['parts'][$lang]['text'][] = trim($m[2]); continue; }
+    $b[$key]['parts'][$lang]['lines'][] = $i; $b[$key]['parts'][$lang]['text'][] = $t;
+  }
+  foreach ($b as &$x) foreach ($x['parts'] as &$p) $p['text'] = implode("\n", $p['text'] ?? []);
+  return $b;
+}
+function part_of($text, $head, $lang) { $b = blocks($text); return isset($b[$head]['parts'][$lang]) ? $b[$head]['parts'][$lang]['text'] : null; }
+/* writes one language of one heading (or the lines in no language, $lang ''), and nothing else */
+function set_part($text, $head, $lang, $value) {
+  $value = trim(preg_replace('/\n{2,}/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$value)));
+  $new = []; foreach ($value === '' ? [] : explode("\n", $value) as $k => $v) { $v = trim($v);
+    if (in_array($v, HEADS, true) || preg_match('/^(FR|EN|KR)(\s|$)/', $v)) $v = '· ' . $v;   /* a line that would read as a heading or a language keeps its place */
+    $new[] = ($k === 0 && $lang !== '') ? "$lang $v" : $v; }
+  if (!$new && $lang !== '') $new = [$lang];                       /* an empty language stays, empty, so that it is translated later */
+  $L = preg_split('/\r\n|\n|\r/', $text); $b = blocks($text);
+  if (!isset($b[$head])) { if (!array_filter($new, fn($x) => $x !== $lang)) return $text; return rtrim($text) . "\n\n$head\n" . implode("\n", $new) . "\n"; }
+  $p = $b[$head]['parts'][$lang] ?? null;
+  if ($p && !empty($p['shared'])) {                                /* a title in several languages on one line: one line for each */
+    $all = []; foreach ($b[$head]['parts'] as $lg => $q) if ($lg !== '') $all[$lg] = $lg === $lang ? implode(' ', array_slice($new, 0, 1)) : "$lg " . $q['text'];
+    if (!isset($all[$lang])) $all[$lang] = $new[0];
+    $lines = []; foreach ($b[$head]['parts'] as $q) $lines = array_merge($lines, $q['lines']); $lines = array_values(array_unique($lines)); sort($lines);
+    $first = $lines[0]; foreach (array_reverse($lines) as $i) array_splice($L, $i, 1);
+    array_splice($L, $first, 0, array_values($all)); return implode("\n", $L);
+  }
+  if ($p) { $first = $p['lines'][0]; foreach (array_reverse($p['lines']) as $i) array_splice($L, $i, 1); array_splice($L, $first, 0, $new); }
+  else array_splice($L, $b[$head]['end'] + 1, 0, $lang === '' ? $new : array_merge($b[$head]['parts'] && !in_array($head, ONELINE, true) ? [''] : [], $new));
+  return implode("\n", $L);
+}
+/* DeepL: the key is kept in secrets.php, encrypted like the GitHub token */
+function deepl($texts, $from, $to) {
+  global $DEEPL; if ($DEEPL === '' || !$texts) return null;
+  $code = fn($l, $target) => $l === 'KR' ? 'KO' : ($l === 'EN' && $target ? 'EN-GB' : $l);
+  $body = json_encode(['text' => array_values($texts), 'source_lang' => $code($from, false), 'target_lang' => $code($to, true), 'preserve_formatting' => true], JSON_UNESCAPED_UNICODE);
+  $host = substr($DEEPL, -3) === ':fx' ? 'api-free.deepl.com' : 'api.deepl.com';
+  $ctx = stream_context_create(['http' => ['method' => 'POST', 'ignore_errors' => true, 'timeout' => 20,
+    'header' => "Authorization: DeepL-Auth-Key $DEEPL\r\nContent-Type: application/json\r\nUser-Agent: jjpo.us cms\r\n", 'content' => $body]]);
+  $r = json_decode((string)@file_get_contents("https://$host/v2/translate", false, $ctx), true);
+  if (!isset($r['translations']) || count($r['translations']) !== count($texts)) return null;
+  return array_map(fn($x) => (string)$x['text'], $r['translations']);
+}
+function tr_state() { global $CACHE; return json_decode((string)@file_get_contents("$CACHE/translations.json"), true) ?: []; }
+function tr_keep($s) { global $CACHE; file_put_contents("$CACHE/translations.json", json_encode($s, JSON_UNESCAPED_UNICODE), LOCK_EX); }
+/* the first time a work is opened here, what each language says now is taken as agreed */
+function tr_seen(&$s, $slug, $text) { $ch = false;
+  foreach (blocks($text) as $h => $b) foreach ($b['parts'] as $lg => $p) if ($lg !== '' && !isset($s["$slug|$h|$lg"])) { $s["$slug|$h|$lg"] = ['h' => md5($p['text'])]; $ch = true; }
+  return $ch; }
 
 /* ---------- the pictures of a work, in img/<name>/ ---------- */
 function pics($name) {
@@ -255,6 +322,49 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   $msg = tr('Too heavy for the server (' . ini_get('post_max_size') . ' at most at once): send the pictures in several goes.', 'Envoi trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus en une fois) : envoie les images en plusieurs fois.', '한 번에 보내기에는 너무 큽니다 (최대 ' . ini_get('post_max_size') . '). 이미지를 여러 번에 나누어 보내 주세요.');
 } elseif (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   check_form(); $a = $_POST['a'] ?? '';
+  if ($a === 'deepl') {                          /* the DeepL key, encrypted in secrets.php like the GitHub token */
+    $dk = trim((string)($_POST['deepl'] ?? '')); $tk = session_key();
+    if (!$SEC || $tk === null) $msg = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
+    else { $new = $SEC; $new['deepl'] = $dk === '' ? '' : seal($dk, $tk); $tmp = "$SECF." . bin2hex(random_bytes(4));
+      $okw = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only), the GitHub token and the DeepL key (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n"); @chmod($tmp, 0600);
+      if ($okw && rename($tmp, $SECF)) {
+        $SEC = $new; $DEEPL = $dk; header('Location: cms.php?setup&deepl=' . ($dk === '' ? 0 : (deepl(['Bonjour'], 'FR', 'EN') ? 1 : 2))); exit; }
+      @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
+  }
+  if ($a === 'fields' && $slug) {               /* the fields of a work, in the language of the CMS; the other languages follow where asked */
+    $path = "content/$slug/work.txt"; [$txt, $sha] = read_file($path);
+    if ($txt === null) $msg = tr('I cannot find this work on GitHub.', 'Je ne trouve pas cette œuvre sur GitHub.', 'GitHub에서 이 작품을 찾을 수 없습니다.');
+    elseif ($sha !== (string)($_POST['sha'] ?? '')) $msg = tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
+    else {
+      $s = tr_state(); tr_seen($s, $slug, $txt); $new = $txt; $changed = []; $done = []; $todo = [];
+      $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v))));
+      foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, HEADS, true) || !is_array($byl)) continue;
+        foreach ($byl as $lg => $v) { $lg = $lg === '-' ? '' : (string)$lg;   /* '-': the lines in no language */ if (!in_array($lg, ['', 'FR', 'EN', 'KR'], true)) continue;
+          $cur = part_of($new, $h, $lg); if ($norm($cur ?? '') === $norm($v)) continue;
+          $new = set_part($new, $h, $lg, $norm($v)); if ($lg === '') continue;
+          $k = "$slug|$h|$lg"; $was = $s[$k] ?? [];
+          $s[$k] = ['h' => md5((string)part_of($new, $h, $lg))] + (!empty($was['auto']) || !empty($was['hand']) ? ['hand' => 1] : []);   /* a translation corrected by hand stays as it is */
+          foreach ((array)($_POST['t'][$h][$lg] ?? []) as $o) { if (!in_array($o, ['FR', 'EN', 'KR'], true) || $o === $lg || part_of($new, $h, $o) === null) continue; $changed[] = [$h, $lg, $o]; } } }
+      foreach ($changed as [$h, $lg, $o]) {
+        $src = (string)part_of($new, $h, $lg); if ($src === '') continue;
+        $out = deepl(explode("\n", str_replace('· ', '', $src)), $lg, $o);
+        if ($out === null) { $s["$slug|$h|$o"] = ($s["$slug|$h|$o"] ?? []) + ['todo' => $lg]; $s["$slug|$h|$o"]['todo'] = $lg; $todo[$o] = 1; continue; }
+        $new = set_part($new, $h, $o, implode("\n", $out)); $s["$slug|$h|$o"] = ['h' => md5((string)part_of($new, $h, $o)), 'auto' => 1]; $done[$o] = 1; }
+      if ($new === $txt) { header("Location: cms.php?w=$slug&ok=0"); exit; }
+      $msg = write_file($path, $new, $sha, "CMS: $slug");
+      if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
+    }
+  }
+  if ($a === 'todo') {                            /* the translations that waited (no key, or DeepL did not answer), for every work */
+    $s = tr_state(); $by = []; foreach ($s as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); $by[$w][] = [$h, $o, $v['todo']]; }
+    $n = 0; $left = 0;
+    foreach ($by as $w => $list) { $path = "content/$w/work.txt"; [$txt, $sha] = read_file($path); if ($txt === null) continue; $new = $txt;
+      foreach ($list as [$h, $o, $lg]) { $src = (string)part_of($new, $h, $lg); $out = $src === '' ? [] : deepl(explode("\n", str_replace('· ', '', $src)), $lg, $o);
+        if ($out === null) { $left++; continue; }
+        if ($out) { $new = set_part($new, $h, $o, implode("\n", $out)); $s["$w|$h|$o"] = ['h' => md5((string)part_of($new, $h, $o)), 'auto' => 1]; $n++; } else unset($s["$w|$h|$o"]['todo']); }
+      if ($new !== $txt && ($e = write_file($path, $new, $sha, "CMS: $w translations"))) { $msg = $e; break; } }
+    tr_keep($s); if (!$msg) { header('Location: cms.php?trn=' . $n . '&left=' . $left); exit; }
+  }
   if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles', 'portfolio', 'cv'], true))) {
     $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
     $msg = write_file($path, (string)$_POST['text'], (string)$_POST['sha'] ?: null, 'CMS: ' . ($slug ?: $site));
@@ -342,6 +452,9 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .planche .tag{position:absolute;top:4px;right:6px;background:#000;color:#ffc400;font-size:12px;padding:0 4px}
 .planche .hd{position:absolute;bottom:4px;right:4px;padding:2px 6px;margin:0;font-size:12px;background:#000;border-color:#555;color:#aaa;opacity:0}
 .planche .cell:hover .hd,.planche .cell:focus-within .hd{opacity:1}@media (hover:none){.planche .hd{opacity:.8}}
+.fields .fld{margin:0 0 18px}.fields label{display:block;color:#888;font-size:14px}.fields .fld>label{display:inline}
+.fields input[type=text]{max-width:none}.fields textarea{min-height:0}.fields .also{font-size:14px;color:#888;margin-top:4px}.fields .also label{display:inline;margin-right:10px}
+.fields .todo{color:#ffc400;font-size:13px}.fields .auto{color:#666;font-size:13px}
 .hid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.pic{position:relative}
 .pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111;opacity:.35}
 .pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
@@ -359,7 +472,14 @@ if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <p><?= tr('Once again', 'Encore une fois', '한 번 더') ?><br><input type="password" name="pw2" autocomplete="new-password"></p>
   <p><?= tr('GitHub token', 'Jeton GitHub', 'GitHub 토큰') ?><?php if (!$first) echo ' <small>' . tr('(leave empty to keep the current token)', '(laisse vide pour garder le jeton actuel)', '(비워 두면 지금 토큰을 그대로 씁니다)') . '</small>'; ?><br><input type="password" name="token" autocomplete="off" spellcheck="false"><br>
   <small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><?= tr('Make a token on GitHub', 'Faire un jeton sur GitHub', 'GitHub에서 토큰 만들기') ?></a> · <?= tr('Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write. Then Generate token, and paste it here.', 'Repository access : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write. Puis Generate token, et colle-le ici.', 'Repository access는 Only select repositories, jayjayjayp/s, Permissions는 Contents, Read and write로 고른 뒤 Generate token을 누르고 여기에 붙여 넣어 주세요.') ?></small></p>
-  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form></body></html><?php exit; }
+  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
+  <?php if (!$first && $SEC) { $dg = $_GET['deepl'] ?? null; ?>
+  <form method="post" autocomplete="off" id="deepl"><h2><?= tr('DeepL key', 'Clé DeepL', 'DeepL 키') ?></h2><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="deepl">
+  <?php if ($dg !== null) echo '<p class="' . ($dg === '2' ? 'msg' : 'ok') . '">' . ($dg === '0' ? tr('Key removed.', 'Clé retirée.', '키를 지웠습니다.') : ($dg === '1' ? tr('Key saved, DeepL answers.', 'Clé enregistrée, DeepL répond.', '키를 저장했고 DeepL이 응답합니다.') : tr('Key saved, but DeepL refused it: check it.', "Clé enregistrée, mais DeepL l'a refusée : vérifie-la.", '키를 저장했지만 DeepL이 거부했습니다. 확인해 주세요.'))) . '</p>'; ?>
+  <p><?= $DEEPL !== '' ? tr('A key is saved. Paste a new one to replace it, or leave empty and save to remove it.', 'Une clé est enregistrée. Colle une nouvelle clé pour la remplacer, ou laisse vide et enregistre pour la retirer.', '키가 저장되어 있습니다. 새 키를 붙여 넣어 바꾸거나, 비워 두고 저장하면 지워집니다.') : tr('It translates a field changed in one language into the others. The free DeepL API is enough (500,000 characters a month).', "Elle traduit un champ modifié dans une langue vers les autres. L'API DeepL gratuite suffit (500 000 caractères par mois).", '한 언어에서 바꾼 항목을 다른 언어로 번역합니다. 무료 DeepL API로 충분합니다 (월 50만 자).') ?><br>
+  <input type="password" name="deepl" autocomplete="off" spellcheck="false"><br><small><a href="https://www.deepl.com/your-account/keys" target="_blank" rel="noopener"><?= tr('Your keys on DeepL', 'Tes clés sur DeepL', 'DeepL의 내 키') ?></a></small></p>
+  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form><?php } ?>
+  </body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
   <input type="password" name="password" autocomplete="current-password" autofocus><br><button><?= tr('Sign in', 'Entrer', '로그인') ?></button></form></body></html><?php exit; }
@@ -376,6 +496,7 @@ if ($slug || $site) {
     $label = $slug ? (title_of($txt) ?: $slug) : ['site' => tr('Site settings', 'Réglages du site', '사이트 설정'), 'names' => tr('Names in Korean', 'Noms en coréen', '한국어 이름'), 'subtitles' => tr('Translations of the reel lines', 'Traductions des lignes de la reel', '릴 문구 번역'), 'portfolio' => tr('Portfolio', 'Portfolio', '포트폴리오'), 'cv' => tr('CV', 'CV', '이력서')][$site] ?? $site;
     echo '<h1>' . e($label) . '</h1>';
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
+    if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved. The site is up to date.', 'Enregistré. Le site est à jour.', '저장했습니다. 사이트에 바로 반영됩니다.')) . '</p>'; }
     if ($slug) echo '<p><a href="./#/' . e($slug) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
     if ($site === 'portfolio' || $site === 'cv') echo '<p><small>' . tr('The Google script remakes the portfolio and the CV in FR, EN and KR within ten minutes of a change, then puts the PDFs on the site.', 'Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.', '내용을 바꾸면 10분 안에 Google 스크립트가 포트폴리오와 이력서를 FR, EN, KR로 다시 만들어 사이트에 PDF를 올립니다.') . '</small>' . pdf_links() . '</p>';
@@ -505,9 +626,44 @@ let prev='';
           fetch('prepare.php?json=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j.pending>0) go(); else p.textContent=T.ready; }).catch(()=>{ p.textContent=''; }); })();
       </script><?php } ?>
     <?php } ?>
+    <?php if ($slug && !isset($_GET['raw'])) {   /* the fields, in the language of the CMS */
+      $TL = strtoupper($LANG); $B = blocks($txt); $S = tr_state(); if (tr_seen($S, $slug, $txt)) tr_keep($S);
+      $NAMES = ['TITLE' => tr('Title', 'Titre', '제목'), 'TYPE' => tr('Type', 'Type', '형식'), 'DURATION' => tr('Duration', 'Durée', '길이'), 'FORMAT' => tr('Format', 'Format', '포맷'),
+        'YEAR' => tr('Year', 'Année', '연도'), 'SETUP' => tr('Setup', 'Dispositif', '설치 구성'), 'TEXT' => tr('Text', 'Texte', '글'), 'QUOTE' => tr('Quote', 'Citation', '인용'),
+        'CREDITS' => tr('Credits', 'Crédits', '크레딧'), 'AWARDS' => tr('Awards', 'Prix', '수상'), 'SCREENINGS' => tr('Screenings', 'Projections', '상영'), 'BROADCASTING' => tr('Broadcasting', 'Diffusion', '방송'),
+        'LINKS' => tr('Links', 'Liens', '링크'), 'BUNNY ID' => tr('Bunny video', 'Vidéo Bunny', 'Bunny 영상'), 'PLAYER' => tr('Player', 'Lecteur', '플레이어'), 'OLD URL' => tr('Old address', 'Ancienne adresse', '예전 주소')];
+      $LN = ['FR' => 'FR', 'EN' => 'EN', 'KR' => 'KR'];
+      if (isset($_GET['tr'])) echo '<p class="ok">' . tr('Translated into ', 'Traduit en ', '번역: ') . e($_GET['tr']) . '.</p>';
+      if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('No DeepL key yet: ', 'Pas encore de clé DeepL : ', 'DeepL 키가 아직 없습니다: ') : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ')) . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.') . '</p>'; ?>
+    <form method="post" class="fields"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="fields"><input type="hidden" name="sha" value="<?= e($sha) ?>">
+    <?php foreach (SHOWN as $h) { $b = $B[$h] ?? null; $langs = $b ? array_values(array_filter(array_keys($b['parts']), 'strlen')) : [];
+        if (!$b && !in_array($h, ['TITLE', 'TYPE', 'TEXT', 'DURATION', 'YEAR'], true)) continue;
+        $isl = $langs || in_array($h, LANGF, true); $one = in_array($h, ONELINE, true);
+        echo '<div class="fld"><label>' . e($NAMES[$h] ?? $h) . '</label>';
+        if ($isl) { $mine = $b['parts'][$TL]['text'] ?? null; $ph = $mine === null ? ($b['parts']['EN']['text'] ?? (($b['parts'][$langs[0] ?? '']['text'] ?? ''))) : '';
+          $st = $S["$slug|$h|$TL"] ?? []; $others = array_values(array_diff($langs, [$TL]));
+          if (!empty($st['todo'])) echo ' <span class="todo">' . tr('to translate from ', 'à traduire depuis ', '번역 대기: ') . e($st['todo']) . '</span>';
+          elseif (!empty($st['auto'])) echo ' <span class="auto">' . tr('translated by DeepL', 'traduit par DeepL', 'DeepL 번역') . '</span>';
+          $name = 'f[' . e($h) . '][' . $TL . ']';
+          echo $one ? '<input type="text" name="' . $name . '" value="' . e($mine ?? '') . '" placeholder="' . e($ph) . '">'
+                    : '<textarea name="' . $name . '" rows="' . max(2, min(18, substr_count((string)$mine, "\n") * 2 + (int)(mb_strlen((string)$mine) / 70) + 2)) . '" placeholder="' . e($ph) . '">' . e($mine ?? '') . '</textarea>';
+          if ($others && $mine !== null) {   /* where the change goes: ticked, the languages the CMS translated or that are empty; the ones written by hand stay as they are unless ticked */
+            echo '<div class="also">' . tr('Also translate into', 'Traduire aussi en', '함께 번역') . ' ';
+            foreach ($others as $o) { $so = $S["$slug|$h|$o"] ?? []; $txo = $b['parts'][$o]['text'];
+              $on = ($txo === '' || !empty($so['auto']) || !empty($so['todo'])) && empty($st['auto']) && empty($st['hand']);
+              echo '<label><input type="checkbox" name="t[' . e($h) . '][' . $TL . '][]" value="' . $o . '"' . ($on ? ' checked' : '') . '> ' . $o . (!$on && $txo !== '' ? ' <small>' . tr('(written by hand)', '(écrit à la main)', '(직접 작성)') . '</small>' : '') . '</label> '; }
+            echo '</div>'; }
+          if (isset($b['parts']['']) && $b['parts']['']['text'] !== '') echo '<textarea name="f[' . e($h) . '][-]" rows="3">' . e($b['parts']['']['text']) . '</textarea><small>' . tr('in every language', 'dans toutes les langues', '모든 언어 공통') . '</small>';
+        } else { $v = $b['parts']['']['text'] ?? ''; $name = 'f[' . e($h) . '][-]';
+          echo $one ? '<input type="text" name="' . $name . '" value="' . e($v) . '">' : '<textarea name="' . $name . '" rows="' . max(2, min(14, substr_count($v, "\n") + 2)) . '">' . e($v) . '</textarea>'; }
+        echo '</div>'; } ?>
+    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><a href="cms.php?w=<?= e($slug) ?>&amp;raw=1"><?= tr('Raw text (advanced)', 'Texte brut (avancé)', '원본 텍스트 (고급)') ?></a><?= $DEEPL === '' ? ' · <a href="cms.php?setup#deepl">' . tr('Add a DeepL key to translate', 'Ajouter une clé DeepL pour traduire', '번역하려면 DeepL 키 추가') . '</a>' : '' ?></small></div></form>
+    <script>/* the translation line shows once the field is changed */
+      document.querySelectorAll('.fields .fld').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
+    <?php } else { ?>
     <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
-    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><?= tr('A line in CAPITALS is a heading; FR, EN or KR at the start of a line gives its language.', "Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.", '대문자로 된 줄은 항목 제목이고, 줄 앞의 FR, EN, KR은 그 줄의 언어입니다.') ?></small></div></form>
+    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><?= tr('A line in CAPITALS is a heading; FR, EN or KR at the start of a line gives its language.', "Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.", '대문자로 된 줄은 항목 제목이고, 줄 앞의 FR, EN, KR은 그 줄의 언어입니다.') ?></small></div></form><?php if ($slug) echo '<p><small><a href="cms.php?w=' . e($slug) . '">' . tr('Back to the fields', 'Revenir aux champs', '항목으로 돌아가기') . '</a></small></p>'; } ?>
     <?php
   }
 } else {
@@ -521,6 +677,10 @@ let prev='';
   echo '<p class="ver"><small>' . (!empty($AU['paused']) ? tr('Automatic updates paused', 'Mises à jour automatiques en pause', '자동 업데이트 일시 정지') : tr('The site updates itself', 'Le site se met à jour tout seul', '사이트가 스스로 업데이트됩니다'))
     . (!empty($V['sha']) ? ' · ' . tr('version ', 'version ', '버전 ') . e(substr($V['sha'], 0, 7)) . (!empty($V['at']) ? ' (' . e(substr($V['at'], 0, 10)) . ')' : '') : '')
     . ' · <a href="cms.php?maj&amp;k=' . csrf() . '">' . tr('History', 'Historique', '기록') . '</a></small></p>';
+  if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
+  $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
+  if ($TD) echo '<form method="post" class="ver"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
+    . ($DEEPL === '' ? '<small><a href="cms.php?setup#deepl">' . tr('add a DeepL key', 'ajouter une clé DeepL', 'DeepL 키 추가') . '</a></small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
   echo '<h1>' . tr('Works', 'Œuvres', '작품') . '</h1><div class="list">';
   foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) echo '<a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (in_array($s, $order) ? '' : '<span>' . tr('not in the index', 'hors index', '목록에 없음') . '</span>') . '</a>';
   echo '</div>';
