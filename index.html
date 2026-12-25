@@ -1072,7 +1072,7 @@ function openSpace(id,o={}){ if(SPACE) return; const slug=SPACES[id]?id:'barren-
 function route(path,first){ path=(path||'').replace(/^#?\/?|\/$/g,'');
   if(/^space(\/|$)/.test(path)){ let q=path.split('/')[1]; if(!SPACES[q]) q='barren-garden'; try{ history.replaceState({p:q},'',HTTP?'/'+q:'#/'+q); }catch(e){} route(q,first); return; }   /* the old trial address: now the work's page, where the button is */
   if(path==='index'){ if(level==='page') fromPageToStrip(); else if(level==='reel') toStrip(first); return; }
-  if(path==='about'||WK[path]){ if(level==='page'){ if(pageSlug!==path) pageTo(path); } else if(level==='strip') fromStrip(path); else openPage(path,{instant:first}); return; }
+  if(path==='about'||WK[path]){ if(level==='page'){ if(pageSlug!==path) pageTo(path); } else if(level==='strip') fromStrip(path); else openPage(path,{instant:first,from:'address'}); return; }
   if(level==='page') closePage(); else if(level==='strip') backToReel(); }
 addEventListener('popstate',()=>route(HTTP?location.pathname:location.hash));
 if(!HTTP) addEventListener('hashchange',()=>route(location.hash));
