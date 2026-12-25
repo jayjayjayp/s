@@ -659,7 +659,7 @@ let prev='';
         'LINKS' => tr('Links', 'Liens', '링크'), 'BUNNY ID' => tr('Bunny video', 'Vidéo Bunny', 'Bunny 영상'), 'PLAYER' => tr('Player', 'Lecteur', '플레이어'), 'OLD URL' => tr('Old address', 'Ancienne adresse', '예전 주소')];
       $LN = ['FR' => 'FR', 'EN' => 'EN', 'KR' => 'KR'];
       if (isset($_GET['tr'])) echo '<p class="ok">' . tr('Translated into ', 'Traduit en ', '번역: ') . e($_GET['tr']) . '.</p>';
-      if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('No DeepL key yet: ', 'Pas encore de clé DeepL : ', 'DeepL 키가 아직 없습니다: ') : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ')) . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.') . '</p>'; ?>
+      if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('The other languages will follow: ', 'Les autres langues suivront : ', '다른 언어는 곧 이어집니다: ') . e($_GET['todo']) . '.' : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ') . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.')) . '</p>'; ?>
     <form method="post" class="fields"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="fields"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <?php foreach (SHOWN as $h) { $b = $B[$h] ?? null; $langs = $b ? array_values(array_filter(array_keys($b['parts']), 'strlen')) : [];
         if (!$b && !in_array($h, ['TITLE', 'TYPE', 'TEXT', 'DURATION', 'YEAR'], true)) continue;
@@ -682,7 +682,7 @@ let prev='';
         } else { $v = $b['parts']['']['text'] ?? ''; $name = 'f[' . e($h) . '][-]';
           echo $one ? '<input type="text" name="' . $name . '" value="' . e($v) . '">' : '<textarea name="' . $name . '" rows="' . max(2, min(14, substr_count($v, "\n") + 2)) . '">' . e($v) . '</textarea>'; }
         echo '</div>'; } ?>
-    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><a href="cms.php?w=<?= e($slug) ?>&amp;raw=1"><?= tr('Raw text (advanced)', 'Texte brut (avancé)', '원본 텍스트 (고급)') ?></a><?= $DEEPL === '' ? ' · <a href="cms.php?setup#deepl">' . tr('Add a DeepL key to translate', 'Ajouter une clé DeepL pour traduire', '번역하려면 DeepL 키 추가') . '</a>' : '' ?></small></div></form>
+    <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><a href="cms.php?w=<?= e($slug) ?>&amp;raw=1"><?= tr('Raw text (advanced)', 'Texte brut (avancé)', '원본 텍스트 (고급)') ?></a></small></div></form>
     <script>/* the translation line shows once the field is changed */
       document.querySelectorAll('.fields .fld').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
     <?php } else { ?>
@@ -705,7 +705,7 @@ let prev='';
   if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
   $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
   if ($TD) echo '<form method="post" class="ver"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
-    . ($DEEPL === '' ? '<small><a href="cms.php?setup#deepl">' . tr('add a DeepL key', 'ajouter une clé DeepL', 'DeepL 키 추가') . '</a></small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
+    . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
   echo '<h1>' . tr('Works', 'Œuvres', '작품') . '</h1><p><small>' . tr('Stars: how often a work comes in the reel. 3 for the works of this year, which open it; 0, rare, never hidden.', "Étoiles : la place d'une œuvre dans la reel. 3 pour les œuvres de l'année, qui l'ouvrent ; 0, rare, jamais cachée.", '별: 릴에 작품이 나오는 정도. 3은 올해 작품으로 릴을 엽니다. 0은 드물게 나오며 숨겨지지 않습니다.') . '</small></p><div class="list">';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
   foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) { $n = $ST[$s] ?? 1;

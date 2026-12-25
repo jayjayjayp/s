@@ -14,10 +14,16 @@ YEAR
 2009
 
 BROADCASTING
+FR MTV Pulse France, GameOne, GameOne Music HD
 EN MTV Pulse France, GameOne, GameOne Music HD
 KR MTV 펄스 프랑스, 게임원, 게임원 뮤직 HD
 
 SCREENINGS
+FR
+Finisterra Arrábida Film Art & Tourism Festival
+Pictoplasma 2010, Berlin
+Kunsthaus Tacheles, Berlin
+
 EN
 Finisterra Arrábida Film Art & Tourism Festival
 Pictoplasma 2010, Berlin
@@ -32,6 +38,42 @@ BUNNY ID
 bb82f77c-063f-41c0-9bc6-076a2a7263a2
 
 CREDITS
+FR
+Jean-Julien Pous - Écriture et réalisation
+Sophia Shek - Production
+Ulrik Jensen - Production exécutive
+Keidrych Wasley - Image
+Purcy Cheung - Direction de production
+Connie Cheung - Direction de production adjointe
+Yindy Leung - Régie extérieurs
+Miggy Cheng - Stylisme
+Irving Cheung - Décors
+Sam Ip - Assistanat à la réalisation
+Free-D Workshop - Postproduction
+Anna Wan - Production des effets visuels
+Charles Freville, Digimage, Paris - Étalonnage
+Tommy Ga-Ken Wan - Photographe de plateau
+Julian Cheng - Cadre Steadicam
+George Jackson - Coordination des cascades
+Chun Chai 俊仔 - Frank, cascades en skateboard
+George Jackson - Jasper, cascades en BMX
+Alex Tsui - Zoe, cascades en roller
+Teresa Sheung - Adolescente
+George Liu - Adolescent n°1
+Billy Clarke - Adolescent n°2
+Thai Chai 泰仔 - Doublure de l'adolescent n°1, cascades en skateboard
+Helen Louise Norton - La fille au rouge à lèvres
+Louise Mitchell - La fille aux lèvres
+Rachel Elizabeth Williams - La fille du téléphone
+Helen Siwan Leclerc - La fille au yaourt
+Sarah Leclerc - La fille de porcelaine
+Brian Schulman - Le scientifique
+Kirsteen Barlow - La fille à la mode
+Demir, Miles Slater - Membres du groupe
+Anna Lui, Neha, Yin Kei Yee, Guillaume Pous, Pierre-Alain Pous - Figurants
+Salon Film, Hong Kong - Caméras, optiques et matériel
+Cutfather & Jonas Jeberg - Musique
+
 EN
 Jean-Julien Pous - Written & Directed by
 Sophia Shek - Producer
