@@ -493,7 +493,7 @@ function focusStrip(){ if(!portrait||level!=='strip') return; const ts=$$('.tile
   if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>v.pause()); }
   clearTimeout(focT); focT=later(()=>{ if(level!=='strip') return; const v=$('video',best); if(!v) return; if(!v.src){ v.preload='auto'; v.src=v.dataset.src; } if(v.paused) v.play().catch(()=>{}); },140); }   /* its clip plays once the strip rests on it, not on the way */
 stripEl.addEventListener('scroll',focusStrip,{passive:true});
-function stripText(){ const d=$('.die',rail); if(d) d.setAttribute('aria-label',T('shuffle')); $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug); $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); if(sub){ const i=el('i'); putSub(i,sub); $('.cap',a).appendChild(i); } }); fitCaps(); }
+function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug)||(tx(w,'subtitle')||'').split(' · ')[0];   /* a work without a clip: its type */ $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); if(sub){ const i=el('i'); putSub(i,sub); $('.cap',a).appendChild(i); } }); fitCaps(); }
 /* phone: the caption holds on one line without being cut: type and place, or the place alone, or the type alone, or only the title */
 function fitCaps(){ if(!portrait) return; $$('.tile .cap',rail).forEach(c=>{ const ct=$('.ct',c), i=$('i',c), fits=()=>c.scrollWidth<=c.clientWidth;
   ct.style.fontSize=''; if(i) for(const k of ['both','last','first','none']){ i.className=k; if(fits()) break; }
