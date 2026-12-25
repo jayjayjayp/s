@@ -232,7 +232,11 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .about .desc{max-width:44em;margin-top:0}
 .about h3{font-size:clamp(22px,1.9vw,32px);font-weight:400;margin:0 0 .5em}
 .about .contact{font-size:clamp(17px,1.22vw,22px);line-height:1.8}
-.about .contact a{border-bottom:1px solid rgba(255,255,255,.3)}
+.about .contact a,.about .pdfs a{border-bottom:1px solid rgba(255,255,255,.3)}
+body:not(.portrait) .about .pdfs{display:none}
+body:not(.portrait) .about .contact{float:right;width:calc(50% - var(--g)*2);margin:0} body:not(.portrait) .about .nl,body:not(.portrait) .about .rights{clear:both}
+body.portrait .about>.in{display:flex;flex-direction:column} body.portrait .about .contact{order:1} body.portrait .about .nl{order:2} body.portrait .about .rights{order:3}
+body.portrait .about .contact .pdfl{display:none} body.portrait .about .pdfs{display:flex;gap:2em;font-size:17px;margin:0 0 2.2em}
 /* the newsletter: a hairline to write on, a word to click */
 .nl form{display:flex;gap:1.4em;align-items:flex-end;max-width:30em;font-size:clamp(16px,1.12vw,20px)}
 .nl input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.35);padding:.3em 0;outline:none;border-radius:0}
@@ -828,8 +832,10 @@ const para=x=>{ const q=el('p'); x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(i%2)
 const unmail=x=>{ try{ return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
 function aboutPage(p,inn){ p.classList.add('about');
   const d=section('desc'), txt=SITE['about-'+lang]||SITE['about-en']||'';
-  txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d);
-  const c=section('contact'), h=el('h3'); h.textContent=T('contact'); c.appendChild(h);
+  txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x)));
+  /* the contact, the portfolio and the CV first: on a large screen in the right column, beside the first paragraph;
+     on a phone the contact goes after the text and one line "Portfolio  CV" stands above it */
+  const top=el('div','pdfs'), c=section('contact'), h=el('h3'); h.textContent=T('contact'); c.appendChild(h); inn.append(top,c,d);
   (SITE.contact||[]).forEach(x=>{ const a=el('a'), dv=el('div');
     if(/^mail:/.test(x)){ const m=unmail(x), [u,dm]=m.split('@'); a.append(document.createTextNode(u),el('span',null,'&#64;'),document.createTextNode(dm||'')); a.href='#';
       a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
@@ -838,8 +844,7 @@ function aboutPage(p,inn){ p.classList.add('about');
   /* the portfolio and the CV in PDF, in the page's language: those the Google script put on the server, else those kept with the site's code (pdf/) */
   const PDFS='https://raw.githubusercontent.com/jayjayjayp/s/main/pdf/Jean-Julien-Pous-', pdf=Object.assign({},...['portfolio','cv'].flatMap(k=>['fr','en','kr'].map(l=>({[k+'-'+l]:PDFS+(k==='cv'?'CV':'Portfolio')+'-'+l.toUpperCase()+'.pdf'}))),SITE.pdf||{});
   [['portfolio',{fr:'Portfolio',en:'Portfolio',kr:'포트폴리오'}],['cv',{fr:'CV',en:'CV',kr:'약력'}]].forEach(([k,n])=>{ const u=pdf[k+'-'+lang]||pdf[k+'-en']; if(!u) return;
-    const a=el('a'), dv=el('div'); a.textContent=n[lang]||n.en; a.href=u; a.download=''; dv.appendChild(a); c.appendChild(dv); });
-  inn.appendChild(c);
+    const a=el('a'), dv=el('div','pdfl'); a.textContent=n[lang]||n.en; a.href=u; a.download=''; dv.appendChild(a); c.appendChild(dv); top.appendChild(a.cloneNode(true)); });
   /* the newsletter, sent to the same Mailchimp list as the old site, without leaving the page */
   const nl=section('nl'), nh=el('h3'), fm=el('form'), inp=el('input'), bt=el('button'), msg=el('div','msg');
   nh.textContent=T('news'); inp.type='email'; inp.name='EMAIL'; inp.placeholder=T('mailph'); inp.required=true; bt.type='submit'; bt.textContent=T('subscribe');
