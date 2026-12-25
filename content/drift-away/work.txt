@@ -12,11 +12,6 @@ DURATION
 YEAR
 2009
 
-TEXT
-EN A woman is lost in the streets of Hong Kong.
-FR Une femme se perd dans les rues de Hong Kong.
-KR 한 여자가 홍콩의 거리에서 길을 잃는다.
-
 QUOTE
 EN
 "A Slow Glide Through Misery's Homeless Mind. Drift Away is a beautiful, but sadly melancholic 4-minute short film. During its course, a gracious and ethereal young woman slowly glides silently and all alone through the busily teeming streets of Hong Kong. During the earliest part of the film, it's somewhat difficult to discern exactly what's going on in this little film, or even what the movie's theme might be, except possibly a visual rendering of the emotional deadness of anomie and anhedonia in contemporary urban life. The attractive young woman's eyes acutely capture everything around her, but only the movie's camera can catch her own eyes. Sadly, it's probably true that only when you're really able to lose yourself in something or someone else, only then will you finally become capable of an emotional investment in yourself, another person and/or the world around you."

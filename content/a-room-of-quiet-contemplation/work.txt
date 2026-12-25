@@ -45,7 +45,7 @@ Shin Soyeon, conservatrice au Musée national de Corée, heyPOP, 2022 (traduit d
 BUNNY ID
 248ccdbb-4c4f-4d2b-8163-4e34a879833d | Cycle
 d152ba78-d349-4e2f-84d9-13b70a24fbab | Cycle G
-85827f8e-ad46-45a8-a59e-db2d0fdfdb2d | Lighthouse
+(hidden) 85827f8e-ad46-45a8-a59e-db2d0fdfdb2d | Lighthouse
 
 CREDITS
 FR

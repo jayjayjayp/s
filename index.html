@@ -179,6 +179,7 @@ h2{font-size:14px;font-weight:400;margin:0 0 1.2em;opacity:.72;letter-spacing:.0
 .tabs.sp .wait{animation:breathe 1.4s ease-in-out infinite}
 .tabs button{opacity:.55;transition:opacity .3s} .tabs button.on{opacity:1}
 .fbox{position:relative;width:100%;aspect-ratio:var(--fr,1.7778);background:#000;overflow:hidden;cursor:pointer}
+body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(.5625,var(--fr,1.7778),2.3333)}   /* on a phone, a very wide film is cropped to 21:9 at most, or it would be a thin band (full screen shows all of it) */
 .fbox .md{position:absolute;inset:0}
 .fbox img,.fbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .fbox video{opacity:0;transition:opacity .4s} .fbox.on video{opacity:1}
@@ -735,7 +736,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   p.classList.toggle('narrow',NW);
   /* 1. the planche, with the title */
   const plan=el('section','plan'); inn.appendChild(plan);
-  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); putTitle(tt,tx(w,'title')); putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */ plan.appendChild(tt);
+  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); tt.style.maxWidth='var(--zw)'; putTitle(tt,tx(w,'title'));   /* the same width as on the reel from the start: the title never wraps differently on its way */ putSub($('.s',tt),subOf(slug)); $('.sp',tt).textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */ plan.appendChild(tt);
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
@@ -1006,6 +1007,12 @@ addEventListener('keydown',e=>{ const k=e.key;
     if(k==='ArrowLeft') closePage();
     if((k==='ArrowDown'||k==='PageDown'||k===' ')&&page.scrollTop+page.clientHeight>=page.scrollHeight-4){ if(++endAcc>=2){ endAcc=0; closePage(); } } } });
 let t0=null;
+/* on a phone, a thumb resting on the reel holds the clip, as long as it rests; lifted, the clip goes on */
+let holdT=0, held=0; const curClip=()=>{ const s_=slides[cur]; return s_&&s_.querySelector('video'); };
+addEventListener('touchstart',e=>{ if(level!=='reel'||busy) return; clearTimeout(holdT); holdT=setTimeout(()=>{ const v=curClip(); if(v&&!v.paused){ v.pause(); held=Date.now(); } },220); },{passive:true});
+addEventListener('touchmove',()=>clearTimeout(holdT),{passive:true});
+addEventListener('touchend',()=>{ clearTimeout(holdT); if(held){ const v=curClip(); if(v&&level==='reel') v.play().catch(()=>{}); setTimeout(()=>held=0,400); } },{passive:true});
+addEventListener('click',e=>{ if(held){ held=0; e.stopPropagation(); e.preventDefault(); } },true);   /* a hold is not a tap: the work does not open */
 addEventListener('touchstart',e=>{ const t=e.touches[0], h=SPACE&&SPACE.host;
   t0={room:!!document.fullscreenElement||!!(h&&h._md&&h.contains(e.target)),x:t.clientX,y:t.clientY,st:page?page.scrollTop:0,top:page?page.scrollTop<=0:false,end:page?page.scrollTop+page.clientHeight>=page.scrollHeight-4:false}; },{passive:true});
 addEventListener('touchend',e=>{ if(!t0||busy) return; if(t0.room){ t0=null; return; }   /* a finger moving inside a room in space turns the camera, it never leaves the page */ const t=e.changedTouches[0], dx=t.clientX-t0.x, dy=t.clientY-t0.y, ax=Math.abs(dx), ay=Math.abs(dy);
@@ -1085,7 +1092,7 @@ const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCas
 function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
   return SEL.find(s=>s===ls) || SEL.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || SEL.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || SEL.find(s=>ls&&norm(s)===norm(ls)); }
 function makeReel(videos){ REEL.length=0; const seen=new Set();
-  (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&!seen.has(s)&&it.base_filename){ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
+  (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&SEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(REEL.length>12) REEL.length=12;
   if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), m=CLIPTEST.match(/^\d-([^-]+)-(.+?)-[^-]*-\d+$/),
       it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam) || (m&&{projectName:m[2],link:'https://jjpo.us/'+m[1]+'/'+m[2]}), s=it&&matchWork(it);
