@@ -1091,7 +1091,7 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
   return SEL.find(s=>s===ls) || SEL.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || SEL.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || SEL.find(s=>ls&&norm(s)===norm(ls)); }
 function makeReel(videos){ REEL.length=0; const seen=new Set();
   (videos||[]).forEach(it=>{ const s=matchWork(it); if(s&&SEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
-  if(REEL.length>12) REEL.length=12;
+  if(REEL.length>10) REEL.length=10;   /* 10 works at each visit, drawn among the selection */
   if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), m=CLIPTEST.match(/^\d-([^-]+)-(.+?)-[^-]*-\d+$/),
       it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam) || (m&&{projectName:m[2],link:'https://jjpo.us/'+m[1]+'/'+m[2]}), s=it&&matchWork(it);
     if(s){ REEL.forEach((r,j)=>{ if(r.slug===s) REEL.splice(j,1); }); REEL.unshift({slug:s,base:CLIPTEST,sub:(it.subtitle||'').trim()}); }   /* a clip file by its name */
