@@ -532,7 +532,7 @@ if ($slug || $site) {
           $lk = $looks[$p['file'] . '@' . @filemtime($f)] ?? null; if ($lk) { $it['l'] = $lk['l']; $it['fill'] = $lk['fill']; }
           if (in_array($p['n'], $hide)) $hidden[] = $it; else $items[] = $it; } ?>
       <form method="post" id="pf"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="pic"><input type="hidden" name="file"><input type="hidden" name="size" disabled><input type="hidden" name="hide" value="1" disabled></form>
-      <p><small><?= tr('Tap a picture to make it larger on the page, tap again to put it back. The site draws a new layout at each visit:', "Appuie sur une image pour la grandir sur la page, appuie encore pour la remettre. Le site tire un nouvel agencement à chaque visite :", '이미지를 누르면 페이지에서 크게, 다시 누르면 원래대로 돌아갑니다. 사이트는 방문할 때마다 배치를 새로 정합니다.') ?> <a href="#grid" id="redraw"><?= tr('another draw', 'un autre tirage', '다른 배치') ?></a></small></p>
+      <p><small><?= tr('Tap a picture to make it larger on the page, tap again to put it back. Here, all the pictures; on the site, beyond 8, a draw at each visit (the large ones always), in the order of the film:', "Appuie sur une image pour la grandir sur la page, appuie encore pour la remettre. Ici, toutes les images ; sur le site, au-delà de 8, un tirage à chaque visite (les grandes toujours), dans l'ordre du film :", '이미지를 누르면 페이지에서 크게, 다시 누르면 원래대로 돌아갑니다. 여기에는 모든 이미지가 보이고, 사이트에서는 8장이 넘으면 방문할 때마다 일부를 골라 (크게 표시한 것은 항상) 영상 순서대로 보여줍니다.') ?> <a href="#grid" id="redraw"><?= tr('another draw', 'un autre tirage', '다른 배치') ?></a></small></p>
       <div id="grid" class="planche"></div>
       <?php if ($hidden) { ?><h3><?= tr('Hidden', 'Cachées', '숨김') ?></h3><div class="hid"><?php foreach ($hidden as $it) { ?>
         <div class="pic off" id="p<?= $it['n'] ?>"><?= $it['clip'] ? '<video src="' . e($it['u']) . '" muted playsinline preload="metadata"></video>' : '<img loading="lazy" src="' . e($it['u']) . '" alt="">' ?>
@@ -551,23 +551,20 @@ if ($slug || $site) {
         const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
         const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
         const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-        function calm(xs,first){ if(!xs.some(x=>x.l!=null)) return xs; const out=[], rest=xs.slice(); let prev=first&&first.l!=null? first.l : null;
-          while(rest.length){ let k=0; if(prev!=null){ k=rest.findIndex(x=>x.l==null||Math.abs(x.l-prev)<.3);
-              if(k<0){ k=0; rest.forEach((x,i)=>{ if(Math.abs(x.l-prev)<Math.abs(rest[k].l-prev)) k=i; }); } }
-            const x=rest.splice(k,1)[0]; out.push(x); if(x.l!=null) prev=x.l; } return out; }
         let seed=<?= crc32($slug) % 100000 ?>;
-        function draw(){ box.innerHTML=''; const rnd=seeded(seed), shuf=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+        function draw(){ box.innerHTML=''; 
           /* the site's screen: this window's width */
           const VW=innerWidth, VH=innerHeight, portrait=VW<VH*0.95, M=Math.round(clamp((portrait?0.075:0.045)*VW,18,88)), G=Math.round(clamp(0.0045*VW,4,10));
           const C= VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2, Wd= C<4? VW : VW-2*M, U=(Wd-(C-1)*G)/C, S1=k=>k*U+(k-1)*G, dpr=Math.max(1,devicePixelRatio||1);
           const items=ITEMS.map(x=>({...x,m:x.p,p:x.p==='a'?1:x.p==='b'?2:x.p==='c'?3:0}));
-          const ranked=items.some(x=>x.p), first=ranked? null : items.filter(x=>!x.clip).sort((a,b)=>a.n-b.n)[0];
-          const sure=items.filter(x=>x===first||x.p===1||x.p===2), others=shuf(items.filter(x=>!sure.includes(x)));
-          const all=(first?[first]:[]).concat(calm(shuf(sure.concat(others).filter(x=>x!==first)),first)); if(first) first.lead=1;
+          /* as on the site: a clip and a picture with the same number are one (the picture is the clip's poster); everything in the order of the film */
+          items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&x.n===c.n); if(k<0) return; c.r=items[k].r; items.splice(k,1); });
+          const all=items.sort((a,b)=>a.n-b.n), ranked=all.some(x=>x.p), first=ranked? null : all.find(x=>!x.clip); if(first) first.lead=1;
           const sense=(it,w,h)=> it.clip||w===h&&w===1 || (it.r<.95? w<=h : it.r>1.05? w>=h : w===h);
           const sharp=(it,w,h)=> !!it.clip||!it.px|| dpr*Math.max(S1(w)/it.px,S1(h)/(it.px/it.r))<=1.05;
           const fine=(it,w,h)=> sense(it,w,h)&&sharp(it,w,h), bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
-          const bands=all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x)), zone=[C>=5?3 : C===4?2 : C, C>=4?2:1];
+          const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !x.px || x.px>=S1(C);
+          const bands= few? all.filter(x=>sense(x,C,bandH(x))&&wideEnough(x)) : all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x)), zone=[C>=5?3 : C===4?2 : C, C>=4?2:1];
           function lay(rnd){ const occ=[], big=new Set(), placed=[]; const at=(r,c)=>occ[r]&&occ[r][c];
             const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
             const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
@@ -585,10 +582,10 @@ let prev='';
           if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
           if(left<=C&&!want(it)) opts=opts.filter(([w,h])=>h===1);            /* the last pictures close the grid on one line */
           opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
-          let ok=opts.filter(([w,h])=>free(r,c,w,h) && (near || !(w*h>=4 && nearBig(r,c,w,h))));
+          let ok=opts.filter(([w,h])=>free(r,c,w,h) && (near || !(w*h>=4 && nearBig(r,c,w,h)))); ok.canBig=opts.some(([w,h])=>w*h>=4);   /* could it be large anywhere? if not (too few pixels), it never waits */
           return ok; };
         let ok=choose(it);
-        if(want(it)&&!ok.some(([w,h])=>w*h>=4)&&left>C+1&&(waits.get(it)||0)<6){ const j=q.findIndex((x,k)=>k>0&&!want(x)); if(j>0){ waits.set(it,(waits.get(it)||0)+1); q.unshift(q.splice(j,1)[0]); it=q[0]; ok=choose(it); } }
+        if(want(it)&&ok.canBig&&!ok.some(([w,h])=>w*h>=4)&&left>C+1&&(waits.get(it)||0)<6){ const j=q.findIndex((x,k)=>k>0&&!want(x)); if(j>0){ waits.set(it,(waits.get(it)||0)+1); q.unshift(q.splice(j,1)[0]); it=q[0]; ok=choose(it); } }
         if(want(it)&&!ok.some(([w,h])=>w*h>=4)){ const nb=choose(it,1).filter(([w,h])=>w*h>=4); if(nb.length) ok=nb; }   /* last resort: large beside another large, rather than small */
         q.shift();
         if(!ok.length) ok=[[1,1,1]];
