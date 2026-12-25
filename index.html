@@ -147,7 +147,7 @@ body[data-level="strip"] #pm{display:none}
 .page .in{position:relative;margin:0 var(--m);padding-bottom:30vh}
 .sec{position:relative;margin-top:var(--air)}
 .plan{position:relative;margin-top:0}
-.plan .ttl{position:absolute;left:0}
+.plan .ttl{position:absolute;left:0;z-index:2}   /* above the blocks of pictures that share its rows, so the triangle and the pencil can be reached */
 .plan .chunk{position:relative} .plan .mix{margin:calc(var(--air)*.7) 0} .plan .mix p:last-child{margin-bottom:0} .page.narrow .plan .mix{padding:0 var(--m)} .plan .mix .quote{margin:0}   /* pictures and text together (mixText) */
 .page.narrow .plan,.page.narrow .making>div,.page.narrow .views,.page.narrow .fbox{margin-left:calc(-1*var(--m));margin-right:calc(-1*var(--m))}
 .page.narrow .fbox{width:auto}
