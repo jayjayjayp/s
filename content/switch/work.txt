@@ -16,5 +16,8 @@ EN Welcome into a world where people are born with a clock on their back. Humani
 
 KR 등에 시계를 달고 태어나는 세계에 오신 것을 환영한다. 비즈니스에 맞춰진 마네킹의 눈으로 본 인류는, 시간과, 그리고 내려야 하는 선택들과 맞서 스스로와 싸우며, 그 선택들은 자신의 분신들로 나타난다. 우리 사회를 짓누르는 시간의 압박에 관한 형이상학적 사유.
 
+BUNNY ID
+dcb8a308-4964-45fd-ad88-1f485cf33b59
+
 IMAGES
 switch
