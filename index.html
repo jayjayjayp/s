@@ -526,7 +526,7 @@ function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=sli
 const lines=b=>[$('.t',b),...$('.s',b).children];
 /* while the opening hides the reel, its first slide does not go by unseen: it starts again from its beginning, and again when it shows */
 function rewind(){ const v=slides&&slides[cur]&&$('video',slides[cur]); if(!v) return; try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{}); }
-function step(d){ if(document.body.classList.contains('op')&&document.body.classList.contains('loading')&&level==='reel'){ rewind(); return; }
+function step(d){ if(document.body.classList.contains('op')&&document.body.classList.contains('loading')&&level==='reel'){ const v=slides[cur]&&$('video',slides[cur]); if(v&&!v.error&&(v.currentSrc||v._h)){ rewind(); return; } }   /* a slide with nothing to play still gives way */
   if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d);
   const G=DUR>1?90:0, VD=DUR>1?195:0, out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]), go=lines(out), come=lines(inn), IN=DUR>1?820:0;   /* the title, then line 1, then line 2: in over about 1.2 s, out over about 0.8 s, the one leaving gone before the next one comes */
   layReel(true,VD); playCur(false,was);
