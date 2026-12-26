@@ -89,7 +89,7 @@ body[data-level="reel"] #pm .pale line{stroke:var(--black)}
 #rail{display:flex;flex-direction:column;align-items:center;gap:calc(var(--g)*1.2);padding:calc(var(--m)*1.9) var(--m) 40vh;min-height:100%;box-sizing:border-box;align-content:start}
 /* the strip: small thumbnails with their titles beside them, many to a screen */
 .tile{flex:none;display:flex;align-items:center;gap:1.4em;width:calc(var(--tw) + var(--cw) + 1.4em);cursor:pointer}
-.tile .fr{position:relative;flex:none;width:var(--tw);aspect-ratio:var(--ta);background:#000;outline:1px solid rgba(255,255,255,.55);outline-offset:-1px;overflow:hidden}
+.tile .fr{position:relative;flex:none;width:var(--tw);aspect-ratio:var(--ta);background:#000;overflow:hidden}   /* no outline: every tile plays its passage now (the outline marked those with a still, and showed as a line when a frame opened or closed) */
 .tile .fr video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;filter:grayscale(1);transition:opacity .6s,filter 1.1s ease}
 .tile:hover .fr video{transition:opacity .6s,filter .45s ease}   /* colour comes quickly, leaves slowly */
 .tile .fr video.ok{opacity:1}
@@ -573,7 +573,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
   const add=(slug)=>{ const w=WK[slug]; if(!w) return; const ri=REEL.findIndex(r=>r.slug===slug), r=REEL[ri];
     const a=el('a','tile'+(ri>=0?' drawn':'')); a.href=href(slug); a.dataset.slug=slug; a.style.setProperty('--i',rail.querySelectorAll('.tile').length);
     const fr=el('div','fr'); a.appendChild(fr);
-    const PS=(SITE.passages||{})[slug], pp=(r&&r.p)||(PS&&PS.length&&!/[?&]nopass/.test(location.search)? PS[0] : null);   /* a work with passages: its tile shows one of them, in the film itself (the reel's, or the first JJ chose), whether or not it was drawn this time */
+    const PS=(SITE.passages||{})[slug], pp=(r&&r.p)||(PS&&PS.length&&!/[?&]nopass/.test(location.search)? ((r&&r.base&&PS.find(x=>x[5]===r.base))||PS[0]) : null);   /* a work on the reel with its clip: the passage of that same moment, so the tile and the reel show the same shot */   /* a work with passages: its tile shows one of them, in the film itself (the reel's, or the first JJ chose), whether or not it was drawn this time */
     if(pp&&pp[2]){ const v=document.createElement('video'), t0=+pp[0]||0, d=+pp[1]||10, t1=t0+d; v.muted=true; v.loop=false; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
       const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p1=(w.pictures||[]).slice().sort((x,y)=>x.n-y.n)[0]; st.src=stillOf(pp)||(p1? IMG+(w.dir||'')+(p1.file||'') : ''); fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } });
