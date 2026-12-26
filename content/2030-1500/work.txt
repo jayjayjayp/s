@@ -75,6 +75,7 @@ Damien Hautefaye, Lou Francastel, Lee Bomin - Graphistes 3D
 Bak Jowon - Prise de son
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon - Voix
 Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat - Ville procédurale
+Production : Musée d'histoire de Séoul
 
 EN
 Tony Hayère - Music
@@ -84,6 +85,7 @@ Damien Hautefaye, Lou Francastel, Lee Bomin - CG artists
 Bak Jowon - Sound recording
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon - Vocals
 Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat - Procedural city
+Commissioned by the Seoul Museum of History
 
 KR
 토니하예르 - 음악
@@ -93,6 +95,7 @@ Damien Hautefaye, Lou Francastel, Lee Bomin - CG 아티스트
 Bak Jowon - 녹음
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon - 목소리
 Abed al Rahman Abu Al Fielat, Hothifa Smair, Mohammad Issam, Hmada Elsherif, Yousef Abu Al Felat, Ahmed Wrekat - 절차적 도시
+서울역사박물관 제공
 
 IMAGES
 2030-1500
