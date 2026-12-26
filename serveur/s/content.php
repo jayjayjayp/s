@@ -38,9 +38,10 @@ if ($CFG['repo']) {
         if ($f['type'] !== 'blob' || !preg_match('#^content/[^/]+/[^/]+\.txt$#', $f['path'])) continue;
         $seen[$f['path']] = 1;
         $dest = $CACHE . '/' . $f['path'];
-        if (($shas[$f['path']] ?? '') === $f['sha'] && file_exists($dest)) continue;
-        $txt = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/" . $f['path']);
-        if ($txt === false) continue;
+        $blob = fn($t) => sha1('blob ' . strlen($t) . "\0" . $t);   /* the name GitHub gives a file's content: the copy here is the right one only if it matches */
+        if (($shas[$f['path']] ?? '') === $f['sha'] && file_exists($dest) && $blob((string)file_get_contents($dest)) === $f['sha']) continue;
+        $txt = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/" . $f['path'] . '?t=' . time());
+        if ($txt === false || $blob($txt) !== $f['sha']) continue;   /* GitHub's cache still gives the old file: tried again at the next check, never kept as the new one */
         @mkdir(dirname($dest), 0755, true);
         file_put_contents($dest, $txt);
         $shas[$f['path']] = $f['sha'];
