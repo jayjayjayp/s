@@ -950,6 +950,7 @@ function stopPage(p){ if(!p) return; if(SPACE&&SPACE.close) SPACE.close(); SPTOK
    from white on the film to ink on the paper (or back), while everything else slides */
 function holdTitle(from,to,dark){ if(!from||!to) return; const r=from.getBoundingClientRect(); if(r.bottom<0||r.top>VH) return;
   const c=el('div','ttl'+(from.classList.contains('long')?' long':'')); c.innerHTML='<div class="t"></div><div class="s"></div>'; $('.t',c).textContent=$('.t',from).textContent; $('.s',c).innerHTML=$('.s',from).innerHTML;
+  $('.t',c).style.fontSize=getComputedStyle($('.t',from)).fontSize;   /* the size the title really has (on a phone a long title is made smaller to fit), so it never grows on the way */
   Object.assign(c.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',maxWidth:'none',zIndex:25,pointerEvents:'none',margin:0,color:dark?'#fff':'var(--ink)',textShadow:'none',transition:`color ${DUR}ms ease`});
   c.style.transition+=`,top ${DUR}ms ${EZ}`;
   document.body.appendChild(c); from.style.visibility='hidden'; to.style.visibility='hidden'; void c.offsetWidth; c.style.color=dark?'var(--ink)':'#fff';
