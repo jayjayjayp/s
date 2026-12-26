@@ -1361,12 +1361,13 @@ function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!IOS
 /* ?scan=<work>[&f=<film number, from 0>][&every=<seconds>][&from=<s>][&to=<s>]: a contact sheet of a film, one picture every few seconds with its time,
    to choose the passages of the reel (a cut shows as a change from one picture to the next). A tool: nothing of it shows otherwise */
 function scanFilm(){ const q=new URLSearchParams(location.search), w=WK[q.get('scan')]; if(!w) return; pauseReel();
-  const F=films(w), g=(F[+(q.get('f')||0)]||F[0]||{}).g; if(!g) return; const ev=+(q.get('every')||2);
+  const F=films(w), g=(F[+(q.get('f')||0)]||F[0]||{}).g; if(!g) return; const ev=+(q.get('every')||2), AT=q.has('at')? q.get('at').split(',').map(Number).filter(x=>x>=0) : null, TW=+(q.get('w')||160);   /* ?at=16,52…&w=1280: those moments only, large, in the best quality (the sheets of pictures for the grid) */
   const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;font:11px system-ui;color:#fff';
   document.body.appendChild(box); const v=document.createElement('video'); v.muted=true; v.playsInline=true;
   needHls().then(()=>{ const h=new Hls({startLevel:0,capLevelToPlayerSize:false,maxBufferLength:4}); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v);
-    h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; });
-    v.addEventListener('loadedmetadata',async()=>{ const end=Math.min(v.duration,+(q.get('to')||1e9)), d0=[]; box.dataset.dur=v.duration.toFixed(1);
+    h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel= AT? h.levels.length-1 : 0; });
+    v.addEventListener('loadedmetadata',async()=>{ if(AT){ for(const t of AT){ await new Promise(ok=>{ const done=()=>{ v.removeEventListener('seeked',done); ok(); }; v.addEventListener('seeked',done); v.currentTime=t; setTimeout(done,15000); }); await new Promise(r=>setTimeout(r,700));
+        const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.style.width=TW+'px'; c.getContext('2d').drawImage(v,0,0); const d=el('div',''); d.style.cssText='width:'+TW+'px;margin-bottom:6px'; d.appendChild(c); d.appendChild(document.createTextNode((AT.indexOf(t)+1)+' · '+Math.floor(t/60)+':'+pad(Math.floor(t%60))+' · '+v.videoWidth+'×'+v.videoHeight)); box.appendChild(d); } box.dataset.done=1; return; } const end=Math.min(v.duration,+(q.get('to')||1e9)), d0=[]; box.dataset.dur=v.duration.toFixed(1);
       for(let t=+(q.get('from')||0);t<end;t+=ev){ await new Promise(ok=>{ const done=()=>{ v.removeEventListener('seeked',done); ok(); }; v.addEventListener('seeked',done); v.currentTime=t; setTimeout(done,8000); });
         const c=document.createElement('canvas'); c.width=160; c.height=Math.round(160*(v.videoHeight||9)/(v.videoWidth||16)); c.getContext('2d').drawImage(v,0,0,c.width,c.height);
         let yl=''; if(q.has('y')){ const Y=document.createElement('canvas'), w=480, hh=Math.round(480*v.videoHeight/v.videoWidth), y0=Math.round(hh*.7); Y.width=w; Y.height=hh-y0; const yx=Y.getContext('2d'); yx.drawImage(v,0,v.videoHeight*.7,v.videoWidth,v.videoHeight*.3,0,0,w,hh-y0);
