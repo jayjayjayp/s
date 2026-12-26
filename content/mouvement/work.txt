@@ -12,9 +12,9 @@ FR Centre culturel coréen, Paris
 KR 주프랑스 한국문화원
 
 TYPE
-EN Four-channel video, cube of square screens
-FR Vidéo quatre canaux, cube d'écrans carrés
-KR 4채널 비디오, 정사각형 스크린 큐브
+EN Four channels, cube of square screens
+FR Quatre écrans carrés en cube
+KR 4채널, 정사각형 스크린 큐브
 
 DURATION
 9mn17

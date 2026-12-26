@@ -13,9 +13,9 @@ FR France-Corée
 KR 프랑스-한국
 
 TYPE
-EN Two-channel video
-FR Vidéo deux canaux
-KR 2채널 비디오
+EN Two channels
+FR Deux écrans
+KR 2채널
 
 DURATION
 29mn
