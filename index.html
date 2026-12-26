@@ -1364,7 +1364,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
   for(const slug of works){ const F=films(WK[slug]); out.textContent+=slug+' …\n';
     const clips=[]; for(const c of by[slug]){ const v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.preload='auto'; v.src=CDN+c.base_filename+'.mp4';
       try{ await new Promise((ok,no)=>{ v.addEventListener('loadeddata',ok,{once:true}); v.addEventListener('error',no,{once:true}); setTimeout(no,20000); });
-        const refs=[]; for(const o of [0.05,1,2,3,4]){ if(o>=v.duration) break; await seek(v,o); refs.push({o,...vec(v)}); } await seek(v,0.05); clips.push({c,refs,pic:shot(v,240),dur:v.duration}); }
+        const refs=[]; for(const o of [0.05,.5,1,1.5,2,2.5,3,3.5,4,4.5]){ if(o>=v.duration-.05||refs.length>=5) break; await seek(v,o); const r=vec(v); if(r.sd>=6) refs.push({o,...r}); }   /* a black or empty picture (a fade) tells nothing: skipped */ await seek(v,0.05); clips.push({c,refs,pic:shot(v,240),dur:v.duration}); }
       catch(e){ clips.push({c,refs:[],err:1}); } v.removeAttribute('src'); v.load(); }
     const films_=[]; for(let fi=0;fi<F.length&&fi<4;fi++) films_.push({fi,g:F[fi].g,...await readFilm(F[fi].g)});
     const found=[];
@@ -1374,7 +1374,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
       found.push({...k,best}); }
     /* to the frame: the first picture of the clip against the film around the time found, step 1/25 s */
     for(const k of found){ const b=k.best; if(!b.f||b.sc<.6) continue; const v=b.f.v; let bt=b.t, bs=-2;
-      for(let t=Math.max(0,b.t-.4);t<=b.t+.4;t+=.04){ await seek(v,t); try{ const s=cor(k.refs[0],vec(v))+(k.refs[1]? 0 : 0); if(s>bs){ bs=s; bt=t; } }catch(e){} }
+      const r0=k.refs[0]; for(let t=Math.max(0,b.t-.4);t<=b.t+.4;t+=.04){ await seek(v,t+r0.o); try{ const s=cor(r0,vec(v)); if(s>bs){ bs=s; bt=t; } }catch(e){} }
       b.t=Math.round(bt*100)/100; b.fine=bs; await seek(v,b.t); b.pic=shot(v,240);
       const late=b.f.sm.filter(x=>x.t>=b.t+5&&x.t<=b.t+10), mu=late.length? late.reduce((p,x)=>p+x.mu,0)/late.length : 0, first=b.f.sm.filter(x=>x.t>=b.t&&x.t<b.t+5), mu0=first.length? first.reduce((p,x)=>p+x.mu,0)/first.length : 0;
       b.mu0=mu0; b.mu=mu; }
