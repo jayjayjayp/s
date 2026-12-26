@@ -155,7 +155,6 @@ body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 .page p.rv,.page p.rvt{-webkit-mask:linear-gradient(#000 0 38%,transparent 66%) 0 100%/100% 300% no-repeat;mask:linear-gradient(#000 0 38%,transparent 66%) 0 100%/100% 300% no-repeat}
 .page p.rvt{transition:opacity 3.2s cubic-bezier(.3,.1,.3,1),-webkit-mask-position var(--slow,5s) cubic-bezier(.35,.1,.35,1),mask-position var(--slow,5s) cubic-bezier(.35,.1,.35,1)!important} .page p.rvt:not(.rv){-webkit-mask-position:0 0;mask-position:0 0}
 .cell{position:absolute;overflow:hidden}
-body:not(.portrait) .page .plan .cell:not([data-reel]),body:not(.portrait) .page .making .cell{cursor:zoom-in}
 .lb{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .4s;cursor:zoom-out}
 .lb.on{opacity:1;pointer-events:auto} .lb img{position:absolute;opacity:0;transition:opacity .35s} .lb img.in{opacity:1} .lb img.out{opacity:0}   /* a picture seen large, on black */
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .9s ease}   /* a light fade in, always */
@@ -1136,7 +1135,7 @@ function lbOpen(c){ const box=c.closest('.making')||c.closest('.plan'); lbList=$
   try{ history.pushState({lb:1},'',location.href); }catch(e){} }
 function lbClose(fromBack){ if(!lbOn) return; lbOn=false; lb.classList.remove('on'); setTimeout(()=>{ if(!lbOn) lb.innerHTML=''; },400);
   if(!fromBack&&history.state&&history.state.lb) try{ lbBack=true; history.back(); }catch(e){} }
-document.addEventListener('click',e=>{ if(level!=='page'||editing) return; const c=e.target.closest&&e.target.closest('.making .cell,.plan .cell'); if(!lbOk(c)) return; e.preventDefault(); lbOpen(c); });
+/* a click on a picture of the grid no longer enlarges it (JJ, December 26): lbOpen stays, unused */
 lb.addEventListener('click',e=>{ e.stopPropagation(); lbClose(); });
 addEventListener('popstate',e=>{ if(lbBack){ lbBack=false; e.stopImmediatePropagation(); return; } if(lbOn){ e.stopImmediatePropagation(); lbClose(true); } else if(e.state&&e.state.lb) e.stopImmediatePropagation(); });   /* back closes the picture, the page stays */
 addEventListener('keydown',e=>{ if(!lbOn) return; const k=e.key; if(k==='Escape'){ lbClose(); } else if(k==='ArrowRight'||k==='ArrowDown'||k===' ') lbShow(lbI+1); else if(k==='ArrowLeft'||k==='ArrowUp') lbShow(lbI-1); else return; e.preventDefault(); e.stopImmediatePropagation(); },true);
