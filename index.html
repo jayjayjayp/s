@@ -434,7 +434,7 @@ const slides=[];
 function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
     if(r.base||r.p){ d.appendChild(Object.assign(new Image(),{className:'st',alt:'',decoding:'async',onerror(){ this.removeAttribute('src'); }}));   /* the clip's still, under it: never a black screen while the clip comes */
-      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; if(r.base) v.poster=CDN+r.base+'.jpg';
+      const v=document.createElement('video'); v.muted=true; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(a=>v.setAttribute(a,'')); v.preload='none'; if(r.base) v.poster=CDN+r.base+'.jpg';
       v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(CLIPTEST){ v.currentTime=0; v.play().catch(()=>{}); return; } if(level==='reel'&&i===cur&&!busy) step(1); });
       v.addEventListener('timeupdate',()=>{ const p=REEL[i].p, end=p? p[0]+p[1] : v.duration; if(!CLIPTEST&&level==='reel'&&i===cur&&!busy&&end&&v.currentTime>(p?p[0]:0)+1&&end-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a passage of a film: it moves on at the passage's end */   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
       d.appendChild(v); }
@@ -450,16 +450,23 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
   const on=level==='reel'&&inkOf(cur); [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus',pm),$('.plus',pm)].forEach(e=>e&&e.classList.toggle('pale',on)); }
 /* a passage, right in the film (HLS): only the pieces of these seconds are fetched, at the best size the screen shows, from the first piece on;
    if the film cannot be read, the work's clip takes its place (or the reel moves on) */
+/* a passage weighs what the screen shows: a phone counts its pixels once (its film is cut to its narrow shape), a large screen up to twice */
+const passDpr=()=>Math.min(innerWidth<700? 1 : 2, devicePixelRatio||1);
+const lean=()=>{ const c=navigator.connection; return !!(c&&(c.saveData||/(^|-)2g|3g/.test(c.effectiveType||''))); };
+/* iPhone and iPad: the 5-second clips for now (playing films inside the page there, in the background and on battery saving, is not checked yet) */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8', fp=r.p[6]||''; v.style.objectPosition= fp[0]==='x'? fp.slice(1)+'% 50%' : fp[0]==='y'? '50% '+fp.slice(1)+'%' : ''; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
   const fail=()=>{ v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
   needHls().then(()=>{ if(!r.p) return;
     if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
-      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], need=l=>Math.max(innerHeight*DPR, innerWidth*DPR*l.height/l.width)*.92;   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
-        let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; }); h.startLevel=b; h.autoLevelCapping=-1; });   /* the smallest level that is never blown up, from the first picture */
+      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], P=passDpr(), need=l=>Math.max(innerHeight*P, innerWidth*P*l.height/l.width)*.92;   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
+        let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; });
+        if(lean()) L.forEach((l,j)=>{ if(l.height<L[b].height) b=j; });   /* data saver or a slow line: the lightest */
+        h.startLevel=b; h.autoLevelCapping=b; });   /* the smallest level that is never blown up, and never more: what the screen shows, no heavier */
       h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fail(); }); h.loadSource(hu); h.attachMedia(v); }
     else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true}); v.addEventListener('error',fail,{once:true}); v.src=hu; }
     else fail(); }); }
-function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&REEL[k].p[4]) st.src=IMG+'_t/passages/'+REEL[k].p[4]; armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
+function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&(REEL[k].p[4]||REEL[k].p[5])) st.src=REEL[k].p[4]? IMG+'_t/passages/'+REEL[k].p[4] : CDN+REEL[k].p[5]+'.jpg'; armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
   if(v&&!v._src){ v._src=1; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true}); const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
   return v; }
@@ -476,6 +483,8 @@ if(/[?&]dbg\b/.test(location.search)){ const o=document.createElement('pre'); o.
   document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(o)); setInterval(()=>{ if(!o.isConnected&&document.body) document.body.appendChild(o); const s=slides&&slides[cur], v=s&&s.querySelector('video'), r=REEL&&REEL[cur]; if(!v||!r) return;
     const h=v._h, L=h&&h.levels&&h.levels[h.currentLevel], b=v.buffered.length? v.buffered.end(v.buffered.length-1).toFixed(1):'-';
     o.textContent=[r.slug+(r.p?' passage '+r.p[0]+'+'+r.p[1]:' clip'), 'start '+(v._t1&&v._t0? Math.round(v._t1-v._t0)+' ms':'…'), 'video '+v.videoWidth+'x'+v.videoHeight+(L?' level '+L.height+'p '+Math.round(L.bitrate/1e3)+'k':''), 'screen '+innerWidth+'x'+innerHeight+' dpr '+DPR, 't '+v.currentTime.toFixed(2)+' buf '+b+' ready '+v.readyState, h? 'levels '+h.levels.map(l=>l.height).join(' ')+' start '+h.startLevel+' cap '+h.autoLevelCapping : ''].join('\n'); },400); }
+/* a hidden tab loads and plays nothing; back on it, the reel goes on where it was */
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseReel(); else if(level==='reel'&&REEL.length&&slides[cur]) playCur(true); });
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
 /* from the reel, a work opens at once */
@@ -1287,13 +1296,13 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 /* the passages of the films (content/_site/passages.txt, set in the CMS): a work that has some plays one of them, drawn at random, right in its film;
    its clip stays as a spare. A selected work with passages and no clip takes its chance in the draw too. ?nopass: the clips only, to compare */
 const NOPASS=/[?&]nopass/.test(location.search);
-function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST) return;
+function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!/[?&]pass=/.test(location.search))) return;
   const PT=(location.search.match(/[?&]pass=([^&]+)/)||[])[1];   /* ?pass=<work>:<start>:<length>,…: these passages first, to try them before they are written down */
   if(PT){ P={}; decodeURIComponent(PT).split(',').forEach(x=>{ const [s,t,d,k]=x.split(':'), f=films(WK[s])[0]; if(f) (P[s]=P[s]||[]).push([+t,+d||10,f.g,k==='noir'?1:0]); });
     Object.keys(P).reverse().forEach(s=>{ const j=REEL.findIndex(r=>r.slug===s); const r=j>=0? REEL.splice(j,1)[0] : {slug:s,sub:''}; REEL.unshift(r); }); }
   SEL.filter(s=>P[s]&&P[s].length&&!REEL.some(r=>r.slug===s)&&Math.random()<.5).forEach(s=>REEL.splice(Math.floor(Math.random()*(REEL.length+1)),0,{slug:s,sub:''}));
   if(REEL.length>10) REEL.length=10;
-  REEL.forEach(r=>{ const l=P[r.slug]; if(!l||!l.length) return; const own=r.base&&l.find(x=>x[5]===r.base);
+  REEL.forEach((r,i)=>{ const l=P[r.slug]; if(!l||!l.length||(i===0&&r.base&&!PT)) return; const own=r.base&&l.find(x=>x[5]===r.base);   /* the first one stays its clip: the site opens as fast as before */
     if(own) r.p=own; else if(!r.base||PT) r.p=l[Math.floor(Math.random()*l.length)]; }); }   /* the clip drawn gives way to its own passage, the same moment lengthened; a clip never found in its film stays as it is */
 /* ?scan=<work>[&f=<film number, from 0>][&every=<seconds>][&from=<s>][&to=<s>]: a contact sheet of a film, one picture every few seconds with its time,
    to choose the passages of the reel (a cut shows as a change from one picture to the next). A tool: nothing of it shows otherwise */
