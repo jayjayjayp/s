@@ -181,7 +181,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .fbox .md video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)} .fbox.on .md img{opacity:0;transition:opacity .1s .5s}   /* nothing of the still picture shows at the edges once the film plays */
 .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s;opacity:0}
 .fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1} .film.idle .fbox.on.paused svg.go{opacity:0;transition:opacity .9s}   /* paused and at rest: the sign fades too */
-.fbox svg.go *{fill:none;stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke} .fbox svg.go line{shape-rendering:crispEdges}
+.fbox svg.go *{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke} .fbox svg.go{filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}   /* a one-pixel sign, with a very light shadow: only just seen on a light picture (the signs only, never the texts) */ .fbox svg.go line{shape-rendering:crispEdges}
 /* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
    When the film is paused, the triangle has become the pause sign. */
 .fbox svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
@@ -295,7 +295,7 @@ body:not(.portrait)[data-level="page"] #pm .minus:hover svg{width:64px;height:64
 body:not(.portrait) #pm:has(.plus:hover) .minus svg{width:30px;height:30px}
 body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:30px;height:30px}
 }
-#pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges}
+#pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges} #pm svg{filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}
 body.light #pm line{stroke:var(--ink)} body.light .ttl .sp .watch{color:var(--ink)}
 body[data-level="strip"] #pm{transition:opacity .4s} body[data-level="strip"] #pm .minus{opacity:0;pointer-events:none}
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
