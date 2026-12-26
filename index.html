@@ -1234,9 +1234,12 @@ let acc=0, accT=null, endAcc=0, endT=null;
 function scrollStep(p,dir){ p.scrollBy({top:dir*VH*0.45,behavior:'smooth'}); }
 /* the scrollbar */
 let sbT=0; const sbWake=()=>{ sb.classList.add('awake'); clearTimeout(sbT); sbT=later(()=>{ if(sb.matches(':hover')) sbWake(); else sb.classList.remove('awake'); },1300); };
-addEventListener('mousemove',()=>{ if(level==='page') sbWake(); },{passive:true});
+/* it shows only when the visitor moves the page (wheel, finger, keys, the bar itself), never when the page opens, changes or goes back to the top by itself */
+let userAt=0; const byUser=()=>{ userAt=performance.now(); };
+['wheel','touchmove','keydown','pointerdown'].forEach(e=>addEventListener(e,byUser,{passive:true,capture:true}));
+sb.addEventListener('pointerenter',()=>{ if(level==='page'&&sb.classList.contains('has')) sbWake(); });
 function bar(){ const p=page; if(!p||level!=='page'){ sb.classList.remove('has'); return; } const h=p.scrollHeight, c=p.clientHeight, H=sb.clientHeight;
-  if(h<=c+4){ sb.classList.remove('has'); return; } sb.classList.add('has'); sbWake(); const th=Math.max(36,H*c/h); const i=$('i',sb); i.style.height=th+'px'; i.style.top=((H-th)*p.scrollTop/(h-c))+'px'; }
+  if(h<=c+4){ sb.classList.remove('has'); return; } sb.classList.add('has'); if(performance.now()-userAt<900&&!busy) sbWake(); const th=Math.max(36,H*c/h); const i=$('i',sb); i.style.height=th+'px'; i.style.top=((H-th)*p.scrollTop/(h-c))+'px'; }
 sb.addEventListener('pointerdown',e=>{ if(!page) return; e.preventDefault(); const i=$('i',sb), r=sb.getBoundingClientRect(), th=i.offsetHeight;
   const to=y=>{ const p=page; p.scrollTop=clamp((y-r.top-th/2)/(r.height-th),0,1)*(p.scrollHeight-p.clientHeight); };
   if(e.target!==i) to(e.clientY); const off=e.clientY-i.getBoundingClientRect().top; sb.classList.add('drag');
