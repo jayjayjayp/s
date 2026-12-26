@@ -383,6 +383,30 @@ $html = preg_replace(['#<title>.*?</title>\s*#s', '#<meta name="description"[^>]
 if ($ssr !== '') $html = preg_replace_callback('/<body[^>]*>/i', fn($m) => $m[0] . $ssr, $html, 1);
 /* where the page sends its visit counts, and the codes that prove to Google and Naver that the site is JJ's (set in the CMS settings) */
 $head .= '<meta name="hit" content="' . $HB . 'index.php?hit=1">';
+/* the home page opens on the first passage of the reel: its first picture, its film's list at 720 lines and the piece of film it starts in are announced
+   at once, so that the browser fetches them while the page and the film player (hls.js) come. The lists of a film are kept here a month */
+if ($PAGE === '' && !isset($_GET['nopass'])) { $D0 = json_decode($json_raw, true); $r0 = $D0['reelp'][0] ?? null; $p0 = $r0 && isset($r0['p']) ? ($D0['site']['passages'][$r0['s']][$r0['p']] ?? null) : null;
+  if ($p0) { $ST = 'https://vz-50877253-d2a.b-cdn.net/'; $g = $p0[2]; $t = (float)$p0[0];
+    $enc = fn($u) => preg_replace_callback('/[^\x21-\x7E]/', fn($m) => rawurlencode($m[0]), $u);
+    $still = $p0[4] !== '' ? $HB . 'img/_t/passages/' . $p0[4] : ($p0[5] !== '' && empty($p0[7]) ? 'https://jjpous.b-cdn.net/' . $enc($p0[5]) . '.jpg' : '');
+    $f = $CACHE . '/hls-' . preg_replace('/[^0-9a-f-]/', '', $g) . '.json'; $L = @json_decode(@file_get_contents($f), true);
+    if (!$L || time() - ($L['t'] ?? 0) > 30 * 86400) { $L = ['t' => time(), 'r' => '', 'seg' => []];
+      $cx = stream_context_create(['http' => ['timeout' => 2, 'header' => "User-Agent: jjpo.us\r\n"]]);
+      $m = @file_get_contents($ST . $g . '/playlist.m3u8', false, $cx); $best = null; $all = [];
+      $ml = $m ? preg_split('/\R/', $m) : []; foreach ($ml as $i => $ln) if (preg_match('/RESOLUTION=\d+x(\d+)/', $ln, $q) && trim($ml[$i + 1] ?? '') !== '') $all[] = [(int)$q[1], trim($ml[$i + 1])];
+      $low = array_filter($all, fn($x) => $x[0] <= 720); usort($all, fn($a, $b) => $a[0] <=> $b[0]);
+      if ($low) { usort($low, fn($a, $b) => $b[0] <=> $a[0]); $best = array_values($low)[0]; } elseif ($all) $best = $all[0];   /* 720 lines, or the closest under; else the lightest */
+      if ($best && preg_match('#^[\w./-]+$#', $best[1])) { $L['r'] = $best[1]; $v = @file_get_contents($ST . $g . '/' . $best[1], false, $cx); $at = 0.0;
+        if ($v) foreach (preg_split('/\R/', $v) as $ln) { if (preg_match('/^#EXTINF:([\d.]+)/', $ln, $q)) $d = (float)$q[1]; elseif ($ln !== '' && $ln[0] !== '#' && isset($d)) { $L['seg'][] = [round($at, 3), $ln]; $at += $d; unset($d); } } }
+      if ($L['r'] !== '') @file_put_contents($f, json_encode($L)); }
+    $pre = '<link rel="preconnect" href="https://vz-50877253-d2a.b-cdn.net" crossorigin>';
+    if ($still !== '') $pre .= '<link rel="preload" as="image" fetchpriority="high" href="' . htmlspecialchars($still) . '">';
+    if ($L && $L['r'] !== '') { $ru = $ST . $g . '/' . $L['r']; $seg = ''; foreach ($L['seg'] as $sg) if ($sg[0] <= $t + .01) $seg = $sg[1];
+      $pre .= '<link rel="preload" as="fetch" crossorigin="anonymous" href="' . htmlspecialchars($ru) . '">';
+      if ($seg !== '' && preg_match('#^[\w./-]+$#', $seg)) $pre .= '<link rel="preload" as="fetch" crossorigin="anonymous" href="' . htmlspecialchars(dirname($ru) . '/' . $seg) . '">';
+      $pre .= '<script>window.REEL0=' . json_encode(['g' => $g, 'hu' => $ru]) . '</script>'; }
+    $pre .= '<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js">';
+    $head = $pre . $head; } }
 foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verification'] as $k => $nm) { $c = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)(st_settings()["verify_$k"] ?? '')); if ($c !== '') $head .= '<meta name="' . $nm . '" content="' . $c . '">'; }
 echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 

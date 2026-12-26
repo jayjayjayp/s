@@ -545,6 +545,7 @@ function reel() {
   $keys = []; foreach ($works as $s) if ($s !== $first) $keys[$s] = $key($s); arsort($keys);
   $order = array_slice(array_merge($first ? [$first] : [], array_keys($keys)), 0, 10);
   $out = []; foreach ($order as $s) $out[] = $by[$s][array_rand($by[$s])];   /* one of its clips */
+  $GLOBALS['CLIPBY'] = $by; $GLOBALS['CLIPSTARS'] = $stars;
   return $out;
 }
 $data['reel'] = reel();
@@ -570,8 +571,36 @@ foreach ($PL as $l) {
   if ($g === '') foreach ((array)($data['works'][$p[0]]['films'] ?? []) as $f) { $f = trim(explode('|', (string)$f)[0]); if (preg_match('/^[0-9a-f-]{36}$/', $f)) { $g = $f; break; } }
   if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), $data['site']['passlen'] ?? 10, $g,   /* one length for the whole reel (REEL SECONDS) */ preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0,
     is_file($CFG['img'] . '/_t/passages/' . ($sn = $p[0] . '-' . str_replace('.', '_', (string)round((float)$p[1], 2)) . '.jpg')) ? $sn : '',
-    preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : ''];   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
+    preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : '', strpos($p[5] ?? '', '~') === 0 ? 1 : 0];   /* ~clip: it takes that clip's place, but its picture is not the same (no still taken from it) */   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
 }
+
+/* the reel drawn from the films (no clip file): 10 works, a 3-star work first about 9 visits in 10, then the others by weight, as the clips were drawn;
+   each plays one of its passages, drawn at random. A clip never found in its film stays in the draw as it is, until it is found; the first one is always
+   a passage with its first picture, which the page announces at once (index.php) */
+function reelp() {
+  global $data;
+  $P = $data['site']['passages'] ?? []; if (!$P) return [];
+  $by = $GLOBALS['CLIPBY'] ?? []; $stars = $GLOBALS['CLIPSTARS'] ?? []; $W = [0 => .5, 1 => .85, 2 => 1, 3 => 4];
+  $items = [];
+  foreach ($data['site']['index'] ?? [] as $s) {
+    if (empty($data['works'][$s])) continue; $it = [];
+    foreach ($P[$s] ?? [] as $i => $p) $it[] = ['s' => $s, 'p' => $i];
+    $used = []; foreach ($P[$s] ?? [] as $p) if (($p[5] ?? '') !== '') $used[ltrim($p[5], '~')] = 1;
+    foreach ($by[$s] ?? [] as $c) if (!isset($used[$c['base_filename']])) $it[] = ['s' => $s, 'c' => $c['base_filename'], 'sub' => $c['subtitle']];
+    if ($it) $items[$s] = $it;
+  }
+  $star = fn($s) => $data['site']['importance'][$s] ?? $stars[$s] ?? 1;
+  $still = fn($s) => array_values(array_filter($items[$s], fn($x) => isset($x['p']) && ($P[$s][$x['p']][4] !== '' || ($P[$s][$x['p']][5] !== '' && empty($P[$s][$x['p']][7])))));
+  $works = array_keys($items); $can = array_values(array_filter($works, fn($s) => $still($s)));
+  $tops = array_values(array_filter($can, fn($s) => $star($s) === 3));
+  $first = $tops && mt_rand(1, 100) <= 85 ? $tops[array_rand($tops)] : ($can ? $can[array_rand($can)] : null);
+  $keys = []; foreach ($works as $s) if ($s !== $first) $keys[$s] = pow(mt_rand(1, PHP_INT_MAX) / PHP_INT_MAX, 1 / $W[max(0, min(3, $star($s)))]); arsort($keys);
+  $out = [];
+  if ($first) { $c = $still($first); $out[] = $c[array_rand($c)]; }
+  foreach (array_slice(array_keys($keys), 0, 10 - count($out)) as $s) $out[] = $items[$s][array_rand($items[$s])];
+  return $out;
+}
+$data['reelp'] = reelp();
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
