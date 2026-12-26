@@ -212,9 +212,9 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
-.pn{display:inline-block;vertical-align:middle;margin-left:.45em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1}   /* the pencils (only where the CMS is open) */
+.pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn svg,.pk svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:1.2} .ttl .t .pn svg{width:18px;height:18px}
-.pk{display:flex;align-items:center;gap:14px;margin:.3em 0 .8em;font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
+.pk{position:absolute;z-index:6;display:flex;align-items:center;gap:14px;margin-top:.2em;padding:0 10px 0 0;background:var(--paper);font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
 .ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
 .veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .3s ease}   /* the site fades out before full screen, and back in after it */
 .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
@@ -1061,7 +1061,7 @@ function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug
     edWas.forEach(([x])=>{ const s=srcOf(x); x.textContent=''; s.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; x.appendChild(e); } else x.appendChild(document.createTextNode(t)); }); });
     edWas=edWas.map(([x])=>[x,x.innerHTML]); stopEdit(false); pen._j=null; pen._slug=null;
     if(h==='COLLABORATORS'){ const k=$('.collab',page); if(k) collabFill(k); }   /* the names come back as links */
-    const n=el('span','say'); n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
+    const n=el('span','say'); n.style.position='absolute'; n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
     penSync(); }).catch(()=>say(sy,T('notsaved'))).finally(()=>{ ok.disabled=false; }); }
 addEventListener('keydown',e=>{ if(editing&&e.target&&(e.target.isContentEditable||e.target.closest&&e.target.closest('.pk'))) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
 
