@@ -222,15 +222,23 @@ const RT_BEGIN = "# BEGIN nouveau site jjpo.us (dossier s/). Pour remettre l'anc
 const RT_END = '# END nouveau site jjpo.us';
 function rt_file() { return dirname(__DIR__) . '/.htaccess'; }
 function rt_now() { return strpos((string)@file_get_contents(rt_file()), RT_BEGIN) !== false ? 'new' : 'old'; }
+/* the addresses the new site answers (its pages, and the old addresses of its works), kept by rt_auto from the data of the site.
+   Every other address stays with Indexhibit: a work that is not on the new site keeps its old page, so that no link sent before is lost */
+function rt_pages() { $j = json_decode((string)@file_get_contents(__DIR__ . '/cache/racine/pages.json'), true); return is_array($j) && !empty($j['slugs']) ? $j : null; }
 function rt_block() {
-  return RT_BEGIN . "\n<IfModule mod_rewrite.c>\nRewriteEngine On\n"
+  $P = rt_pages(); $q = fn($a) => implode('|', array_map(fn($x) => preg_quote($x, '/'), $a));
+  $b = RT_BEGIN . "\n<IfModule mod_rewrite.c>\nRewriteEngine On\n"
     . "# the old test address (jjpo.us/s/) leads to the site, at the root\nRewriteCond %{REQUEST_URI} ^/s/(index\\.html)?$\nRewriteRule ^ / [R=302,L]\n"
-    . "# the home page, robots.txt, sitemap.xml and the old index.php of Indexhibit: the page of the new site\nRewriteRule ^(robots\\.txt|sitemap\\.xml|index\\.php)?$ s/index.php [L]\n"
-    . "# the portfolio and the CV in PDF\nRewriteRule ^(portfolio|cv)/?$ s/$1/index.php [L]\nRewriteRule ^(portfolio|cv)/(fr|en|kr)/?$ s/$1/$2/index.php [L]\n"
-    . "# every other address that is not a file or a folder (the works, the languages, the old addresses of Indexhibit): the page of the new site.\n"
-    . "# The administration of Indexhibit (ndxzstudio/) and its pictures (files/) are folders and files: they answer as before\n"
-    . "RewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n"
-    . "</IfModule>\n" . RT_END . "\n";
+    . "# the home page, robots.txt and sitemap.xml: the page of the new site (s/index.php)\nRewriteRule ^(robots\\.txt|sitemap\\.xml)?$ s/index.php [L]\n"
+    . "# the portfolio and the CV in PDF\nRewriteRule ^(portfolio|cv)/?$ s/$1/index.php [L]\nRewriteRule ^(portfolio|cv)/(fr|en|kr)/?$ s/$1/$2/index.php [L]\n";
+  if (!$P) return $b . "# every other address that is not a file or a folder: the page of the new site\n"
+    . "RewriteRule ^index\\.php$ s/index.php [L]\nRewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n</IfModule>\n" . RT_END . "\n";
+  $sl = $q($P['slugs']); $old = array_values(array_filter((array)($P['old'] ?? []), fn($o) => preg_match('#^[a-z0-9/-]{1,120}$#', $o)));
+  return $b . "# the pages of the new site, in its three languages\nRewriteRule ^(fr|kr|en)/?$ s/index.php [L]\nRewriteRule ^((fr|kr|en)/)?(about|index|$sl)/?$ s/index.php [L]\n"
+    . "# the old addresses of the works that are on the new site, and the old lists of works: the new site sends them to their new address\n"
+    . "RewriteRule ^((fr|kr|en)/)?(installations|commissions|museums)/($sl)/?$ s/index.php [L]\n" . ($old ? "RewriteRule ^(" . $q($old) . ")/?$ s/index.php [L]\n" : '')
+    . "RewriteRule ^(installations|commissions|museums)/?$ s/index.php [L]\nRewriteCond %{QUERY_STRING} ^/?(installations|commissions|museums)/($sl)/?$\nRewriteRule ^index\\.php$ s/index.php [L]\n"
+    . "# every other address (the works that are not on the new site, the administration ndxzstudio/, files/) stays with Indexhibit, below\n</IfModule>\n" . RT_END . "\n";
 }
 /* one look at an address of this site, by the server itself: [status, body] ([0, ''] when it cannot reach itself) */
 function rt_get($path) {
@@ -271,7 +279,12 @@ function rt_want() {
   $s = st_settings(); $sw = in_array($s['site'] ?? '', ['new', 'old'], true) ? $s['site'] : ''; $st = (int)($s['site_at'] ?? 0);
   return $sw !== '' && $st >= $gt ? [$sw, $st] : ($gw !== '' ? [$gw, $gt] : ['', 0]);
 }
-function rt_auto() {
+function rt_auto($json = '') {
+  $D = json_decode((string)$json, true);
+  if (!empty($D['works'])) { $old = []; foreach ($D['works'] as $w_) foreach ((array)($w_['old'] ?? []) as $o) { $o = trim((string)$o, '/'); if ($o !== '') $old[] = $o; }
+    $pg = json_encode(['slugs' => array_values(array_filter(array_keys($D['works']), fn($x) => preg_match('/^[a-z0-9-]{1,80}$/', $x))), 'old' => array_values(array_unique($old))]);
+    $pf = __DIR__ . '/cache/racine/pages.json'; @mkdir(dirname($pf), 0755, true);
+    if (@file_get_contents($pf) !== $pg) { @file_put_contents($pf, $pg, LOCK_EX); if (rt_now() === 'new') rt_set('new'); } }   /* a work added or renamed: the new site answers its address */
   [$w, $t] = rt_want(); if ($w === '' || !$t) return; $s = st_settings(); if ((int)($s['site_done'] ?? 0) >= $t) return;
   $r = rt_set($w); if ($r === 'busy') return;
   $s = st_settings(); $s['site_done'] = $t; $s['site_error'] = $r; @file_put_contents(__DIR__ . '/cache/settings.json', json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
@@ -352,7 +365,8 @@ if (isset($_GET['sitemap'])) { header('Content-Type: application/xml; charset=ut
 if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($PAGE !== 'about' && $PAGE !== 'index' && !isset(json_decode($json, true)['works'][$PAGE])))) {
   $D_ = json_decode($json, true); $to = null;   /* an old address: the work whose OLD URL it is, for good (301); else this page answers 404 and shows the site */
   foreach ($D_['works'] ?? [] as $sl => $w_) foreach ((array)($w_['old'] ?? []) as $o) if (trim($o, '/') === $ASKED) $to = $sl;
-  if ($to === null && preg_match('#^(installations|commissions)/([a-z0-9-]+)$#', $ASKED, $m) && isset($D_['works'][$m[2]])) $to = $m[2];
+  if ($to === null && preg_match('#^(installations|commissions|museums)/([a-z0-9-]+)$#', $ASKED, $m) && isset($D_['works'][$m[2]])) $to = $m[2];
+  if ($to === null && preg_match('#^(installations|commissions|museums)$#', $ASKED)) $to = 'index';   /* the old lists of works: the selected works */
   if ($to !== null) { header('Location: https://jjpo.us/' . ($PLANG && $PLANG !== 'en' ? "$PLANG/" : '') . $to . '/', true, empty(st_settings()['site_301']) ? 302 : 301); exit; }   /* for a while 302, so that a return to the old site is not kept by the browsers */
   http_response_code(404); $PAGE = ''; }
 header('Content-Type: text/html; charset=utf-8');
@@ -371,7 +385,7 @@ foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verific
 echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 
 /* after the page has left: the report by mail, when it is due, and the addresses of the pages */
-if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $HB, $HERE); rt_auto(); }
+if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $HB, $HERE); rt_auto($json_raw); }
 /* after the page has left: the site's own update (maj.php?auto), at most every ten minutes, as content.php asked */
 if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping') && function_exists('fastcgi_finish_request')) {
   @file_get_contents('https://jjpo.us' . $BASE . 'maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
