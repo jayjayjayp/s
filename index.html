@@ -433,7 +433,7 @@ const n=()=>REEL.length, mod=i=>((i%n())+n())%n();
 const slides=[];
 function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
-    if(r.base||r.p){ d.appendChild(Object.assign(new Image(),{className:'st',alt:'',decoding:'async'}));   /* the clip's still, under it: never a black screen while the clip comes */
+    if(r.base||r.p){ d.appendChild(Object.assign(new Image(),{className:'st',alt:'',decoding:'async',onerror(){ this.removeAttribute('src'); }}));   /* the clip's still, under it: never a black screen while the clip comes */
       const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; if(r.base) v.poster=CDN+r.base+'.jpg';
       v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(CLIPTEST){ v.currentTime=0; v.play().catch(()=>{}); return; } if(level==='reel'&&i===cur&&!busy) step(1); });
       v.addEventListener('timeupdate',()=>{ const p=REEL[i].p, end=p? p[0]+p[1] : v.duration; if(!CLIPTEST&&level==='reel'&&i===cur&&!busy&&end&&v.currentTime>(p?p[0]:0)+1&&end-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a passage of a film: it moves on at the passage's end */   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
@@ -458,7 +458,7 @@ function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8';
       h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fail(); }); h.loadSource(hu); h.attachMedia(v); }
     else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true}); v.addEventListener('error',fail,{once:true}); v.src=hu; }
     else fail(); }); }
-function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src) st.src=REEL[k].base? CDN+REEL[k].base+'.jpg' : STREAM+REEL[k].p[2]+'/thumbnail.jpg'; armPass(v,REEL[k],k); return v; }
+function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&REEL[k].p[4]) st.src=IMG+'_t/passages/'+REEL[k].p[4]; armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
   if(v&&!v._src){ v._src=1; const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
   return v; }
