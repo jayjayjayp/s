@@ -1365,7 +1365,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
   /* subtitles burnt into a film (yellow letters low in the picture): counted, so that a passage never shows them */
   const yellow=v=>{ const w=480, h=Math.round(480*(v.videoHeight||9)/(v.videoWidth||16)), y0=Math.round(h*.7); YC.width=w; YC.height=h-y0; yx.drawImage(v,0,y0*(v.videoHeight/h),v.videoWidth,(h-y0)*(v.videoHeight/h),0,0,w,h-y0);
     const d=yx.getImageData(0,0,w,h-y0).data; let n=0; for(let i=0;i<d.length;i+=4){ const r=d[i],g=d[i+1],b=d[i+2]; if(r>150&&g>120&&b<110&&r-b>70&&g-b>50) n++; } return n; };
-  const wide=v=>{ const A=(v.videoWidth||16)/(v.videoHeight||9); let w,h; if(A>=16/9){ h=36; w=Math.min(400,Math.round(36*A)); } else { w=64; h=Math.min(400,Math.round(64/A)); }
+  const wide=v=>{ const A=(v.videoWidth||16)/(v.videoHeight||9); let w,h; if(A>=16/9){ h=48; w=Math.min(400,Math.round(48*A)); } else { w=86; h=Math.min(400,Math.round(86/A)); }
     WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Uint8Array(w*h); for(let i=0;i<a.length;i++) a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; return {a,w,h}; };
   const refAt=(v,w,h)=>{ WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Float32Array(w*h); let s=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; s+=a[i]; }
     const mu=s/a.length; let q=0; for(let i=0;i<a.length;i++){ a[i]-=mu; q+=a[i]*a[i]; } const sd=Math.sqrt(q/a.length)||1; for(let i=0;i<a.length;i++) a[i]/=sd; return a; };
@@ -1384,8 +1384,8 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
           for(const r of k.refs){ while(j0<sm.length-1&&sm[j0].t<t) j0++; let j=i; while(j<sm.length-1&&sm[j].t<t+r.o) j++; s+=cor(r,sm[j]); n++; } s/=n; if(s>best.sc) best={sc:s,t,f}; } }
       found.push({...k,best}); }
     for(const k of found){ if(!k.refs.length||k.best.sc>=.6) continue;
-      for(const f of films_){ const F0=f.sm.find(x=>x.w); if(!F0) continue; const FW=F0.w.w, FH=F0.w.h, cA=k.refs[0].A, fA=FW/FH; if(Math.abs(cA/fA-1)<.12) continue;
-        const cw=cA<fA? Math.round(FH*cA) : FW, ch=cA<fA? FH : Math.round(FW/cA); if(cw<8||ch<8) continue; const R=k.refs.map(r=>({o:r.o,a:refAt(r.cv,cw,ch)})), top=[];
+      for(const f of films_) for(const sc_ of [1,.8,.65,.5]){ const F0=f.sm.find(x=>x.w); if(!F0) continue; const FW=F0.w.w, FH=F0.w.h, cA=k.refs[0].A, fA=FW/FH; if(sc_===1&&Math.abs(cA/fA-1)<.12) continue;   /* the clip may also be a closer framing: smaller windows */
+        const cw=Math.round((cA<fA? FH*cA : FW)*sc_), ch=Math.round((cA<fA? FH : FW/cA)*sc_); if(cw<8||ch<8) continue; const R=k.refs.map(r=>({o:r.o,a:refAt(r.cv,cw,ch)})), top=[];
         for(let i=0;i<f.sm.length;i++){ const F=f.sm[i].w; if(!F) continue; let b0=-2,bx=0,by=0; for(let ox=0;ox<=FW-cw;ox+=2) for(let oy=0;oy<=FH-ch;oy+=2){ const c=winCor(F,R[0].a,cw,ch,ox,oy); if(c>b0){ b0=c; bx=ox; by=oy; } }
           top.push({i,c:b0,ox:bx,oy:by}); }
         top.sort((x,y)=>y.c-x.c); for(const tp of top.slice(0,40)){ const t=f.sm[tp.i].t-R[0].o; let sc=0,n=0;
@@ -1406,7 +1406,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
       const nx=found.slice(i+1).find(o=>o.best.f===b.f&&o.best.sc>=.6), over=nx&&nx.best.t<b.t+10? '  # chevauche le suivant ('+Math.floor(nx.best.t/60)+':'+pad(Math.floor(nx.best.t%60))+')' : '';
       const sub=b.f.sm.filter(x=>x.t>=b.t&&x.t<=b.t+10&&x.y>=20).length, subs=sub>=2? '  # sous-titres dans le film' : '';
       const noir=BLACKCLIPS.has(base), warn=subs+((!noir&&b.mu>165)? '  # 5 s ajoutées très blanches' : (noir&&b.mu<90? '  # 5 s ajoutées sombres' : ''));
-      const pos=b.crop? ' | '+(b.crop.FW>b.crop.cw? 'x'+Math.round(100*b.crop.ox/(b.crop.FW-b.crop.cw)) : 'y'+Math.round(100*b.crop.oy/(b.crop.FH-b.crop.ch))) : '';   /* where the clip sits in a wider film: the reel shows that part */
+      const pos=b.crop? ' | '+(b.crop.FW>b.crop.cw? 'x'+Math.round(100*b.crop.ox/(b.crop.FW-b.crop.cw)) : 'y'+Math.round(100*b.crop.oy/(b.crop.FH-b.crop.ch)))+(b.crop.cw<b.crop.FW&&b.crop.ch<b.crop.FH? '  # plan plus serré que le film (zoom '+(b.crop.FH/b.crop.ch).toFixed(2)+')' : '') : '';   /* where the clip sits in a wider film: the reel shows that part */
       const l=slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(noir?'noir':'')+' | '+base+pos; lines.push(l);
       txt.push('  '+l+'   ('+Math.floor(b.t/60)+':'+pad((b.t%60).toFixed(1).padStart(4,'0'))+', ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+', clarté '+Math.round(b.mu0)+' puis '+Math.round(b.mu)+')'+over+warn); });
     out.textContent=out.textContent.replace(slug+' …\n',txt.join('\n')+'\n');
