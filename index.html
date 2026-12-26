@@ -453,13 +453,14 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
 function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8'; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
   const fail=()=>{ if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
   needHls().then(()=>{ if(!r.p) return;
-    if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,capLevelToPlayerSize:true,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
-      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const H=innerHeight*DPR, L=x.levels||[]; let b=0; L.forEach((l,j)=>{ if(l.height<=H*1.1&&l.height>=(L[b]||{}).height) b=j; }); h.startLevel=b; });
+    if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
+      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], need=l=>Math.max(innerHeight*DPR, innerWidth*DPR*l.height/l.width)*.92;   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
+        let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; }); h.startLevel=b; h.autoLevelCapping=-1; });   /* the smallest level that is never blown up, from the first picture */
       h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fail(); }); h.loadSource(hu); h.attachMedia(v); }
     else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true}); v.addEventListener('error',fail,{once:true}); v.src=hu; }
     else fail(); }); }
 function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&REEL[k].p[4]) st.src=IMG+'_t/passages/'+REEL[k].p[4]; armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
-  if(v&&!v._src){ v._src=1; const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
+  if(v&&!v._src){ v._src=1; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true}); const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
   return v; }
 function layReel(anim,delay){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
