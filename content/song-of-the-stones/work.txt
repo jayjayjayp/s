@@ -3,9 +3,9 @@ EN Song of the Stones
 KR 돌의 선율
 
 CATEGORY
-EN Video Installation
-FR Installation vidéo
-KR 비디오 설치
+EN Installation
+FR Installation
+KR 설치
 
 PLACE
 EN Gyeongju National Museum
@@ -13,9 +13,9 @@ FR Musée national de Gyeongju
 KR 국립경주박물관
 
 TYPE
-EN Video installation
-FR Installation vidéo
-KR 비디오 설치
+EN Installation
+FR Installation
+KR 설치
 
 DURATION
 6mn17
