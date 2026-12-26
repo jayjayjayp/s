@@ -535,7 +535,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
   const add=(slug)=>{ const w=WK[slug]; if(!w) return; const ri=REEL.findIndex(r=>r.slug===slug), r=REEL[ri];
     const a=el('a','tile'+(ri>=0?' drawn':'')); a.href=href(slug); a.dataset.slug=slug; a.style.setProperty('--i',rail.querySelectorAll('.tile').length);
     const fr=el('div','fr'); a.appendChild(fr);
-    if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; v.preload='none'; v.setAttribute('aria-label',altOf(w));
+    if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
       const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
       a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!portrait) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!portrait) v.pause(); }); }
@@ -757,8 +757,8 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     draw(shown);
     if(shown>=1){ fin(); return; } requestAnimationFrame(tick); })(t0);
   let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; draw(1); m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); };
-  if(clip){ m=document.createElement('video'); if(c.dataset.poster){ m.poster=c.dataset.poster; m.classList.add('ok'); } m.muted=true; m.loop=true; m.playsInline=true; m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
-    m.addEventListener('loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.poster){ const im=new Image(); im.className='ok'; im.alt=c.dataset.alt; im.src=c.dataset.poster; m.replaceWith(im); c.classList.add('done'); } else if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
+  if(clip){ m=document.createElement('video'); if(c.dataset.poster){ m.poster=c.dataset.poster; m.classList.add('ok'); } m.muted=true; m.loop=true; m.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>m.setAttribute(x,'')); m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
+    m.addEventListener(IOS? 'loadedmetadata' : 'loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.poster){ const im=new Image(); im.className='ok'; im.alt=c.dataset.alt; im.src=c.dataset.poster; m.replaceWith(im); c.classList.add('done'); } else if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
   else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   if(c.dataset.crop&&!clip){ const [x0,x1,R]=c.dataset.crop.split(',').map(Number), pw=x1-x0;   /* show one screen of the picture, covering the square */
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; }
