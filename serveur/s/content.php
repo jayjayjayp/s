@@ -553,6 +553,15 @@ $data['site']['subtitles'] = [];
 foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
   $p = array_map('trim', explode('|', $l)); if (count($p) === 3 && $p[0] !== '') $data['site']['subtitles'][] = $p;
 }
+/* the passages of the films shown in the reel: content/_site/passages.txt, "work | start in seconds | length in seconds | film | noir" (film: its Bunny id,
+   or empty for the work's first film), a line each, as many as wanted for a work; the reel plays them right in the film, no clip file */
+$data['site']['passages'] = [];
+foreach (@file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+  $p = array_map('trim', explode('|', $l)); if (count($p) < 2 || !preg_match('/^[a-z0-9-]+$/', $p[0]) || !is_numeric($p[1])) continue;
+  $g = preg_match('/^[0-9a-f-]{36}$/', $p[3] ?? '') ? $p[3] : '';
+  if ($g === '') foreach ((array)($data['works'][$p[0]]['films'] ?? []) as $f) { $f = trim(explode('|', (string)$f)[0]); if (preg_match('/^[0-9a-f-]{36}$/', $f)) { $g = $f; break; } }
+  if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), max(3, min(30, (float)($p[2] ?? 0) ?: 10)), $g, preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0];   /* noir: the words over this passage in black (a passage white nearly all over) */
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
