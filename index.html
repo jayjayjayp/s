@@ -423,7 +423,7 @@ function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now;
 function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); if(ldP>=1){ clearTimeout(ldT); mark('open'); } }
 function ldDone(){ const pmEl=document.getElementById('pm');
     pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); ld.style.removeProperty('--a'); ld.style.removeProperty('--b'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place, on the same pixels; the + grows its upright bar from the centre */
-    mark('signs'); setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro','op'),2200); },450); }
+    mark('signs'); if(level==='reel'&&document.body.classList.contains('op')) rewind(); setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro','op'),2200); },450); }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
 const COARSE=matchMedia('(pointer:coarse)').matches;
@@ -524,7 +524,10 @@ function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=sli
    Those that leave go first and fade on their way; those that come rise and fade in at the end, in the same order. A gesture during the move
    waits for its end; with less motion asked for (prefers-reduced-motion), all moves at once */
 const lines=b=>[$('.t',b),...$('.s',b).children];
-function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d);
+/* while the opening hides the reel, its first slide does not go by unseen: it starts again from its beginning, and again when it shows */
+function rewind(){ const v=slides&&slides[cur]&&$('video',slides[cur]); if(!v) return; try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{}); }
+function step(d){ if(document.body.classList.contains('op')&&document.body.classList.contains('loading')&&level==='reel'){ rewind(); return; }
+  if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d);
   const G=DUR>1?90:0, VD=DUR>1?195:0, out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]), go=lines(out), come=lines(inn), IN=DUR>1?820:0;   /* the title, then line 1, then line 2: in over about 1.2 s, out over about 0.8 s, the one leaving gone before the next one comes */
   layReel(true,VD); playCur(false,was);
   if(out!==inn&&DUR>1){
