@@ -459,7 +459,7 @@ function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8', fp=r.p
   const fail=()=>{ v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
   needHls().then(()=>{ if(!r.p) return;
     if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
-      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], P=passDpr(), need=l=>Math.max(innerHeight*P, innerWidth*P*l.height/l.width)*.92;   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
+      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], P=passDpr(), need=l=>Math.max(innerHeight*P, innerWidth*P*l.height/l.width)*(innerWidth<700? .8 : .92);   /* a phone takes a slightly lighter level (720 lines for its screen of about 850) */   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
         let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; });
         if(lean()) L.forEach((l,j)=>{ if(l.height<L[b].height) b=j; });   /* data saver or a slow line: the lightest */
         h.startLevel=b; h.autoLevelCapping=b; });   /* the smallest level that is never blown up, and never more: what the screen shows, no heavier */
