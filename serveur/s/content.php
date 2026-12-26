@@ -58,7 +58,7 @@ if ($CFG['repo']) {
 /* 2. read a text file. A line in CAPITALS is a heading (TITLE, TYPE, TEXT, CREDITS…).
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
-const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
+const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];
 function readtxt($file) {
@@ -124,6 +124,7 @@ function work($file) {
     $w["title-$l"] = implode(' ', pick($s, 'TITLE', $L));
     $parts = array_filter([implode(' ', pick($s, 'TYPE', $L)), $L === 'KR' ? krtime($dur) : $dur, $fmt, $year, implode(' ', pick($s, 'SETUP', $L))], 'strlen');
     $w["subtitle-$l"] = implode(' · ', $parts);
+    $w["category-$l"] = implode(' ', $s['CATEGORY'][$L] ?? []); $w["place-$l"] = implode(' ', $s['PLACE'][$L] ?? []);   /* the two lines under the title: what it is, where (written in each language, else the clip's name) */
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);
     /* for the portfolio: a few lines under the title (where, when), and a short text; else the site's own */

@@ -151,7 +151,7 @@ function write_file($path, $text, $sha, $msg) {
 }
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
-const HEADS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
+const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
                'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];   /* the last ones: in site.txt */
 function field($text, $head) {
@@ -177,9 +177,9 @@ function title_of($text) { foreach (field($text, 'TITLE') as $l) if (preg_match(
    A field changed in one language is translated into the other languages of that heading (DeepL, with the key given in the settings).
    A translation the CMS made and that was then corrected by hand is never written over: cache/translations.json keeps, for each field
    and language, the text as it was at the last translation, and whether the CMS wrote it. */
-const LANGF = ['TITLE', 'TYPE', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS'];        /* headings written in each language */
-const ONELINE = ['TITLE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'BUNNY ID', 'PLAYER', 'OLD URL'];
-const SHOWN = ['TITLE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING', 'LINKS', 'BUNNY ID', 'PLAYER', 'OLD URL'];
+const LANGF = ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS'];        /* headings written in each language */
+const ONELINE = ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'BUNNY ID', 'PLAYER', 'OLD URL'];
+const SHOWN = ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING', 'LINKS', 'BUNNY ID', 'PLAYER', 'OLD URL'];
 /* the blocks of a file: for each heading, the lines of each language ('' for the lines in no language), by their number in the file */
 function blocks($text) {
   $L = preg_split('/\r\n|\n|\r/', $text); $b = []; $key = null; $lang = '';
@@ -446,7 +446,7 @@ if (isset($_GET['edit'])) {
   if (!signed_in() || $TOKEN === '' || $sl === '') { echo '{"ok":false}'; exit; }
   $about = $sl === 'about';   /* the Video artist page: its text and its regular collaborators, in site.txt */
   [$txt, $sha] = read_file($about ? 'content/_site/site.txt' : "content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
-  $f = []; foreach ($about ? ['ABOUT', 'COLLABORATORS'] : ['TITLE', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING'] as $h)
+  $f = []; foreach ($about ? ['ABOUT', 'COLLABORATORS'] : ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING'] as $h)
     foreach (['FR', 'EN', 'KR', ''] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg === '' ? '-' : $lg] = $v; }   /* '-': the lines in no language */
   echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== ''], JSON_UNESCAPED_UNICODE); exit;
 }
@@ -935,7 +935,7 @@ let prev='';
     <?php } ?>
     <?php if ($slug && !isset($_GET['raw'])) {   /* the fields, in the language of the CMS */
       $TL = strtoupper($LANG); $B = blocks($txt); $S = tr_state(); if (tr_seen($S, $slug, $txt)) tr_keep($S);
-      $NAMES = ['TITLE' => tr('Title', 'Titre', '제목'), 'TYPE' => tr('Type', 'Type', '형식'), 'DURATION' => tr('Duration', 'Durée', '길이'), 'FORMAT' => tr('Format', 'Format', '포맷'),
+      $NAMES = ['TITLE' => tr('Title', 'Titre', '제목'), 'CATEGORY' => tr('Under the title: kind of work', 'Sous le titre : genre', '제목 아래: 작품 종류'), 'PLACE' => tr('Under the title: place or commissioner', 'Sous le titre : lieu ou commanditaire', '제목 아래: 장소 또는 의뢰처'), 'TYPE' => tr('Type', 'Type', '형식'), 'DURATION' => tr('Duration', 'Durée', '길이'), 'FORMAT' => tr('Format', 'Format', '포맷'),
         'YEAR' => tr('Year', 'Année', '연도'), 'SETUP' => tr('Setup', 'Dispositif', '설치 구성'), 'TEXT' => tr('Text', 'Texte', '글'), 'QUOTE' => tr('Quote', 'Citation', '인용'),
         'CREDITS' => tr('Credits', 'Crédits', '크레딧'), 'AWARDS' => tr('Awards', 'Prix', '수상'), 'SCREENINGS' => tr('Screenings', 'Projections', '상영'), 'BROADCASTING' => tr('Broadcasting', 'Diffusion', '방송'),
         'LINKS' => tr('Links', 'Liens', '링크'), 'BUNNY ID' => tr('Bunny video', 'Vidéo Bunny', 'Bunny 영상'), 'PLAYER' => tr('Player', 'Lecteur', '플레이어'), 'OLD URL' => tr('Old address', 'Ancienne adresse', '예전 주소')];
@@ -944,7 +944,7 @@ let prev='';
       if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('The other languages will follow: ', 'Les autres langues suivront : ', '다른 언어는 곧 이어집니다: ') . e($_GET['todo']) . '.' : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ') . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.')) . '</p>'; ?>
     <form method="post" class="fields"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="fields"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <?php foreach (SHOWN as $h) { $b = $B[$h] ?? null; $langs = $b ? array_values(array_filter(array_keys($b['parts']), 'strlen')) : [];
-        if (!$b && !in_array($h, ['TITLE', 'TYPE', 'TEXT', 'DURATION', 'YEAR'], true)) continue;
+        if (!$b && !in_array($h, ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'TEXT', 'DURATION', 'YEAR'], true)) continue;
         $isl = $langs || in_array($h, LANGF, true); $one = in_array($h, ONELINE, true);
         echo '<div class="fld"><label>' . e($NAMES[$h] ?? $h) . '</label>';
         if ($isl) { $mine = $b['parts'][$TL]['text'] ?? null; $ph = $mine === null ? ($b['parts']['EN']['text'] ?? (($b['parts'][$langs[0] ?? '']['text'] ?? ''))) : '';

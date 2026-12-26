@@ -59,6 +59,7 @@ HIDE
 ```
 
 - `TITLE` : un titre par langue ; une langue absente reprend l'anglais. Plusieurs langues peuvent tenir sur une ligne : `EN Breath KR 숨`.
+- `CATEGORY` et `PLACE` (par langue) : les deux lignes juste sous le titre, le genre puis le lieu ou le commanditaire (« Video Installation », « Busan Museum »). Absentes, elles viennent du nom des clips.
 - `TYPE`, `DURATION`, `FORMAT`, `YEAR` forment la ligne sous le titre : « Installation vidéo immersive · 4mn21 · 2K+1K · 2025 ». En coréen, la durée s'écrit toute seule « 4분 21초 ».
 - `SETUP` (facultatif) : le dispositif, par langue, ajouté à la fin de cette ligne.
 - `TEXT` : par langue, un paragraphe par ligne.
