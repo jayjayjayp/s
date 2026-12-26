@@ -234,10 +234,11 @@ function rt_block() {
   if (!$P) return $b . "# every other address that is not a file or a folder: the page of the new site\n"
     . "RewriteRule ^index\\.php$ s/index.php [L]\nRewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n</IfModule>\n" . RT_END . "\n";
   $sl = $q($P['slugs']); $old = array_values(array_filter((array)($P['old'] ?? []), fn($o) => preg_match('#^[a-z0-9/-]{1,120}$#', $o)));
-  return $b . "# the pages of the new site, in its three languages\nRewriteRule ^(fr|kr|en)/?$ s/index.php [L]\nRewriteRule ^((fr|kr|en)/)?(about|index|$sl)/?$ s/index.php [L]\n"
+  $u = fn($re) => "RewriteCond %{REQUEST_URI} ^/$re/?$\nRewriteRule ^ s/index.php [L]\n";   /* on the address itself, as asked (the server may read /index/ as index.php) */
+  return $b . "# the pages of the new site, in its three languages\n" . $u('(fr|kr|en)') . $u("((fr|kr|en)/)?(about|index|$sl)")
     . "# the old addresses of the works that are on the new site, and the old lists of works: the new site sends them to their new address\n"
-    . "RewriteRule ^((fr|kr|en)/)?(installations|commissions|museums)/($sl)/?$ s/index.php [L]\n" . ($old ? "RewriteRule ^(" . $q($old) . ")/?$ s/index.php [L]\n" : '')
-    . "RewriteRule ^(installations|commissions|museums)/?$ s/index.php [L]\nRewriteCond %{QUERY_STRING} ^/?(installations|commissions|museums)/($sl)/?$\nRewriteRule ^index\\.php$ s/index.php [L]\n"
+    . $u("((fr|kr|en)/)?(installations|commissions|museums)/($sl)") . ($old ? $u('(' . $q($old) . ')') : '') . $u('(installations|commissions|museums)')
+    . "RewriteCond %{QUERY_STRING} ^/?(installations|commissions|museums)/($sl)/?$\nRewriteRule ^index\\.php$ s/index.php [L]\n"
     . "# every other address (the works that are not on the new site, the administration ndxzstudio/, files/) stays with Indexhibit, below\n</IfModule>\n" . RT_END . "\n";
 }
 /* one look at an address of this site, by the server itself: [status, body] ([0, ''] when it cannot reach itself) */
@@ -284,7 +285,8 @@ function rt_auto($json = '') {
   if (!empty($D['works'])) { $old = []; foreach ($D['works'] as $w_) foreach ((array)($w_['old'] ?? []) as $o) { $o = trim((string)$o, '/'); if ($o !== '') $old[] = $o; }
     $pg = json_encode(['slugs' => array_values(array_filter(array_keys($D['works']), fn($x) => preg_match('/^[a-z0-9-]{1,80}$/', $x))), 'old' => array_values(array_unique($old))]);
     $pf = __DIR__ . '/cache/racine/pages.json'; @mkdir(dirname($pf), 0755, true);
-    if (@file_get_contents($pf) !== $pg) { @file_put_contents($pf, $pg, LOCK_EX); if (rt_now() === 'new') rt_set('new'); } }   /* a work added or renamed: the new site answers its address */
+    if (@file_get_contents($pf) !== $pg) @file_put_contents($pf, $pg, LOCK_EX); }
+  if (rt_now() === 'new' && strpos((string)@file_get_contents(rt_file()), rt_block()) === false) rt_set('new');   /* a work added or renamed, or a new version of these lines: the new site answers its addresses */
   [$w, $t] = rt_want(); if ($w === '' || !$t) return; $s = st_settings(); if ((int)($s['site_done'] ?? 0) >= $t) return;
   $r = rt_set($w); if ($r === 'busy') return;
   $s = st_settings(); $s['site_done'] = $t; $s['site_error'] = $r; @file_put_contents(__DIR__ . '/cache/settings.json', json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
