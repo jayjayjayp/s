@@ -260,24 +260,25 @@ body.portrait #sb i{left:0}
 #pm.busy{opacity:0;pointer-events:none}
 #pm.over{opacity:0;pointer-events:none}   /* over a film that plays and that nobody touches */
 /* the loading line: across the whole screen, it shrinks with the real loading until it is the − and the + */
-#ld{position:fixed;left:0;width:100vw;top:50%;height:var(--px);background:#fff;z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
-#ld.on{display:block} body.light #ld{background:var(--ink)}
+#ld{position:fixed;left:0;width:100vw;top:50%;height:var(--px);color:#fff;background:linear-gradient(90deg,currentColor var(--a,0px),transparent var(--a,0px),transparent var(--b,0px),currentColor var(--b,0px));z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
+#ld.on{display:block} body.light #ld{color:var(--ink)}   /* --a, --b: the gap that opens in the line when it becomes the − and the + */
 #pm.ldg{opacity:0;pointer-events:none;transition:none} #pm.ldg .minus,#pm.ldg .plus,#pm.ldg svg{transition:none}   /* while loading, the signs take their place at once (a page, a phone), so the line never closes on a sign that is still moving */
 #pm .plus .v{transform-box:fill-box;transform-origin:center;transition:transform .45s ease}
 #pm.grow .plus .v{transform:scaleY(0);transition:none}
 #pm.grow{transition:none}
-body.loading #hd,body.loading .sl .ttl,body.loading .page{opacity:0}
+body.loading .sl .ttl,body.loading .page{opacity:0}
+/* the first opening of the site (op): on black, the name fades in slowly, then the menus, then the languages; the loading line comes after them (LINE_AT) */
+body.op #hd .nm{animation:fin 1.4s ease-in-out both}
+body.op #hd .ln{animation:fin .9s ease-out .8s both} body.op #hd .ln+.ln{animation-delay:.95s}
+body.op #lang{animation:fin .9s ease-out 1.2s both}
 /* when the site opens: the name, the menu, the languages, then the title and the lines under it, each a little after the other */
 @keyframes fin{from{opacity:0}} @keyframes rin{from{opacity:0;translate:0 16px}}
 body.intro #hd,body.intro .sl .ttl{transition:none}
-body.intro #hd .nm{animation:fin .8s ease-out both}
-body.intro #hd .ln{animation:fin .8s ease-out .14s both} body.intro #hd .ln+.ln{animation-delay:.24s}
-body.intro #lang{animation:fin .8s ease-out .36s both}
 body.intro .sl .ttl .t{animation:rin .9s cubic-bezier(.2,.7,.3,1) .5s both}
 body.intro .sl .ttl .s{animation:rin .9s cubic-bezier(.2,.7,.3,1) .68s both}
 body.intro .page{transition:none} body.intro .page .plan .ttl{animation:fin .8s ease-out .45s both}
 body.intro .page .plan .cell,body.intro .page>.in>:not(.plan){animation:fin .9s ease-out .65s both}
-@media (prefers-reduced-motion:reduce){ body.intro #hd *,body.intro .sl .ttl *,body.intro .page *{animation:none!important} }
+@media (prefers-reduced-motion:reduce){ body.op #hd,body.op #hd *,body.intro #hd *,body.intro .sl .ttl *,body.intro .page *{animation:none!important} }
 #pm button{position:absolute;top:0;padding:10px;transform:translateY(-50%);line-height:0}
 #pm .minus{transition:transform .55s var(--ez),opacity .35s ease} #pm.overtext .minus:not(:focus-visible){opacity:0;pointer-events:none}   /* over a block of text, the − steps aside */
 /* the sign that acts is always at the centre, under a mouse that has not moved: on the reel the +, on a page the −
@@ -321,7 +322,7 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
 </head>
-<body data-level="reel" class="loading">
+<body data-level="reel" class="loading op">
 <header id="hd"><a class="nm" href="#" data-go="reel">Jean-Julien Pous</a><a class="ln" href="#" data-go="about"></a><a class="ln" href="#" data-go="strip"></a>
 <div id="lang"><button data-l="en" lang="en" aria-label="English">EN</button><button data-l="fr" lang="fr" aria-label="Français">FR</button><button data-l="kr" lang="ko" aria-label="한국어">한</button></div></header>
 <div id="strip" class="layer"><div id="rail"></div></div>
@@ -394,28 +395,34 @@ function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'n
 /* every line is one real pixel thick, on a phone as on a computer: --px is one CSS pixel divided by the screen's density, kept up to date (zoom, another screen) */
 const hair=()=>{ const r=devicePixelRatio||1; document.documentElement.style.setProperty('--px',1/r+'px'); matchMedia('(resolution: '+r+'dppx)').addEventListener('change',hair,{once:true}); }; hair();
 const onPx=y=>Math.floor(y*(devicePixelRatio||1))/(devicePixelRatio||1);   /* the top of the real pixel row a line at y is drawn on */
-const ld=document.getElementById('ld'); let ldP=1, ldS=1, ldT=null, ldF=0, ldEnd=0, ldLast=0, ldFrom=0;
+const ld=document.getElementById('ld'); let ldP=1, ldS=1, ldT=null, ldF=0, ldEnd=0, ldLast=0, ldFrom=0, ldT0=0, ldOn=0, ldSp=0;
+const LINE_AT=matchMedia('(prefers-reduced-motion: reduce)').matches? 0 : 1650;   /* the line shows once the name, the menus and the languages have come; the loading runs from the start all the same */
 /* ?timing in the address: when each step of the opening came, in milliseconds, written at the bottom of the screen */
 const TIMING=/[?&]timing/.test(location.search)? [] : null;
 const mark=w=>{ if(!TIMING) return; TIMING.push(w+' '+Math.round(performance.now())); let d=document.getElementById('tmg'); if(!d){ d=document.createElement('div'); d.id='tmg'; d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none;white-space:pre'; document.body.appendChild(d); } d.textContent=TIMING.join('\n'); };
 /* where the line ends */
 function ldSpan(){
-  const pmEl=document.getElementById('pm'), c=$((document.body.dataset.level==='reel'?'.plus':'.minus')+' svg',pmEl).getBoundingClientRect();
-  return {l:c.left, r:c.right, y:c.top+c.height/2}; }   /* the sign at the centre (the + on the reel, the − on a page): the line closes on it, around the same centre from start to end */
+  const pmEl=document.getElementById('pm'), reel=document.body.dataset.level==='reel', c=$((reel?'.plus':'.minus')+' svg',pmEl).getBoundingClientRect();
+  const mb=reel&&$('.minus',pmEl), m=mb&&getComputedStyle(mb).opacity!=='0'&&getComputedStyle(mb).display!=='none'? $('svg',mb).getBoundingClientRect() : null;
+  return m&&m.width&&m.right<c.left? {l:m.left, r:c.right, y:c.top+c.height/2, g1:m.right, g2:c.left} : {l:c.left, r:c.right, y:c.top+c.height/2}; }   /* on the reel, from the − to the +: the line closes on both, then parts between them */   /* the sign at the centre (the + on the reel, the − on a page): the line closes on it, around the same centre from start to end */
 /* the line shrinks a little on every frame from the first one: it runs toward the real steps (the page, the list of clips, the still, the clip
    as it arrives), slows down as it nears the next one so that it never stops nor goes back, and closes in a quarter of a second once the clip can play */
-function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transition='none'; ldP=0.06; ldS=0; ldEnd=0; ldLast=performance.now(); ld.classList.add('on'); pmEl.classList.add('ldg'); ldDraw(); mark('line');
+function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transition='none'; ldP=0.06; ldS=0; ldEnd=0; ldOn=0; ldSp=0; ldLast=ldT0=performance.now(); pmEl.classList.add('ldg'); mark('start');
   cancelAnimationFrame(ldF); ldF=requestAnimationFrame(ldTick);
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),4000); }   /* a clip that does not come (a browser inside an app, a slow line): after four seconds the site shows itself all the same, on the clip's still */
 function ldDraw(){ const sp=ldSpan(), W=document.documentElement.clientWidth, l=sp.l*ldS, r=W-(W-sp.r)*ldS; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=Math.max(0,r-l).toFixed(1)+'px'; }
 function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now;
-  if(ldP>=1){ if(!ldEnd){ ldEnd=now; ldFrom=ldS; } const k=Math.min(1,(now-ldEnd)/250); ldS=ldFrom+(1-ldFrom)*(1-(1-k)*(1-k)); ldDraw(); if(k<1) ldF=requestAnimationFrame(ldTick); else ldDone(); return; }
+  if(!ldOn){ if(now-ldT0<LINE_AT){ ldF=requestAnimationFrame(ldTick); return; } ldOn=now; ldDraw(); ld.classList.add('on'); mark('line'); }   /* until then the loading is counted, not shown */
+  if(ldSp){ const sp=ldSpan(), l=sp.l, A=sp.g1-l, B=sp.g2-l, M=(A+B)/2, k=Math.min(1,(now-ldSp)/260), e=1-(1-k)*(1-k);   /* the line parts: the − on the left, the bar of the + on the right */
+    ld.style.setProperty('--a',(M+(A-M)*e).toFixed(1)+'px'); ld.style.setProperty('--b',(M+(B-M)*e).toFixed(1)+'px'); ldDraw(); if(k<1) ldF=requestAnimationFrame(ldTick); else ldDone(); return; }
+  if(ldP>=1){ if(!ldEnd){ ldEnd=now; ldFrom=ldS; } const D=ldFrom<0.3? 700 : 300, k=Math.min(1,(now-ldEnd)/D); ldS=ldFrom+(1-ldFrom)*(k<.5? 2*k*k : 1-2*(1-k)*(1-k)); ldDraw();   /* ready before the line showed: the whole line closes on the signs in one move */
+    if(k<1) ldF=requestAnimationFrame(ldTick); else if(ldSpan().g1){ ldSp=now; ldF=requestAnimationFrame(ldTick); } else ldDone(); return; }
   const aim=Math.min(0.94,ldP+0.16);   /* ahead of the last step, never beyond the next */
   ldS=Math.max(ldS, ldS<ldP? ldS+(ldP-ldS)*Math.min(1,dt*5) : ldS+(aim-ldS)*dt*0.55); ldDraw(); ldF=requestAnimationFrame(ldTick); }
 function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); if(ldP>=1){ clearTimeout(ldT); mark('open'); } }
 function ldDone(){ const pmEl=document.getElementById('pm');
-    setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
-      setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro'),2200); },450); },220); }
+    pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); ld.style.removeProperty('--a'); ld.style.removeProperty('--b'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place, on the same pixels; the + grows its upright bar from the centre */
+    mark('signs'); setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro','op'),2200); },450); }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
 const COARSE=matchMedia('(pointer:coarse)').matches;

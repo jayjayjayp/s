@@ -381,7 +381,9 @@ $json_raw = $json;
 $json = str_replace(['</', '<!--'], ['<\/', '<\!--'], $json);   /* nothing in the texts can close the script */
 $ROOT = $BASE === '/';   /* the test site (/s/) keeps its #/ addresses and stays out of the search engines; at the root, real addresses and indexing */
 [$seo, $ssr, $start] = seo($json_raw, $PAGE, $PLANG, $BASE);
-$head = '<script>' . ($ROOT ? '' : 'window.HASHROUTE=1;') . ($start ? 'window.START=' . $start . ';' : '') . 'window.CONTENT_DATA=' . ($json ?: 'null') . '</script>' . $seo;
+$head = '<script>' . ($ROOT ? '' : 'window.HASHROUTE=1;') . ($start ? 'window.START=' . $start . ';' : '') . '</script>' . $seo;
+/* the texts go just before the page's own script, after the name, the menus and the loading line: the browser can show these while the texts still arrive */
+$dataTag = '<script>window.CONTENT_DATA=' . ($json ?: 'null') . '</script>';
 /* the head of index.html says what the home page is; for a work, its own title, description, address and picture take their place */
 $html = preg_replace(['#<title>.*?</title>\s*#s', '#<meta name="description"[^>]*>\s*#', '#<link rel="canonical"[^>]*>\s*#', '#<meta property="og:(title|description|url|image)"[^>]*>\s*#', '#<script type="application/ld\+json">.*?</script>\s*#s', '#<html lang="[^"]*">#', '#<meta name="robots" content="([^"]*)">#'], ['', '', '', '', '', '<html lang="' . (['fr' => 'fr', 'kr' => 'ko'][$PLANG] ?? 'en') . '">', '<meta name="robots" content="' . ($ROOT ? '' : 'noindex, nofollow, ') . '$1">'], $html);   /* one robots line: noindex joined to noai off the root, so that no reader keeps only one of two lines */
 if ($ssr !== '') $html = preg_replace_callback('/<body[^>]*>/i', fn($m) => $m[0] . $ssr, $html, 1);
@@ -412,6 +414,7 @@ if ($PAGE === '' && isset($_GET['films'])) {   /* for now only with ?films in th
     $pre .= '<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js">';
     $head = $pre . $head; } }
 foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verification'] as $k => $nm) { $c = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)(st_settings()["verify_$k"] ?? '')); if ($c !== '') $head .= '<meta name="' . $nm . '" content="' . $c . '">'; }
+$html = preg_replace_callback('#<script>\s*/\* =+ data =+ \*/#', fn($m) => $dataTag . $m[0], $html, 1, $dn); if (!$dn) $head .= $dataTag;   /* an index.html without that mark: in the head, as before */
 echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 
 /* after the page has left: the new page and texts from GitHub, when the copies here are older than a minute */
