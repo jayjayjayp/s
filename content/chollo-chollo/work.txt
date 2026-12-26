@@ -1,6 +1,16 @@
 TITLE
 EN Chollo Chollo
 
+CATEGORY
+EN Modern Adaptation of a Poem
+FR Adaptation contemporaine d'un poème
+KR 시의 현대적 재해석
+
+PLACE
+EN National Hangeul Museum
+FR Musée national du Hangeul
+KR 국립한글박물관
+
 TYPE
 EN Modern adaptation of an ancient poem of the Joseon dynasty (가곡)
 FR Adaptation moderne d'un poème ancien de la dynastie Joseon (가곡)

@@ -2,10 +2,20 @@ TITLE
 EN Résonances
 KR 울림
 
+CATEGORY
+EN Short Documentary
+FR Court métrage documentaire
+KR 단편 다큐멘터리
+
+PLACE
+EN France-Korea
+FR France-Corée
+KR 프랑스-한국
+
 TYPE
-EN Documentary (dual-screen installation)
-FR Documentaire (installation sur deux écrans)
-KR 다큐멘터리 (2채널 설치)
+EN Two-channel video
+FR Vidéo deux canaux
+KR 2채널 비디오
 
 DURATION
 29mn

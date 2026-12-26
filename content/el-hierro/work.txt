@@ -1,6 +1,16 @@
 TITLE
 EN El Hierro
 
+CATEGORY
+EN Online Campaign
+FR Campagne en ligne
+KR 온라인 캠페인
+
+PLACE
+EN Spain Tourism Board
+FR Spain Tourism Board
+KR Spain Tourism Board
+
 TYPE
 EN Commercial
 FR Film commercial

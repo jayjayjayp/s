@@ -2,10 +2,20 @@ TITLE
 EN Barren Garden
 KR 불모의 정원
 
+CATEGORY
+EN Animation Installation
+FR Installation d'animation
+KR 애니메이션 설치
+
+PLACE
+EN Asia Culture Center Gwangju
+FR Asia Culture Center, Gwangju
+KR 국립아시아문화전당
+
 TYPE
-EN Video & 3D animation installation
-FR Installation vidéo et animation 3D
-KR 비디오 및 3D 애니메이션 설치
+EN Three-channel video
+FR Vidéo trois canaux
+KR 3채널 비디오
 
 DURATION
 11mn15

@@ -2,6 +2,16 @@ TITLE
 EN Breath
 KR 숨
 
+CATEGORY
+EN Video Installation
+FR Installation vidéo
+KR 비디오 설치
+
+PLACE
+EN National Museum of Korea
+FR Musée national de Corée
+KR 국립중앙박물관
+
 TYPE
 EN Video diptych
 FR Diptyque vidéo

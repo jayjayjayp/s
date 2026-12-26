@@ -2,10 +2,20 @@ TITLE
 EN Afterimage
 KR 잔상
 
-TYPE
-EN Video installation
+CATEGORY
+EN Video Installation
 FR Installation vidéo
 KR 비디오 설치
+
+PLACE
+EN Busan Museum
+FR Musée de Busan
+KR 부산박물관
+
+TYPE
+EN Three-channel video
+FR Vidéo trois canaux
+KR 3채널 비디오
 
 DURATION
 6mn37

@@ -1,6 +1,16 @@
 TITLE
 EN Belgian Days
 
+CATEGORY
+EN Animation
+FR Animation
+KR 애니메이션
+
+PLACE
+EN Consulate of Belgium
+FR Consulat de Belgique
+KR 벨기에 영사관
+
 TYPE
 EN 3D animation
 FR Animation 3D

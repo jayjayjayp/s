@@ -2,6 +2,16 @@ TITLE
 EN Spaced Out
 KR 스페이스드 아웃
 
+CATEGORY
+EN Music Video
+FR Clip musical
+KR 뮤직비디오
+
+PLACE
+EN Hong Kong
+FR Hong Kong
+KR 홍콩
+
 TYPE
 EN Music video, Gedda Headz
 FR Clip musical, Gedda Headz

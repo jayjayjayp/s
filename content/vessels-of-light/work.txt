@@ -2,6 +2,16 @@ TITLE
 EN Vessels of Light
 KR 그릇에 빛난다
 
+CATEGORY
+EN Immersive Video Installation
+FR Installation vidéo immersive
+KR 몰입형 비디오 설치
+
+PLACE
+EN Gwangju National Museum
+FR Musée national de Gwangju
+KR 국립광주박물관
+
 TYPE
 EN Immersive video installation
 FR Installation vidéo immersive

@@ -2,6 +2,16 @@ TITLE
 EN Soil, Water, Hand
 KR 흙, 물, 손
 
+CATEGORY
+EN Video Installation
+FR Installation vidéo
+KR 비디오 설치
+
+PLACE
+EN Jinju National Museum
+FR Musée national de Jinju
+KR 국립진주박물관
+
 TYPE
 EN Film
 FR Film

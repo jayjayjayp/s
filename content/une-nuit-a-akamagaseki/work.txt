@@ -3,10 +3,20 @@ EN A Night in Akamagaseki
 FR Une Nuit à Akamagaseki
 KR 아카마가세키에서의 하룻밤
 
+CATEGORY
+EN Video Installation
+FR Installation vidéo
+KR 비디오 설치
+
+PLACE
+EN Seoul Museum of History
+FR Musée d'histoire de Séoul
+KR 서울역사박물관
+
 TYPE
-EN Film
-FR Film
-KR 영상
+EN Single-channel video
+FR Vidéo monocanal
+KR 싱글채널 비디오
 
 DURATION
 4mn38

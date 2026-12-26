@@ -3,10 +3,20 @@ EN Restoring Communication through Trust
 FR Rétablir la communication par la confiance
 KR 다시 믿음으로 소통하다
 
+CATEGORY
+EN Video Installation
+FR Installation vidéo
+KR 비디오 설치
+
+PLACE
+EN Seoul Museum of History
+FR Musée d'histoire de Séoul
+KR 서울역사박물관
+
 TYPE
-EN Film
-FR Film
-KR 영상
+EN Single-channel video
+FR Vidéo monocanal
+KR 싱글채널 비디오
 
 DURATION
 5mn10

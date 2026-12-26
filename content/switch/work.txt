@@ -1,6 +1,11 @@
 TITLE
 EN Switch
 
+CATEGORY
+EN Short Film
+FR Court métrage
+KR 단편 영화
+
 TYPE
 EN Animated short film
 FR Court métrage d'animation

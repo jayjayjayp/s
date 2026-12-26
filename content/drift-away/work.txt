@@ -1,6 +1,16 @@
 TITLE
 EN Drift Away
 
+CATEGORY
+EN Short Film
+FR Court métrage
+KR 단편 영화
+
+PLACE
+EN Hong Kong
+FR Hong Kong
+KR 홍콩
+
 TYPE
 EN Short film, Hong Kong
 FR Court métrage, Hong Kong

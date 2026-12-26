@@ -1,10 +1,20 @@
 TITLE
 EN Mouvement
 
+CATEGORY
+EN Immersive Experience
+FR Expérience immersive
+KR 몰입형 체험
+
+PLACE
+EN Korean Cultural Center Paris
+FR Centre culturel coréen, Paris
+KR 주프랑스 한국문화원
+
 TYPE
-EN Immersive animation installation
-FR Installation d'animation immersive
-KR 몰입형 애니메이션 설치
+EN Four-channel video, cube of square screens
+FR Vidéo quatre canaux, cube d'écrans carrés
+KR 4채널 비디오, 정사각형 스크린 큐브
 
 DURATION
 9mn17

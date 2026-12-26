@@ -2,6 +2,11 @@ TITLE
 EN Seeking You
 KR 找你
 
+CATEGORY
+EN Animation Short
+FR Court métrage d'animation
+KR 단편 애니메이션
+
 TYPE
 EN Animated short film
 FR Court métrage d'animation

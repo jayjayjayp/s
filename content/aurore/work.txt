@@ -2,6 +2,16 @@ TITLE
 EN Aurore
 KR 오로르
 
+CATEGORY
+EN Short Film
+FR Court métrage
+KR 단편 영화
+
+PLACE
+EN Louis Vuitton Journey Awards
+FR Louis Vuitton Journey Awards
+KR 루이 비통 저니 어워드
+
 TYPE
 EN Short film
 FR Court métrage
