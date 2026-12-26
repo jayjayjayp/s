@@ -285,10 +285,18 @@ function pdf_state() {
   if ($any) file_put_contents($f, json_encode(['t' => time(), 'p' => $p]));
   return $p;
 }
+/* one language at a time: FR EN 한 above the fields, the other languages kept in the form (hidden), so nothing is lost when saving.
+   $empty: the languages with nothing written, marked on their tab */
+function ltabs($empty = []) { global $LANG; $o = '<div class="lt">';
+  foreach (['FR' => 'FR', 'EN' => 'EN', 'KR' => '한'] as $L => $t) $o .= '<button type="button" data-lt="' . $L . '"' . (strtoupper($LANG) === $L ? ' class="on"' : '') . '>' . $t . (in_array($L, $empty, true) ? '<i>' . tr('empty', 'vide', '비어 있음') . '</i>' : '') . '</button>';
+  return $o . '</div>'; }
+function lp($L) { global $LANG; return ' data-lp="' . $L . '"' . (strtoupper($LANG) === $L ? '' : ' hidden'); }
 function pdf_rows() {
-  $p = pdf_state(); $k = e(csrf()); $o = '<div class="list pdfs" id="pdf">';
-  foreach (PDFN as $key => $label) foreach (['fr', 'en', 'kr'] as $l) { $d = $p["$key-$l"] ?? 0;
-    $o .= '<form method="post" enctype="multipart/form-data" class="row"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="pdf"><input type="hidden" name="p" value="' . $key . '-' . $l . '">'
+  $p = pdf_state(); $k = e(csrf()); $miss = [];
+  foreach (['fr', 'en', 'kr'] as $l) foreach (PDFN as $key => $label) if (empty($p["$key-$l"])) $miss[] = strtoupper($l);
+  $o = ltabs(array_unique($miss)) . '<div class="list pdfs" id="pdf">';
+  foreach (['fr', 'en', 'kr'] as $l) foreach (PDFN as $key => $label) { $d = $p["$key-$l"] ?? 0;
+    $o .= '<form method="post" enctype="multipart/form-data" class="row"' . lp(strtoupper($l)) . '><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="pdf"><input type="hidden" name="p" value="' . $key . '-' . $l . '">'
       . '<a href="' . $key . '/' . ($l === 'en' ? '' : "$l/") . '" target="_blank">' . $label . ' ' . strtoupper($l) . '</a><small>' . ($d ? date('d/m/Y', $d) : tr('not found', 'introuvable', '없음')) . '</small>'
       . '<label class="lnk">' . tr('Replace', 'Remplacer', '교체') . '<input type="file" name="f" accept="application/pdf,.pdf" hidden onchange="this.form.submit()"></label></form>'; }
   return $o . '</div>';
@@ -577,6 +585,8 @@ h1{font-weight:normal;color:#fff;font-size:28px;margin:.5em 0 .6em}h2{font-weigh
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
 .eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#555}.row.off .eye button{color:#555}
+.works .row{display:grid;grid-template-columns:1fr 3.2em auto 2.4em;align-items:center;gap:0 .9em}.works .row a{padding:.6em 0}.works .yr{color:#888;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
+.works .hd{border-top:0;color:#555;font-size:13px;padding-bottom:.3em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#999;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
 section{border-top:1px solid #222;padding:.4em 0 1.6em}section h2{margin-top:1em}.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
@@ -599,6 +609,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .planche .hd{position:absolute;bottom:4px;right:4px;padding:2px 6px;margin:0;font-size:12px;background:#000;border-color:#555;color:#aaa;opacity:0}
 .planche .cell:hover .hd,.planche .cell:focus-within .hd{opacity:1}@media (hover:none){.planche .hd{opacity:.8}}
 .fields .fld{margin:0 0 18px}.fields label{display:block;color:#888;font-size:14px}.fields .fld>label{display:inline}
+.lt{display:flex;gap:1.1em;margin:.3em 0 .7em;font-size:15px}.lt button{all:unset;cursor:pointer;color:#777;padding:2px 0}.lt button.on{color:#fff;border-bottom:1px solid #fff}.lt i{font-style:normal;color:#666;font-size:12px;margin-left:.35em}
 .fields label.chk{display:inline-block;color:inherit;font-size:inherit;margin-right:1.4em}
 .fields input[type=text]{max-width:none}.fields textarea{min-height:0}.fields .also{font-size:14px;color:#888;margin-top:4px}.fields .also label{display:inline;margin-right:10px}
 .fields .todo{color:#ffc400;font-size:13px}.fields .auto{color:#666;font-size:13px}
@@ -839,8 +850,11 @@ let prev='';
 
   /* the Video artist page */
   $mail = ''; $ig = ''; foreach (field($stxt, 'CONTACT') as $l) { if (strpos($l, 'mail:') === 0) $mail = strrev((string)base64_decode(substr($l, 5))); elseif (strpos($l, '@') !== false && strpos($l, 'http') !== 0) $mail = $l; elseif (stripos($l, 'instagram.com') !== false) $ig = $l; }
-  echo '<section id="about"><h2>' . tr('The Video artist page', 'La page Artiste vidéo', '비디오 아티스트 페이지') . '</h2><form method="post" class="fields grid2">' . $hid('about');
-  foreach (['FR', 'EN', 'KR'] as $L) { $v = (string)(part_of($stxt, 'ABOUT', $L) ?? ''); echo '<div class="fld"><label>' . tr('Text', 'Texte', '글') . ' ' . $L . '</label><textarea name="ab[' . $L . ']" rows="' . max(4, min(16, substr_count($v, "\n") * 2 + 3)) . '">' . e($v) . '</textarea></div>'; }
+  echo '<section id="about"><h2>' . tr('The Video artist page', 'La page Artiste vidéo', '비디오 아티스트 페이지') . '</h2><form method="post" class="fields">' . $hid('about');
+  $abe = array_values(array_filter(['FR', 'EN', 'KR'], fn($L) => trim((string)(part_of($stxt, 'ABOUT', $L) ?? '')) === ''));
+  echo '<div class="fld"><label>' . tr('Text', 'Texte', '글') . '</label>' . ltabs($abe);
+  foreach (['FR', 'EN', 'KR'] as $L) { $v = (string)(part_of($stxt, 'ABOUT', $L) ?? ''); echo '<div' . lp($L) . '><textarea name="ab[' . $L . ']" rows="' . max(4, min(16, substr_count($v, "\n") * 2 + 3)) . '" lang="' . ['FR' => 'fr', 'EN' => 'en', 'KR' => 'ko'][$L] . '">' . e($v) . '</textarea></div>'; }
+  echo '</div>';
   $co = implode("\n", field($stxt, 'COLLABORATORS'));
   echo '<div class="fld"><label>' . tr('Regular collaborators', 'Collaborateurs réguliers', '함께 작업해 온 사람들') . '</label><textarea name="collab" rows="' . (substr_count($co, "\n") + 2) . '">' . e($co) . '</textarea><small>' . tr('One line each: Name | address of their site', 'Une ligne par personne : Nom | adresse de son site', '한 줄에 한 명: 이름 | 사이트 주소') . '</small></div>'
     . '<div class="fld"><label>' . tr('Contact e-mail', 'E-mail de contact', '연락 이메일') . '</label><input type="text" name="mail" value="' . e($mail) . '" inputmode="email"><small>' . tr('Never written in clear on the site.', 'Jamais écrit en clair sur le site.', '사이트에 그대로 노출되지 않습니다.') . '</small></div>'
@@ -933,22 +947,28 @@ let prev='';
   /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
   $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
   $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = $t === 'INDEX'; continue; } if ($in && $t !== '') $order[] = $t; } }
-  $all = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $all[$s] = title_of(file_get_contents($f)) ?: $s; }
-  $rest = array_diff(array_keys($all), $order); natcasesort($rest);
+  $all = []; $YR = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $wt = (string)file_get_contents($f); $all[$s] = title_of($wt) ?: $s;
+    $YR[$s] = preg_match('/^YEAR\s*\R\s*(\d{4})/m', $wt, $mm) ? (int)$mm[1] : 0; }
+  /* the most recent first, then by title: only the order of this list (the site keeps the order of the settings) */
+  $list = array_keys($all); usort($list, fn($a_, $b_) => [$YR[$b_], mb_strtolower($all[$a_])] <=> [$YR[$a_], mb_strtolower($all[$b_])]);
   if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
   if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
   $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
   if ($TD) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
     . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
-  echo '<div class="list">';
-  foreach (array_merge(array_values(array_intersect($order, array_keys($all))), array_values($rest)) as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true);
-    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+  echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Site', 'Site', '사이트') . '</span></div>';
+  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true);
+    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . '</a><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form></div>'; }
+    echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form></div>'; }
   echo '</div>';
   ?>
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
   <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
 <?php } ?>
+<script>/* the language tabs: show one language, keep the others in the form */
+document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld')||document;
+  t.addEventListener('click',e=>{ const b=e.target.closest('button[data-lt]'); if(!b) return; t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    box.querySelectorAll('[data-lp]').forEach(x=>x.hidden=x.dataset.lp!==b.dataset.lt); }); });</script>
 </body></html>
