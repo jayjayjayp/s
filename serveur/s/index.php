@@ -144,9 +144,83 @@ function st_report_due() {
   $ok = st_mail($to, $sub, $body); $R = $ok ? ['sent' => "$f:$key", 'at' => time()] : $R + ['tried' => time(), 'try_key' => "$f:$key"];
   ftruncate($h, 0); rewind($h); fwrite($h, json_encode($R)); flock($h, LOCK_UN); fclose($h);
 }
+/* ---------- for the search engines: each page (the home, the Video artist page, each work) in each language has its own address, title,
+   description, picture, links to its other languages, and its words in the first answer, before any script: what a search engine reads
+   without running the page. The visitor sees nothing of it: the page's script takes it away at once and draws the site as always ---------- */
+function seo_txt($s) { return trim(preg_replace('/\s+/u', ' ', str_replace(['*', '_'], '', (string)$s))); }
+function seo_cut($s, $n = 158) { $s = seo_txt($s); if (mb_strlen($s) <= $n) return $s; $c = mb_substr($s, 0, $n); $p = mb_strrpos($c, ' '); return rtrim(mb_substr($c, 0, $p ?: $n), ' ,;:.') . '…'; }
+function seo_url($base, $l, $p) { return 'https://jjpo.us' . $base . ($l === 'en' || $l === '' ? '' : "$l/") . ($p !== '' ? "$p/" : ''); }
+function seo($json, $page, $lang, $base) {
+  $D = json_decode((string)$json, true); if (!is_array($D)) return ['', '', ''];
+  $W = $D['works'] ?? []; $S = $D['site'] ?? []; $l = $lang ?: 'en'; $hl = ['en' => 'en', 'fr' => 'fr', 'kr' => 'ko'];
+  if ($page !== '' && $page !== 'about' && !isset($W[$page])) $page = '';
+  $e = fn($x) => htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8'); $tx = fn($w, $k) => $w["$k-$l"] ?? $w["$k-en"] ?? $w[$k] ?? '';
+  $name = $l === 'kr' ? '장줄리앙 푸스' : 'Jean-Julien Pous';
+  $img = function ($w) use ($base) { foreach ($w['pictures'] ?? [] as $p) { if (empty($p['file'])) continue; $sz = array_values(array_filter($p['sizes'] ?? [], fn($x) => $x <= 1600));
+      return 'https://jjpo.us' . $base . 'img/' . ($sz ? '_t/' . end($sz) . '/' . ($w['dir'] ?? '') . preg_replace('/\.\w+$/', '.jpg', $p['file']) : ($w['dir'] ?? '') . $p['file']); } return ''; };
+  $HOME = ['en' => ['Jean-Julien Pous · video artist, video installations, films, animation', 'Jean-Julien Pous, French video artist and filmmaker based between France and Korea: video installations, films and animation for museums, including the National Museum of Korea.'],
+           'fr' => ['Jean-Julien Pous · artiste vidéo, installations vidéo, films, animation', 'Jean-Julien Pous, artiste vidéo et réalisateur français, entre la France et la Corée : installations vidéo, films et animation pour des musées, dont le Musée national de Corée.'],
+           'kr' => ['장줄리앙 푸스 · 영상 작가, 미디어아트, 비디오 설치, 영상, 애니메이션', '장줄리앙 푸스(Jean-Julien Pous), 프랑스와 한국을 오가는 프랑스 영상 작가. 국립중앙박물관 등 박물관을 위한 비디오 설치, 영상, 애니메이션, 미디어아트.']];
+  $ABOUT = ['en' => 'Video artist', 'fr' => 'Artiste vidéo', 'kr' => '비디오 아티스트'];
+  $person = ['@type' => 'Person', '@id' => 'https://jjpo.us/#person', 'name' => 'Jean-Julien Pous', 'alternateName' => ['장줄리앙 푸스', '布晓光'], 'url' => 'https://jjpo.us/', 'jobTitle' => ['en' => 'Video artist and filmmaker', 'fr' => 'Artiste vidéo et réalisateur', 'kr' => '영상 작가'][$l], 'nationality' => 'French', 'knowsLanguage' => ['fr', 'en', 'ko', 'zh'], 'sameAs' => array_values(array_filter($S['contact'] ?? [], fn($c) => strpos($c, 'http') === 0))];
+  $ld = [$person];
+  if ($page === '') { [$title, $desc] = $HOME[$l]; $image = ''; foreach ($S['index'] ?? [] as $s) if (isset($W[$s]) && ($image = $img($W[$s]))) break; }
+  elseif ($page === 'about') { $title = $ABOUT[$l] . ' · ' . $name; $desc = seo_cut(explode("\n", (string)($S["about-$l"] ?? ''))[0] . ' ' . (explode("\n\n", (string)($S["about-$l"] ?? ''))[1] ?? '')); $image = ''; $ld[0] += ['description' => seo_cut($S["about-$l"] ?? '', 300)]; }
+  else { $w = $W[$page]; $t = seo_txt($tx($w, 'title')); $type = seo_txt(explode(' · ', (string)$tx($w, 'subtitle'))[0]); $title = $t . ($type !== '' ? ', ' . mb_strtolower(mb_substr($type, 0, 1)) . mb_substr($type, 1) : '') . ' · ' . $name;
+    $desc = seo_cut(explode("\n\n", (string)$tx($w, 'text'))[0]); $f0 = explode(' | ', (string)(($w['films'] ?? [])[0] ?? ''))[0]; $image = $img($w) ?: (preg_match('/^[0-9a-f-]{36}$/', $f0) ? ($w['posters'][$f0] ?? '') : ''); $year = preg_match('/\b(19|20)\d{2}\b/', (string)$tx($w, 'subtitle'), $m) ? $m[0] : '';
+    $by = ''; foreach ((array)($w["credits-$l"] ?? $w['credits'] ?? []) as $c) if (preg_match('/^(Commissioned by|Production :|.+제공$)/u', $c)) $by = $c;
+    $art = ['@type' => 'VisualArtwork', 'name' => $t, 'url' => seo_url($base, $l, $page), 'creator' => ['@id' => 'https://jjpo.us/#person'], 'description' => seo_cut($tx($w, 'text'), 500), 'inLanguage' => $hl[$l]] + ($type !== '' ? ['artform' => $type] : []) + ($year ? ['dateCreated' => $year] : []) + ($image ? ['image' => $image] : []);
+    $ld[] = $art;
+    $film = explode(' | ', (string)(($w['films'] ?? [])[0] ?? ''))[0];
+    if (preg_match('/^[0-9a-f-]{36}$/', $film)) $ld[] = ['@type' => 'VideoObject', 'name' => $t, 'description' => seo_cut($tx($w, 'text'), 300), 'thumbnailUrl' => ($w['posters'][$film] ?? 'https://vz-50877253-d2a.b-cdn.net/' . $film . '/thumbnail.jpg'), 'embedUrl' => 'https://iframe.mediadelivery.net/embed/644842/' . $film, 'creator' => ['@id' => 'https://jjpo.us/#person']] + ($year ? ['dateCreated' => $year] : []); }
+  $own = $image; if ($image === '') $image = 'https://jjpo.us/s/img/jean-julien-pous-voyage-et-rencontre-de-la-delegation-diplomatique-01.jpg';   /* the picture for a link shared without one of its own: the one index.html gives */
+  $url = seo_url($base, $l, $page);
+  $h = '<title>' . $e($title) . '</title><meta name="description" content="' . $e($desc) . '"><link rel="canonical" href="' . $e($url) . '">';
+  foreach ($hl as $k => $code) $h .= '<link rel="alternate" hreflang="' . $code . '" href="' . $e(seo_url($base, $k, $page)) . '">';
+  $h .= '<link rel="alternate" hreflang="x-default" href="' . $e(seo_url($base, 'en', $page)) . '">';
+  $h .= '<meta property="og:title" content="' . $e($title) . '"><meta property="og:description" content="' . $e($desc) . '"><meta property="og:url" content="' . $e($url) . '"><meta property="og:image" content="' . $e($image) . '"><meta property="og:locale" content="' . ['en' => 'en_US', 'fr' => 'fr_FR', 'kr' => 'ko_KR'][$l] . '">';
+  $h .= '<script type="application/ld+json">' . str_replace('</', '<\/', json_encode(['@context' => 'https://schema.org', '@graph' => $ld], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '</script>';
+  /* the words of the page, as the site shows them, for whoever reads it without running the script */
+  $alt = fn($w, $n) => seo_txt($tx($w, 'title')) . (preg_match('/\b(19|20)\d{2}\b/', (string)$tx($w, 'subtitle'), $m) ? " ({$m[0]})" : '') . ', Jean-Julien Pous' . ($n ? ', ' . ['en' => 'image', 'fr' => 'image', 'kr' => '이미지'][$l] . ' ' . $n : '');
+  $b = '<main id="ssr" lang="' . $hl[$l] . '"><p><a href="' . $e(seo_url($base, $l, '')) . '">' . $e($name) . '</a></p>';
+  if ($page === '') { $b .= '<h1>' . $e($name) . '</h1><p>' . $e($desc) . '</p>'; }
+  elseif ($page === 'about') { $b .= '<h1>' . $e($ABOUT[$l]) . '</h1>'; foreach (preg_split('/\n+/', (string)($S["about-$l"] ?? '')) as $pp) if (trim($pp) !== '') $b .= '<p>' . $e(seo_txt($pp)) . '</p>'; }
+  else { $w = $W[$page]; $b .= '<article><h1>' . $e(seo_txt($tx($w, 'title'))) . '</h1><p>' . $e(seo_txt($tx($w, 'subtitle'))) . '</p>' . ($own ? '<img src="' . $e($own) . '" alt="' . $e($alt($w, 1)) . '">' : '');
+    foreach (preg_split('/\n+/', (string)$tx($w, 'text')) as $pp) if (trim($pp) !== '') $b .= '<p>' . $e(seo_txt($pp)) . '</p>';
+    $cr = (array)($w["credits-$l"] ?? $w['credits'] ?? []); if ($cr) { $b .= '<h2>' . ['en' => 'Credits', 'fr' => 'Crédits', 'kr' => '크레딧'][$l] . '</h2><ul>'; foreach ($cr as $c) $b .= '<li>' . $e($c) . '</li>'; $b .= '</ul>'; }
+    $b .= '</article>'; }
+  $b .= '<nav><ul><li><a href="' . $e(seo_url($base, $l, 'about')) . '">' . $e($ABOUT[$l]) . '</a></li>';
+  foreach ($S['index'] ?? [] as $s) if (isset($W[$s])) $b .= '<li><a href="' . $e(seo_url($base, $l, $s)) . '">' . $e(seo_txt($tx($W[$s], 'title'))) . '</a></li>';
+  $b .= '</ul><p>' . implode(' · ', array_map(fn($k) => '<a href="' . $e(seo_url($base, $k, $page)) . '" hreflang="' . $hl[$k] . '">' . strtoupper($k === 'kr' ? '한' : $k) . '</a>', array_keys($hl))) . '</p></nav></main>'
+    . '<script>document.getElementById("ssr").remove()</script>';   /* the visitor never sees it: the site draws itself as always */
+  return [$h, $b, ($page !== '' || $lang !== '') ? json_encode(['p' => $page, 'l' => $l]) : ''];
+}
+/* the addresses of every page and language, made once an hour where they are missing: a folder with one line of PHP (no .htaccess needed) */
+function seo_dirs($json, $base, $here) {
+  $stamp = "$here/cache/seo-dirs"; if (is_file($stamp) && time() - filemtime($stamp) < 3600) return; @touch($stamp);
+  $D = json_decode((string)$json, true); if (!is_array($D) || empty($D['works'])) return;
+  $pages = array_merge(['', 'about'], array_keys($D['works'])); $V = '/* seo-1 */';
+  foreach (['en', 'fr', 'kr'] as $l) foreach ($pages as $p) { if (in_array($p, ['img', 'cache', 'files', 'portfolio', 'cv', 'content', 'fr', 'kr', 'en', 'maj-sauvegarde'], true)) continue;
+    $rel = ($l === 'en' ? '' : "$l/") . ($p !== '' ? $p : ''); if ($rel === '') continue; $d = "$here/" . rtrim($rel, '/'); $depth = substr_count(rtrim($rel, '/'), '/') + 1;
+    $code = "<?php $V \$PAGE = " . var_export($p, true) . "; \$PAGE_LANG = '$l'; \$PAGE_BASE = " . var_export($base, true) . "; require dirname(__DIR__" . ($depth > 1 ? ", $depth" : '') . ") . '/index.php';\n";
+    if ((is_dir($d) || @mkdir($d, 0755, true)) && @file_get_contents("$d/index.php") !== $code) @file_put_contents("$d/index.php", $code); }
+}
+/* index.php?sitemap: the list of the pages for the search engines, each with its three languages */
+function seo_sitemap($json, $base) {
+  $D = json_decode((string)$json, true); $pages = array_merge(['', 'about'], array_values(array_filter($D['site']['index'] ?? [], fn($s) => isset($D['works'][$s]))));
+  $o = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
+  foreach ($pages as $p) foreach (['en', 'fr', 'kr'] as $l) { $o .= '<url><loc>' . htmlspecialchars(seo_url($base, $l, $p)) . '</loc>';
+    foreach (['en' => 'en', 'fr' => 'fr', 'kr' => 'ko'] as $k => $c) $o .= '<xhtml:link rel="alternate" hreflang="' . $c . '" href="' . htmlspecialchars(seo_url($base, $k, $p)) . '"/>';
+    $o .= "</url>\n"; }
+  return $o . '</urlset>';
+}
 if (defined('STATS_LIB')) return;          /* cms.php takes the functions above, and nothing else of this page */
 $REPO = 'jayjayjayp/s'; $TTL = 60;
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
+/* the folder of the site (/s/ now, / once the site is at the root), and the page an address asks for: a work's own address
+   (/s/breath/, /s/fr/breath/, /s/kr/about/...) is a folder holding one line of PHP that names the page and the language, then asks this page */
+$BASE = $PAGE_BASE ?? rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/';
+$PAGE = preg_match('/^[a-z0-9-]{1,80}$/', (string)($PAGE ?? '')) ? $PAGE : ''; $PLANG = in_array($PAGE_LANG ?? '', ['en', 'fr', 'kr'], true) ? $PAGE_LANG : '';
 /* the portfolio and the CV in PDF, at short addresses: /s/portfolio/ and /s/cv/ in English, /s/portfolio/fr/, /s/cv/kr/... in the other languages.
    Each is a folder holding one line of PHP that asks this page; this page makes them when they are missing (no .htaccess needed) */
 foreach (['portfolio', 'cv'] as $k) foreach (['', 'fr', 'en', 'kr'] as $l) {
@@ -191,27 +265,34 @@ if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered
    it gets at once what is ready, and what is left is made after the page is sent (see the end) */
 $BUDGET = 0.3; $INCLUDED = true;
 ob_start(); include $HERE . '/content.php'; $json = ob_get_clean();
+if (isset($_GET['sitemap'])) { header('Content-Type: application/xml; charset=utf-8'); echo seo_sitemap($json, $BASE); exit; }
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache');
+$json_raw = $json;
 $json = str_replace(['</', '<!--'], ['<\/', '<\!--'], $json);   /* nothing in the texts can close the script */
-$head = '<script>window.HASHROUTE=1;window.CONTENT_DATA=' . ($json ?: 'null') . '</script><meta name="robots" content="noindex,nofollow">';
+$ROOT = $BASE === '/';   /* the test site (/s/) keeps its #/ addresses and stays out of the search engines; at the root, real addresses and indexing */
+[$seo, $ssr, $start] = seo($json_raw, $PAGE, $PLANG, $BASE);
+$head = '<script>' . ($ROOT ? '' : 'window.HASHROUTE=1;') . ($start ? 'window.START=' . $start . ';' : '') . 'window.CONTENT_DATA=' . ($json ?: 'null') . '</script>' . ($ROOT ? '' : '<meta name="robots" content="noindex,nofollow">') . $seo;
+/* the head of index.html says what the home page is; for a work, its own title, description, address and picture take their place */
+$html = preg_replace(['#<title>.*?</title>\s*#s', '#<meta name="description"[^>]*>\s*#', '#<link rel="canonical"[^>]*>\s*#', '#<meta property="og:(title|description|url|image)"[^>]*>\s*#', '#<script type="application/ld\+json">.*?</script>\s*#s', '#<html lang="[^"]*">#'], ['', '', '', '', '', '<html lang="' . (['fr' => 'fr', 'kr' => 'ko'][$PLANG] ?? 'en') . '">'], $html);
+if ($ssr !== '') $html = preg_replace_callback('/<body[^>]*>/i', fn($m) => $m[0] . $ssr, $html, 1);
 /* where the page sends its visit counts, and the codes that prove to Google and Naver that the site is JJ's (set in the CMS settings) */
-$head .= '<meta name="hit" content="' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/index.php?hit=1">';
+$head .= '<meta name="hit" content="' . $BASE . 'index.php?hit=1">';
 foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verification'] as $k => $nm) { $c = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)(st_settings()["verify_$k"] ?? '')); if ($c !== '') $head .= '<meta name="' . $nm . '" content="' . $c . '">'; }
-echo preg_replace('/<head>/i', '<head>' . $head, $html, 1);
+echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 
-/* after the page has left: the report by mail, when it is due */
-if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); }
+/* after the page has left: the report by mail, when it is due, and the addresses of the pages */
+if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $BASE, $HERE); }
 /* after the page has left: the site's own update (maj.php?auto), at most every ten minutes, as content.php asked */
 if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping') && function_exists('fastcgi_finish_request')) {
-  @file_get_contents('https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
+  @file_get_contents('https://jjpo.us' . $BASE . 'maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
 }
 /* after the page has left: if pictures are still to prepare, prepare.php works on them for a while (at most once a minute), and no visitor waits */
 if (!empty($PENDING) && function_exists('fastcgi_finish_request')) {
   $stamp = $CACHE . '/prepare-stamp';
   if (!is_file($stamp) || time() - filemtime($stamp) > 60) {
     @touch($stamp); fastcgi_finish_request(); @ignore_user_abort(true); @set_time_limit(60);
-    $url = 'https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/prepare.php?json=1';   /* a fixed host: never one that a visitor's request names */
+    $url = 'https://jjpo.us' . $BASE . 'prepare.php?json=1';   /* a fixed host: never one that a visitor's request names */
     @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 40, 'header' => "User-Agent: jjpo.us\r\n"]]));
   }
 }
