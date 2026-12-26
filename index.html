@@ -212,7 +212,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
-.pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
+.pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top{top:-6px;right:-38px;margin:0} .pk.top{top:calc(-1.7em - 8px);left:0;margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn svg,.pk svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:1.2} .ttl .t .pn svg{width:18px;height:18px}
 .pk{position:absolute;z-index:6;display:flex;align-items:center;gap:14px;margin-top:.2em;padding:0 10px 0 0;background:var(--paper);font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
 .ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
@@ -1009,17 +1009,18 @@ const PENSVG='<svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3 7.6-7.6 2.4 2.4-7
 const pen={_j:null,_slug:null};
 const LG=()=>lang==='kr'?'KR':lang.toUpperCase();
 /* the fields: what is corrected, and where its pencil stands */
-/* lines: a list, one line per entry, corrected as written in the file (a name in Latin letters, "name | address") */
+/* top: a text of several paragraphs has one pencil, at the top right of its block, never one per paragraph.
+   lines: a list, one line per entry, corrected as written in the file (a name in Latin letters, "name | address") */
 const listOf=k=>()=>{ const h=$$('.cred h2',page).find(x=>x.dataset.k===k); return h? $$('li',h.parentNode) : []; }, listAt=els=>els[0]&&$('h2',els[0].closest('div'));
 const FIELDS={
   TITLE:{els:()=>[$('.plan .ttl .t',page)].filter(Boolean)},
-  TEXT:{els:()=>$$('.desc p',page), each:true},
-  QUOTE:{els:()=>$$('.quote p',page), at:els=>els[els.length-1]},
+  TEXT:{els:()=>$$('.desc p',page), top:true},
+  QUOTE:{els:()=>$$('.quote p',page), top:true},
   CREDITS:{els:listOf('credits'), at:listAt, lines:true},
   AWARDS:{els:listOf('awards'), at:listAt, lines:true},
   SCREENINGS:{els:listOf('screenings'), at:listAt, lines:true},
   BROADCASTING:{els:listOf('broadcasting'), at:listAt, lines:true},
-  ABOUT:{els:()=>$$('.about .desc p',page), each:true},
+  ABOUT:{els:()=>$$('.about .desc p',page), top:true},
   COLLABORATORS:{els:()=>$$('.collab > div',page), at:els=>els[0]&&$('h3',els[0].parentNode), lines:true}};
 /* which part of the file a field is in the language shown: that language, else the lines in no language ('-') */
 const LKEY=h=>{ const f=(pen._j&&pen._j.f||{})[h]; if(!f) return null; const L=LG(); return f[L]!=null? L : f['-']!=null? '-' : null; };
@@ -1032,7 +1033,8 @@ function penSync(){ const on=level==='page'&&!busy&&pageSlug;
 /* the pencils of the page shown, beside each field that exists in its language */
 function penMarks(){ if(!page||!pen._j||editing) return;
   Object.entries(FIELDS).forEach(([h,F])=>{ if(LKEY(h)===null) return; const els=F.els(); if(!els.length) return;
-    (F.each? els : [F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn',PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
+    (F.each? els : [F.top? els[0].parentNode : F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn'+(F.top?' top':''),PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
+      if(F.top&&getComputedStyle(x).position==='static') x.style.position='relative';
       b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); }); }
 { const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
 /* the words as written in the file: a title in italics goes back to *its stars* */
@@ -1042,7 +1044,7 @@ function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn
   const F=FIELDS[h], raw=F.lines? String(pen._j.f[h][LKEY(h)]||'').split('\n') : null, asIs=raw&&raw.length===edWas.length;   /* a list: each line as the file has it */
   edWas.forEach(([x],i)=>{ x.classList.remove('rv','rvt'); x.textContent= asIs? raw[i] : srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
   /* ✓ and × right beside the field, where its pencil was */
-  const k=el('span','pk'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.after(k);
+  const k=el('span','pk'+(F.top?' top':'')), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); if(F.top) at.appendChild(k); else at.after(k);
   ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
   (edWas.find(([x])=>x===at)||edWas[0])[0].focus(); }
 function stopEdit(back){ if(!editing) return; editing=null; if(page) $$('.pk',page).forEach(k=>k.remove());
@@ -1061,7 +1063,7 @@ function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug
     edWas.forEach(([x])=>{ const s=srcOf(x); x.textContent=''; s.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; x.appendChild(e); } else x.appendChild(document.createTextNode(t)); }); });
     edWas=edWas.map(([x])=>[x,x.innerHTML]); stopEdit(false); pen._j=null; pen._slug=null;
     if(h==='COLLABORATORS'){ const k=$('.collab',page); if(k) collabFill(k); }   /* the names come back as links */
-    const n=el('span','say'); n.style.position='absolute'; n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
+    const n=el('span','say'); n.style.position='absolute'; n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].top? f0[0]&&f0[0].parentNode : FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
     penSync(); }).catch(()=>say(sy,T('notsaved'))).finally(()=>{ ok.disabled=false; }); }
 addEventListener('keydown',e=>{ if(editing&&e.target&&(e.target.isContentEditable||e.target.closest&&e.target.closest('.pk'))) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
 
