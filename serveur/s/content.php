@@ -553,6 +553,21 @@ $data['site']['subtitles'] = [];
 foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
   $p = array_map('trim', explode('|', $l)); if (count($p) === 3 && $p[0] !== '') $data['site']['subtitles'][] = $p;
 }
+/* the passages of the films shown in the reel: content/_site/passages.txt, "work | start in seconds | length in seconds | film | noir" (film: its Bunny id,
+   or empty for the work's first film), a line each, as many as wanted for a work; the reel plays them right in the film, no clip file */
+$data['site']['passages'] = [];
+$PL = @file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [];
+foreach ($PL as $l) { $l = trim($l); if ($l === '' || $l[0] === '#') continue; if (preg_match('/^(off|non|aucun)$/i', $l)) $PL = []; break; }   /* "off" as the first line: the reel plays its 5-second clips again, as before */
+foreach ($PL as $l) {
+  $p = array_map('trim', explode('|', $l)); if (count($p) < 2 || !preg_match('/^[a-z0-9-]+$/', $p[0]) || !is_numeric($p[1])) continue;
+  $g = preg_match('/^[0-9a-f-]{36}$/', $p[3] ?? '') ? $p[3] : '';
+  if (preg_match('/^\d{1,2}$/', $p[3] ?? '')) { $f = (string)(((array)($data['works'][$p[0]]['films'] ?? []))[(int)$p[3] - 1] ?? '');   /* 2: the work's second film (BUNNY ID), whatever its id: a film put back on Bunny keeps its passages */
+    $f = trim(preg_replace('/^\(hidden\)\s*/i', '', trim(explode('|', $f)[0]))); if (!preg_match('/^[0-9a-f-]{36}$/', $f)) continue; $g = $f; }
+  if ($g === '') foreach ((array)($data['works'][$p[0]]['films'] ?? []) as $f) { $f = trim(explode('|', (string)$f)[0]); if (preg_match('/^[0-9a-f-]{36}$/', $f)) { $g = $f; break; } }
+  if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), max(3, min(30, (float)($p[2] ?? 0) ?: 10)), $g, preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0,
+    is_file($CFG['img'] . '/_t/passages/' . ($sn = $p[0] . '-' . str_replace('.', '_', (string)round((float)$p[1], 2)) . '.jpg')) ? $sn : '',
+    preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : ''];   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');

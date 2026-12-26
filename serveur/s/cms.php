@@ -502,7 +502,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
     $code = function ($v) { $v = (string)$v; if (preg_match('/content\s*=\s*["\']([^"\']+)/i', $v, $m)) $v = $m[1]; return preg_replace('/[^A-Za-z0-9_\-]/', '', trim($v)); };
     sets_put(['verify_google' => $code($_POST['google'] ?? ''), 'verify_naver' => $code($_POST['naver'] ?? '')]); $back('verif');
   }
-  if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles', 'portfolio', 'cv'], true))) {
+  if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles', 'portfolio', 'cv', 'passages'], true))) {
     $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
     $msg = write_file($path, (string)$_POST['text'], (string)$_POST['sha'] ?: null, 'CMS: ' . ($slug ?: $site));
     if (!$msg) { header('Location: cms.php?' . ($slug ? "w=$slug" : "site=$site") . '&ok=1'); exit; }
@@ -651,7 +651,7 @@ if ($slug || $site) {
   [$txt, $sha] = read_file($path);
   if ($txt === null) { echo '<p class="msg">' . tr('I cannot find this file on GitHub.', 'Je ne trouve pas ce fichier sur GitHub.', 'GitHub에서 이 파일을 찾을 수 없습니다.') . '</p>'; }
   else {
-    $label = $slug ? (title_of($txt) ?: $slug) : ['site' => tr('Site settings', 'Réglages du site', '사이트 설정'), 'names' => tr('Names in Korean', 'Noms en coréen', '한국어 이름'), 'subtitles' => tr('Translations of the reel lines', 'Traductions des lignes de la reel', '릴 문구 번역'), 'portfolio' => tr('Portfolio', 'Portfolio', '포트폴리오'), 'cv' => tr('CV', 'CV', '이력서')][$site] ?? $site;
+    $label = $slug ? (title_of($txt) ?: $slug) : ['site' => tr('Site settings', 'Réglages du site', '사이트 설정'), 'names' => tr('Names in Korean', 'Noms en coréen', '한국어 이름'), 'subtitles' => tr('Translations of the reel lines', 'Traductions des lignes de la reel', '릴 문구 번역'), 'portfolio' => tr('Portfolio', 'Portfolio', '포트폴리오'), 'cv' => tr('CV', 'CV', '이력서'), 'passages' => tr('Passages of the reel', 'Passages de la reel', '릴 구간')][$site] ?? $site;
     echo '<h1>' . e($label) . '</h1>';
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
@@ -879,7 +879,8 @@ let prev='';
   echo '<section id="names"><h2>' . tr('Names in Korean, for the credits', 'Noms en coréen, pour les crédits', '크레딧의 한국어 이름') . '</h2><p><small>' . tr('Left empty, a name stays in Latin letters on the Korean page. Each work also shows the names of its own credits, under them.', 'Laissé vide, un nom reste en lettres latines sur la page coréenne. Chaque œuvre montre aussi les noms de ses crédits, sous ceux-ci.', '비워 두면 한국어 페이지에서 라틴 문자로 남습니다. 각 작품 페이지의 크레딧 아래에도 그 작품의 이름들이 있습니다.') . '</small></p>'
     . $table('names', 'names', [tr('Name in the credits', 'Nom dans les crédits', '크레딧의 이름'), '한글'], ' = ') . '</section>';
   echo '<section id="subtitles"><h2>' . tr('The lines under the titles of the reel', 'Les lignes sous les titres de la reel', '릴 제목 아래 문구') . '</h2><p><small>' . tr('They come from the names of the clips on Bunny, in English, in pieces. The same pieces serve several works, hence one table for all.', 'Elles viennent des noms des clips sur Bunny, en anglais, par morceaux. Les mêmes morceaux servent à plusieurs œuvres, d’où un seul tableau pour toutes.', 'Bunny 클립 이름(영어)을 조각으로 나눈 것입니다. 같은 조각이 여러 작품에 쓰이므로 표 하나로 모았습니다.') . '</small></p>'
-    . $table('subtitles', 'subs', ['EN', 'FR', 'KR'], ' | ') . '</section>';
+    . $table('subtitles', 'subs', ['EN', 'FR', 'KR'], ' | ') . '</section>'
+    . '<section id="passages"><h2>' . tr('Passages of the reel', 'Passages de la reel', '릴 구간') . '</h2><p><small>' . tr('Each 5-second clip plays 10 seconds from the same moment of its film. Writing off on the first line brings the clips back.', 'Chaque clip de 5 secondes joue 10 secondes au même moment de son film. Écrire off en première ligne remet les clips.', '5초 클립마다 영상의 같은 순간부터 10초를 재생합니다. 첫 줄에 off를 쓰면 클립으로 돌아갑니다.') . '</small></p><p><a href="cms.php?site=passages">' . tr('Edit the list', 'Modifier la liste', '목록 수정') . '</a></p></section>';
 
   /* the portfolio and the CV */
   echo '<section><h2>' . tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') . '</h2>' . pdf_rows()

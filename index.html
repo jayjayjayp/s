@@ -433,10 +433,10 @@ const n=()=>REEL.length, mod=i=>((i%n())+n())%n();
 const slides=[];
 function buildReel(){ trackEl.innerHTML=''; slides.length=0;
   REEL.forEach((r,i)=>{ const d=el('div','sl'); const w=WK[r.slug];
-    if(r.base){ d.appendChild(Object.assign(new Image(),{className:'st',alt:'',decoding:'async'}));   /* the clip's still, under it: never a black screen while the clip comes */
-      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; v.poster=CDN+r.base+'.jpg';
+    if(r.base||r.p){ d.appendChild(Object.assign(new Image(),{className:'st',alt:'',decoding:'async',onerror(){ this.removeAttribute('src'); }}));   /* the clip's still, under it: never a black screen while the clip comes */
+      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='none'; if(r.base) v.poster=CDN+r.base+'.jpg';
       v.addEventListener('playing',()=>d.classList.add('live')); v.addEventListener('ended',()=>{ if(CLIPTEST){ v.currentTime=0; v.play().catch(()=>{}); return; } if(level==='reel'&&i===cur&&!busy) step(1); });
-      v.addEventListener('timeupdate',()=>{ if(!CLIPTEST&&level==='reel'&&i===cur&&!busy&&v.duration&&v.currentTime>1&&v.duration-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
+      v.addEventListener('timeupdate',()=>{ const p=REEL[i].p, end=p? p[0]+p[1] : v.duration; if(!CLIPTEST&&level==='reel'&&i===cur&&!busy&&end&&v.currentTime>(p?p[0]:0)+1&&end-v.currentTime<DUR*.85/1000+.2) step(1); });   /* a passage of a film: it moves on at the passage's end */   /* a little before its end, so that it still plays while it slides away (a short or stalled clip moves on when it ends) */
       d.appendChild(v); }
     else if(r.still){ const im=new Image(); im.src=r.still; im.alt=altOf(w); d.appendChild(im); }
     d.appendChild(el('div','ttl','<div class="t"></div><div class="s"></div>'));
@@ -445,24 +445,42 @@ function buildReel(){ trackEl.innerHTML=''; slides.length=0;
    whole clip, white; black only for the clips listed here, white nearly all over from start to end. JJ's rule: never white and black together, never
    a change during a clip, Breath stays white (no clip is clearly whiter than Breath today, so the list is empty). Known before the clip shows */
 const BLACKCLIPS=new Set([]);
-const inkOf=i=>!!(REEL[i]&&BLACKCLIPS.has(REEL[i].base));
+const inkOf=i=>!!(REEL[i]&&(REEL[i].p? REEL[i].p[3] : BLACKCLIPS.has(REEL[i].base)));   /* a passage: black only if passages.txt says noir */
 function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.classList.toggle('pale',inkOf(i))));
   const on=level==='reel'&&inkOf(cur); [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus',pm),$('.plus',pm)].forEach(e=>e&&e.classList.toggle('pale',on)); }
-function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src){ v._src=1; const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
+/* a passage, right in the film (HLS): only the pieces of these seconds are fetched, at the best size the screen shows, from the first piece on;
+   if the film cannot be read, the work's clip takes its place (or the reel moves on) */
+function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8', fp=r.p[6]||''; v.style.objectPosition= fp[0]==='x'? fp.slice(1)+'% 50%' : fp[0]==='y'? '50% '+fp.slice(1)+'%' : ''; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
+  const fail=()=>{ v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
+  needHls().then(()=>{ if(!r.p) return;
+    if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
+      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], need=l=>Math.max(innerHeight*DPR, innerWidth*DPR*l.height/l.width)*.92;   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
+        let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; }); h.startLevel=b; h.autoLevelCapping=-1; });   /* the smallest level that is never blown up, from the first picture */
+      h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fail(); }); h.loadSource(hu); h.attachMedia(v); }
+    else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true}); v.addEventListener('error',fail,{once:true}); v.src=hu; }
+    else fail(); }); }
+function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&REEL[k].p[4]) st.src=IMG+'_t/passages/'+REEL[k].p[4]; armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
+  if(v&&!v._src){ v._src=1; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true}); const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
   return v; }
 function layReel(anim,delay){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n()), s=slides[i];
   s.style.transition= anim&&Math.abs(d)<=1?`transform ${DUR*0.85}ms ${EZ} ${delay||0}ms`:'none';
   s.style.transform=tr(AX(),d*100+'%'); s.style.visibility=Math.abs(d)<=1?'':'hidden'; }); }
-function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause(); });
+function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause();
+    if(v&&v._h&&i!==cur&&i!==was&&i!==mod(cur+1)&&i!==mod(cur-1)){ v._h.destroy(); v._h=null; v._src=0; v.removeAttribute('src'); try{ v.load(); }catch(e){} } });   /* a passage far from the screen lets its film go (its pieces stay in the browser's cache) */
   if(was!==undefined) later(()=>{ const o=slides[was], w=o&&o.querySelector('video'); if(was!==cur&&w) w.pause(); },DUR);   /* the clip that leaves plays on until it is out of sight */
-  const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=0; }catch(e){} v.play().catch(()=>{}); }
+  const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{}); }
   const c0=cur, next=()=>{ if(cur===c0) arm(cur+1); };   /* the next clip is fetched once this one can play to its end: one clip at a time on the line */
   if(!v||v.readyState>=4) later(next,600); else { v.addEventListener('canplaythrough',next,{once:true}); later(next,5000); } }
+if(/[?&]dbg\b/.test(location.search)){ const o=document.createElement('pre'); o.id='dbg'; o.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:11px monospace;color:#0f0;background:rgba(0,0,0,.7);padding:6px;margin:0;pointer-events:none;white-space:pre';
+  document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(o)); setInterval(()=>{ if(!o.isConnected&&document.body) document.body.appendChild(o); const s=slides&&slides[cur], v=s&&s.querySelector('video'), r=REEL&&REEL[cur]; if(!v||!r) return;
+    const h=v._h, L=h&&h.levels&&h.levels[h.currentLevel], b=v.buffered.length? v.buffered.end(v.buffered.length-1).toFixed(1):'-';
+    o.textContent=[r.slug+(r.p?' passage '+r.p[0]+'+'+r.p[1]:' clip'), 'start '+(v._t1&&v._t0? Math.round(v._t1-v._t0)+' ms':'…'), 'video '+v.videoWidth+'x'+v.videoHeight+(L?' level '+L.height+'p '+Math.round(L.bitrate/1e3)+'k':''), 'screen '+innerWidth+'x'+innerHeight+' dpr '+DPR, 't '+v.currentTime.toFixed(2)+' buf '+b+' ready '+v.readyState, h? 'levels '+h.levels.map(l=>l.height).join(' ')+' start '+h.startLevel+' cap '+h.autoLevelCapping : ''].join('\n'); },400); }
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
 /* from the reel, a work opens at once */
-function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
+let RESUME=null;   /* the work opened from a passage: its film starts where the reel left it */
+function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=slides[cur]&&$('video',slides[cur]); RESUME= r.p&&v&&v.currentTime>r.p[0]? {slug:r.slug,g:r.p[2],t:v.currentTime} : null; openPage(r.slug); } }
 /* from one clip to the next, the things move one after the other: the title, the first line under it, the second line, then the clip.
    Those that leave go first and fade on their way; those that come rise and fade in at the end, in the same order. A gesture during the move
    waits for its end; with less motion asked for (prefers-reduced-motion), all moves at once */
@@ -927,7 +945,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     else v.src= v.canPlayType('application/vnd.apple.mpegurl')? hu : mu;
     v._go=1; }
   function start(){ v.muted=muted; v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); }); ct.classList.add('on'); }
-  function toggle(){ if(s._space){ fb.classList.add('loading'); s._space.click(); return; } if(fb.classList.contains('loading')) return; if(!v._go){ fb.classList.add('loading'); lb(0.03); v._ld=1; load(k,0,true); return; } v.paused? start() : v.pause(); }
+  function toggle(){ if(s._space){ fb.classList.add('loading'); s._space.click(); return; } if(fb.classList.contains('loading')) return; if(!v._go){ fb.classList.add('loading'); lb(0.03); v._ld=1; const rs=RESUME&&RESUME.slug===w.slug&&RESUME.g===F[k].g? RESUME.t : 0; RESUME=null; load(k,rs,true); return; } v.paused? start() : v.pause(); }
   const lbEl=$('.lb',fb), lb=p=>{ lbEl.style.width=(Math.max(parseFloat(lbEl.style.width)||0,Math.min(1,p)*100))+'%'; };
   v.addEventListener('progress',()=>{ if(v._ld) lb((bufEnd(v)-v.currentTime)/4); });
   v.addEventListener('playing',()=>{ if(v._ld){ v._ld=0; lb(1); later(()=>{ lbEl.style.transition='none'; lbEl.style.width='0'; void lbEl.offsetWidth; lbEl.style.transition=''; },500); } });
@@ -1266,6 +1284,140 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
       it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam) || (m&&{projectName:m[2],link:'https://jjpo.us/'+m[1]+'/'+m[2]}), s=it&&matchWork(it);
     if(s){ REEL.forEach((r,j)=>{ if(r.slug===s) REEL.splice(j,1); }); REEL.unshift({slug:s,base:CLIPTEST,sub:(it.subtitle||'').trim()}); }   /* a clip file by its name */
     else { const k=REEL.findIndex(r=>r.slug===CLIPTEST); if(k>0) REEL.unshift(...REEL.splice(k,1)); } } }
+/* the passages of the films (content/_site/passages.txt, set in the CMS): a work that has some plays one of them, drawn at random, right in its film;
+   its clip stays as a spare. A selected work with passages and no clip takes its chance in the draw too. ?nopass: the clips only, to compare */
+const NOPASS=/[?&]nopass/.test(location.search);
+function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST) return;
+  const PT=(location.search.match(/[?&]pass=([^&]+)/)||[])[1];   /* ?pass=<work>:<start>:<length>,…: these passages first, to try them before they are written down */
+  if(PT){ P={}; decodeURIComponent(PT).split(',').forEach(x=>{ const [s,t,d,k]=x.split(':'), f=films(WK[s])[0]; if(f) (P[s]=P[s]||[]).push([+t,+d||10,f.g,k==='noir'?1:0]); });
+    Object.keys(P).reverse().forEach(s=>{ const j=REEL.findIndex(r=>r.slug===s); const r=j>=0? REEL.splice(j,1)[0] : {slug:s,sub:''}; REEL.unshift(r); }); }
+  SEL.filter(s=>P[s]&&P[s].length&&!REEL.some(r=>r.slug===s)&&Math.random()<.5).forEach(s=>REEL.splice(Math.floor(Math.random()*(REEL.length+1)),0,{slug:s,sub:''}));
+  if(REEL.length>10) REEL.length=10;
+  REEL.forEach(r=>{ const l=P[r.slug]; if(!l||!l.length) return; const own=r.base&&l.find(x=>x[5]===r.base);
+    if(own) r.p=own; else if(!r.base||PT) r.p=l[Math.floor(Math.random()*l.length)]; }); }   /* the clip drawn gives way to its own passage, the same moment lengthened; a clip never found in its film stays as it is */
+/* ?scan=<work>[&f=<film number, from 0>][&every=<seconds>][&from=<s>][&to=<s>]: a contact sheet of a film, one picture every few seconds with its time,
+   to choose the passages of the reel (a cut shows as a change from one picture to the next). A tool: nothing of it shows otherwise */
+function scanFilm(){ const q=new URLSearchParams(location.search), w=WK[q.get('scan')]; if(!w) return; pauseReel();
+  const F=films(w), g=(F[+(q.get('f')||0)]||F[0]||{}).g; if(!g) return; const ev=+(q.get('every')||2);
+  const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;font:11px system-ui;color:#fff';
+  document.body.appendChild(box); const v=document.createElement('video'); v.muted=true; v.playsInline=true;
+  needHls().then(()=>{ const h=new Hls({startLevel:0,capLevelToPlayerSize:false,maxBufferLength:4}); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v);
+    h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; });
+    v.addEventListener('loadedmetadata',async()=>{ const end=Math.min(v.duration,+(q.get('to')||1e9)), d0=[]; box.dataset.dur=v.duration.toFixed(1);
+      for(let t=+(q.get('from')||0);t<end;t+=ev){ await new Promise(ok=>{ const done=()=>{ v.removeEventListener('seeked',done); ok(); }; v.addEventListener('seeked',done); v.currentTime=t; setTimeout(done,8000); });
+        const c=document.createElement('canvas'); c.width=160; c.height=Math.round(160*(v.videoHeight||9)/(v.videoWidth||16)); c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+        let yl=''; if(q.has('y')){ const Y=document.createElement('canvas'), w=480, hh=Math.round(480*v.videoHeight/v.videoWidth), y0=Math.round(hh*.7); Y.width=w; Y.height=hh-y0; const yx=Y.getContext('2d'); yx.drawImage(v,0,v.videoHeight*.7,v.videoWidth,v.videoHeight*.3,0,0,w,hh-y0);
+          const dd=yx.getImageData(0,0,w,hh-y0).data; let n=0; for(let i=0;i<dd.length;i+=4){ const r=dd[i],g=dd[i+1],b=dd[i+2]; if(r>150&&g>120&&b<110&&r-b>70&&g-b>50) n++; } yl=n>=20? ' ST'+n : ''; if(n>=20) d0.push(Math.round(t)); }   /* ?y: yellow subtitle letters counted */
+        const d=el('div',''); d.style.cssText='width:160px'; d.appendChild(c); d.appendChild(document.createTextNode(Math.floor(t/60)+':'+pad(Math.floor(t%60))+yl)); box.appendChild(d); }
+      if(q.has('y')){ const o=document.createElement('pre'); o.id='subs'; o.style.cssText='width:100%;color:#ff0'; o.textContent='sous-titres à : '+d0.join(' '); box.prepend(o); }
+      box.dataset.done=1; },{once:true}); }); }
+/* ?autoscan=<work>,<work>… or ?autoscan=all: each film played fast, one small grey picture per frame shown, to find its cuts and propose
+   10-second passages inside one shot, away from the title and the credits (a tool: nothing of it shows otherwise; the choice stays a person's) */
+async function autoScan(){ const q=new URLSearchParams(location.search), want=q.get('autoscan'); pauseReel(); await needHls();
+  const list=(want==='all'? SEL.slice() : want.split(',')).filter(s=>WK[s]&&films(WK[s]).length);
+  const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;font:11px system-ui;color:#fff'; document.body.appendChild(box);
+  const out=document.createElement('pre'); out.id='autoscan'; out.style.cssText='white-space:pre-wrap;margin:0 0 8px'; box.appendChild(out);
+  const W=48,H=27, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const cx=cv.getContext('2d',{willReadFrequently:true});
+  for(const slug of list){ const g=films(WK[slug])[+(q.get('f')||0)]?.g||films(WK[slug])[0].g; out.textContent+=slug+' …\n';
+    const S=await new Promise(done=>{ const v=document.createElement('video'); v.muted=true; v.playsInline=true; const h=new Hls({startLevel:0,maxBufferLength:60,maxMaxBufferLength:120}); const sm=[], th=[]; let to;
+      const fin=()=>{ clearTimeout(to); try{ h.destroy(); }catch(e){} done({sm,th,dur:v.duration||0}); };
+      h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; v.playbackRate=16; v.play().catch(()=>{}); }); h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fin(); });
+      const grab=(now,m)=>{ try{ cx.drawImage(v,0,0,W,H); const d=cx.getImageData(0,0,W,H).data, a=new Uint8Array(W*H); let sum=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; sum+=a[i]; }
+          let m2=0; const mu=sum/a.length; for(let i=0;i<a.length;i++) m2+=(a[i]-mu)**2; sm.push({t:m.mediaTime,a,mu,sd:Math.sqrt(m2/a.length)});
+          if(!th.length||m.mediaTime-th[th.length-1].t>=1){ const k=document.createElement('canvas'); k.width=240; k.height=Math.round(240*(v.videoHeight||9)/(v.videoWidth||16)); k.getContext('2d').drawImage(v,0,0,k.width,k.height); th.push({t:m.mediaTime,k}); } }catch(e){}
+        if(!v.ended) v.requestVideoFrameCallback(grab); };
+      v.requestVideoFrameCallback(grab); v.addEventListener('ended',fin); to=setTimeout(fin,240000); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v); });
+    const sm=S.sm, dur=S.dur||(sm.length? sm[sm.length-1].t:0), cuts=[];
+    for(let i=1;i<sm.length;i++){ const A=sm[i-1],B=sm[i]; let dd=0,co=0; for(let j=0;j<A.a.length;j++){ dd+=Math.abs(A.a[j]-B.a[j]); co+=(A.a[j]-A.mu)*(B.a[j]-B.mu); } dd/=A.a.length; co/=A.a.length*(A.sd*B.sd||1);
+      B.d=dd; if(dd>14&&co<.6||dd>40) cuts.push(B.t); }
+    /* shots: between two cuts; a passage is 10 s of one shot, not at the very start (title) or in the last 15 % (credits), not dark or empty */
+    const edges=[0,...cuts,dur], cand=[];
+    for(let i=0;i<edges.length-1;i++){ const a=Math.max(edges[i]+.4,dur*.06), b=Math.min(edges[i+1]-.4,dur*.85); if(b-a<6) continue; const L=Math.min(10,b-a);
+      let best=null; for(let t=a;t+L<=b+.01;t+=1){ const in_=sm.filter(x=>x.t>=t&&x.t<=t+L); if(in_.length<3) continue; const mu=in_.reduce((x,y)=>x+y.mu,0)/in_.length, sd=in_.reduce((x,y)=>x+y.sd,0)/in_.length,
+          mv=in_.slice(1).reduce((x,y)=>x+(y.d||0),0)/Math.max(1,in_.length-1); if(mu<14||sd<8) continue; const sc=sd*(L/10)-Math.abs(mv-3)*2; if(!best||sc>best.sc) best={t,L,mu,sd,mv,sc}; }
+      if(best) cand.push(best); }
+    cand.sort((x,y)=>y.sc-x.sc);
+    out.textContent=out.textContent.replace(slug+' …\n', slug+'  ('+Math.round(dur)+' s, '+sm.length+' images, '+cuts.length+' coupes)\n'+cand.slice(0,8).map(c=>'  '+slug+' | '+Math.round(c.t)+' | '+Math.round(c.L)+(c.mu>165?' | | noir':'')+'   ('+Math.floor(c.t/60)+':'+pad(Math.round(c.t%60))+', clarté '+Math.round(c.mu)+', détail '+Math.round(c.sd)+', mouvement '+c.mv.toFixed(1)+')').join('\n')+'\n');
+    const row=el('div',''); row.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 12px'; row.appendChild(document.createTextNode(slug+' ')); box.appendChild(row);
+    cand.slice(0,8).forEach(c=>{ const f=S.th.find(x=>x.t>=c.t+c.L/2)||S.th[S.th.length-1]; if(!f) return; const k=f.k;
+      const d=el('div',''); d.appendChild(k); d.appendChild(document.createTextNode(' '+Math.floor(c.t/60)+':'+pad(Math.round(c.t%60)))); row.appendChild(d); }); }
+  out.dataset.done=1; out.textContent+='fini\n'; }
+/* ?clipmatch=all or ?clipmatch=<work>,…: each 5-second clip of the reel looked for in its work's films (pictures compared at 0, 1, 2, 3 and 4 s, then to the
+   frame), to lengthen it to 10 s from the same moment; written as the lines of passages.txt, with the clip's picture beside the film's to check by eye. A tool */
+async function clipMatch(){ const q=new URLSearchParams(location.search), want=q.get('clipmatch'); pauseReel(); await needHls();
+  const W=48,H=27, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const cx=cv.getContext('2d',{willReadFrequently:true});
+  const vec=v=>{ cx.drawImage(v,0,0,W,H); const d=cx.getImageData(0,0,W,H).data, a=new Float32Array(W*H); let s=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; s+=a[i]; }
+    const mu=s/a.length; let q2=0; for(let i=0;i<a.length;i++){ a[i]-=mu; q2+=a[i]*a[i]; } const sd=Math.sqrt(q2/a.length)||1; for(let i=0;i<a.length;i++) a[i]/=sd; return {a,mu,sd}; };
+  const cor=(x,y)=>{ let c=0; for(let i=0;i<x.a.length;i++) c+=x.a[i]*y.a[i]; return c/x.a.length; };
+  const seek=(v,t)=>new Promise(ok=>{ const f=()=>ok(); v.addEventListener('seeked',f,{once:true}); setTimeout(f,6000); v.currentTime=t; });
+  const shot=(v,w)=>{ const k=document.createElement('canvas'); k.width=w; k.height=Math.round(w*(v.videoHeight||9)/(v.videoWidth||16)); k.getContext('2d').drawImage(v,0,0,k.width,k.height); return k; };
+  const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;font:11px system-ui;color:#fff'; document.body.appendChild(box);
+  const out=document.createElement('pre'); out.id='clipmatch'; out.style.cssText='white-space:pre-wrap;margin:0 0 8px'; box.appendChild(out);
+  const by={}; pool().forEach(c=>{ const s=matchWork(c); if(s&&films(WK[s]).length) (by[s]=by[s]||[]).push(c); });
+  const works=(want==='all'? SEL : want.split(',')).filter(s=>by[s]);
+  const missing=SEL.filter(s=>!by[s]).map(s=>s+(films(WK[s]).length?' (pas de clip)':' (pas de film)'));
+  out.textContent='# œuvres sans clip : '+missing.join(', ')+'\n';
+  /* a film read once, fast, one grey picture per frame shown */
+  const readFilm=g=>new Promise(done=>{ const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.crossOrigin='anonymous'; const h=new Hls({startLevel:0,maxBufferLength:60,maxMaxBufferLength:120}); const sm=[]; let to;
+    const fin=()=>{ clearTimeout(to); v.pause(); done({sm,v,h,dur:v.duration||0}); };
+    h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; v.playbackRate=16; v.play().catch(()=>{}); }); h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fin(); });
+    const grab=(now,m)=>{ try{ const r=vec(v); r.t=m.mediaTime; r.w=wide(v); r.y=yellow(v); sm.push(r); }catch(e){} if(!v.ended) v.requestVideoFrameCallback(grab); };
+    v.requestVideoFrameCallback(grab); v.addEventListener('ended',fin); to=setTimeout(fin,300000); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v); });
+  /* a clip cut out of a wider (or taller) film: its pictures looked for at every place across the film's picture, the clip's height (or width) kept */
+  const WC=document.createElement('canvas'), wx=WC.getContext('2d',{willReadFrequently:true}), YC=document.createElement('canvas'), yx=YC.getContext('2d',{willReadFrequently:true});
+  /* subtitles burnt into a film (yellow letters low in the picture): counted, so that a passage never shows them */
+  const yellow=v=>{ const w=480, h=Math.round(480*(v.videoHeight||9)/(v.videoWidth||16)), y0=Math.round(h*.7); YC.width=w; YC.height=h-y0; yx.drawImage(v,0,y0*(v.videoHeight/h),v.videoWidth,(h-y0)*(v.videoHeight/h),0,0,w,h-y0);
+    const d=yx.getImageData(0,0,w,h-y0).data; let n=0; for(let i=0;i<d.length;i+=4){ const r=d[i],g=d[i+1],b=d[i+2]; if(r>150&&g>120&&b<110&&r-b>70&&g-b>50) n++; } return n; };
+  const wide=v=>{ const A=(v.videoWidth||16)/(v.videoHeight||9); let w,h; if(A>=16/9){ h=48; w=Math.min(400,Math.round(48*A)); } else { w=86; h=Math.min(400,Math.round(86/A)); }
+    WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Uint8Array(w*h); for(let i=0;i<a.length;i++) a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; return {a,w,h}; };
+  const refAt=(v,w,h)=>{ WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Float32Array(w*h); let s=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; s+=a[i]; }
+    const mu=s/a.length; let q=0; for(let i=0;i<a.length;i++){ a[i]-=mu; q+=a[i]*a[i]; } const sd=Math.sqrt(q/a.length)||1; for(let i=0;i<a.length;i++) a[i]/=sd; return a; };
+  const winCor=(F,ref,cw,ch,ox,oy)=>{ let s=0,q=0,c=0; const n=cw*ch; for(let y=0;y<ch;y++){ const row=(y+oy)*F.w+ox; for(let x=0;x<cw;x++){ const p=F.a[row+x]; s+=p; q+=p*p; c+=p*ref[y*cw+x]; } }
+    const mu=s/n, sd=Math.sqrt(Math.max(1e-6,q/n-mu*mu)); return (c/n)/sd; };   /* the reference is centred, so the window's mean drops out */
+  const lines=[];
+  for(const slug of works){ const F=films(WK[slug]); out.textContent+=slug+' …\n';
+    const clips=[]; for(const c of by[slug]){ const v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.preload='auto'; v.src=CDN+c.base_filename+'.mp4';
+      try{ await new Promise((ok,no)=>{ v.addEventListener('loadeddata',ok,{once:true}); v.addEventListener('error',no,{once:true}); setTimeout(no,20000); });
+        const refs=[]; for(const o of [0.05,.5,1,1.5,2,2.5,3,3.5,4,4.5]){ if(o>=v.duration-.05||refs.length>=5) break; await seek(v,o); const r=vec(v); if(r.sd>=6){ const k=document.createElement('canvas'); k.width=160; k.height=Math.round(160*v.videoHeight/v.videoWidth); k.getContext('2d').drawImage(v,0,0,k.width,k.height); refs.push({o,...r,cv:k,A:v.videoWidth/v.videoHeight}); } }   /* a black or empty picture (a fade) tells nothing: skipped */ await seek(v,0.05); clips.push({c,refs,pic:shot(v,240),dur:v.duration}); }
+      catch(e){ clips.push({c,refs:[],err:1}); } v.removeAttribute('src'); v.load(); }
+    const films_=[]; for(let fi=0;fi<F.length&&fi<4;fi++) films_.push({fi,g:F[fi].g,...await readFilm(F[fi].g)});
+    const found=[];
+    for(const k of clips){ let best={sc:-1};
+      if(k.refs.length) for(const f of films_){ const sm=f.sm; let j0=0; for(let i=0;i<sm.length;i++){ const t=sm[i].t; let s=0,n=0;
+          for(const r of k.refs){ while(j0<sm.length-1&&sm[j0].t<t) j0++; let j=i; while(j<sm.length-1&&sm[j].t<t+r.o) j++; s+=cor(r,sm[j]); n++; } s/=n; if(s>best.sc) best={sc:s,t,f}; } }
+      found.push({...k,best}); }
+    for(const k of found){ if(!k.refs.length||k.best.sc>=.6) continue;
+      for(const f of films_) for(const sc_ of [1,.8,.65,.5]){ const F0=f.sm.find(x=>x.w); if(!F0) continue; const FW=F0.w.w, FH=F0.w.h, cA=k.refs[0].A, fA=FW/FH; if(sc_===1&&Math.abs(cA/fA-1)<.12) continue;   /* the clip may also be a closer framing: smaller windows */
+        const cw=Math.round((cA<fA? FH*cA : FW)*sc_), ch=Math.round((cA<fA? FH : FW/cA)*sc_); if(cw<8||ch<8) continue; const R=k.refs.map(r=>({o:r.o,a:refAt(r.cv,cw,ch)})), top=[];
+        for(let i=0;i<f.sm.length;i++){ const F=f.sm[i].w; if(!F) continue; let b0=-2,bx=0,by=0; for(let ox=0;ox<=FW-cw;ox+=2) for(let oy=0;oy<=FH-ch;oy+=2){ const c=winCor(F,R[0].a,cw,ch,ox,oy); if(c>b0){ b0=c; bx=ox; by=oy; } }
+          top.push({i,c:b0,ox:bx,oy:by}); }
+        top.sort((x,y)=>y.c-x.c); for(const tp of top.slice(0,40)){ const t=f.sm[tp.i].t-R[0].o; let sc=0,n=0;
+          for(const r of R){ let j=tp.i; while(j<f.sm.length-1&&f.sm[j].t<t+r.o) j++; while(j>0&&f.sm[j-1].t>=t+r.o) j--; const F=f.sm[j].w; if(!F) continue; let bb=-2; for(let dx=-2;dx<=2;dx+=2) for(let dy=-2;dy<=2;dy+=2){ const ox=tp.ox+dx, oy=tp.oy+dy; if(ox<0||oy<0||ox>FW-cw||oy>FH-ch) continue; bb=Math.max(bb,winCor(F,r.a,cw,ch,ox,oy)); } sc+=bb; n++; }
+          sc/=n||1; if(sc>k.best.sc) k.best={sc,t:Math.max(0,t),f,crop:{ox:tp.ox,oy:tp.oy,cw,ch,FW,FH,R}}; } } }
+    /* to the frame: the first picture of the clip against the film around the time found, step 1/25 s */
+    for(const k of found){ const b=k.best; if(!b.f||b.sc<.45) continue; const v=b.f.v; let bt=b.t, bs=-2;
+      const r0=k.refs[0]; for(let t=Math.max(0,b.t-.4);t<=b.t+.4;t+=.04){ await seek(v,t+r0.o); try{ const s=b.crop? winCor(wide(v),b.crop.R[0].a,b.crop.cw,b.crop.ch,b.crop.ox,b.crop.oy) : cor(r0,vec(v)); if(s>bs){ bs=s; bt=t; } }catch(e){} }
+      b.t=Math.round(bt*100)/100; b.fine=bs; await seek(v,b.t); b.pic=shot(v,240);
+      const late=b.f.sm.filter(x=>x.t>=b.t+5&&x.t<=b.t+10), mu=late.length? late.reduce((p,x)=>p+x.mu,0)/late.length : 0, first=b.f.sm.filter(x=>x.t>=b.t&&x.t<b.t+5), mu0=first.length? first.reduce((p,x)=>p+x.mu,0)/first.length : 0;
+      b.mu0=mu0; b.mu=mu; }
+    found.sort((x,y)=>(x.best.t||0)-(y.best.t||0));
+    const txt=[slug+'  ('+F.length+' film'+(F.length>1?'s':'')+', '+found.length+' clip'+(found.length>1?'s':'')+')'];
+    found.forEach((k,i)=>{ const b=k.best, base=k.c.base_filename;
+      if(k.err){ txt.push('  # '+base+' : clip illisible, gardé tel quel'); return; }
+      if(!b.f||b.sc<.45){ txt.push('  # '+base+' : introuvable dans le film (meilleur '+(b.sc||0).toFixed(2)+'), gardé tel quel'); return; }
+      if(b.sc<.6){ txt.push('  # à vérifier : '+slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(BLACKCLIPS.has(base)?'noir':'')+' | '+base+(b.crop?' | x'+Math.round(100*b.crop.ox/Math.max(1,b.crop.FW-b.crop.cw)):'')+'   (ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+')'); return; }
+      const nx=found.slice(i+1).find(o=>o.best.f===b.f&&o.best.sc>=.6), over=nx&&nx.best.t<b.t+10? '  # chevauche le suivant ('+Math.floor(nx.best.t/60)+':'+pad(Math.floor(nx.best.t%60))+')' : '';
+      const sub=b.f.sm.filter(x=>x.t>=b.t&&x.t<=b.t+10&&x.y>=20).length, subs=sub>=2? '  # sous-titres dans le film' : '';
+      const noir=BLACKCLIPS.has(base), warn=subs+((!noir&&b.mu>165)? '  # 5 s ajoutées très blanches' : (noir&&b.mu<90? '  # 5 s ajoutées sombres' : ''));
+      const pos=b.crop? ' | '+(b.crop.FW>b.crop.cw? 'x'+Math.round(100*b.crop.ox/(b.crop.FW-b.crop.cw)) : 'y'+Math.round(100*b.crop.oy/(b.crop.FH-b.crop.ch)))+(b.crop.cw<b.crop.FW&&b.crop.ch<b.crop.FH? '  # plan plus serré que le film (zoom '+(b.crop.FH/b.crop.ch).toFixed(2)+')' : '') : '';   /* where the clip sits in a wider film: the reel shows that part */
+      const l=slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(noir?'noir':'')+' | '+base+pos; lines.push(l);
+      txt.push('  '+l+'   ('+Math.floor(b.t/60)+':'+pad((b.t%60).toFixed(1).padStart(4,'0'))+', ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+', clarté '+Math.round(b.mu0)+' puis '+Math.round(b.mu)+')'+over+warn); });
+    out.textContent=out.textContent.replace(slug+' …\n',txt.join('\n')+'\n');
+    const row=el('div',''); row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px;align-items:flex-end'; row.appendChild(document.createTextNode(slug+' '));
+    found.forEach(k=>{ const d=el('div',''); d.style.cssText='display:flex;flex-direction:column;gap:2px;border-left:1px solid #555;padding-left:4px'; if(k.pic) d.appendChild(k.pic); if(k.best.pic) d.appendChild(k.best.pic);
+      d.appendChild(document.createTextNode(k.best.t!=null&&k.best.sc>=.45? Math.floor(k.best.t/60)+':'+pad(Math.floor(k.best.t%60))+(k.best.sc<.6?' ?':'') : 'non trouvé')); row.appendChild(d); }); box.appendChild(row);
+    films_.forEach(f=>{ try{ f.h.destroy(); }catch(e){} }); }
+  out.textContent+='\n# passages.txt\n'+lines.join('\n')+'\nfini\n'; out.dataset.done=1; }
 /* ?clip=<work> or ?clip=<clip file name> in the address: that clip first, and it plays on in a loop (to look at one clip) */
 const CLIPTEST=decodeURIComponent((location.search.match(/[?&]clip=([^&]+)/)||[])[1]||'')||undefined;
 /* ?gridcheck in the address: every planche drawn at several screen widths and densities, with the earlier rules and with the new ones;
@@ -1301,11 +1453,14 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   (SITE.subtitles||[]).forEach(([en,fr,kr])=>SUBD[subKey(en)]={en,fr,kr});
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[];
   /* the reel: the clips the server drew, in the order it drew them */
-  makeReel(videos);
+  makeReel(videos); addPassages();
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+(p.file||('jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'))}); });
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   if(/[?&]gridcheck/.test(location.search)) gridCheck();
+  if(/[?&]scan=/.test(location.search)) scanFilm();
+  if(/[?&]autoscan=/.test(location.search)) autoScan();
+  if(/[?&]clipmatch=/.test(location.search)) clipMatch();
   const v0=slides[0]&&$('video',slides[0]), st0=slides[0]&&$('img.st',slides[0]); ldSet(0.3); mark('reel built');
   if(st0) st0.addEventListener('load',()=>{ ldSet(0.5); mark('still'); },{once:true});
   if(v0){ const up=()=>{ if(v0.duration) ldSet(0.5+0.45*bufEnd(v0)/v0.duration); };
