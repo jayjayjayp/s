@@ -1310,7 +1310,7 @@ function scanFilm(){ const q=new URLSearchParams(location.search), w=WK[q.get('s
 /* ?autoscan=<work>,<work>… or ?autoscan=all: each film played fast, one small grey picture per frame shown, to find its cuts and propose
    10-second passages inside one shot, away from the title and the credits (a tool: nothing of it shows otherwise; the choice stays a person's) */
 async function autoScan(){ const q=new URLSearchParams(location.search), want=q.get('autoscan'); pauseReel(); await needHls();
-  const list=(want==='all'? Object.values(WK).filter(w=>films(w).length&&!w.hidden).map(w=>w.slug) : want.split(',')).filter(s=>WK[s]&&films(WK[s]).length);
+  const list=(want==='all'? SEL.slice() : want.split(',')).filter(s=>WK[s]&&films(WK[s]).length);
   const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;font:11px system-ui;color:#fff'; document.body.appendChild(box);
   const out=document.createElement('pre'); out.id='autoscan'; out.style.cssText='white-space:pre-wrap;margin:0 0 8px'; box.appendChild(out);
   const W=48,H=27, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const cx=cv.getContext('2d',{willReadFrequently:true});
