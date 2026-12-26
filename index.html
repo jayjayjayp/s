@@ -1450,6 +1450,7 @@ const CLIPTEST=decodeURIComponent((location.search.match(/[?&]clip=([^&]+)/)||[]
 function gridCheck(){ const out=document.body.appendChild(Object.assign(document.createElement('pre'),{style:'position:fixed;inset:0;z-index:999;margin:0;padding:10px;background:#000;color:#fff;font:12px monospace;white-space:pre-wrap;overflow:auto'}));
   const keep=[VW,M,G], slugs=Object.keys(WK).filter(s=>(WK[s].pictures||[]).length), lines=[], worst=[];
   GRIDCHK=true; Object.keys(ORDER).forEach(k=>delete ORDER[k]);
+  lines.push('IMAGES DE GRILLE PAR ŒUVRE (* = œuvres choisies) : '+Object.keys(WK).map(s=>[s,(WK[s].pictures||[]).length]).sort((a,b)=>a[1]-b[1]).map(([s,n])=>(SEL.includes(s)?'*':'')+s+' '+n).join(' ; '),'');
   const known=slugs.every(s=>WK[s].pictures.every(p=>p.px)); GRIDEST=!known; lines.push(known? 'largeurs réelles des images' : 'largeurs estimées (content.php sans largeurs)');
   const sizes=[[390,3],[820,2],[1280,1],[1440,2],[1920,1],[2576,1],[2576,2]];
   [true,false].forEach(old=>{ GRIDOLD=old; let up=0, against=0, small=0, cells=0;
