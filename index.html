@@ -829,14 +829,15 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   /* 3. the description */
   const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
-  /* 4. the film */
+  /* 4. the film. A film labelled Making of is not here: it goes at the very end, with the making of (7) */
+  const isMk=f=>/^\s*making\b/i.test(f.l||'');
   /* one player per film, as on the old site; a film's label (after | in the work file) is written above it */
   const grp=(SPACES[w.slug]||{}).group;   /* films made to be seen together: one player for all */
   /* PLAYER tabs in the work file: all its films in one player, the first one as "Film", the others by the first word of their label (Prologue);
      the rest of a label (after ·) is written under the player while its film is chosen */
   const tabbed=films(w).length>1&&(w.player==='tabs'||(w.films||[]).some(x=>/^\s*tabs\s*$/i.test(String(x))));
   if(tabbed){ const F=films(w).map((f,i)=>{ const [nm,...rest]=f.l.split('·'), n=nm.trim(); return {g:f.g,l:i?(T(n)||n):T('film'),info:rest.join('·').replace(/\s*[—–]\s*/g,', ').trim()}; }); inn.appendChild(filmBox(w,F,null,true)); }
-  else films(w).forEach(f=>{ const sp=SPACES[w.slug]||{}; if(grp&&grp.indexOf(f.g)>0) return; if(grp&&sp.with&&f.g===sp.with) return; if(!grp&&sp.with&&f.g===sp.film) return;
+  else films(w).forEach(f=>{ if(isMk(f)) return; const sp=SPACES[w.slug]||{}; if(grp&&grp.indexOf(f.g)>0) return; if(grp&&sp.with&&f.g===sp.with) return; if(!grp&&sp.with&&f.g===sp.film) return;
     /* films seen together: one player; with a film shot on site (2030-1500), that film comes first: On site, 3D, then each screen */
     const G_=grp&&f.g===grp[0]?(sp.with?[sp.with,...grp]:grp).map(g=>films(w).find(x=>x.g===g)).filter(Boolean):null; if(G_) f={g:f.g,l:''}; const s=filmBox(w,[f],G_); if(f.l){ const h=el('h2'); h.textContent=T(f.l)||f.l; s.insertBefore(h,s.firstChild); } inn.appendChild(s); });
   /* 5. credits, prizes, screenings, broadcast, links: a column only when it has something */
@@ -858,6 +859,8 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
       if(x+wc>Cm){ x=0; y+=rowH; rowH=0; } const c=el('div','cell'); Object.assign(c.style,{left:X(x)+'px',top:(y*(Um+G))+'px',width:(wc*Um+(wc-1)*G)+'px',height:(hc*Um+(hc-1)*G)+'px'});
       c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',i+1); c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); x+=wc; rowH=Math.max(rowH,hc); });
     b.style.height=((y+rowH)*(Um+G)-G)+'px'; inn.appendChild(s); } }
+  /* a making-of film: last of all, under the making-of pictures (one heading for both) */
+  if(!tabbed) films(w).filter(isMk).forEach((f,i)=>{ const s=filmBox(w,[f]); if(!i&&!(w.making&&w.making.length)){ const h=el('h2'); h.textContent=T('making'); s.insertBefore(h,s.firstChild); } inn.appendChild(s); });
   p._title=tt; return p; }
 /* *words between stars* are titles: in italics */
 const para=x=>{ const q=el('p'); x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(i%2){ const e=el('em'); e.textContent=t; q.appendChild(e); } else q.appendChild(document.createTextNode(t)); }); return q; };

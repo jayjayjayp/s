@@ -13,6 +13,8 @@ if (cred < 0 || making < 0) errs.push('credits or making of not found');
 if (film > cred) errs.push('the film comes after the credits');
 if (views >= 0 && !(cred < views && views < making)) errs.push('installation views are not between the credits and the making of');
 if (!(cred < making)) errs.push('the making of comes before the credits');
+if (!/films\(w\)\.forEach\(f=>\{ if\(isMk\(f\)\) return;/.test(body)) errs.push('a film labelled Making of is no longer kept out of the films');
+const mkFilm = at('films(w).filter(isMk)'); if (mkFilm < 0 || mkFilm < making) errs.push('a film labelled Making of is not added after the making of');
 const after = body.slice(making); const end = after.indexOf('return p');
 const tail = after.slice(0, end < 0 ? undefined : end);
 const appends = (tail.match(/inn\.append(Child)?\(/g) || []).length;
