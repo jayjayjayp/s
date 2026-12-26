@@ -225,6 +225,7 @@ $PAGE = preg_match('/^[a-z0-9-]{1,80}$/', (string)($PAGE ?? '')) ? $PAGE : ''; $
    /breath/, /fr/breath/, /kr/; an old address of Indexhibit (/installations/breath/) moves for good to the new one */
 $ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), $BASE) !== 0;
 $ASKED = '';
+if (!$ATROOT && $BASE !== '/') header('X-Robots-Tag: noindex, nofollow');   /* the test site stays out of the search engines, in the header too (whatever the server's .htaccess says) */
 if ($ATROOT) { $BASE = '/'; $ASKED = trim(rawurldecode((string)parse_url((string)$_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
   if (preg_match('#^(fr|kr|en)(/|$)#', $ASKED, $m)) { $PLANG = $m[1]; $ASKED = substr($ASKED, strlen($m[0])); }
   if ($ASKED === 'robots.txt') { header('Content-Type: text/plain; charset=utf-8'); echo "User-agent: *\nAllow: /\nDisallow: /s/\n\nSitemap: https://jjpo.us/sitemap.xml\n"; exit; }
@@ -287,9 +288,9 @@ $json_raw = $json;
 $json = str_replace(['</', '<!--'], ['<\/', '<\!--'], $json);   /* nothing in the texts can close the script */
 $ROOT = $BASE === '/';   /* the test site (/s/) keeps its #/ addresses and stays out of the search engines; at the root, real addresses and indexing */
 [$seo, $ssr, $start] = seo($json_raw, $PAGE, $PLANG, $BASE);
-$head = '<script>' . ($ROOT ? '' : 'window.HASHROUTE=1;') . ($start ? 'window.START=' . $start . ';' : '') . 'window.CONTENT_DATA=' . ($json ?: 'null') . '</script>' . ($ROOT ? '' : '<meta name="robots" content="noindex,nofollow">') . $seo;
+$head = '<script>' . ($ROOT ? '' : 'window.HASHROUTE=1;') . ($start ? 'window.START=' . $start . ';' : '') . 'window.CONTENT_DATA=' . ($json ?: 'null') . '</script>' . $seo;
 /* the head of index.html says what the home page is; for a work, its own title, description, address and picture take their place */
-$html = preg_replace(['#<title>.*?</title>\s*#s', '#<meta name="description"[^>]*>\s*#', '#<link rel="canonical"[^>]*>\s*#', '#<meta property="og:(title|description|url|image)"[^>]*>\s*#', '#<script type="application/ld\+json">.*?</script>\s*#s', '#<html lang="[^"]*">#'], ['', '', '', '', '', '<html lang="' . (['fr' => 'fr', 'kr' => 'ko'][$PLANG] ?? 'en') . '">'], $html);
+$html = preg_replace(['#<title>.*?</title>\s*#s', '#<meta name="description"[^>]*>\s*#', '#<link rel="canonical"[^>]*>\s*#', '#<meta property="og:(title|description|url|image)"[^>]*>\s*#', '#<script type="application/ld\+json">.*?</script>\s*#s', '#<html lang="[^"]*">#', '#<meta name="robots" content="([^"]*)">#'], ['', '', '', '', '', '<html lang="' . (['fr' => 'fr', 'kr' => 'ko'][$PLANG] ?? 'en') . '">', '<meta name="robots" content="' . ($ROOT ? '' : 'noindex, nofollow, ') . '$1">'], $html);   /* one robots line: noindex joined to noai off the root, so that no reader keeps only one of two lines */
 if ($ssr !== '') $html = preg_replace_callback('/<body[^>]*>/i', fn($m) => $m[0] . $ssr, $html, 1);
 /* where the page sends its visit counts, and the codes that prove to Google and Naver that the site is JJ's (set in the CMS settings) */
 $head .= '<meta name="hit" content="' . $BASE . 'index.php?hit=1">';
