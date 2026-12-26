@@ -274,7 +274,7 @@ body.portrait #sb i{left:0}
 #pm.ldg{opacity:0;pointer-events:none;transition:none} #pm.ldg .minus,#pm.ldg .plus,#pm.ldg svg{transition:none}   /* while loading, the signs take their place at once (a page, a phone), so the line never closes on a sign that is still moving */
 #pm .plus .v{transform-box:fill-box;transform-origin:center;transition:transform .45s ease}
 #pm.grow .plus .v{transform:scaleY(0);transition:none}
-#pm.grow{transition:none}
+#pm.grow{transition:none} #pm.fadein{transition:opacity .7s ease}   /* no line: the − and the + come by a fade */
 body.loading .sl .ttl,body.loading .page{opacity:0}
 body.op #reel{transition:opacity .8s ease} body.op.loading #reel{opacity:0}   /* black while the name, the menus and the line come: the first picture shows once the line has become the signs */
 /* the first opening of the site (op): on black, the name fades in slowly, then the menus, then the languages; the loading line comes after them (LINE_AT) */
@@ -408,7 +408,7 @@ function move(e,a,v,anim){ e.style.transition=anim?`transform ${DUR}ms ${EZ}`:'n
 const hair=()=>{ const r=devicePixelRatio||1; document.documentElement.style.setProperty('--px',1/r+'px'); matchMedia('(resolution: '+r+'dppx)').addEventListener('change',hair,{once:true}); }; hair();
 const onPx=y=>Math.floor(y*(devicePixelRatio||1))/(devicePixelRatio||1);   /* the top of the real pixel row a line at y is drawn on */
 const ld=document.getElementById('ld'); let ldP=1, ldS=1, ldT=null, ldF=0, ldEnd=0, ldLast=0, ldFrom=0, ldT0=0, ldOn=0, ldSp=0;
-const LINE_AT=matchMedia('(prefers-reduced-motion: reduce)').matches? 0 : 1650;   /* the line shows once the name, the menus and the languages have come; the loading runs from the start all the same */
+const LINE_AT=matchMedia('(prefers-reduced-motion: reduce)').matches? 0 : 1650; const LINE_WAIT=1000;   /* the line shows only past this wait after LINE_AT; before (JJ, Dec 26): always, at LINE_AT */   /* the line shows once the name, the menus and the languages have come; the loading runs from the start all the same */
 /* ?timing in the address: when each step of the opening came, in milliseconds, written at the bottom of the screen */
 const TIMING=/[?&]timing/.test(location.search)? [] : null;
 const mark=w=>{ if(!TIMING) return; TIMING.push(w+' '+Math.round(performance.now())); let d=document.getElementById('tmg'); if(!d){ d=document.createElement('div'); d.id='tmg'; d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none;white-space:pre'; document.body.appendChild(d); } d.textContent=TIMING.join('\n'); };
@@ -424,7 +424,8 @@ function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transitio
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),4000); }   /* a clip that does not come (a browser inside an app, a slow line): after four seconds the site shows itself all the same, on the clip's still */
 function ldDraw(){ const sp=ldSpan(), W=document.documentElement.clientWidth, l=sp.l*ldS, r=W-(W-sp.r)*ldS; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=Math.max(0,r-l).toFixed(1)+'px'; }
 function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now;
-  if(!ldOn){ if(now-ldT0<LINE_AT){ ldF=requestAnimationFrame(ldTick); return; } ldOn=now; ldDraw(); ld.classList.add('on'); mark('line'); }   /* until then the loading is counted, not shown */
+  if(!ldOn){ const e=now-ldT0; if(e>=LINE_AT&&ldP>=1){ ldDone(true); return; }   /* ready once the name, the menus and the languages have come: no line, the signs fade in at their place */
+    if(e<LINE_AT+LINE_WAIT){ ldF=requestAnimationFrame(ldTick); return; } ldOn=now; ldDraw(); ld.classList.add('on'); mark('line'); }   /* the line only when the wait goes on a second more (JJ, December 26): until then the loading is counted, not shown */
   if(ldSp){ const sp=ldSpan(), l=sp.l, A=sp.g1-l, B=sp.g2-l, M=(A+B)/2, k=Math.min(1,(now-ldSp)/260), e=1-(1-k)*(1-k);   /* the line parts: the − on the left, the bar of the + on the right */
     ld.style.setProperty('--a',(M+(A-M)*e).toFixed(1)+'px'); ld.style.setProperty('--b',(M+(B-M)*e).toFixed(1)+'px'); ldDraw(); if(k<1) ldF=requestAnimationFrame(ldTick); else ldDone(); return; }
   if(ldP>=1){ if(!ldEnd){ ldEnd=now; ldFrom=ldS; } const D=ldFrom<0.3? 700 : 300, k=Math.min(1,(now-ldEnd)/D); ldS=ldFrom+(1-ldFrom)*(k<.5? 2*k*k : 1-2*(1-k)*(1-k)); ldDraw();   /* ready before the line showed: the whole line closes on the signs in one move */
@@ -432,8 +433,8 @@ function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now;
   const aim=Math.min(0.94,ldP+0.16);   /* ahead of the last step, never beyond the next */
   ldS=Math.max(ldS, ldS<ldP? ldS+(ldP-ldS)*Math.min(1,dt*5) : ldS+(aim-ldS)*dt*0.55); ldDraw(); ldF=requestAnimationFrame(ldTick); }
 function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); if(ldP>=1){ clearTimeout(ldT); mark('open'); } }
-function ldDone(){ const pmEl=document.getElementById('pm');
-    pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); ld.style.removeProperty('--a'); ld.style.removeProperty('--b'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place, on the same pixels; the + grows its upright bar from the centre */
+function ldDone(fade){ const pmEl=document.getElementById('pm');
+    if(fade){ cancelAnimationFrame(ldF); clearTimeout(ldT); pmEl.classList.add('fadein'); pmEl.classList.remove('ldg'); setTimeout(()=>pmEl.classList.remove('fadein'),800); } else pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); ld.style.removeProperty('--a'); ld.style.removeProperty('--b'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place, on the same pixels; the + grows its upright bar from the centre */
     mark('signs'); if(level==='reel'&&document.body.classList.contains('op')) rewind(); setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro','op'),2200); },450); }
 /* hls.js (the player for the films), fetched only when a film is played */
 /* phones: "In space" unfolds the room, then goes inside and looks around with the device; an iPhone asks for its motion sensor during the touch itself */
