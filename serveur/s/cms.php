@@ -153,7 +153,7 @@ function write_file($path, $text, $sha, $msg) {
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
-               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS'];   /* the last ones: in site.txt */
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -341,6 +341,104 @@ function bunny_state() {
   return '';   /* all is well: nothing to say */
 }
 
+/* ---------- the passage and picture editor of a work page: its script (cms.php?js=editor), the same for all ---------- */
+if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: public, max-age=300'); header('X-Content-Type-Options: nosniff');
+  echo <<<'JS'
+/* The editor of a work's passages and pictures, on its CMS page (cms.php?w=<work>), on a phone as on a computer.
+   The film plays from Bunny (hls.js). One picture at a time: the arrows (or ◀ ▶) step one frame, with Shift one second; Space plays and pauses.
+   A passage is only its start: it plays the reel's length (Settings), shown here in a loop. A picture taken goes into a tray, then into the grid,
+   in the film's order, numbered after the pictures already there (none is ever replaced). It is taken from the film's original file when
+   this browser can read it (ED.orig, given by the CMS page only), otherwise from the best level of the stream, and the tray says which. */
+(function(){
+  const C=window.ED; if(!C||!C.films||!C.films.length) return;
+  const box=document.getElementById('ed'); if(!box) return;
+  const T=C.T, L=+C.len||10, $=s=>box.querySelector(s);
+  let fi=0, h=null, fps=25, loopS=null, rows=(C.rows||[]).map(r=>({...r})), shots=[], dirty=false;
+  const pad=n=>String(n).padStart(2,'0');
+  const fmt=t=>{ t=Math.max(0,t||0); const m=Math.floor(t/60), s=t-m*60; return m+':'+pad(Math.floor(s))+'.'+pad(Math.floor((s%1)*100)); };
+  box.innerHTML='<div class="ed-v"><video playsinline muted preload="auto"></video></div>'
+    +'<input type="range" class="ed-r" min="0" max="1" step="0.01" value="0" aria-label="'+T.time+'">'
+    +'<div class="ed-bar"><button type="button" data-a="back" title="'+T.back+'">◀</button><button type="button" data-a="play">'+T.play+'</button><button type="button" data-a="fwd" title="'+T.fwd+'">▶</button>'
+    +'<span class="ed-t">0:00.00</span>'+(C.films.length>1? '<select class="ed-f">'+C.films.map((f,i)=>'<option value="'+i+'">'+(f.l||('Film '+(i+1)))+'</option>').join('')+'</select>' : '')+'</div>'
+    +'<div class="ed-bar"><button type="button" data-a="add">'+T.add+'</button><button type="button" data-a="shot">'+T.shot+'</button></div>'
+    +'<h3>'+T.passages+'</h3><div class="ed-rows"></div>'
+    +'<div class="ed-bar"><button type="button" data-a="save">'+T.save+'</button><small class="ed-msg"></small></div>'
+    +'<h3>'+T.pictures+'</h3><div class="ed-shots"></div>'
+    +'<div class="ed-bar"><button type="button" data-a="up">'+T.up+'</button><small class="ed-umsg"></small></div>';
+  const v=$('video'), R=$('.ed-r'), tl=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
+  const say=(e,t)=>{ e.textContent=t||''; };
+  const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
+  function load(i,t){ fi=i; loopS=null; if(h){ h.destroy(); h=null; } const u=C.stream+C.films[i].g+'/playlist.m3u8';
+    needHls().then(()=>{
+      if(window.Hls&&Hls.isSupported()){ h=new Hls({maxBufferLength:20,startPosition:t||0}); h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const fr=(x.levels||[]).map(l=>l.frameRate||parseFloat((l.attrs||{})['FRAME-RATE'])).find(n=>n>0); if(fr) fps=fr; });
+        h.loadSource(u); h.attachMedia(v); }
+      else { v.src=u; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); } });
+    draw(); }
+  v.addEventListener('loadedmetadata',()=>{ R.max=v.duration||1; });
+  v.addEventListener('timeupdate',()=>{ if(loopS!=null&&v.currentTime>=Math.min(loopS+L,v.duration-.05)) v.currentTime=loopS; R.value=v.currentTime; tl.textContent=fmt(v.currentTime); });
+  v.addEventListener('seeked',()=>{ R.value=v.currentTime; tl.textContent=fmt(v.currentTime); });
+  v.addEventListener('play',()=>{ $('[data-a=play]').textContent=T.pause; }); v.addEventListener('pause',()=>{ $('[data-a=play]').textContent=T.play; });
+  R.addEventListener('input',()=>{ loopS=null; v.currentTime=+R.value; });
+  const step=d=>{ loopS=null; v.pause(); v.currentTime=Math.max(0,Math.min((v.duration||0)-.01,v.currentTime+d)); };
+  const toggle=()=>{ if(v.paused) v.play().catch(()=>{}); else { v.pause(); loopS=null; } };
+  document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t!==R||t.isContentEditable)) return; if(!box.isConnected) return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); }
+    else if(e.key===' '){ e.preventDefault(); toggle(); } });
+  const sel=$('.ed-f'); if(sel) sel.addEventListener('change',()=>load(+sel.value,0));
+  /* the passages of the work, all films: a start each; the clip a passage came from and its framing (x/y) go with it unchanged */
+  function draw(){ const D=v.duration||Infinity;
+    $('.ed-rows').innerHTML=rows.length? rows.map((r,i)=>'<div class="ed-row"><button type="button" data-j="'+i+'">'+fmt(r.t)+'</button>'
+      +(C.films.length>1? '<small>'+(C.films[r.f-1]||{}).l+'</small>' : '')
+      +'<button type="button" data-l="'+i+'">'+(loopS===r.t&&r.f-1===fi? T.stop : T.loop)+'</button>'
+      +'<button type="button" data-s="'+i+'" title="'+T.hereT+'">'+T.here+'</button>'
+      +'<label><input type="checkbox" data-n="'+i+'"'+(r.noir?' checked':'')+'> '+T.noir+'</label>'
+      +'<button type="button" data-d="'+i+'" aria-label="'+T.del+'">×</button></div>').join('') : '<small>'+T.none+'</small>';
+    say(msg,dirty? T.unsaved : ''); }
+  const late=t=>v.duration&&t+L>v.duration-.05;   /* a start too near the end: the passage would run out of film */
+  const go=(r,play)=>{ if(r.f-1!==fi){ if(sel) sel.value=r.f-1; load(r.f-1,r.t); } else v.currentTime=r.t; if(play){ loopS=r.t; v.play().catch(()=>{}); } draw(); };
+  box.addEventListener('click',e=>{ const b=e.target.closest('button,input'); if(!b||!box.contains(b)) return; const d=b.dataset;
+    if(d.a==='play') toggle(); else if(d.a==='back') step(-1/fps); else if(d.a==='fwd') step(1/fps);
+    else if(d.a==='add'){ const t=Math.round(v.currentTime*100)/100; if(late(t)){ say(msg,T.late); return; } rows.push({t,f:fi+1,clip:'',pos:'',noir:false}); rows.sort((a,b)=>a.f-b.f||a.t-b.t); dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
+    else if(d.j!=null) go(rows[+d.j],false);
+    else if(d.l!=null){ const r=rows[+d.l]; if(loopS===r.t&&r.f-1===fi){ loopS=null; v.pause(); draw(); } else go(r,true); }
+    else if(d.s!=null){ const r=rows[+d.s], t=Math.round(v.currentTime*100)/100; if(r.f-1!==fi){ say(msg,T.otherFilm); return; } if(late(t)){ say(msg,T.late); return; } r.t=t; dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
+    else if(d.n!=null){ rows[+d.n].noir=b.checked; dirty=true; draw(); }
+    else if(d.d!=null){ if(!confirm(T.delQ)) return; rows.splice(+d.d,1); dirty=true; draw(); }
+    else if(d.a==='save') save();
+    else if(d.a==='shot') capture();
+    else if(d.a==='up') upload();
+    else if(d.x!=null){ shots.splice(+d.x,1); drawShots(); } });
+  function save(){ if(C.test){ say(msg,T.test); return; } say(msg,T.saving); const f=new FormData(); f.append('k',C.k); f.append('a','passages'); f.append('rows',JSON.stringify(rows));
+    fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ if(j.ok){ dirty=false; say(msg,j.same? T.same : T.saved); } else say(msg,j.msg||T.err); }).catch(()=>say(msg,T.err)); }
+  addEventListener('beforeunload',e=>{ if(dirty||shots.length){ e.preventDefault(); e.returnValue=''; } });
+  /* a picture: the original file when this browser reads it (H.265 is not read everywhere), else the stream's best level, at the same time */
+  const seek=(m,t)=>new Promise(ok=>{ const f=()=>{ m.removeEventListener('seeked',f); ok(); }; m.addEventListener('seeked',f); setTimeout(f,20000); m.currentTime=t; });
+  const grab=m=>{ const c=document.createElement('canvas'); c.width=m.videoWidth; c.height=m.videoHeight; const x=c.getContext('2d'); x.drawImage(m,0,0); x.getImageData(0,0,1,1); return c; };   /* getImageData throws if the picture may not be read */
+  let O=null;   /* the original, opened once per film */
+  async function fromOrig(t){ if(!C.orig) return null; const g=C.films[fi].g;
+    if(!O||O.g!==g){ const o=document.createElement('video'); o.crossOrigin='anonymous'; o.muted=true; o.preload='auto'; o.playsInline=true; o.src=C.stream+g+'/'+C.orig;
+      const ok=await new Promise(r=>{ o.onloadeddata=()=>r(true); o.onerror=()=>r(false); setTimeout(()=>r(false),15000); }); O={g,o:ok&&o.videoWidth? o : null}; }
+    if(!O.o) return null; await seek(O.o,t); try{ return O.o.videoWidth? grab(O.o) : null; }catch(e){ O.o=null; return null; } }
+  async function fromStream(t){ if(h&&h.levels&&h.levels.length){ const top=h.levels.reduce((b,l,j)=>l.height>h.levels[b].height?j:b,0), H=h.levels[top].height;
+      if(v.videoHeight!==H){ h.currentLevel=top; await seek(v,t); for(let i=0;i<50&&v.videoHeight!==H;i++) await new Promise(r=>setTimeout(r,200)); await seek(v,t); } }
+    return grab(v); }
+  async function capture(){ const was=!v.paused; v.pause(); loopS=null; const t=v.currentTime; say(umsg,T.taking);
+    let c=null, src=''; try{ c=await fromOrig(t); if(c) src=T.orig; }catch(e){}
+    if(!c){ try{ c=await fromStream(t); src=T.stream+(C.orig? ' · '+T.noOrig : ''); }catch(e){ say(umsg,T.noRead); return; } }
+    shots.push({t,f:fi,c,src}); shots.sort((a,b)=>a.f-b.f||a.t-b.t); drawShots(); say(umsg,''); if(was) v.play().catch(()=>{}); }
+  function drawShots(){ const S=$('.ed-shots'); S.innerHTML=''; shots.forEach((s,i)=>{ const d=document.createElement('div'); d.className='ed-shot'; const k=s.c; k.style.cssText='width:100%;height:auto;display:block';
+      d.appendChild(k); d.insertAdjacentHTML('beforeend','<small>'+fmt(s.t)+' · '+s.c.width+'×'+s.c.height+' · '+s.src+'</small><button type="button" data-x="'+i+'" aria-label="'+T.del+'">×</button>'); S.appendChild(d); });
+    $('[data-a=up]').hidden=!shots.length; }
+  async function upload(){ if(!shots.length) return; if(C.test){ say(umsg,T.test); return; } let n=0;
+    for(const s of shots){ say(umsg,T.sending+' '+(n+1)+' / '+shots.length);
+      const b=await new Promise(r=>s.c.toBlob(r,'image/jpeg',.92)); const f=new FormData(); f.append('k',C.k); f.append('a','upload'); f.append('f[]',b,'capture-'+Math.round(s.t*100)+'.jpg');
+      const r=await fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).catch(()=>null); if(!r||!r.ok){ say(umsg,T.err); return; } n++; }
+    shots=[]; location.href='cms.php?w='+encodeURIComponent(C.slug)+'&ok='+n+'&prep=1'; }
+  drawShots(); load(0,0);
+})();
+JS;
+  exit; }
+
 /* ---------- the pencil on the site: a page of the site asks, in the same browser, whether the CMS is open, and gets the words of the work to correct ---------- */
 if (isset($_GET['edit'])) {
   header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
@@ -420,6 +518,27 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       $was = $st[$w] ?? 1; $st[$w] = $n === $was ? $n - 1 : $n; if ($st[$w] < 0) $st[$w] = 0;   /* a tap on the last star lit takes one off */
       ksort($st); $msg = write_file('content/_site/site.txt', set_field($txt, 'IMPORTANCE', implode("\n", array_map(fn($k, $v) => "$k $v", array_keys($st), $st))), $sha, "CMS: $w " . $st[$w] . ' stars');
       if (!$msg) { header('Location: cms.php#s-' . $w); exit; } }
+  }
+  if ($a === 'passages' && $slug) {               /* the passages of one work, from the editor: its lines of passages.txt replaced, the others kept as they are */
+    $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
+    $rows = json_decode((string)($_POST['rows'] ?? ''), true); if (!is_array($rows)) $json(['ok' => false, 'msg' => tr('Nothing to save.', 'Rien à enregistrer.', '저장할 것이 없습니다.')]);
+    [$txt, $sha] = read_file('content/_site/passages.txt'); $lines = $txt === null ? [] : preg_split('/\r\n|\n|\r/', rtrim($txt));
+    $keep = []; $at = -1;
+    foreach ($lines as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 2 && $p[0] === $slug) { if ($at < 0) $at = count($keep); continue; } $keep[] = $l; }
+    if ($at < 0) { $at = count($keep); while ($at > 0 && (trim($keep[$at - 1]) === '' || trim($keep[$at - 1])[0] === '#') && $at > 4) $at--; }   /* a new work: before the notes at the end */
+    $new = [];
+    foreach ($rows as $r) { if (!is_array($r) || !is_numeric($r['t'] ?? null)) continue; $t = round(max(0, (float)$r['t']), 2); $f = max(1, min(20, (int)($r['f'] ?? 1)));
+      $clip = preg_replace('/[^\w,.\-À-ÿ\']/u', '', (string)($r['clip'] ?? '')); $pos = preg_match('/^[xy]\d{1,3}$/', (string)($r['pos'] ?? '')) ? (string)$r['pos'] : '';
+      $new[] = rtrim("$slug | $t |  | " . ($f > 1 ? $f : '') . ' | ' . (!empty($r['noir']) ? 'noir' : '') . " | $clip" . ($pos !== '' ? " | $pos" : ''), ' |'); }
+    array_splice($keep, $at, 0, $new);
+    $out = implode("\n", $keep) . "\n"; if ($txt !== null && $out === rtrim($txt) . "\n") $json(['ok' => true, 'same' => true]);
+    $e = write_file('content/_site/passages.txt', $out, $sha, "CMS: $slug passages");
+    $json($e ? ['ok' => false, 'msg' => $e] : ['ok' => true, 'n' => count($new)]);
+  }
+  if ($a === 'passlen') {                         /* how long each passage of the reel plays, the same for all (REEL SECONDS in site.txt) */
+    $n = max(3, min(30, (int)($_POST['n'] ?? 10))); [$txt, $sha] = read_file('content/_site/site.txt');
+    if ($txt === null) $msg = tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.');
+    else { $msg = write_file('content/_site/site.txt', set_field($txt, 'REEL SECONDS', (string)$n), $sha, "CMS: passages of $n s"); if (!$msg) { header('Location: cms.php?settings&ok=1#passages'); exit; } }
   }
   if ($a === 'todo') {                            /* the translations that waited (no key, or DeepL did not answer), for every work */
     $s = tr_state(); $by = []; foreach ($s as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); $by[$w][] = [$h, $o, $v['todo']]; }
@@ -618,6 +737,10 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
 .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#999;font-size:14px;line-height:1.5}
+#ed video{width:100%;max-height:60vh;background:#000;display:block}#ed .ed-r{width:100%;margin:10px 0}#ed h3{font-size:16px;font-weight:600;margin:22px 0 8px}
+#ed .ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#ed .ed-t{font-variant-numeric:tabular-nums;min-width:6em}
+#ed .ed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #222}#ed .ed-row button:first-child{font-variant-numeric:tabular-nums;min-width:6em}
+#ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
 .lang{font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}
 </style></head><body>
 <header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="' . (rt_now() === 'new' ? '/' : './') . '" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
@@ -661,6 +784,31 @@ if ($slug || $site) {
     ?>
     <?php if ($slug) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
+      /* the editor of the film: where the passages of the reel start, and pictures taken from the film for the grid */
+      $EF = []; foreach (field($txt, 'BUNNY ID') as $fl) { $hdn = (bool)preg_match('/^\(hidden\)\s*/i', $fl); $fl = preg_replace('/^\(hidden\)\s*/i', '', trim($fl)); [$fg, $fn] = array_pad(array_map('trim', explode('|', $fl, 2)), 2, '');
+        $EF[] = ['g' => preg_match('/^[0-9a-f-]{36}$/', $fg) ? $fg : '', 'l' => ($fn !== '' ? $fn : 'Film ' . (count($EF) + 1)) . ($hdn ? ' · ' . tr('hidden', 'caché', '숨김') : '')]; }
+      $EFok = array_values(array_filter($EF, fn($f) => $f['g'] !== ''));
+      if ($EFok) {
+        [$ptxt] = read_file('content/_site/passages.txt'); $ER = [];
+        foreach (preg_split('/\r\n|\n|\r/', (string)$ptxt) as $pl) { $pp = array_map('trim', explode('|', $pl)); if (count($pp) < 2 || $pp[0] !== $slug || !is_numeric($pp[1])) continue;
+          $f = 1; if (preg_match('/^\d{1,2}$/', $pp[3] ?? '')) $f = (int)$pp[3]; elseif (($pp[3] ?? '') !== '') foreach ($EF as $i => $x) if ($x['g'] === $pp[3]) $f = $i + 1;
+          $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
+        [$sx] = read_file('content/_site/site.txt'); $EL = max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10));
+        $ET = ['time' => tr('Time', 'Temps', '시간'), 'back' => tr('One frame back (←, with Shift one second)', 'Une image en arrière (←, avec Maj une seconde)', '한 프레임 뒤로 (←, Shift는 1초)'), 'fwd' => tr('One frame on (→, with Shift one second)', 'Une image en avant (→, avec Maj une seconde)', '한 프레임 앞으로 (→, Shift는 1초)'),
+          'play' => tr('Play', 'Lire', '재생'), 'pause' => tr('Pause', 'Pause', '일시정지'), 'add' => tr('New passage here', 'Nouvel extrait ici', '여기서 새 구간'), 'shot' => tr('Take this picture', 'Prendre cette image', '이 장면 캡처'),
+          'passages' => tr('Passages in the reel', 'Extraits dans la reel', '릴 구간'), 'pictures' => tr('Pictures for the grid', 'Images pour la grille', '그리드용 이미지'), 'save' => tr('Save the passages', 'Enregistrer les extraits', '구간 저장'),
+          'up' => tr('Add to the grid', 'Ajouter à la grille', '그리드에 추가'), 'loop' => tr('Watch', 'Voir', '보기'), 'stop' => tr('Stop', 'Arrêter', '정지'), 'here' => tr('Start here', 'Commencer ici', '여기서 시작'),
+          'hereT' => tr('This passage starts at the picture shown', 'Cet extrait commence à l’image affichée', '이 구간이 지금 화면에서 시작'), 'noir' => tr('black words', 'texte noir', '검은 글자'), 'del' => tr('Remove', 'Retirer', '삭제'),
+          'delQ' => tr('Remove this passage?', 'Retirer cet extrait ?', '이 구간을 삭제할까요?'), 'none' => tr('No passage yet: the reel plays this work’s clips.', 'Aucun extrait : la reel joue les clips de cette œuvre.', '구간 없음: 릴은 이 작품의 클립을 재생합니다.'),
+          'unsaved' => tr('Not saved yet.', 'Pas encore enregistré.', '아직 저장하지 않았습니다.'), 'late' => tr('Too near the end of the film for a whole passage.', 'Trop près de la fin du film pour un extrait entier.', '영상 끝에 너무 가까워 구간이 모자랍니다.'),
+          'otherFilm' => tr('Open this passage’s film first.', 'Ouvre d’abord le film de cet extrait.', '먼저 이 구간의 영상을 여세요.'), 'saving' => tr('Saving…', 'Enregistrement…', '저장 중…'), 'saved' => tr('Saved: the reel takes it within a minute.', 'Enregistré : la reel le prend dans la minute.', '저장됨: 1분 안에 릴에 반영됩니다.'),
+          'same' => tr('Nothing changed.', 'Rien n’a changé.', '바뀐 것이 없습니다.'), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', '실패했습니다. 다시 시도하세요.'), 'test' => 'test',
+          'taking' => tr('Taking the picture…', 'Prise de l’image…', '캡처 중…'), 'orig' => tr('original file', 'fichier original', '원본 파일'), 'stream' => tr('stream', 'flux', '스트림'),
+          'noOrig' => tr('the original cannot be read in this browser', 'l’original n’est pas lisible dans ce navigateur', '이 브라우저에서 원본을 읽을 수 없음'), 'noRead' => tr('This picture cannot be read.', 'Cette image ne peut pas être lue.', '이 이미지를 읽을 수 없습니다.'),
+          'sending' => tr('Sending', 'Envoi', '보내는 중')];
+        echo '<h2>' . tr('Film: passages and pictures', 'Film : extraits et images', '영상: 구간과 이미지') . '</h2><p><small>' . tr('Each passage plays ', 'Chaque extrait joue ', '각 구간은 ') . $EL . tr(' seconds in the reel (Settings). Pictures taken here go into the grid after the others, in the film’s order.', ' secondes dans la reel (Réglages). Les images prises ici vont dans la grille après les autres, dans l’ordre du film.', '초 동안 재생됩니다(설정). 여기서 캡처한 이미지는 기존 이미지 뒤에 영상 순서대로 들어갑니다.') . '</small></p><div id="ed"></div>';
+        echo '<script>window.ED=' . json_encode(['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'len' => $EL, 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => $ET], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script>';
+      }
       echo '<h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
       <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4"><button><?= tr('Add', 'Ajouter', '추가') ?></button>
@@ -880,7 +1028,7 @@ let prev='';
     . $table('names', 'names', [tr('Name in the credits', 'Nom dans les crédits', '크레딧의 이름'), '한글'], ' = ') . '</section>';
   echo '<section id="subtitles"><h2>' . tr('The lines under the titles of the reel', 'Les lignes sous les titres de la reel', '릴 제목 아래 문구') . '</h2><p><small>' . tr('They come from the names of the clips on Bunny, in English, in pieces. The same pieces serve several works, hence one table for all.', 'Elles viennent des noms des clips sur Bunny, en anglais, par morceaux. Les mêmes morceaux servent à plusieurs œuvres, d’où un seul tableau pour toutes.', 'Bunny 클립 이름(영어)을 조각으로 나눈 것입니다. 같은 조각이 여러 작품에 쓰이므로 표 하나로 모았습니다.') . '</small></p>'
     . $table('subtitles', 'subs', ['EN', 'FR', 'KR'], ' | ') . '</section>'
-    . '<section id="passages"><h2>' . tr('Passages of the reel', 'Passages de la reel', '릴 구간') . '</h2><p><small>' . tr('Each 5-second clip plays 10 seconds from the same moment of its film. Writing off on the first line brings the clips back.', 'Chaque clip de 5 secondes joue 10 secondes au même moment de son film. Écrire off en première ligne remet les clips.', '5초 클립마다 영상의 같은 순간부터 10초를 재생합니다. 첫 줄에 off를 쓰면 클립으로 돌아갑니다.') . '</small></p><p><a href="cms.php?site=passages">' . tr('Edit the list', 'Modifier la liste', '목록 수정') . '</a></p></section>';
+    . '<section id="passages"><h2>' . tr('Passages of the reel', 'Passages de la reel', '릴 구간') . '</h2><p><small>' . tr('Each 5-second clip plays 10 seconds from the same moment of its film. Writing off on the first line brings the clips back.', 'Chaque clip de 5 secondes joue 10 secondes au même moment de son film. Écrire off en première ligne remet les clips.', '5초 클립마다 영상의 같은 순간부터 10초를 재생합니다. 첫 줄에 off를 쓰면 클립으로 돌아갑니다.') . '</small></p><form method="post" class="fields">' . $hid('passlen') . '<label>' . tr('Seconds per passage', 'Secondes par extrait', '구간당 초') . ' <input type="number" name="n" min="3" max="30" step="1" style="width:5em" value="' . (int)(field($stxt ?? '', 'REEL SECONDS')[0] ?? 10 ?: 10) . '"></label> <button>' . tr('Save', 'Enregistrer', '저장') . '</button></form><p><small>' . tr('Each work page has an editor to choose where its passages start.', 'Chaque page d’œuvre a un éditeur pour choisir où ses extraits commencent.', '각 작품 페이지의 편집기에서 구간 시작점을 고릅니다.') . '</small> <a href="cms.php?site=passages">' . tr('The list as text', 'La liste en texte', '텍스트 목록') . '</a></p></section>';
 
   /* the portfolio and the CV */
   echo '<section><h2>' . tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') . '</h2>' . pdf_rows()

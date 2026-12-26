@@ -60,7 +60,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -347,6 +347,8 @@ if (file_exists($src . '/_site/site.txt')) {
   /* IMPORTANCE: one line per work, "slug stars", 0 to 3 stars (3: the works of this year, which open the reel; 0: rare in the reel, not hidden); set in the CMS list */
   $data['site']['importance'] = [];
   foreach (plain($t, 'IMPORTANCE') as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $data['site']['importance'][$m[1]] = (int)$m[2];
+  /* REEL SECONDS: how long each passage of the reel plays, the same for all (10 when not set), set in the CMS */
+  $data['site']['passlen'] = max(3, min(30, (int)(plain($t, 'REEL SECONDS')[0] ?? 0) ?: 10));
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
   /* COLLABORATORS: one line each, "Name | address"; on the Korean page the name as names.txt writes it in 한글 */
   $data['site']['collab'] = [];
@@ -564,7 +566,7 @@ foreach ($PL as $l) {
   if (preg_match('/^\d{1,2}$/', $p[3] ?? '')) { $f = (string)(((array)($data['works'][$p[0]]['films'] ?? []))[(int)$p[3] - 1] ?? '');   /* 2: the work's second film (BUNNY ID), whatever its id: a film put back on Bunny keeps its passages */
     $f = trim(preg_replace('/^\(hidden\)\s*/i', '', trim(explode('|', $f)[0]))); if (!preg_match('/^[0-9a-f-]{36}$/', $f)) continue; $g = $f; }
   if ($g === '') foreach ((array)($data['works'][$p[0]]['films'] ?? []) as $f) { $f = trim(explode('|', (string)$f)[0]); if (preg_match('/^[0-9a-f-]{36}$/', $f)) { $g = $f; break; } }
-  if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), max(3, min(30, (float)($p[2] ?? 0) ?: 10)), $g, preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0,
+  if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), $data['site']['passlen'] ?? 10, $g,   /* one length for the whole reel (REEL SECONDS) */ preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0,
     is_file($CFG['img'] . '/_t/passages/' . ($sn = $p[0] . '-' . str_replace('.', '_', (string)round((float)$p[1], 2)) . '.jpg')) ? $sn : '',
     preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : ''];   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
 }
