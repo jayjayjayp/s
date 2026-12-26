@@ -1470,6 +1470,11 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(/[?&]scan=/.test(location.search)) scanFilm();
   if(/[?&]autoscan=/.test(location.search)) autoScan();
   if(/[?&]clipmatch=/.test(location.search)) clipMatch();
+  if(/[?&]editeur=/.test(location.search)){ const sl=new URLSearchParams(location.search).get('editeur'), w=WK[sl]; if(w){ pauseReel();   /* a trial of the CMS editor, nothing saved */
+    const d=el('div',''); d.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:16px;font:16px system-ui;color:#fff'; d.innerHTML='<div id="ed"></div>'; document.body.appendChild(d);
+    const F=films(w); window.ED={slug:sl,films:F.map(f=>({g:f.g,l:f.l})),rows:((SITE.passages||{})[sl]||[]).map(p=>({t:p[0],f:Math.max(1,F.findIndex(f=>f.g===p[2])+1),noir:!!p[3],clip:p[5]||'',pos:p[6]||''})),len:SITE.passlen||10,k:'',stream:STREAM,orig:null,test:true,
+      T:{time:'Temps',back:'Une image en arrière',fwd:'Une image en avant',play:'Lire',pause:'Pause',add:'Nouvel extrait ici',shot:'Prendre cette image',passages:'Extraits dans la reel',pictures:'Images pour la grille',save:'Enregistrer les extraits',up:'Ajouter à la grille',loop:'Voir',stop:'Arrêter',here:'Commencer ici',hereT:'',noir:'texte noir',del:'Retirer',delQ:'Retirer ?',none:'Aucun extrait',unsaved:'Pas encore enregistré.',late:'Trop près de la fin.',otherFilm:'Ouvre ce film.',saving:'…',saved:'ok',same:'rien',err:'erreur',test:'essai : rien n’est enregistré',taking:'Prise…',orig:'original',stream:'flux',noOrig:'pas d’original',noRead:'illisible',sending:'Envoi'}};
+    const sc=document.createElement('script'); sc.src=AB+'cms.php?js=editor&t='+Date.now(); document.body.appendChild(sc); } }
   const v0=slides[0]&&$('video',slides[0]), st0=slides[0]&&$('img.st',slides[0]); ldSet(0.3); mark('reel built');
   if(st0) st0.addEventListener('load',()=>{ ldSet(0.5); mark('still'); },{once:true});
   if(v0){ const up=()=>{ if(v0.duration) ldSet(0.5+0.45*bufEnd(v0)/v0.duration); };
