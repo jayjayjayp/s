@@ -450,7 +450,7 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
   const on=level==='reel'&&inkOf(cur); [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus',pm),$('.plus',pm)].forEach(e=>e&&e.classList.toggle('pale',on)); }
 /* a passage, right in the film (HLS): only the pieces of these seconds are fetched, at the best size the screen shows, from the first piece on;
    if the film cannot be read, the work's clip takes its place (or the reel moves on) */
-function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8';
+function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8'; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
   const fail=()=>{ if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
   needHls().then(()=>{ if(!r.p) return;
     if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,capLevelToPlayerSize:true,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
@@ -471,6 +471,10 @@ function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('vid
   const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{}); }
   const c0=cur, next=()=>{ if(cur===c0) arm(cur+1); };   /* the next clip is fetched once this one can play to its end: one clip at a time on the line */
   if(!v||v.readyState>=4) later(next,600); else { v.addEventListener('canplaythrough',next,{once:true}); later(next,5000); } }
+if(/[?&]dbg\b/.test(location.search)){ const o=document.createElement('pre'); o.id='dbg'; o.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:11px monospace;color:#0f0;background:rgba(0,0,0,.7);padding:6px;margin:0;pointer-events:none;white-space:pre';
+  document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(o)); setInterval(()=>{ if(!o.isConnected&&document.body) document.body.appendChild(o); const s=slides&&slides[cur], v=s&&s.querySelector('video'), r=REEL&&REEL[cur]; if(!v||!r) return;
+    const h=v._h, L=h&&h.levels&&h.levels[h.currentLevel], b=v.buffered.length? v.buffered.end(v.buffered.length-1).toFixed(1):'-';
+    o.textContent=[r.slug+(r.p?' passage '+r.p[0]+'+'+r.p[1]:' clip'), 'start '+(v._t1&&v._t0? Math.round(v._t1-v._t0)+' ms':'…'), 'video '+v.videoWidth+'x'+v.videoHeight+(L?' level '+L.height+'p '+Math.round(L.bitrate/1e3)+'k':''), 'screen '+innerWidth+'x'+innerHeight+' dpr '+DPR, 't '+v.currentTime.toFixed(2)+' buf '+b+' ready '+v.readyState].join('\n'); },400); }
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
 /* from the reel, a work opens at once */
