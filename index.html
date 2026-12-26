@@ -1358,10 +1358,13 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
   const readFilm=g=>new Promise(done=>{ const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.crossOrigin='anonymous'; const h=new Hls({startLevel:0,maxBufferLength:60,maxMaxBufferLength:120}); const sm=[]; let to;
     const fin=()=>{ clearTimeout(to); v.pause(); done({sm,v,h,dur:v.duration||0}); };
     h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; v.playbackRate=16; v.play().catch(()=>{}); }); h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fin(); });
-    const grab=(now,m)=>{ try{ const r=vec(v); r.t=m.mediaTime; r.w=wide(v); sm.push(r); }catch(e){} if(!v.ended) v.requestVideoFrameCallback(grab); };
+    const grab=(now,m)=>{ try{ const r=vec(v); r.t=m.mediaTime; r.w=wide(v); r.y=yellow(v); sm.push(r); }catch(e){} if(!v.ended) v.requestVideoFrameCallback(grab); };
     v.requestVideoFrameCallback(grab); v.addEventListener('ended',fin); to=setTimeout(fin,300000); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v); });
   /* a clip cut out of a wider (or taller) film: its pictures looked for at every place across the film's picture, the clip's height (or width) kept */
-  const WC=document.createElement('canvas'), wx=WC.getContext('2d',{willReadFrequently:true});
+  const WC=document.createElement('canvas'), wx=WC.getContext('2d',{willReadFrequently:true}), YC=document.createElement('canvas'), yx=YC.getContext('2d',{willReadFrequently:true});
+  /* subtitles burnt into a film (yellow letters low in the picture): counted, so that a passage never shows them */
+  const yellow=v=>{ const w=480, h=Math.round(480*(v.videoHeight||9)/(v.videoWidth||16)), y0=Math.round(h*.7); YC.width=w; YC.height=h-y0; yx.drawImage(v,0,y0*(v.videoHeight/h),v.videoWidth,(h-y0)*(v.videoHeight/h),0,0,w,h-y0);
+    const d=yx.getImageData(0,0,w,h-y0).data; let n=0; for(let i=0;i<d.length;i+=4){ const r=d[i],g=d[i+1],b=d[i+2]; if(r>150&&g>120&&b<110&&r-b>70&&g-b>50) n++; } return n; };
   const wide=v=>{ const A=(v.videoWidth||16)/(v.videoHeight||9); let w,h; if(A>=16/9){ h=36; w=Math.min(400,Math.round(36*A)); } else { w=64; h=Math.min(400,Math.round(64/A)); }
     WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Uint8Array(w*h); for(let i=0;i<a.length;i++) a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; return {a,w,h}; };
   const refAt=(v,w,h)=>{ WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Float32Array(w*h); let s=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; s+=a[i]; }
@@ -1401,7 +1404,8 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
       if(!b.f||b.sc<.45){ txt.push('  # '+base+' : introuvable dans le film (meilleur '+(b.sc||0).toFixed(2)+'), gardé tel quel'); return; }
       if(b.sc<.6){ txt.push('  # à vérifier : '+slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(BLACKCLIPS.has(base)?'noir':'')+' | '+base+(b.crop?' | x'+Math.round(100*b.crop.ox/Math.max(1,b.crop.FW-b.crop.cw)):'')+'   (ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+')'); return; }
       const nx=found.slice(i+1).find(o=>o.best.f===b.f&&o.best.sc>=.6), over=nx&&nx.best.t<b.t+10? '  # chevauche le suivant ('+Math.floor(nx.best.t/60)+':'+pad(Math.floor(nx.best.t%60))+')' : '';
-      const noir=BLACKCLIPS.has(base), warn=(!noir&&b.mu>165)? '  # 5 s ajoutées très blanches' : (noir&&b.mu<90? '  # 5 s ajoutées sombres' : '');
+      const sub=b.f.sm.filter(x=>x.t>=b.t&&x.t<=b.t+10&&x.y>=20).length, subs=sub>=2? '  # sous-titres dans le film' : '';
+      const noir=BLACKCLIPS.has(base), warn=subs+((!noir&&b.mu>165)? '  # 5 s ajoutées très blanches' : (noir&&b.mu<90? '  # 5 s ajoutées sombres' : ''));
       const pos=b.crop? ' | '+(b.crop.FW>b.crop.cw? 'x'+Math.round(100*b.crop.ox/(b.crop.FW-b.crop.cw)) : 'y'+Math.round(100*b.crop.oy/(b.crop.FH-b.crop.ch))) : '';   /* where the clip sits in a wider film: the reel shows that part */
       const l=slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(noir?'noir':'')+' | '+base+pos; lines.push(l);
       txt.push('  '+l+'   ('+Math.floor(b.t/60)+':'+pad((b.t%60).toFixed(1).padStart(4,'0'))+', ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+', clarté '+Math.round(b.mu0)+' puis '+Math.round(b.mu)+')'+over+warn); });
