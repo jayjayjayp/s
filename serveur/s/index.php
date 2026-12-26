@@ -388,14 +388,14 @@ echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /*
 if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $HB, $HERE); rt_auto($json_raw); }
 /* after the page has left: the site's own update (maj.php?auto), at most every ten minutes, as content.php asked */
 if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping') && function_exists('fastcgi_finish_request')) {
-  @file_get_contents('https://jjpo.us' . $BASE . 'maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
+  @file_get_contents('https://jjpo.us' . $HB . 'maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
 }
 /* after the page has left: if pictures are still to prepare, prepare.php works on them for a while (at most once a minute), and no visitor waits */
 if (!empty($PENDING) && function_exists('fastcgi_finish_request')) {
   $stamp = $CACHE . '/prepare-stamp';
   if (!is_file($stamp) || time() - filemtime($stamp) > 60) {
     @touch($stamp); fastcgi_finish_request(); @ignore_user_abort(true); @set_time_limit(60);
-    $url = 'https://jjpo.us' . $BASE . 'prepare.php?json=1';   /* a fixed host: never one that a visitor's request names */
+    $url = 'https://jjpo.us' . $HB . 'prepare.php?json=1';   /* a fixed host: never one that a visitor's request names */
     @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 40, 'header' => "User-Agent: jjpo.us\r\n"]]));
   }
 }
