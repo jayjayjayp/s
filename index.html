@@ -960,7 +960,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     let back=null; B.forEach((b,i)=>{ if(acts[i].m) return; if(!inSp.with&&!grp) b.style.display='none'; });
     b1.addEventListener('click',e=>{ if(SPACE&&SPACE.host===fb&&fb._md===1){ e.stopImmediatePropagation(); (back||B.find((b,i)=>!acts[i].m)).click(); return; }
       back=B.find((b,i)=>!acts[i].m&&b.classList.contains('on'))||null; });
-    s._lr={left:B.filter((b,i)=>!acts[i].m&&(inSp.with||grp)),tb};
+    s._lr={left:inSp.with&&!acts[0].m? [B[0]] : [],tb};   /* On site alone on the left; In space, Floor, Wall, Drain on the right, one lit at a time */
     /* the room opens in the frame of the film, which grows to its shape; flat again, the frame goes back to the shape of the film. Full screen only with its button */
     const view=()=>{ const w=fb.clientWidth; return [w,Math.round(portrait?Math.min(w*1.3,VH*.74):Math.min(w*.5625,VH*.86))]; }, mine=()=>SPACE&&SPACE.host===fb;
     const shape=(m,slow)=>{ const [w,h]=view(), fr=(mine()&&SPACE.ratio)||parseFloat(getComputedStyle(fb).getPropertyValue('--fr'))||1.7778, to=m?h:Math.min(h,Math.round(w/fr)); fb.style.height=fb.offsetHeight+'px'; fb.style.aspectRatio='auto'; void fb.offsetHeight; fb.style.transition=slow?'height '+slow+'s cubic-bezier(.45,.05,.25,1)':'none'; fb.style.height=to+'px';
