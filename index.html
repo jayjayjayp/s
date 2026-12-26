@@ -513,13 +513,13 @@ function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=sli
    waits for its end; with less motion asked for (prefers-reduced-motion), all moves at once */
 const lines=b=>[$('.t',b),...$('.s',b).children];
 function step(d){ if(stepLock||busy||level!=='reel'||n()<2) return; stepLock=true; const was=cur; cur=mod(cur+d);
-  const G=DUR>1?65:0, VD=3*G, out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]), go=lines(out), come=lines(inn);
+  const G=DUR>1?90:0, VD=DUR>1?195:0, out=$('.ttl',slides[was]), inn=$('.ttl',slides[cur]), go=lines(out), come=lines(inn), IN=DUR>1?820:0;   /* the title, then line 1, then line 2: in over about 1.2 s, out over about 0.8 s, the one leaving gone before the next one comes */
   layReel(true,VD); playCur(false,was);
   if(out!==inn&&DUR>1){
-    go.forEach((p,k)=>{ p.style.transition=`translate ${DUR*.6}ms ${EZ} ${k*G}ms,opacity ${DUR*.35}ms ease-in ${k*G}ms`; p.style.translate='0 '+(-d*44)+'px'; p.style.opacity=0; });
-    come.forEach(p=>{ p.style.transition='none'; p.style.opacity=0; p.style.translate='0 '+(d*22)+'px'; }); void inn.offsetWidth;
-    later(()=>come.forEach((p,k)=>{ p.style.transition=`opacity .6s ease-out ${k*G}ms,translate .75s cubic-bezier(.2,.7,.3,1) ${k*G}ms`; p.style.opacity=''; p.style.translate=''; }),VD+DUR*.62);
-    later(()=>{ go.forEach(p=>{ p.style.transition='none'; p.style.opacity=''; p.style.translate=''; }); },VD+DUR); later(()=>come.forEach(p=>p.style.transition=''),VD+DUR*.62+1200); }
+    go.forEach((p,k)=>{ p.style.transition=`translate 900ms ${EZ} ${k*G}ms,opacity 800ms ease-in-out ${k*G}ms`; p.style.translate='0 '+(-d*24)+'px'; p.style.opacity=0; });
+    come.forEach(p=>{ p.style.transition='none'; p.style.opacity=0; p.style.translate='0 '+(d*14)+'px'; }); void inn.offsetWidth;
+    later(()=>come.forEach((p,k)=>{ p.style.transition=`opacity 1.2s ease-out ${k*G}ms,translate 1.3s cubic-bezier(.2,.7,.3,1) ${k*G}ms`; p.style.opacity=''; p.style.translate=''; }),IN);
+    later(()=>{ go.forEach(p=>{ p.style.transition='none'; p.style.opacity=''; p.style.translate=''; }); },VD+1150); later(()=>come.forEach(p=>p.style.transition=''),IN+1300+3*G); }
   later(()=>stepLock=false,VD+DUR*0.85); }
 /* a long title is set a little smaller on a phone */
 function putTitle(b,x){ $('.t',b).textContent=x; b.classList.toggle('long',x.length>30); }
