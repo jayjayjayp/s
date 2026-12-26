@@ -267,6 +267,7 @@ body.portrait #sb i{left:0}
 #pm.grow .plus .v{transform:scaleY(0);transition:none}
 #pm.grow{transition:none}
 body.loading .sl .ttl,body.loading .page{opacity:0}
+body.op #reel{transition:opacity .8s ease} body.op.loading #reel{opacity:0}   /* black while the name, the menus and the line come: the first picture shows once the line has become the signs */
 /* the first opening of the site (op): on black, the name fades in slowly, then the menus, then the languages; the loading line comes after them (LINE_AT) */
 body.op #hd .nm{animation:fin 1.4s ease-in-out both}
 body.op #hd .ln{animation:fin .9s ease-out .8s both} body.op #hd .ln+.ln{animation-delay:.95s}
