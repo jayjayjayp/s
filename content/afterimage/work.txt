@@ -60,5 +60,8 @@ Dongmyeong Kim - 음악
 함께: Emmanuel Wolfs
 제작 지원: 부산박물관, 궁능유적본부
 
+IMAGES
+afterimage
+
 OLD URL
 installations/afterimage

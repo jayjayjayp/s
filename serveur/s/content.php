@@ -55,8 +55,36 @@ function content_sync() {
         if (!isset($seen[$rel])) { @unlink($old); unset($shas[$rel]); }
       }
       file_put_contents($CACHE . '/shas.json', json_encode($shas));
+      grille_import($tree['tree']);
     }
   }
+}
+
+/* grid pictures taken from the films (grille/<images name>/<second>.jpg on GitHub): each one is copied once into the work's own
+   folder of pictures, under the next free number (jean-julien-pous--<name>--N.jpg). Nothing there is ever replaced or deleted,
+   and a picture already copied is never copied again (cache/grille.json). A few per check, so that no visit waits long. */
+function grille_import($tree) {
+  global $CFG, $CACHE;
+  if (empty($CFG['img']) || !is_dir($CFG['img'])) return;
+  $done = @json_decode(@file_get_contents($CACHE . '/grille.json'), true) ?: []; $todo = [];
+  foreach ($tree as $f) if ($f['type'] === 'blob' && preg_match('#^grille/([a-z0-9][a-z0-9-]*)/(\d+)\.jpg$#', $f['path'], $m) && !isset($done[$f['path']])) $todo[] = [$m[1], (int)$m[2], $f];
+  usort($todo, fn($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);   /* in the order of the film */
+  $n = 0;
+  foreach ($todo as [$name, $sec, $f]) {
+    if ($n++ >= 8) break;
+    $jpg = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/" . $f['path'] . '?t=' . time());
+    if ($jpg === false || sha1('blob ' . strlen($jpg) . "\0" . $jpg) !== $f['sha'] || substr($jpg, 0, 3) !== "\xFF\xD8\xFF") continue;
+    $dir = $CFG['img'] . '/' . $name;
+    if (!is_dir($dir)) { if (array_filter(glob($CFG['img'] . '/*' . $name . '-*') ?: [], 'is_file')) $dir = $CFG['img']; else @mkdir($dir, 0755, true); }   /* pictures already loose in img stay where the site reads them: a new folder would hide them */
+    if (!is_dir($dir)) continue;
+    $top = 0; $q = preg_quote($name, '/');
+    foreach (array_merge(glob($dir . '/*') ?: [], glob($CFG['img'] . '/*' . $name . '-*') ?: []) as $e)
+      if (preg_match('/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)[ABCabc]?(\d+)[abcABC]?\.\w+$/i', basename($e), $mm)) $top = max($top, (int)$mm[1]);
+    $dest = $dir . '/jean-julien-pous--' . $name . '--' . ($top + 1) . '.jpg';
+    if (file_exists($dest) || @file_put_contents($dest, $jpg, LOCK_EX) === false) continue;
+    $done[$f['path']] = basename($dest);
+  }
+  @file_put_contents($CACHE . '/grille.json', json_encode($done));
 }
 
 if ($CFG['repo']) {
