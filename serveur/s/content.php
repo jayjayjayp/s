@@ -562,7 +562,7 @@ foreach (@file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l)
   if ($g === '') foreach ((array)($data['works'][$p[0]]['films'] ?? []) as $f) { $f = trim(explode('|', (string)$f)[0]); if (preg_match('/^[0-9a-f-]{36}$/', $f)) { $g = $f; break; } }
   if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), max(3, min(30, (float)($p[2] ?? 0) ?: 10)), $g, preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0,
     is_file($CFG['img'] . '/_t/passages/' . ($sn = $p[0] . '-' . str_replace('.', '_', (string)round((float)$p[1], 2)) . '.jpg')) ? $sn : '',
-    preg_replace('/[^\w,.\-À-ÿ]/u', '', $p[5] ?? '')];   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
+    preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : ''];   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
 }
 
 header('Content-Type: application/json; charset=utf-8');

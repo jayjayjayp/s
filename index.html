@@ -450,8 +450,8 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
   const on=level==='reel'&&inkOf(cur); [$('#hd .nm'),...$$('#hd > a.ln'),$('#lang'),$('.minus',pm),$('.plus',pm)].forEach(e=>e&&e.classList.toggle('pale',on)); }
 /* a passage, right in the film (HLS): only the pieces of these seconds are fetched, at the best size the screen shows, from the first piece on;
    if the film cannot be read, the work's clip takes its place (or the reel moves on) */
-function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8'; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
-  const fail=()=>{ if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
+function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8', fp=r.p[6]||''; v.style.objectPosition= fp[0]==='x'? fp.slice(1)+'% 50%' : fp[0]==='y'? '50% '+fp.slice(1)+'%' : ''; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
+  const fail=()=>{ v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
   needHls().then(()=>{ if(!r.p) return;
     if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
       h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], need=l=>Math.max(innerHeight*DPR, innerWidth*DPR*l.height/l.width)*.92;   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
@@ -1358,13 +1358,21 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
   const readFilm=g=>new Promise(done=>{ const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.crossOrigin='anonymous'; const h=new Hls({startLevel:0,maxBufferLength:60,maxMaxBufferLength:120}); const sm=[]; let to;
     const fin=()=>{ clearTimeout(to); v.pause(); done({sm,v,h,dur:v.duration||0}); };
     h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; v.playbackRate=16; v.play().catch(()=>{}); }); h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fin(); });
-    const grab=(now,m)=>{ try{ const r=vec(v); r.t=m.mediaTime; sm.push(r); }catch(e){} if(!v.ended) v.requestVideoFrameCallback(grab); };
+    const grab=(now,m)=>{ try{ const r=vec(v); r.t=m.mediaTime; r.w=wide(v); sm.push(r); }catch(e){} if(!v.ended) v.requestVideoFrameCallback(grab); };
     v.requestVideoFrameCallback(grab); v.addEventListener('ended',fin); to=setTimeout(fin,300000); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v); });
+  /* a clip cut out of a wider (or taller) film: its pictures looked for at every place across the film's picture, the clip's height (or width) kept */
+  const WC=document.createElement('canvas'), wx=WC.getContext('2d',{willReadFrequently:true});
+  const wide=v=>{ const A=(v.videoWidth||16)/(v.videoHeight||9); let w,h; if(A>=16/9){ h=36; w=Math.min(400,Math.round(36*A)); } else { w=64; h=Math.min(400,Math.round(64/A)); }
+    WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Uint8Array(w*h); for(let i=0;i<a.length;i++) a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; return {a,w,h}; };
+  const refAt=(v,w,h)=>{ WC.width=w; WC.height=h; wx.drawImage(v,0,0,w,h); const d=wx.getImageData(0,0,w,h).data, a=new Float32Array(w*h); let s=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; s+=a[i]; }
+    const mu=s/a.length; let q=0; for(let i=0;i<a.length;i++){ a[i]-=mu; q+=a[i]*a[i]; } const sd=Math.sqrt(q/a.length)||1; for(let i=0;i<a.length;i++) a[i]/=sd; return a; };
+  const winCor=(F,ref,cw,ch,ox,oy)=>{ let s=0,q=0,c=0; const n=cw*ch; for(let y=0;y<ch;y++){ const row=(y+oy)*F.w+ox; for(let x=0;x<cw;x++){ const p=F.a[row+x]; s+=p; q+=p*p; c+=p*ref[y*cw+x]; } }
+    const mu=s/n, sd=Math.sqrt(Math.max(1e-6,q/n-mu*mu)); return (c/n)/sd; };   /* the reference is centred, so the window's mean drops out */
   const lines=[];
   for(const slug of works){ const F=films(WK[slug]); out.textContent+=slug+' …\n';
     const clips=[]; for(const c of by[slug]){ const v=document.createElement('video'); v.crossOrigin='anonymous'; v.muted=true; v.preload='auto'; v.src=CDN+c.base_filename+'.mp4';
       try{ await new Promise((ok,no)=>{ v.addEventListener('loadeddata',ok,{once:true}); v.addEventListener('error',no,{once:true}); setTimeout(no,20000); });
-        const refs=[]; for(const o of [0.05,.5,1,1.5,2,2.5,3,3.5,4,4.5]){ if(o>=v.duration-.05||refs.length>=5) break; await seek(v,o); const r=vec(v); if(r.sd>=6) refs.push({o,...r}); }   /* a black or empty picture (a fade) tells nothing: skipped */ await seek(v,0.05); clips.push({c,refs,pic:shot(v,240),dur:v.duration}); }
+        const refs=[]; for(const o of [0.05,.5,1,1.5,2,2.5,3,3.5,4,4.5]){ if(o>=v.duration-.05||refs.length>=5) break; await seek(v,o); const r=vec(v); if(r.sd>=6){ const k=document.createElement('canvas'); k.width=160; k.height=Math.round(160*v.videoHeight/v.videoWidth); k.getContext('2d').drawImage(v,0,0,k.width,k.height); refs.push({o,...r,cv:k,A:v.videoWidth/v.videoHeight}); } }   /* a black or empty picture (a fade) tells nothing: skipped */ await seek(v,0.05); clips.push({c,refs,pic:shot(v,240),dur:v.duration}); }
       catch(e){ clips.push({c,refs:[],err:1}); } v.removeAttribute('src'); v.load(); }
     const films_=[]; for(let fi=0;fi<F.length&&fi<4;fi++) films_.push({fi,g:F[fi].g,...await readFilm(F[fi].g)});
     const found=[];
@@ -1372,9 +1380,17 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
       if(k.refs.length) for(const f of films_){ const sm=f.sm; let j0=0; for(let i=0;i<sm.length;i++){ const t=sm[i].t; let s=0,n=0;
           for(const r of k.refs){ while(j0<sm.length-1&&sm[j0].t<t) j0++; let j=i; while(j<sm.length-1&&sm[j].t<t+r.o) j++; s+=cor(r,sm[j]); n++; } s/=n; if(s>best.sc) best={sc:s,t,f}; } }
       found.push({...k,best}); }
+    for(const k of found){ if(!k.refs.length||k.best.sc>=.6) continue;
+      for(const f of films_){ const F0=f.sm.find(x=>x.w); if(!F0) continue; const FW=F0.w.w, FH=F0.w.h, cA=k.refs[0].A, fA=FW/FH; if(Math.abs(cA/fA-1)<.12) continue;
+        const cw=cA<fA? Math.round(FH*cA) : FW, ch=cA<fA? FH : Math.round(FW/cA); if(cw<8||ch<8) continue; const R=k.refs.map(r=>({o:r.o,a:refAt(r.cv,cw,ch)})), top=[];
+        for(let i=0;i<f.sm.length;i++){ const F=f.sm[i].w; if(!F) continue; let b0=-2,bx=0,by=0; for(let ox=0;ox<=FW-cw;ox+=2) for(let oy=0;oy<=FH-ch;oy+=2){ const c=winCor(F,R[0].a,cw,ch,ox,oy); if(c>b0){ b0=c; bx=ox; by=oy; } }
+          top.push({i,c:b0,ox:bx,oy:by}); }
+        top.sort((x,y)=>y.c-x.c); for(const tp of top.slice(0,40)){ const t=f.sm[tp.i].t-R[0].o; let sc=0,n=0;
+          for(const r of R){ let j=tp.i; while(j<f.sm.length-1&&f.sm[j].t<t+r.o) j++; while(j>0&&f.sm[j-1].t>=t+r.o) j--; const F=f.sm[j].w; if(!F) continue; let bb=-2; for(let dx=-2;dx<=2;dx+=2) for(let dy=-2;dy<=2;dy+=2){ const ox=tp.ox+dx, oy=tp.oy+dy; if(ox<0||oy<0||ox>FW-cw||oy>FH-ch) continue; bb=Math.max(bb,winCor(F,r.a,cw,ch,ox,oy)); } sc+=bb; n++; }
+          sc/=n||1; if(sc>k.best.sc) k.best={sc,t:Math.max(0,t),f,crop:{ox:tp.ox,oy:tp.oy,cw,ch,FW,FH,R}}; } } }
     /* to the frame: the first picture of the clip against the film around the time found, step 1/25 s */
     for(const k of found){ const b=k.best; if(!b.f||b.sc<.45) continue; const v=b.f.v; let bt=b.t, bs=-2;
-      const r0=k.refs[0]; for(let t=Math.max(0,b.t-.4);t<=b.t+.4;t+=.04){ await seek(v,t+r0.o); try{ const s=cor(r0,vec(v)); if(s>bs){ bs=s; bt=t; } }catch(e){} }
+      const r0=k.refs[0]; for(let t=Math.max(0,b.t-.4);t<=b.t+.4;t+=.04){ await seek(v,t+r0.o); try{ const s=b.crop? winCor(wide(v),b.crop.R[0].a,b.crop.cw,b.crop.ch,b.crop.ox,b.crop.oy) : cor(r0,vec(v)); if(s>bs){ bs=s; bt=t; } }catch(e){} }
       b.t=Math.round(bt*100)/100; b.fine=bs; await seek(v,b.t); b.pic=shot(v,240);
       const late=b.f.sm.filter(x=>x.t>=b.t+5&&x.t<=b.t+10), mu=late.length? late.reduce((p,x)=>p+x.mu,0)/late.length : 0, first=b.f.sm.filter(x=>x.t>=b.t&&x.t<b.t+5), mu0=first.length? first.reduce((p,x)=>p+x.mu,0)/first.length : 0;
       b.mu0=mu0; b.mu=mu; }
@@ -1383,10 +1399,11 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
     found.forEach((k,i)=>{ const b=k.best, base=k.c.base_filename;
       if(k.err){ txt.push('  # '+base+' : clip illisible, gardé tel quel'); return; }
       if(!b.f||b.sc<.45){ txt.push('  # '+base+' : introuvable dans le film (meilleur '+(b.sc||0).toFixed(2)+'), gardé tel quel'); return; }
-      if(b.sc<.6){ txt.push('  # à vérifier : '+slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(BLACKCLIPS.has(base)?'noir':'')+' | '+base+'   (ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+')'); return; }
+      if(b.sc<.6){ txt.push('  # à vérifier : '+slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(BLACKCLIPS.has(base)?'noir':'')+' | '+base+(b.crop?' | x'+Math.round(100*b.crop.ox/Math.max(1,b.crop.FW-b.crop.cw)):'')+'   (ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+')'); return; }
       const nx=found.slice(i+1).find(o=>o.best.f===b.f&&o.best.sc>=.6), over=nx&&nx.best.t<b.t+10? '  # chevauche le suivant ('+Math.floor(nx.best.t/60)+':'+pad(Math.floor(nx.best.t%60))+')' : '';
       const noir=BLACKCLIPS.has(base), warn=(!noir&&b.mu>165)? '  # 5 s ajoutées très blanches' : (noir&&b.mu<90? '  # 5 s ajoutées sombres' : '');
-      const l=slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(noir?'noir':'')+' | '+base; lines.push(l);
+      const pos=b.crop? ' | '+(b.crop.FW>b.crop.cw? 'x'+Math.round(100*b.crop.ox/(b.crop.FW-b.crop.cw)) : 'y'+Math.round(100*b.crop.oy/(b.crop.FH-b.crop.ch))) : '';   /* where the clip sits in a wider film: the reel shows that part */
+      const l=slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(noir?'noir':'')+' | '+base+pos; lines.push(l);
       txt.push('  '+l+'   ('+Math.floor(b.t/60)+':'+pad((b.t%60).toFixed(1).padStart(4,'0'))+', ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+', clarté '+Math.round(b.mu0)+' puis '+Math.round(b.mu)+')'+over+warn); });
     out.textContent=out.textContent.replace(slug+' …\n',txt.join('\n')+'\n');
     const row=el('div',''); row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px;align-items:flex-end'; row.appendChild(document.createTextNode(slug+' '));
