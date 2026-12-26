@@ -67,7 +67,7 @@ body:not(.portrait) #hd .nm{line-height:1} body:not(.portrait) #hd .ln{opacity:.
 .ttl .t{font-size:var(--ft);line-height:1.08;font-weight:400;margin:0}
 .ttl .s{margin-top:.7em;font-size:var(--fx);line-height:1.5}
 .ttl .sp{margin-top:.35em;font-size:var(--fx);line-height:1.5;opacity:.65} .page .ttl .sp{opacity:.72} .ttl .sp:has(.watch){opacity:1} .ttl .sp:has(.watch)>span{opacity:.72} .ttl .sp .watch{pointer-events:auto;color:#fff;white-space:nowrap;text-decoration:underline 1px color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:.3em;padding:10px 0;margin:-10px 0}   /* the film: one word at the end of the line of details, underlined like a link, with room for a thumb above and below */
-.ttl .sp .watch:hover{text-decoration-color:currentColor}
+.ttl .sp .watch:hover{text-decoration-color:currentColor} .ttl .sp .watch{display:table;margin-top:.2em}   /* Watch: alone on the line under the facts */
 body:not(.portrait) .ttl .s{margin-top:1.1em}
 /* phone: the lines under a title breathe */
 body.portrait .ttl .t{line-height:1.18}
@@ -829,7 +829,10 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   const plan=el('section','plan'); inn.appendChild(plan);
   const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); tt.style.maxWidth='var(--zw)'; putTitle(tt,tx(w,'title'));   /* the same width as on the reel from the start: the title never wraps differently on its way */ putSub($('.s',tt),subOf(slug)); if(workSub(slug)){ const sp=$$('.s > span',tt), hs=['CATEGORY','PLACE'].filter(h=>(w[(h==='CATEGORY'?'category-':'place-')+lang]||'').trim()); sp.forEach((x,i)=>{ if(hs[i]) x.dataset.h=hs[i]; }); } $('.sp',tt).textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */ plan.appendChild(tt);
   if(films(w).length){ const sp=$('.sp',tt), go=el('a','watch'); go.href='#'; go.textContent=T('watch');   /* the first thing a hurried visitor wants: the film (the click is caught below, on the document, so it survives a change of language) */
-    const specs=el('span'); specs.textContent=sp.textContent; sp.textContent=''; if(specs.textContent){ specs.textContent+='\u00a0· '; sp.append(specs); } sp.append(go); }   /* inside the same line, never on a line of its own */
+    /* all the facts on one line, Watch alone under it; a line too long for the screen breaks between two facts (or after a comma), never inside one (4mn30 + 3mn15 stays whole) */
+    const items=sp.textContent.split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean), specs=el('span','spi'); sp.textContent='';
+    items.forEach((t,i)=>{ if(i) specs.append(' · '); t.split(/,\s+/).forEach((u,j)=>{ if(j) specs.append(', '); const n=el('span'); n.style.whiteSpace='nowrap'; n.textContent=u; specs.append(n); }); });
+    if(items.length) sp.append(specs); sp.append(go); }
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; mixText(plan,res,zr,inn,U,C); };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
