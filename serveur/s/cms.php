@@ -153,7 +153,7 @@ function write_file($path, $text, $sha, $msg) {
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
-               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS'];   /* the last ones: in site.txt */
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -538,7 +538,9 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   if ($a === 'passlen') {                         /* how long each passage of the reel plays, the same for all (REEL SECONDS in site.txt) */
     $n = max(3, min(30, (int)($_POST['n'] ?? 10))); [$txt, $sha] = read_file('content/_site/site.txt');
     if ($txt === null) $msg = tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.');
-    else { $msg = write_file('content/_site/site.txt', set_field($txt, 'REEL SECONDS', (string)$n), $sha, "CMS: passages of $n s"); if (!$msg) { header('Location: cms.php?settings&ok=1#passages'); exit; } }
+    else { $mode = ($_POST['mode'] ?? '') === 'clips' ? 'clips' : 'films'; $new = set_field(set_field($txt, 'REEL SECONDS', (string)$n), 'REEL PASSAGES', $mode);
+      if ($new === $txt) { header('Location: cms.php?settings&ok=0#passages'); exit; }
+      $msg = write_file('content/_site/site.txt', $new, $sha, "CMS: reel $mode, $n s"); if (!$msg) { header('Location: cms.php?settings&ok=1#passages'); exit; } }
   }
   if ($a === 'todo') {                            /* the translations that waited (no key, or DeepL did not answer), for every work */
     $s = tr_state(); $by = []; foreach ($s as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); $by[$w][] = [$h, $o, $v['todo']]; }
@@ -1028,7 +1030,12 @@ let prev='';
     . $table('names', 'names', [tr('Name in the credits', 'Nom dans les crédits', '크레딧의 이름'), '한글'], ' = ') . '</section>';
   echo '<section id="subtitles"><h2>' . tr('The lines under the titles of the reel', 'Les lignes sous les titres de la reel', '릴 제목 아래 문구') . '</h2><p><small>' . tr('They come from the names of the clips on Bunny, in English, in pieces. The same pieces serve several works, hence one table for all.', 'Elles viennent des noms des clips sur Bunny, en anglais, par morceaux. Les mêmes morceaux servent à plusieurs œuvres, d’où un seul tableau pour toutes.', 'Bunny 클립 이름(영어)을 조각으로 나눈 것입니다. 같은 조각이 여러 작품에 쓰이므로 표 하나로 모았습니다.') . '</small></p>'
     . $table('subtitles', 'subs', ['EN', 'FR', 'KR'], ' | ') . '</section>'
-    . '<section id="passages"><h2>' . tr('Passages of the reel', 'Passages de la reel', '릴 구간') . '</h2><p><small>' . tr('Each 5-second clip plays 10 seconds from the same moment of its film. Writing off on the first line brings the clips back.', 'Chaque clip de 5 secondes joue 10 secondes au même moment de son film. Écrire off en première ligne remet les clips.', '5초 클립마다 영상의 같은 순간부터 10초를 재생합니다. 첫 줄에 off를 쓰면 클립으로 돌아갑니다.') . '</small></p><form method="post" class="fields">' . $hid('passlen') . '<label>' . tr('Seconds per passage', 'Secondes par extrait', '구간당 초') . ' <input type="number" name="n" min="3" max="30" step="1" style="width:5em" value="' . (int)(field($stxt ?? '', 'REEL SECONDS')[0] ?? 10 ?: 10) . '"></label> <button>' . tr('Save', 'Enregistrer', '저장') . '</button></form><p><small>' . tr('Each work page has an editor to choose where its passages start.', 'Chaque page d’œuvre a un éditeur pour choisir où ses extraits commencent.', '각 작품 페이지의 편집기에서 구간 시작점을 고릅니다.') . '</small> <a href="cms.php?site=passages">' . tr('The list as text', 'La liste en texte', '텍스트 목록') . '</a></p></section>';
+    . (function () use ($stxt, $hid) { $n = (int)(field($stxt, 'REEL SECONDS')[0] ?? 10) ?: 10; $clips = trim(field($stxt, 'REEL PASSAGES')[0] ?? '') === 'clips';
+        $o = fn($v, $l, $on) => '<label style="display:block;margin:.3em 0"><input type="radio" name="mode" value="' . $v . '"' . ($on ? ' checked' : '') . '> ' . $l . '</label>';
+        return '<section id="passages"><h2>' . tr('The reel', 'La reel', '릴') . '</h2><form method="post" class="fields">' . $hid('passlen')
+          . $o('films', tr('Passages of the films', 'Extraits dans les films', '영상 속 구간'), !$clips) . $o('clips', tr('The old 5-second clips', 'Anciens clips de 5 s', '예전 5초 클립'), $clips)
+          . '<label style="display:block;margin:.8em 0">' . tr('Seconds per passage', 'Secondes par extrait', '구간당 초') . ' <input type="number" name="n" min="3" max="30" step="1" style="width:5em" value="' . $n . '"></label>'
+          . '<button>' . tr('Save', 'Enregistrer', '저장') . '</button></form></section>'; })();
 
   /* the portfolio and the CV */
   echo '<section><h2>' . tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') . '</h2>' . pdf_rows()

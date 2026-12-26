@@ -60,7 +60,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -349,6 +349,7 @@ if (file_exists($src . '/_site/site.txt')) {
   foreach (plain($t, 'IMPORTANCE') as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $data['site']['importance'][$m[1]] = (int)$m[2];
   /* REEL SECONDS: how long each passage of the reel plays, the same for all (10 when not set), set in the CMS */
   $data['site']['passlen'] = max(3, min(30, (int)(plain($t, 'REEL SECONDS')[0] ?? 0) ?: 10));
+  $data['site']['passoff'] = trim(plain($t, 'REEL PASSAGES')[0] ?? '') === 'clips';   /* REEL PASSAGES clips: the reel plays the old 5-second clips (a switch in the CMS) */
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
   /* COLLABORATORS: one line each, "Name | address"; on the Korean page the name as names.txt writes it in 한글 */
   $data['site']['collab'] = [];
@@ -559,7 +560,8 @@ foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l
    or empty for the work's first film), a line each, as many as wanted for a work; the reel plays them right in the film, no clip file */
 $data['site']['passages'] = [];
 $PL = @file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [];
-foreach ($PL as $l) { $l = trim($l); if ($l === '' || $l[0] === '#') continue; if (preg_match('/^(off|non|aucun)$/i', $l)) $PL = []; break; }   /* "off" as the first line: the reel plays its 5-second clips again, as before */
+foreach ($PL as $l) { $l = trim($l); if ($l === '' || $l[0] === '#') continue; if (preg_match('/^(off|non|aucun)$/i', $l)) $PL = []; break; }
+if (!empty($data['site']['passoff'])) $PL = [];   /* "off" as the first line: the reel plays its 5-second clips again, as before */
 foreach ($PL as $l) {
   $p = array_map('trim', explode('|', $l)); if (count($p) < 2 || !preg_match('/^[a-z0-9-]+$/', $p[0]) || !is_numeric($p[1])) continue;
   $g = preg_match('/^[0-9a-f-]{36}$/', $p[3] ?? '') ? $p[3] : '';

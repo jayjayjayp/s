@@ -453,18 +453,23 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
 /* a passage weighs what the screen shows: a phone counts its pixels once (its film is cut to its narrow shape), a large screen up to twice */
 const passDpr=()=>Math.min(innerWidth<700? 1 : 2, devicePixelRatio||1);
 const lean=()=>{ const c=navigator.connection; return !!(c&&(c.saveData||/(^|-)2g|3g/.test(c.effectiveType||''))); };
-/* iPhone and iPad: the 5-second clips for now (playing films inside the page there, in the background and on battery saving, is not checked yet) */
+/* iPhone and iPad: the 5-second clips until passages there are tried on a real iPhone (?ios in the address turns them on, to try) */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IOSTRY=/[?&]ios\b/.test(location.search);
 function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8', fp=r.p[6]||''; v.style.objectPosition= fp[0]==='x'? fp.slice(1)+'% 50%' : fp[0]==='y'? '50% '+fp.slice(1)+'%' : ''; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
-  const fail=()=>{ v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
+  const fail=v._fail=()=>{ if(!r.p) return; v._fail=null; v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
   needHls().then(()=>{ if(!r.p) return;
-    if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
+    if(window.Hls&&Hls.isSupported()){ v.disableRemotePlayback=true;   /* Safari's ManagedMediaSource plays only so (or with an AirPlay source) */
+      const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
       h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], P=passDpr(), need=l=>Math.max(innerHeight*P, innerWidth*P*l.height/l.width)*(innerWidth<700? .8 : .92);   /* a phone takes a slightly lighter level (720 lines for its screen of about 850) */   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
         let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; });
         if(lean()) L.forEach((l,j)=>{ if(l.height<L[b].height) b=j; });   /* data saver or a slow line: the lightest */
         h.startLevel=b; h.autoLevelCapping=b; });   /* the smallest level that is never blown up, and never more: what the screen shows, no heavier */
       h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fail(); }); h.loadSource(hu); h.attachMedia(v); }
-    else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true}); v.addEventListener('error',fail,{once:true}); v.src=hu; }
+    else if(v.canPlayType('application/vnd.apple.mpegurl')){   /* Safari's own HLS: no choice of level, so the rendition that fits the screen is asked directly, the whole list if it is not there */
+      const ru=STREAM+g+'/'+(innerWidth<700||lean()? '720p' : '1080p')+'/video.m3u8';
+      v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true});
+      v.addEventListener('error',()=>{ if(v.src===ru){ v.addEventListener('error',fail,{once:true}); v.src=hu; v.load(); } else fail(); },{once:true}); v.src=ru; }
     else fail(); }); }
 function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&(REEL[k].p[4]||REEL[k].p[5])) st.src=REEL[k].p[4]? IMG+'_t/passages/'+REEL[k].p[4] : CDN+REEL[k].p[5]+'.jpg'; armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
   if(v&&!v._src){ v._src=1; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true}); const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
@@ -476,7 +481,8 @@ function layReel(anim,delay){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n(
 function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause();
     if(v&&v._h&&i!==cur&&i!==was&&i!==mod(cur+1)&&i!==mod(cur-1)){ v._h.destroy(); v._h=null; v._src=0; v.removeAttribute('src'); try{ v.load(); }catch(e){} } });   /* a passage far from the screen lets its film go (its pieces stay in the browser's cache) */
   if(was!==undefined) later(()=>{ const o=slides[was], w=o&&o.querySelector('video'); if(was!==cur&&w) w.pause(); },DUR);   /* the clip that leaves plays on until it is out of sight */
-  const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{}); }
+  const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.paused&&n()>1) step(1); },(SITE.passlen||10)*1000); }); }   /* a play refused (battery saving): its still shows, and the reel goes on */
+  if(v&&REEL[cur]&&REEL[cur].p){ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.readyState<3&&v._fail) v._fail(); },9000); }   /* a passage that does not come within 9 s gives way to its clip */
   const c0=cur, next=()=>{ if(cur===c0) arm(cur+1); };   /* the next clip is fetched once this one can play to its end: one clip at a time on the line */
   if(!v||v.readyState>=4) later(next,600); else { v.addEventListener('canplaythrough',next,{once:true}); later(next,5000); } }
 if(/[?&]dbg\b/.test(location.search)){ const o=document.createElement('pre'); o.id='dbg'; o.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:11px monospace;color:#0f0;background:rgba(0,0,0,.7);padding:6px;margin:0;pointer-events:none;white-space:pre';
@@ -489,7 +495,8 @@ function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v
 let stepLock=false;
 /* from the reel, a work opens at once */
 let RESUME=null;   /* the work opened from a passage: its film starts where the reel left it */
-function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=slides[cur]&&$('video',slides[cur]); RESUME= r.p&&v&&v.currentTime>r.p[0]? {slug:r.slug,g:r.p[2],t:v.currentTime} : null; openPage(r.slug); } }
+function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=slides[cur]&&$('video',slides[cur]); const own=!r.p&&r.base&&((SITE.passages||{})[r.slug]||[]).find(x=>x[5]===r.base);
+    RESUME= r.p&&v&&v.currentTime>r.p[0]? {slug:r.slug,g:r.p[2],t:v.currentTime} : own&&v&&v.currentTime>0? {slug:r.slug,g:own[2],t:own[0]+v.currentTime} : null;   /* a clip with its passage: the same moment in the film */ openPage(r.slug); } }
 /* from one clip to the next, the things move one after the other: the title, the first line under it, the second line, then the clip.
    Those that leave go first and fade on their way; those that come rise and fade in at the end, in the same order. A gesture during the move
    waits for its end; with less motion asked for (prefers-reduced-motion), all moves at once */
@@ -1296,7 +1303,7 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 /* the passages of the films (content/_site/passages.txt, set in the CMS): a work that has some plays one of them, drawn at random, right in its film;
    its clip stays as a spare. A selected work with passages and no clip takes its chance in the draw too. ?nopass: the clips only, to compare */
 const NOPASS=/[?&]nopass/.test(location.search);
-function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!/[?&]pass=/.test(location.search))) return;
+function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!IOSTRY&&!/[?&]pass=/.test(location.search))) return;
   const PT=(location.search.match(/[?&]pass=([^&]+)/)||[])[1];   /* ?pass=<work>:<start>:<length>,…: these passages first, to try them before they are written down */
   if(PT){ P={}; decodeURIComponent(PT).split(',').forEach(x=>{ const [s,t,d,k]=x.split(':'), f=films(WK[s])[0]; if(f) (P[s]=P[s]||[]).push([+t,+d||10,f.g,k==='noir'?1:0]); });
     Object.keys(P).reverse().forEach(s=>{ const j=REEL.findIndex(r=>r.slug===s); const r=j>=0? REEL.splice(j,1)[0] : {slug:s,sub:''}; REEL.unshift(r); }); }
