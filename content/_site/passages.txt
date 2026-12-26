@@ -64,7 +64,5 @@ afterimage | 265.1 | 10 | | | 0-installations-Afterimage-VideoInstallation,Busan
 seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
 vessels-of-light | 204 |  |  |  |  | 
 instant-karma | 151 |  |  |  |  | 
-voyage-et-rencontre-de-la-delegation-diplomatique | 286 |  |  |  | ~0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-3 | x60
-resonances | 797.5 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-4 | 
-# Kept on their 5-second clips until found: Winter Time 1, 2, 3 (views of the exhibition, from a film in space not yet known here), Résonances 6 (not in the full film,
-# perhaps from the trailer, which is never used). Voyage et rencontre 3: the bridge near the end of the film, another light (~: its clip's picture is not used). Subtitles burnt into the film show in Voyage et rencontre, Rétablir la communication and Résonances (JJ: fine).
+# Kept on their 5-second clips: Winter Time 1, 2, 3 (views of the exhibition, not in the film), Voyage et rencontre 3 (a closer framing not found in the film),
+# Résonances 4 and 6 (not found surely enough). Subtitles burnt into the film show in Voyage et rencontre, Rétablir la communication and Résonances (JJ: fine).

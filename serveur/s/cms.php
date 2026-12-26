@@ -401,7 +401,7 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
     else if(d.a==='add'){ const t=Math.round(v.currentTime*100)/100; if(late(t)){ say(msg,T.late); return; } rows.push({t,f:fi+1,clip:'',pos:'',noir:false}); rows.sort((a,b)=>a.f-b.f||a.t-b.t); dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
     else if(d.j!=null) go(rows[+d.j],false);
     else if(d.l!=null){ const r=rows[+d.l]; if(loopS===r.t&&r.f-1===fi){ loopS=null; v.pause(); draw(); } else go(r,true); }
-    else if(d.s!=null){ const r=rows[+d.s], t=Math.round(v.currentTime*100)/100; if(r.f-1!==fi){ say(msg,T.otherFilm); return; } if(late(t)){ say(msg,T.late); return; } if(r.t!==t&&r.clip&&r.clip[0]!=='~') r.clip='~'+r.clip; r.t=t; dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
+    else if(d.s!=null){ const r=rows[+d.s], t=Math.round(v.currentTime*100)/100; if(r.f-1!==fi){ say(msg,T.otherFilm); return; } if(late(t)){ say(msg,T.late); return; } r.t=t; dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
     else if(d.n!=null){ rows[+d.n].noir=b.checked; dirty=true; draw(); }
     else if(d.d!=null){ if(!confirm(T.delQ)) return; rows.splice(+d.d,1); dirty=true; draw(); }
     else if(d.a==='save') save();
@@ -528,7 +528,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
     if ($at < 0) { $at = count($keep); while ($at > 0 && (trim($keep[$at - 1]) === '' || trim($keep[$at - 1])[0] === '#') && $at > 4) $at--; }   /* a new work: before the notes at the end */
     $new = [];
     foreach ($rows as $r) { if (!is_array($r) || !is_numeric($r['t'] ?? null)) continue; $t = round(max(0, (float)$r['t']), 2); $f = max(1, min(20, (int)($r['f'] ?? 1)));
-      $clip = preg_replace('/[^\w,.\-À-ÿ\'~]/u', '', (string)($r['clip'] ?? ''));   /* ~: a start moved away from its clip's moment (its picture no longer serves) */ $pos = preg_match('/^[xy]\d{1,3}$/', (string)($r['pos'] ?? '')) ? (string)$r['pos'] : '';
+      $clip = preg_replace('/[^\w,.\-À-ÿ\']/u', '', (string)($r['clip'] ?? '')); $pos = preg_match('/^[xy]\d{1,3}$/', (string)($r['pos'] ?? '')) ? (string)$r['pos'] : '';
       $new[] = rtrim("$slug | $t |  | " . ($f > 1 ? $f : '') . ' | ' . (!empty($r['noir']) ? 'noir' : '') . " | $clip" . ($pos !== '' ? " | $pos" : ''), ' |'); }
     array_splice($keep, $at, 0, $new);
     $out = implode("\n", $keep) . "\n"; if ($txt !== null && $out === rtrim($txt) . "\n") $json(['ok' => true, 'same' => true]);
@@ -538,9 +538,9 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   if ($a === 'passlen') {                         /* how long each passage of the reel plays, the same for all (REEL SECONDS in site.txt) */
     $n = max(3, min(30, (int)($_POST['n'] ?? 10))); [$txt, $sha] = read_file('content/_site/site.txt');
     if ($txt === null) $msg = tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.');
-    else { $new = set_field($txt, 'REEL SECONDS', (string)$n);   /* REEL PASSAGES (clips: the old clips again) stays as it is, out of the CMS: a way back kept by hand */
+    else { $mode = ($_POST['mode'] ?? '') === 'clips' ? 'clips' : 'films'; $new = set_field(set_field($txt, 'REEL SECONDS', (string)$n), 'REEL PASSAGES', $mode);
       if ($new === $txt) { header('Location: cms.php?settings&ok=0#passages'); exit; }
-      $msg = write_file('content/_site/site.txt', $new, $sha, "CMS: reel passages of $n s"); if (!$msg) { header('Location: cms.php?settings&ok=1#passages'); exit; } }
+      $msg = write_file('content/_site/site.txt', $new, $sha, "CMS: reel $mode, $n s"); if (!$msg) { header('Location: cms.php?settings&ok=1#passages'); exit; } }
   }
   if ($a === 'todo') {                            /* the translations that waited (no key, or DeepL did not answer), for every work */
     $s = tr_state(); $by = []; foreach ($s as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); $by[$w][] = [$h, $o, $v['todo']]; }
@@ -1030,8 +1030,10 @@ let prev='';
     . $table('names', 'names', [tr('Name in the credits', 'Nom dans les crédits', '크레딧의 이름'), '한글'], ' = ') . '</section>';
   echo '<section id="subtitles"><h2>' . tr('The lines under the titles of the reel', 'Les lignes sous les titres de la reel', '릴 제목 아래 문구') . '</h2><p><small>' . tr('They come from the names of the clips on Bunny, in English, in pieces. The same pieces serve several works, hence one table for all.', 'Elles viennent des noms des clips sur Bunny, en anglais, par morceaux. Les mêmes morceaux servent à plusieurs œuvres, d’où un seul tableau pour toutes.', 'Bunny 클립 이름(영어)을 조각으로 나눈 것입니다. 같은 조각이 여러 작품에 쓰이므로 표 하나로 모았습니다.') . '</small></p>'
     . $table('subtitles', 'subs', ['EN', 'FR', 'KR'], ' | ') . '</section>'
-    . (function () use ($stxt, $hid) { $n = (int)(field($stxt, 'REEL SECONDS')[0] ?? 10) ?: 10;
+    . (function () use ($stxt, $hid) { $n = (int)(field($stxt, 'REEL SECONDS')[0] ?? 10) ?: 10; $clips = trim(field($stxt, 'REEL PASSAGES')[0] ?? '') === 'clips';
+        $o = fn($v, $l, $on) => '<label style="display:block;margin:.3em 0"><input type="radio" name="mode" value="' . $v . '"' . ($on ? ' checked' : '') . '> ' . $l . '</label>';
         return '<section id="passages"><h2>' . tr('The reel', 'La reel', '릴') . '</h2><form method="post" class="fields">' . $hid('passlen')
+          . $o('films', tr('Passages of the films', 'Extraits dans les films', '영상 속 구간'), !$clips) . $o('clips', tr('The old 5-second clips', 'Anciens clips de 5 s', '예전 5초 클립'), $clips)
           . '<label style="display:block;margin:.8em 0">' . tr('Seconds per passage', 'Secondes par extrait', '구간당 초') . ' <input type="number" name="n" min="3" max="30" step="1" style="width:5em" value="' . $n . '"></label>'
           . '<button>' . tr('Save', 'Enregistrer', '저장') . '</button></form></section>'; })();
 
