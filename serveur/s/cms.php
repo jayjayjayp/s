@@ -152,7 +152,7 @@ function write_file($path, $text, $sha, $msg) {
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
+               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
                'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
@@ -448,7 +448,12 @@ if (isset($_GET['edit'])) {
   [$txt, $sha] = read_file($about ? 'content/_site/site.txt' : "content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
   $f = []; foreach ($about ? ['ABOUT', 'COLLABORATORS'] : ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING'] as $h)
     foreach (['FR', 'EN', 'KR', ''] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg === '' ? '-' : $lg] = $v; }   /* '-': the lines in no language */
-  echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== ''], JSON_UNESCAPED_UNICODE); exit;
+  $px = []; if (!$about) {   /* the work's pictures, for the star and the eye on the page, and the hidden ones at its very bottom (only for JJ) */
+    $nm = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? '');
+    $ints = fn($H) => array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
+    foreach (pics($nm) as $x) if ($x['ext'] !== 'mp4') $px[] = ['n' => $x['n'], 'file' => $x['file'], 'u' => thumb($nm, $x['file'])];
+    $px = ['list' => $px, 'hide' => $ints('HIDE'), 'star' => $ints('STAR')]; }
+  echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== '', 'pics' => $px], JSON_UNESCAPED_UNICODE); exit;
 }
 
 /* ---------- actions ---------- */
@@ -668,11 +673,15 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
         if ($p) {
-          if (isset($_POST['hide'])) {
-            $hide = array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE')))));
-            $hide = in_array($p['n'], $hide) ? array_diff($hide, [$p['n']]) : array_merge($hide, [$p['n']]); sort($hide);
-            $msg = write_file("content/$slug/work.txt", set_field($txt, 'HIDE', implode(', ', $hide)), $sha, "CMS: $slug hide");
+          foreach (['hide' => 'HIDE', 'star' => 'STAR'] as $k => $H) if (isset($_POST[$k])) {   /* the eye (hidden) and the star (important): one tap puts the number in or takes it out */
+            $l = array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
+            $l = in_array($p['n'], $l) ? array_values(array_diff($l, [$p['n']])) : array_merge($l, [$p['n']]); sort($l);
+            $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, $H, implode(', ', $l)), $sha, "CMS: $slug " . $k);
+            if (!$msg) $txt = $txt2;   /* what was written, not a read again: GitHub can still answer with the old file for a moment */
           }
+          if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+            $ints = fn($H) => array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
+            echo json_encode($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'hide' => $ints('HIDE'), 'star' => $ints('STAR')], JSON_UNESCAPED_UNICODE); exit; }
           if (isset($_POST['size'])) {
             $l = in_array($_POST['size'], ['a', 'b', 'c'], true) ? $_POST['size'] : '';
             $to = 'jean-julien-pous--' . $name . '--' . $p['n'] . $l . '.' . $p['ext'];

@@ -215,6 +215,13 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
 .pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top,.pk.top{margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn{pointer-events:auto} .pn::after{content:'';position:absolute;inset:-11px} .pn.pimg{top:8px;right:8px;margin:0;opacity:.8;color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.35))}   /* 48 px to touch, the drawing as it was */
+/* JJ only: the star and the eye on each picture, the hidden pictures at the bottom */
+.pk2{position:absolute;right:4px;bottom:4px;display:flex;z-index:3;mix-blend-mode:difference;pointer-events:auto}
+.pk2 button,.hidpics .pey{width:44px;height:44px;padding:11px;line-height:0;color:#fff;opacity:.8;background:none;border:0;cursor:pointer}
+.pk2 svg,.hidpics .pey svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}
+.pk2 .pst.on svg{fill:currentColor} .pey .x{display:none} .pey.off .x{display:inline} .pk2 button.wait,.hidpics .pey.wait{opacity:.3}
+.hidpics .hg{display:flex;flex-wrap:wrap;gap:8px} .hidpics .hc{position:relative;width:calc((100% - 24px)/4);min-width:140px} .hidpics .hc img{display:block;width:100%;height:auto;opacity:.55}
+.hidpics .hc .pey{position:absolute;right:2px;bottom:2px;mix-blend-mode:difference}
 .pk button{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;font-size:26px} span.pk{gap:18px} span.pk.dock{position:fixed;left:0;right:0;top:auto;margin:0;padding:4px var(--m);justify-content:flex-end;gap:28px;z-index:60} span.pk.dock .say{order:-1;margin-right:auto}
 .edf:empty::before{content:attr(data-ph);opacity:.45} .edf{padding:0 .15em}
 .pn svg,.pk svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:1.2} .ttl .t .pn svg{width:18px;height:18px}
@@ -665,8 +672,8 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a};
-      if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,crop:[b[i],b[i+1],R]}); }   /* a split screen: each screen is its own picture, never cropped across the line */
-      else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l}); });
+      if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R]}); }   /* a split screen: each screen is its own picture, never cropped across the line */
+      else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
     /* a clip and a picture with the same number: the clip is the moving version of the picture.
        The picture is its poster, shown until the clip plays, and kept if the clip cannot play */
@@ -676,7 +683,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
        never follow each other (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike); the first picture, and those marked a or b, always */
     const film=items.slice().sort((a,b)=>a.n-b.n);
     let pick=film; if(film.length>8){ const room=Math.min(MAXPIC,Math.floor(film.length/2)), step=film.length/room, u=Math.random();
-      const keep=new Set(film.filter(x=>x.p===1||x.p===2)); if(!keep.size) keep.add(film.find(x=>!x.clip)||film[0]);
+      const keep=new Set(film.filter(x=>x.p===1||x.p===2||x.s));   /* and the pictures marked with a star */ if(!keep.size) keep.add(film.find(x=>!x.clip)||film[0]);
       for(let i=0;i<room;i++){ const x=film[Math.floor((i+u)*step)]; const k=film.indexOf(x);
         if(!keep.has(film[k-1])&&!keep.has(film[k+1])) keep.add(x); }   /* a step next to a picture already there is left out */
       pick=film.filter(x=>keep.has(x)); }
@@ -755,6 +762,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     if(p.it.sizes&&p.it.sizes.length){ c.dataset.fn=p.it.fn; c.dataset.sizes=p.it.sizes.join(','); c.dataset.ir=p.it.crop? p.it.crop[2] : p.it.r; }
     if(p.it.f&&!p.it.crop){ c.dataset.f=p.it.f.join(','); c.dataset.r=p.it.r; }
     if(!p.it.clip&&pxOf(p.it)){ c.dataset.px=Math.round(pxOf(p.it)); c.dataset.r=p.it.crop? (p.it.crop[1]-p.it.crop[0])*p.it.crop[2] : p.it.r; }
+    if(p.it.fn&&!p.it.clip&&!p.it.reel&&p.it.n!=null) c.dataset.pn=Math.floor(p.it.n);
     c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
   return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])], placed, S1, dpr, pxOf}; }
 
@@ -1125,10 +1133,10 @@ const FIELDS={
 const LKEY=h=>{ const f=(pen._j&&pen._j.f||{})[h]; if(!f) return null; const L=LG(); return f[L]!=null? L : f['-']!=null? '-' : null; };
 function penSync(){ const on=level==='page'&&!busy&&pageSlug;
   if(!on){ if(editing) stopEdit(true); return; }
-  if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ penMarks(); return; }
+  if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ penMarks(); picMarks(); return; }
   const slug=pageSlug; pen._slug=slug; pen._j=null;
   fetch(AB+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-    if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; penMarks(); }).catch(()=>{ EDIT=false; }); }
+    if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; penMarks(); picMarks(); }).catch(()=>{ EDIT=false; }); }
 /* the pencils of the page shown, beside each field that exists in its language */
 function penMarks(){ if(!page||!pen._j||editing) return;
   Object.entries(FIELDS).forEach(([h,F])=>{ if(!F.spec&&LKEY(h)===null) return; const els=F.els(); if(!els.length) return;
@@ -1137,7 +1145,32 @@ function penMarks(){ if(!page||!pen._j||editing) return;
       b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); });
   /* the pictures: a pencil on the first one opens the work's grid in the CMS (add, remove, move) */
   const c0=$$('.plan .cell',page).find(c=>!c.dataset.reel&&!c.querySelector('.pn')); if(c0&&pageSlug&&pageSlug!=='about'){ const a=el('a','pn pimg',PENSVG); a.href=AB+'cms.php?w='+encodeURIComponent(pageSlug)+'#grid'; a.setAttribute('aria-label','Edit the pictures'); a.addEventListener('click',e=>e.stopPropagation(),true); if(getComputedStyle(c0).position==='static') c0.style.position='relative'; c0.appendChild(a); } }
-{ const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
+/* for JJ only (the CMS open in this browser): a star (important, always in the grid) and an eye (hidden) on each picture of the grid, one tap each.
+   The hidden pictures wait at the very bottom of the page, after the making of, with their eye crossed out: a tap shows them again. Visitors see none of this */
+const STARSVG='<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>';
+const EYESVG='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line class="x" x1="4" y1="20" x2="20" y2="4"/></svg>';
+const HIDT={en:'Hidden pictures',fr:'Images cachées',kr:'숨긴 이미지'};
+function picMarks(){ const P=pen._j&&pen._j.pics; if(!page||!P||!P.list||editing||pageSlug==='about') return;
+  $$('.plan .cell[data-pn]',page).forEach(c=>{ if(c.querySelector(':scope > .pk2')) return; const n=+c.dataset.pn, d=el('div','pk2');
+    const st=el('button','pst'+(P.star.includes(n)?' on':''),STARSVG); st.setAttribute('aria-label','Star'); st.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(n,'star',st); });
+    const ey=el('button','pey',EYESVG); ey.setAttribute('aria-label','Hide'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(n,'hide',ey); });
+    d.append(st,ey); if(getComputedStyle(c).position==='static') c.style.position='relative'; c.appendChild(d); });
+  const hid=P.list.filter(x=>P.hide.includes(x.n)); let z=$('.hidpics',page);
+  if(!hid.length){ if(z) z.remove(); return; }
+  if(z&&z.dataset.k===hid.map(x=>x.n).join(',')+lang) return; if(z) z.remove();
+  z=section('hidpics',HIDT[lang]||HIDT.en); z.dataset.k=hid.map(x=>x.n).join(',')+lang; const g=el('div','hg');
+  hid.forEach(x=>{ const c=el('div','hc'), im=document.createElement('img'); im.src=AB+x.u; im.alt=''; im.loading='lazy'; c.appendChild(im);
+    const ey=el('button','pey off',EYESVG); ey.setAttribute('aria-label','Show'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(x.n,'hide',ey); }); c.appendChild(ey); g.appendChild(c); });
+  z.appendChild(g); const cr=$('.sec.cred',page); (cr? cr.parentNode : page).appendChild(z); }   /* last of all, after the making of */
+function picToggle(n,what,b){ const j=pen._j, slug=pen._slug, P=j&&j.pics; if(!P||b.disabled) return; const x=P.list.find(x=>x.n===n); if(!x) return;
+  const fd=new FormData(); fd.append('a','pic'); fd.append('k',j.k); fd.append('file',x.file); fd.append(what,'1'); fd.append('ajax','1'); b.disabled=true; b.classList.add('wait');
+  fetch(AB+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
+    if(!a.ok){ b.title=a.msg||T('notsaved'); return; } P.hide=a.hide; P.star=a.star; if(a.sha) j.sha=a.sha; const w=WK[slug];
+    if(w){ if(what==='star'){ (w.pictures||[]).forEach(p=>{ if(a.star.includes(p.n)) p.s=1; else delete p.s; }); b.classList.toggle('on',a.star.includes(n)); }
+      else { const pl=w._allpics||(w._allpics=(w.pictures||[]).slice()); if(a.hide.includes(n)) w.pictures=(w.pictures||[]).filter(p=>p.n!==n);
+        else if(!(w.pictures||[]).some(p=>p.n===n)){ const p=pl.find(p=>p.n===n); if(p){ w.pictures=(w.pictures||[]).concat([p]).sort((a,b)=>a.n-b.n); } else { b.title=T('savedwait'); } }
+        delete ORDER[slug]; rebuildPage(); } } }).catch(()=>{ b.title=T('notsaved'); }).finally(()=>{ b.disabled=false; b.classList.remove('wait'); later(picMarks,50); }); }
+{ const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); if(EDIT&&page&&!editing&&$('.plan .cell[data-pn]',page)&&!$('.pk2',page)) picMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
 /* the words as written in the file: a title in italics goes back to *its stars* */
 const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
 let edSpec=[];   /* the line of details being corrected: one piece per field */

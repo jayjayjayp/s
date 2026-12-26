@@ -96,7 +96,7 @@ if ($CFG['repo']) {
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
@@ -189,6 +189,7 @@ function work($file) {
   }
   $w['images'] = plain($s, 'IMAGES')[0] ?? '';
   $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', implode(',', plain($s, 'HIDE')))), 'strlen'));
+  $w['star'] = array_map('intval', array_filter(array_map('trim', explode(',', implode(',', plain($s, 'STAR')))), 'strlen'));   /* the pictures JJ marked important: always in the grid's draw */
   return $w;
 }
 
@@ -415,6 +416,8 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'img');
+  foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star'])) $pic['s'] = 1; unset($pic);
+  unset($w['star']);
   $w['dir'] = imgdir($w['images']);
   $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4');
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
