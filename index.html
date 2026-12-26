@@ -461,10 +461,12 @@ function armPass(v,r,k){ const [t,d,g]=r.p, hu=STREAM+g+'/playlist.m3u8', fp=r.p
   needHls().then(()=>{ if(!r.p) return;
     if(window.Hls&&Hls.isSupported()){ v.disableRemotePlayback=true;   /* Safari's ManagedMediaSource plays only so (or with an AirPlay source) */
       const h=new Hls({startPosition:t,maxBufferLength:d+3,maxMaxBufferLength:d+6,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
-      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], P=passDpr(), need=l=>Math.max(innerHeight*P, innerWidth*P*l.height/l.width)*(innerWidth<700? .8 : .92);   /* a phone takes a slightly lighter level (720 lines for its screen of about 850) */   /* the film fills the screen (cover): a wide film needs its height, a tall screen its width */
-        let b=-1; L.forEach((l,j)=>{ if(l.height>=need(l)&&(b<0||l.height<L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height>L[b].height) b=j; });
+      h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], top=innerWidth<700? 719 : 720;   /* the reel is a glimpse, not the film: 720 lines on a computer, below 720 on a phone where the film has such a level (JJ: the reel is not there for the best quality); the opened film keeps its full quality */
+        let b=-1; L.forEach((l,j)=>{ if(l.height<=top&&(b<0||l.height>L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height<L[b].height) b=j; });
         if(lean()) L.forEach((l,j)=>{ if(l.height<L[b].height) b=j; });   /* data saver or a slow line: the lightest */
-        h.startLevel=b; h.autoLevelCapping=b; });   /* the smallest level that is never blown up, and never more: what the screen shows, no heavier */
+        h.startLevel=b; h.autoLevelCapping=b; });
+      const end=t+d; v._kb=0; h.on(Hls.Events.FRAG_LOADED,(e,x)=>{ const st=x.frag&&x.frag.stats||x.stats, n=st&&(st.total||st.loaded)||0; v._kb+=n/1024; PASSKB+=n/1024; if(x.frag) v._fe=Math.max(v._fe||0,x.frag.start+x.frag.duration); });
+      h.on(Hls.Events.FRAG_BUFFERED,()=>{ const B=v.buffered; if(B.length&&B.end(B.length-1)>=end-.05){ h.stopLoad(); v._stop=1; } });   /* the passage's 10 seconds are in: nothing past them is fetched */
       h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fail(); }); h.loadSource(hu); h.attachMedia(v); }
     else if(v.canPlayType('application/vnd.apple.mpegurl')){   /* Safari's own HLS: no choice of level, so the rendition that fits the screen is asked directly, the whole list if it is not there */
       const ru=STREAM+g+'/'+(innerWidth<700||lean()? '720p' : '1080p')+'/video.m3u8';
@@ -481,19 +483,22 @@ function layReel(anim,delay){ ink(); REEL.forEach((r,i)=>{ const d=wrap(i-cur,n(
 function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('video'); if(i!==cur&&i!==was&&v&&v._src) v.pause();
     if(v&&v._h&&i!==cur&&i!==was&&i!==mod(cur+1)&&i!==mod(cur-1)){ v._h.destroy(); v._h=null; v._src=0; v.removeAttribute('src'); try{ v.load(); }catch(e){} } });   /* a passage far from the screen lets its film go (its pieces stay in the browser's cache) */
   if(was!==undefined) later(()=>{ const o=slides[was], w=o&&o.querySelector('video'); if(was!==cur&&w) w.pause(); },DUR);   /* the clip that leaves plays on until it is out of sight */
-  const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; }catch(e){} v.play().catch(()=>{ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.paused&&n()>1) step(1); },(SITE.passlen||10)*1000); }); }   /* a play refused (battery saving): its still shows, and the reel goes on */
+  const v=arm(cur); if(v){ if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; if(v._h&&v._stop){ v._stop=0; v._h.startLoad(REEL[cur].p[0]); } }catch(e){} v.play().catch(()=>{ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.paused&&n()>1) step(1); },(SITE.passlen||10)*1000); }); }   /* a play refused (battery saving): its still shows, and the reel goes on */
   if(v&&REEL[cur]&&REEL[cur].p){ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.readyState<3&&v._fail) v._fail(); },9000); }   /* a passage that does not come within 9 s gives way to its clip */
   const c0=cur, next=()=>{ if(cur===c0) arm(cur+1); };   /* the next clip is fetched once this one can play to its end: one clip at a time on the line */
   if(!v||v.readyState>=4) later(next,600); else { v.addEventListener('canplaythrough',next,{once:true}); later(next,5000); } }
 if(/[?&]dbg\b/.test(location.search)){ const o=document.createElement('pre'); o.id='dbg'; o.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:11px monospace;color:#0f0;background:rgba(0,0,0,.7);padding:6px;margin:0;pointer-events:none;white-space:pre';
   document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(o)); setInterval(()=>{ if(!o.isConnected&&document.body) document.body.appendChild(o); const s=slides&&slides[cur], v=s&&s.querySelector('video'), r=REEL&&REEL[cur]; if(!v||!r) return;
     const h=v._h, L=h&&h.levels&&h.levels[h.currentLevel], b=v.buffered.length? v.buffered.end(v.buffered.length-1).toFixed(1):'-';
-    o.textContent=[r.slug+(r.p?' passage '+r.p[0]+'+'+r.p[1]:' clip'), 'start '+(v._t1&&v._t0? Math.round(v._t1-v._t0)+' ms':'…'), 'video '+v.videoWidth+'x'+v.videoHeight+(L?' level '+L.height+'p '+Math.round(L.bitrate/1e3)+'k':''), 'screen '+innerWidth+'x'+innerHeight+' dpr '+DPR, 't '+v.currentTime.toFixed(2)+' buf '+b+' ready '+v.readyState, h? 'levels '+h.levels.map(l=>l.height).join(' ')+' start '+h.startLevel+' cap '+h.autoLevelCapping : ''].join('\n'); },400); }
+    o.textContent=[r.slug+(r.p?' passage '+r.p[0]+'+'+r.p[1]:' clip'), 'start '+(v._t1&&v._t0? Math.round(v._t1-v._t0)+' ms':'…'), 'video '+v.videoWidth+'x'+v.videoHeight+(L?' level '+L.height+'p '+Math.round(L.bitrate/1e3)+'k':''), 'screen '+innerWidth+'x'+innerHeight+' dpr '+DPR, 't '+v.currentTime.toFixed(2)+' buf '+b+' ready '+v.readyState, h? 'levels '+h.levels.map(l=>l.height).join(' ')+' start '+h.startLevel+' cap '+h.autoLevelCapping : '',
+      h? 'this passage '+((v._kb||0)/1024).toFixed(1)+' MB to '+(v._fe||0).toFixed(1)+' s'+(v._stop?' (stopped)':'')+', all passages '+(PASSKB/1024).toFixed(1)+' MB' : '',
+      (()=>{ const R=performance.getEntriesByType('resource').filter(x=>/\.ts(\?|$)|video\d*\.(m4s|ts)/.test(x.name)); return 'pieces '+R.length+', from cache '+R.filter(x=>x.transferSize===0&&x.decodedBodySize>0).length+', sizes seen '+R.filter(x=>x.decodedBodySize>0).length; })()].join('\n'); },400); }
 /* a hidden tab loads and plays nothing; back on it, the reel goes on where it was */
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseReel(); else if(level==='reel'&&REEL.length&&slides[cur]) playCur(true); });
 function pauseReel(){ slides.forEach(s=>{ const v=s.querySelector('video'); if(v) v.pause(); }); }
 let stepLock=false;
 /* from the reel, a work opens at once */
+let PASSKB=0;   /* what the reel's passages fetched, for ?dbg */
 let RESUME=null;   /* the work opened from a passage: its film starts where the reel left it */
 function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=slides[cur]&&$('video',slides[cur]); const own=!r.p&&r.base&&((SITE.passages||{})[r.slug]||[]).find(x=>x[5]===r.base);
     RESUME= r.p&&v&&v.currentTime>r.p[0]? {slug:r.slug,g:r.p[2],t:v.currentTime} : own&&v&&v.currentTime>0? {slug:r.slug,g:own[2],t:own[0]+v.currentTime} : null;   /* a clip with its passage: the same moment in the film */ openPage(r.slug); } }
