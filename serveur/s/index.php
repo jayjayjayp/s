@@ -234,7 +234,7 @@ function rt_block() {
   if (!$P) return $b . "# every other address that is not a file or a folder: the page of the new site\n"
     . "RewriteRule ^index\\.php$ s/index.php [L]\nRewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n</IfModule>\n" . RT_END . "\n";
   $sl = $q($P['slugs']); $old = array_values(array_filter((array)($P['old'] ?? []), fn($o) => preg_match('#^[a-z0-9/-]{1,120}$#', $o)));
-  $u = fn($re) => "RewriteCond %{REQUEST_URI} ^/$re/?$\nRewriteRule ^ s/index.php [L]\n";   /* on the address itself, as asked (the server may read /index/ as index.php) */
+  $u = fn($re) => "RewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{THE_REQUEST} ^\\S+\\s/$re/?(\\?\\S*)?\\s\nRewriteRule ^ s/index.php [L]\n";   /* on the address as the browser asked it (the server reads /index/ as index.php before these lines) */
   return $b . "# the pages of the new site, in its three languages\n" . $u('(fr|kr|en)') . $u("((fr|kr|en)/)?(about|index|$sl)")
     . "# the old addresses of the works that are on the new site, and the old lists of works: the new site sends them to their new address\n"
     . $u("((fr|kr|en)/)?(installations|commissions|museums)/($sl)") . ($old ? $u('(' . $q($old) . ')') : '') . $u('(installations|commissions|museums)')
@@ -295,7 +295,7 @@ if (defined('STATS_LIB')) return;          /* cms.php takes the functions above,
 $REPO = 'jayjayjayp/s'; $TTL = 60;
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
 /* index.php?ping: the server's look at itself (see rt_set), and which site the root shows */
-if (isset($_GET['ping'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); $s_ = st_settings(); echo 'ok ' . rt_now() . (!empty($s_['site_error']) ? ' / ' . $s_['site_error'] : ''); exit; }
+if (isset($_GET['ping'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); $s_ = st_settings(); echo 'ok ' . rt_now() . ' ' . substr(md5(rt_block()), 0, 6) . (!empty($s_['site_error']) ? ' / ' . $s_['site_error'] : ''); exit; }
 $HB = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/';   /* the folder of this file (/s/): the pictures, the counts, the CMS stay there, whatever the address of the page */
 $RTNEW = rt_now() === 'new';
 /* the folder of the site (/s/ now, / once the site is at the root), and the page an address asks for: a work's own address
