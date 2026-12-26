@@ -42,15 +42,15 @@ button{all:unset;cursor:pointer}
 body.portrait{--ft:min(40px,11.1vw);--fx:16px}
 body.portrait #hd{height:auto;top:24px;font-size:var(--fx);display:grid;grid-template-columns:auto auto 1fr;gap:0 1.15em;align-items:center}
 body.portrait #hd>a{padding:10px 0;margin:0} body.portrait #hd .ln{opacity:1}
-body.portrait #hd .nm{grid-column:1/-1;line-height:1.2;padding:4px 0 4px}
+body.portrait #hd .nm{grid-column:1/-1;justify-self:start;line-height:1.2;padding:4px 0 4px}
 body.portrait #lang{margin:0 -8px 0 0;gap:0;justify-self:end} body.portrait #lang button{padding:10px 8px;opacity:1}
 body.portrait{touch-action:pan-y pinch-zoom}   /* the site never slides sideways under the finger */
 #hd{transition:color .6s,opacity .4s}
 #hd .nm{margin-right:.4em}
-#hd .ln{opacity:.62;transition:opacity .3s,color .7s ease;position:relative} #hd .ln:hover{opacity:1}
-#hd .ln::after{content:'';position:absolute;left:0;right:0;bottom:-.38em;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .45s var(--ez)} #hd .ln.here{opacity:1} #hd .ln.here::after{transform:scaleX(1)}   /* the page you are on: About, or Selected works (a work's page too) */
-body.portrait #hd .ln::after{bottom:calc(10px - .38em)}
-@media (hover:hover){ #hd .ln:hover::after{transform:scaleX(1);transform-origin:left} } #hd .ln:focus-visible::after{transform:scaleX(1);transform-origin:left}   /* on hover, the same line as the page you are on */
+#hd .ln{opacity:.62;transition:opacity .3s,color .7s ease;position:relative} #hd .nm{position:relative} #hd .ln:hover{opacity:1}
+#hd .ln::after,#hd .nm::after{content:'';position:absolute;left:0;right:0;bottom:-.38em;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .45s var(--ez)} #hd .ln.here{opacity:1} #hd .ln.here::after{transform:scaleX(1)}   /* the page you are on: About, or Selected works (a work's page too) */
+body.portrait #hd .ln::after,body.portrait #hd .nm::after{bottom:calc(4px - .38em)}
+@media (hover:hover){ #hd .ln:hover::after,#hd .nm:hover::after{transform:scaleX(1);transform-origin:left} } #hd .nm:focus-visible::after,#hd .ln:focus-visible::after{transform:scaleX(1);transform-origin:left}   /* on hover, the same line as the page you are on */
 /* the languages: only the two one can choose (on EN: FR 한), in the same size and grey as Video artist and Selected works */
 #lang{margin-left:auto;display:flex;gap:0;align-items:baseline} #lang button{padding:8px 6px;margin:-8px 0;font-size:inherit;line-height:1;opacity:.62;transition:opacity .3s} #lang button:hover{opacity:1} #lang button.on{display:none}
 body:not(.portrait) #lang button{opacity:.8} body:not(.portrait) #lang button:hover{opacity:1}
@@ -212,10 +212,10 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
-.pn{display:inline-block;vertical-align:middle;margin-left:.45em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1}   /* the pencils (only where the CMS is open) */
+.pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top,.pk.top{margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn svg,.pk svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:1.2} .ttl .t .pn svg{width:18px;height:18px}
-.pk{display:flex;align-items:center;gap:14px;margin:.3em 0 .8em;font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
-.ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
+.pk{position:absolute;z-index:6;display:flex;align-items:center;gap:14px;margin-top:.2em;padding:0 10px 0 0;background:var(--paper);font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
+.edbox{position:relative;max-width:44em;margin:0 0 1em;line-height:1.6} .ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
 .veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .3s ease}   /* the site fades out before full screen, and back in after it */
 .film:fullscreen .fbox{width:100vw;height:100vh;aspect-ratio:auto}
 .film:fullscreen .fbox .md{height:100%}
@@ -229,10 +229,10 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .cred a{border-bottom:1px solid rgba(255,255,255,.3)}
 .about .desc{max-width:44em;margin-top:0}
 .about h3{font-size:var(--fx);font-weight:400;margin:0 0 .5em}
-.about .contact{font-size:var(--fx);line-height:1.8}
+.about .contact{font-size:var(--fx);line-height:1.6} .about .contact .grp+.grp{margin-top:2.6em} .about .contact h3{margin:0 0 .25em}   /* tight inside a group, wide between groups */
 .about .contact a,.about .collab a{border-bottom:1px solid rgba(255,255,255,.3)}
-.about .collab{font-size:var(--fx);line-height:1.8;margin-top:2.4em}
-.about .contact a.ig{border:0;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-10px 0 -10px -13px;color:var(--ink)}   /* the Instagram sign: as tall as the text, 44 px to the finger */
+
+.about .contact a.ig{border:0;display:inline-flex;align-items:center;justify-content:flex-start;min-width:44px;min-height:44px;margin:-10px 0 -10px calc(-1.15em*3/24);color:var(--ink)}   /* the drawn square starts on the text's left edge */   /* the Instagram sign: as tall as the text, 44 px to the finger */
 .about .contact a.ig svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.3}
 @media (min-width:961px){ body:not(.portrait) .about .contact{float:right;width:calc(50% - var(--g)*2);margin:0} body:not(.portrait) .about .nl,body:not(.portrait) .about .rights{clear:both} }
 @media (max-width:960px){ .about>.in{display:flex;flex-direction:column} .about .contact{order:1;margin:.6em 0 2.4em} .about .nl{order:2} .about .rights{order:3} }
@@ -767,9 +767,6 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   /* 3. the description */
   const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
     txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x))); inn.appendChild(d); }
-  /* 4. installation views, full width */
-  if(w.installation&&w.installation.length){ const v=section('views'); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
-    if(x.r) im.style.aspectRatio=x.r; const t1=performance.now(); im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+(w.dir||'')+x.file; v.appendChild(im); }); inn.appendChild(v); }
   /* 4. the film */
   /* one player per film, as on the old site; a film's label (after | in the work file) is written above it */
   const grp=(SPACES[w.slug]||{}).group;   /* films made to be seen together: one player for all */
@@ -787,7 +784,10 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
       if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else li.textContent=x; ul.appendChild(li); });
     d.append(h,ul); cr.appendChild(d); });
   if(cr.children.length) inn.appendChild(cr);
-  /* 7. making of: after the credits, never right after the film. A single picture takes the whole width */
+  /* 6. installation views, full width: at the bottom, after the credits, like the making of */
+  if(w.installation&&w.installation.length){ const v=section('views'); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
+    if(x.r) im.style.aspectRatio=x.r; const t1=performance.now(); im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+(w.dir||'')+x.file; v.appendChild(im); }); inn.appendChild(v); }
+  /* 7. making of: the last thing of the page, after the credits, never right after the film. A single picture takes the whole width */
   if(w.making&&w.making.length){ const s=section('making',T('making')), b=el('div'); b.style.position='relative'; s.appendChild(b);
     const Cm=Math.max(2,C), Um=(Wd-(Cm-1)*G)/Cm; let x=0,y=0,rowH=0; const X=c=>c*(Um+G);
     if(w.making.length===1){ const m=w.making[0], r=/\.mp4$/.test(m.file)?1.7778:(m.r||1.5), c=el('div','cell'); Object.assign(c.style,{left:0,top:0,width:Wd+'px',height:Math.round(Wd/r)+'px'});
@@ -801,27 +801,27 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
 const para=x=>{ const q=el('p'); x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(i%2){ const e=el('em'); e.textContent=t; q.appendChild(e); } else q.appendChild(document.createTextNode(t)); }); return q; };
 /* the address is never written in the page: it is put together when it is shown */
 const unmail=x=>{ try{ return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
+function collabFill(k){ k.replaceChildren(); const kh=el('h3'); kh.textContent=T('collab'); k.appendChild(kh);
+  (SITE.collab||[]).forEach(x=>{ const dv=el('div'), a=el(x.u?'a':'span'); a.textContent=lang==='kr'&&x.kr? x.kr : x.n; if(x.u){ a.href=x.u; a.target='_blank'; a.rel='noopener'; } dv.appendChild(a); k.appendChild(dv); }); }
 function aboutPage(p,inn){ p.classList.add('about');
   const d=section('desc'), txt=SITE['about-'+lang]||SITE['about-en']||'';
   txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x)));
-  /* one contact block (mail, Instagram, Portfolio, CV): on a large screen in the right column, beside the first paragraph;
-     on a narrow screen it comes right after the text */
-  const c=section('contact'), h=el('h3'); h.textContent=T('contact'); c.appendChild(h); inn.append(c,d);
-  /* the people I work with again and again, right after the text: each name a link to their own page (COLLABORATORS in site.txt) */
-  if((SITE.collab||[]).length){ const k=section('collab'), kh=el('h3'); kh.textContent=T('collab'); k.appendChild(kh);
-    SITE.collab.forEach(x=>{ const dv=el('div'), a=el(x.u?'a':'span'); a.textContent=lang==='kr'&&x.kr? x.kr : x.n; if(x.u){ a.href=x.u; a.target='_blank'; a.rel='noopener'; } dv.appendChild(a); k.appendChild(dv); });
-    inn.appendChild(k); }
+  /* one block in three groups (Portfolio and CV, then Contact, then Regular collaborators): on a large screen in the right column,
+     beside the first paragraph; on a narrow screen it comes right after the text */
+  const c=section('contact'), gp=el('div','grp'), gc=el('div','grp'), h=el('h3'); h.textContent=T('contact'); gc.appendChild(h); c.append(gp,gc); inn.append(c,d);
+  /* the people I work with again and again, last in the block: each name a link to their own page (COLLABORATORS in site.txt) */
+  if((SITE.collab||[]).length){ const k=el('div','grp collab'); collabFill(k); c.appendChild(k); }
   (SITE.contact||[]).filter(x=>/^(mail:|https:\/\/)\S+$/.test(x)).forEach(x=>{ const a=el('a'), dv=el('div');   /* an address or a link alone on its line, nothing else */
     if(/^mail:/.test(x)){ const m=unmail(x), [u,dm]=m.split('@'); a.append(document.createTextNode(u),el('span',null,'&#64;'),document.createTextNode(dm||'')); a.href='#';
       a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
     else if(/instagram\.com/.test(x)){ a.className='ig'; a.setAttribute('aria-label','Instagram'); a.href=x; a.target='_blank'; a.rel='noopener';   /* Instagram: its sign alone, drawn in the colour of the text */
       a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r=".6"/></svg>'; }
     else { a.textContent=x.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''); a.href=x; a.target='_blank'; a.rel='noopener'; }
-    dv.appendChild(a); c.appendChild(dv); });
+    dv.appendChild(a); gc.appendChild(dv); });
   /* the portfolio and the CV in PDF, in the page's language: those the Google script put on the server, else those kept with the site's code (pdf/) */
   const PDFS='https://raw.githubusercontent.com/jayjayjayp/s/main/pdf/Jean-Julien-Pous-', pdf=Object.assign({},...['portfolio','cv'].flatMap(k=>['fr','en','kr'].map(l=>({[k+'-'+l]:PDFS+(k==='cv'?'CV':'Portfolio')+'-'+l.toUpperCase()+'.pdf'}))),SITE.pdf||{});
   [['portfolio',{fr:'Portfolio',en:'Portfolio',kr:'포트폴리오'}],['cv',{fr:'CV',en:'CV',kr:'약력'}]].forEach(([k,n])=>{ const u=pdf[k+'-'+lang]||pdf[k+'-en']; if(!u) return;
-    const a=el('a'), dv=el('div','pdfl'); a.textContent=n[lang]||n.en; a.href=u; a.download=''; dv.appendChild(a); c.appendChild(dv); });
+    const a=el('a'), dv=el('div','pdfl'); a.textContent=n[lang]||n.en; a.href=u; a.download=''; dv.appendChild(a); gp.appendChild(dv); });   /* first in the block */
   /* the newsletter, sent to the same Mailchimp list as the old site, without leaving the page */
   const nl=section('nl'), nh=el('h3'), fm=el('form'), inp=el('input'), bt=el('button'), msg=el('div','msg');
   nh.textContent=T('news'); inp.type='email'; inp.name='EMAIL'; inp.placeholder=T('mailph'); inp.required=true; bt.type='submit'; bt.textContent=T('subscribe');
@@ -837,7 +837,7 @@ function aboutPage(p,inn){ p.classList.add('about');
    A paragraph that has been scrolled past is simply there and the queue moves on. Pictures and films fade in on their own, when they enter the screen */
 let revObs=null, revT=0;
 function reveal(p){ revObs&&revObs.disconnect(); clearTimeout(revT); if(DUR===1) return;
-  const els=$$('.quote p,.desc p,.views img,.film,.making h2,.cred>div,.contact,.collab,.nl',p); els.forEach(e=>e.classList.add('rv'));
+  const els=$$('.quote p,.desc p,.views img,.film,.making h2,.cred>div,.contact,.nl',p); els.forEach(e=>e.classList.add('rv'));
   let wait=[], cur=null; const gone=e=>e.getBoundingClientRect().bottom<0;
   const show=(e,d,t)=>{ e.classList.add('rvt'); e.style.transitionDelay=d+'ms'; void e.offsetWidth; e.classList.remove('rv'); later(()=>{ e.classList.remove('rvt'); e.style.transitionDelay=''; e.style.removeProperty('--slow'); },d+t); };
   const next=()=>{ clearTimeout(revT); cur=null;
@@ -970,12 +970,12 @@ function openPage(slug,opt={}){ if(busy&&!opt.force) return; if(!WK[slug]&&slug!
   if(prev==='reel'){ move(reelEl,a,'-100%',!instant); }
   ui(); document.body.classList.remove('light'); later(()=>{ if(level==='page') document.body.classList.add('light'); },instant?0:DUR*0.45);
   later(()=>{ if(prev==='reel'){ pauseReel(); reelEl.style.visibility='hidden'; } page=p; busy=false; ui(); bar(); }, instant?0:DUR); }
-function closePage(then){ if(busy||level!=='page'||!page) return; busy=true; const p=page; const a=DP();
-  const ri=REEL.findIndex(r=>r.slug===pageSlug); if(ri>=0) cur=ri;
+function closePage(then,first){ if(busy||level!=='page'||!page) return; busy=true; const p=page; const a=DP();
+  const ri=REEL.findIndex(r=>r.slug===pageSlug); if(first) cur=0; else if(ri>=0) cur=ri;
   stopPage(p);
   level='reel'; layReel(false); reelEl.style.transformOrigin='0 0'; reelEl.style.visibility='visible';
   move(reelEl,a,'-100%',false); void reelEl.offsetWidth;
-  setTitle(); playCur(true); if(slides[cur]) holdTitle(p._title,$('.ttl',slides[cur]),false);
+  setTitle(); playCur(true); if(slides[cur]&&REEL[cur].slug===pageSlug) holdTitle(p._title,$('.ttl',slides[cur]),false);
   move(reelEl,a,'0',true);
   move(p,a,'100%',true); document.body.classList.remove('light'); ui();
   later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; if(then) then(); else nav(''); },DUR); }
@@ -1002,46 +1002,68 @@ const PENSVG='<svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3 7.6-7.6 2.4 2.4-7
 const pen={_j:null,_slug:null};
 const LG=()=>lang==='kr'?'KR':lang.toUpperCase();
 /* the fields: what is corrected, and where its pencil stands */
+/* top: a text of several paragraphs has one pencil, at the top right of its block, never one per paragraph.
+   lines: a list, one line per entry, corrected as written in the file (a name in Latin letters, "name | address") */
+const listOf=k=>()=>{ const h=$$('.cred h2',page).find(x=>x.dataset.k===k); return h? $$('li',h.parentNode) : []; }, listAt=els=>els[0]&&$('h2',els[0].closest('div'));
 const FIELDS={
   TITLE:{els:()=>[$('.plan .ttl .t',page)].filter(Boolean)},
-  TEXT:{els:()=>$$('.desc p',page), each:true},
-  QUOTE:{els:()=>$$('.quote p',page), at:els=>els[els.length-1]},
-  CREDITS:{els:()=>{ const h=$$('.cred h2',page).find(x=>x.dataset.k==='credits'); return h? $$('li',h.parentNode) : []; }, at:els=>els[0]&&$('h2',els[0].closest('div'))}};
-function penSync(){ const on=level==='page'&&!busy&&pageSlug&&pageSlug!=='about';
+  TEXT:{els:()=>$$('.desc p',page), top:true},
+  QUOTE:{els:()=>$$('.quote p',page), top:true},
+  CREDITS:{els:listOf('credits'), at:listAt, lines:true},
+  AWARDS:{els:listOf('awards'), at:listAt, lines:true},
+  SCREENINGS:{els:listOf('screenings'), at:listAt, lines:true},
+  BROADCASTING:{els:listOf('broadcasting'), at:listAt, lines:true},
+  ABOUT:{els:()=>$$('.about .desc p',page), top:true},
+  COLLABORATORS:{els:()=>$$('.collab > div',page), at:els=>els[0]&&$('h3',els[0].parentNode), lines:true}};
+/* which part of the file a field is in the language shown: that language, else the lines in no language ('-') */
+const LKEY=h=>{ const f=(pen._j&&pen._j.f||{})[h]; if(!f) return null; const L=LG(); return f[L]!=null? L : f['-']!=null? '-' : null; };
+function penSync(){ const on=level==='page'&&!busy&&pageSlug;
   if(!on){ if(editing) stopEdit(true); return; }
   if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ penMarks(); return; }
   const slug=pageSlug; pen._slug=slug; pen._j=null;
   fetch(BASE+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
     if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; penMarks(); }).catch(()=>{ EDIT=false; }); }
 /* the pencils of the page shown, beside each field that exists in its language */
-function penMarks(){ if(!page||!pen._j||editing) return; const L=LG(), f=pen._j.f||{};
-  Object.entries(FIELDS).forEach(([h,F])=>{ if(!f[h]||f[h][L]==null) return; const els=F.els(); if(!els.length) return;
-    (F.each? els : [F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn',PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
+function penMarks(){ if(!page||!pen._j||editing) return;
+  Object.entries(FIELDS).forEach(([h,F])=>{ if(LKEY(h)===null) return; const els=F.els(); if(!els.length) return;
+    (F.each? els : [F.top? els[0].parentNode : F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn'+(F.top?' top':''),PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
+      if(F.top){ if(getComputedStyle(x).position==='static') x.style.position='relative'; const p0=els[0]; b.style.left=(p0.offsetLeft+p0.offsetWidth+2)+'px'; b.style.top=(p0.offsetTop-4)+'px'; }   /* just right of the first line */
       b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); }); }
 { const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
 /* the words as written in the file: a title in italics goes back to *its stars* */
 const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
+let edTop=null;   /* a text being corrected: the one block that holds all of it, and the blocks the page showed */
 function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn',page).forEach(b=>b.remove());
+  if(FIELDS[h].top){ const els=FIELDS[h].els(), box=el('div','ed edbox'); box.textContent=String(pen._j.f[h][LKEY(h)]||'').split('\n').filter(x=>x.trim()).join('\n\n');
+    box.style.whiteSpace='pre-wrap'; box.contentEditable='plaintext-only'; if(box.contentEditable!=='plaintext-only') box.contentEditable='true';
+    els[0].before(box); els.forEach(x=>x.style.display='none'); edTop={box,els}; edWas=[];
+    const k=el('span','pk top'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.appendChild(k);
+    k.style.left=box.offsetLeft+'px'; k.style.top=(box.offsetTop-k.offsetHeight-6)+'px';
+    ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
+    box.focus(); return; }
   edWas=FIELDS[h].els().map(x=>[x,x.innerHTML]);
-  edWas.forEach(([x])=>{ x.classList.remove('rv','rvt'); x.textContent=srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
+  const F=FIELDS[h], raw=F.lines? String(pen._j.f[h][LKEY(h)]||'').split('\n') : null, asIs=raw&&raw.length===edWas.length;   /* a list: each line as the file has it */
+  edWas.forEach(([x],i)=>{ x.classList.remove('rv','rvt'); x.textContent= asIs? raw[i] : srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
   /* ✓ and × right beside the field, where its pencil was */
-  const k=el('span','pk'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.after(k);
+  const k=el('span','pk'+(F.top?' top':'')), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); if(F.top){ const p0=edWas[0][0]; at.appendChild(k); k.style.left=p0.offsetLeft+'px'; k.style.top=(p0.offsetTop-k.offsetHeight-6)+'px'; } else at.after(k);   /* a text: ✓ and × just above it */
   ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
   (edWas.find(([x])=>x===at)||edWas[0])[0].focus(); }
 function stopEdit(back){ if(!editing) return; editing=null; if(page) $$('.pk',page).forEach(k=>k.remove());
+  if(edTop){ edTop.box.remove(); edTop.els.forEach(x=>x.style.display=''); edTop=null; }
   edWas.forEach(([x,h])=>{ x.contentEditable='false'; x.classList.remove('ed'); if(back) x.innerHTML=h; }); edWas=[]; penMarks(); }
 function say(sy,t){ sy.textContent=t; }
-function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, L=LG(), w=WK[slug]; if(!j||!page) return;
-  const lines=FIELDS[h].els().map(x=>x.innerText.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean), val= h==='TITLE'? lines.join(' ') : lines.join('\n');
-  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1'); fd.append('f['+h+']['+L+']',val);
+function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug], F=FIELDS[h]; if(!j||!page||!K) return;
+  const lines=(edTop? edTop.box.innerText.split('\n') : F.els().flatMap(x=>F.lines? x.innerText.split('\n') : [x.innerText.replace(/\s*\n\s*/g,' ')])).map(x=>x.trim()).filter(Boolean), val= h==='TITLE'? lines.join(' ') : lines.join('\n');   /* in a list or a text, a new line is a new entry or a new paragraph */
+  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1'); fd.append('f['+h+']['+K+']',val);
   ok.disabled=true; say(sy,T('saving'));
-  fetch(BASE+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
+  fetch(BASE+'cms.php?'+(slug==='about'? 'site=site' : 'w='+encodeURIComponent(slug)),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
     if(!a.ok){ say(sy,a.msg||T('notsaved')); return; }
-    if(w){ const key={TITLE:'title',TEXT:'text',QUOTE:'quote',CREDITS:'credits'}[h]; w[key+'-'+lang]= h==='TITLE'||h==='TEXT'? val : val.split('\n'); }
+    if(w){ const key={TITLE:'title',TEXT:'text',QUOTE:'quote',CREDITS:'credits',AWARDS:'awards',SCREENINGS:'screenings',BROADCASTING:'broadcasting'}[h]; if(key) w[K==='-'? key : key+'-'+lang]= h==='TITLE'? val : h==='TEXT'? lines.join('\n\n') : lines; }
+    if(h==='ABOUT') SITE['about-'+lang]=lines.join('\n\n');
+    if(h==='COLLABORATORS'){ const was=SITE.collab||[]; SITE.collab=lines.map(l=>{ const [n,u='']=l.split('|').map(x=>x.trim()), o=was.find(x=>x.n===n); return {n, kr:o?o.kr:n, u:/^https:\/\//.test(u)?u:''}; }); }
     const msg=a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : a.tr&&a.tr.length? T('savedtr')+' '+a.tr.join(', ') : T('saved');
-    edWas.forEach(([x])=>{ const s=srcOf(x); x.textContent=''; s.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; x.appendChild(e); } else x.appendChild(document.createTextNode(t)); }); });
-    edWas=edWas.map(([x])=>[x,x.innerHTML]); stopEdit(false); pen._j=null; pen._slug=null;
-    const n=el('span','say'); n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
+    edTop=null; edWas=[]; editing=null; pen._j=null; pen._slug=null; rebuildPage();   /* the page again, from the new words: the grid cuts the text between the pictures */
+    const n=el('span','say'); n.style.position='absolute'; n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].top? f0[0]&&f0[0].parentNode : FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
     penSync(); }).catch(()=>say(sy,T('notsaved'))).finally(()=>{ ok.disabled=false; }); }
 addEventListener('keydown',e=>{ if(editing&&e.target&&(e.target.isContentEditable||e.target.closest&&e.target.closest('.pk'))) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
 
@@ -1074,7 +1096,7 @@ function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0,
   if(level==='page'&&page) for(const f of $$('.fbox',page)){ if(f.closest('.film').parentElement.closest('.film')) continue; const b=f.getBoundingClientRect(); if(y0<b.top-20||y0>b.bottom+20||innerWidth/2<b.left||innerWidth/2>b.right) continue;
     const c=(b.top+b.bottom)/2, s=f.parentElement; if(Math.abs(c-y0)<96) dy=c-96-y0; const y=y0+dy; on=y>b.top&&y<b.bottom; const sp=s.classList.contains('spaced'), plays=sp?!s._p:f.classList.contains('on')&&!f.classList.contains('paused'); hide=on&&plays&&(sp?!!s._z:portrait||s.classList.contains('idle')); break; }
   pm.style.translate='0 '+Math.round(dy)+'px'; pm.classList.toggle('onfilm',on); pm.classList.toggle('over',hide);
-  let txt=false; if(level==='page'&&page){ const y=y0+dy, x=innerWidth/2; for(const t of $$('.desc p,.quote p,.contact,.collab',page)){ const b=t.getBoundingClientRect(); if(y>b.top-48&&y<b.bottom+48&&x>b.left-40&&x<b.right+40){ txt=true; break; } } }
+  let txt=false; if(level==='page'&&page){ const y=y0+dy, x=innerWidth/2; for(const t of $$('.desc p,.quote p,.contact',page)){ const b=t.getBoundingClientRect(); if(y>b.top-48&&y<b.bottom+48&&x>b.left-40&&x<b.right+40){ txt=true; break; } } }
   pm.classList.toggle('overtext',txt); }
 ['playing','pause'].forEach(k=>addEventListener(k,()=>later(overFilm,0),true));
 function ui(){ document.body.dataset.level=level; stripPm(); penSync(); { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
@@ -1084,7 +1106,7 @@ reelEl.addEventListener('click',()=>{ if(level==='reel'&&!busy&&REEL[cur]) enter
 $$('#hd [data-go]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); const g=a.dataset.go;
   if(g==='strip') toStrip();
   else if(g==='about'){ if(level==='page'&&pageSlug!=='about') pageTo('about'); else if(level==='strip') backToReel(()=>openPage('about')); else if(level==='reel') openPage('about'); }
-  else if(g==='reel'){ if(level==='page') closePage(); else if(level==='strip') backToReel(); } }));
+  else if(g==='reel'){ if(level==='page') closePage(null,true); else if(level==='strip'){ if(!busy){ cur=0; backToReel(); } } else if(level==='reel'&&cur) step(-cur); } }));   /* the name: the first clip of this visit's reel */
 /* the wheel: on the reel, one notch = one work; on a page, the page scrolls freely, and past its end you go back to the strip */
 let acc=0, accT=null, endAcc=0, endT=null;
 function scrollStep(p,dir){ p.scrollBy({top:dir*VH*0.45,behavior:'smooth'}); }
@@ -1187,7 +1209,7 @@ $$('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(
     langTargets().forEach((g,i)=>g.forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:IN,delay:i*STEP,easing:'ease-out',fill:'backwards'})));
     setTimeout(()=>langBusy=false,IN+2*STEP); },OUT+2*STEP*.6+20); }));
 let langBusy=false;
-function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
+function switchLang(L){ if(editing) stopEdit(true); lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
   texts(); setTitle(); stripText();
   /* a work's page: only its words change; the planche, the films and the scroll stay as they are */
   if(level==='page'&&page&&pageSlug!=='about'){ const fresh=buildPage(pageSlug);
@@ -1195,13 +1217,15 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
-      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); $$('.plan .mix',page).forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
+      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); $$('.plan .desc.mix',page).forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
       else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent=nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
-    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .mix',page); if(n&&mx.length){ const np=$$('p',n); mx.forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); } }   /* all the text was between the pictures */
-    bar(); return; }
-  if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
-    $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
-    $$('video',old).forEach(v=>v.pause()); p.scrollTop=st; old.remove(); page=p; bar(); } }
+    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .desc.mix',page); if(n&&mx.length){ const np=$$('p',n); mx.forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); } }   /* all the text was between the pictures */
+    bar(); penMarks(); return; }   /* the pencils come back beside the new words */
+  rebuildPage(); }
+/* the page shown, built again in place (same scroll, the films kept as they are) */
+function rebuildPage(){ if(level!=='page'||!page) return; const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
+  $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
+  $$('video',old).forEach(v=>v.pause()); p.scrollTop=st; old.remove(); page=p; bar(); penMarks(); }
 
 /* ============================== start ============================== */
 const slugOfLink=l=>{ try{ return new URL(l,'https://jjpo.us/').pathname.replace(/^\/|\/$/g,'').split('/').pop().toLowerCase(); }catch(e){ return ''; } };
