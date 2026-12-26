@@ -350,18 +350,22 @@ if (isset($_GET['pdf'])) {
 }
 $branch = preg_replace('/[^\w.\-\/]/', '', $_GET['b'] ?? 'main') ?: 'main';
 $file = $CACHE . '/index-' . md5($branch) . '.html';
-if (!is_file($file) || time() - filemtime($file) > $TTL) {
+/* the page from GitHub: a visit gets the copy here at once; when it is older than a minute, the new one is fetched
+   after the page has left (only the very first visit, with no copy yet, waits for it) */
+function html_fetch($file, $branch) { global $REPO;
   @touch($file);                                    /* one visitor at a time asks GitHub; the others get the copy */
   $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 6]]);
   $h = @file_get_contents("https://raw.githubusercontent.com/$REPO/$branch/index.html?t=" . time(), false, $ctx);
   if ($h !== false && stripos($h, '<html') !== false) file_put_contents($file, $h);
 }
+if (!is_file($file)) html_fetch($file, $branch);
+$HTML_DUE = time() - (int)@filemtime($file) > $TTL;
 $html = @file_get_contents($file);
 if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered: the old way */
 
 /* the texts and pictures, as content.php gives them. A visit never waits for pictures being prepared (their sizes, where their subject is):
    it gets at once what is ready, and what is left is made after the page is sent (see the end) */
-$BUDGET = 0.3; $INCLUDED = true;
+$BUDGET = 0; $INCLUDED = true; $DEFER_NET = true;   /* nothing heavy during a visit: no sizes made, no call to GitHub or Bunny */
 ob_start(); include $HERE . '/content.php'; $json = ob_get_clean();
 if (isset($_GET['sitemap'])) { header('Content-Type: application/xml; charset=utf-8'); echo seo_sitemap($json, $BASE); exit; }
 if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($PAGE !== 'about' && $PAGE !== 'index' && !isset(json_decode($json, true)['works'][$PAGE])))) {
@@ -410,6 +414,10 @@ if ($PAGE === '' && isset($_GET['films'])) {   /* for now only with ?films in th
 foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verification'] as $k => $nm) { $c = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)(st_settings()["verify_$k"] ?? '')); if ($c !== '') $head .= '<meta name="' . $nm . '" content="' . $c . '">'; }
 echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 
+/* after the page has left: the new page and texts from GitHub, when the copies here are older than a minute */
+if (function_exists('fastcgi_finish_request') && ($HTML_DUE || !empty($SYNC_DUE))) { fastcgi_finish_request(); @ignore_user_abort(true);
+  if ($HTML_DUE && time() - (int)@filemtime($file) > $TTL) html_fetch($file, $branch);
+  if (!empty($SYNC_DUE)) content_sync(); }
 /* after the page has left: the report by mail, when it is due, and the addresses of the pages */
 if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $HB, $HERE); rt_auto($json_raw); }
 /* after the page has left: the site's own update (maj.php?auto), at most every ten minutes, as content.php asked */

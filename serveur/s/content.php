@@ -23,12 +23,16 @@ function get($url) {
   return @file_get_contents($url, false, $ctx);
 }
 
-/* 1. bring the texts from GitHub when they changed (the last good copy stays if GitHub does not answer) */
+/* 1. bring the texts from GitHub when they changed (the last good copy stays if GitHub does not answer).
+   Inside a visit (index.php sets $DEFER_NET) the page never waits for GitHub: it is built from the copy here,
+   and index.php runs content_sync() after the page has left; the next visit has the new texts */
 $src = $HERE . '/content';
-if ($CFG['repo']) {
+function content_sync() {
+  global $CFG, $CACHE;
   $src = $CACHE . '/content';
   $stamp = $CACHE . '/checked';
   if (!is_dir($src) || !file_exists($stamp) || time() - filemtime($stamp) > $CFG['ttl']) {
+
     @touch($stamp);
     $tree = json_decode(get("https://api.github.com/repos/{$CFG['repo']}/git/trees/{$CFG['branch']}?recursive=1"), true);
     if ($tree && isset($tree['tree'])) {
@@ -53,6 +57,11 @@ if ($CFG['repo']) {
       file_put_contents($CACHE . '/shas.json', json_encode($shas));
     }
   }
+}
+
+if ($CFG['repo']) {
+  $src = $CACHE . '/content';
+  if (empty($DEFER_NET) || !is_dir($src)) content_sync(); else $SYNC_DUE = true;
 }
 
 /* 2. read a text file. A line in CAPITALS is a heading (TITLE, TYPE, TEXT, CREDITS…).
@@ -97,7 +106,7 @@ $POSTERS = @json_decode(@file_get_contents($CACHE . '/posters.json'), true) ?: [
 function poster($g) {
   global $POSTERS, $NEWPOSTERS, $CFG;
   if (isset($POSTERS[$g]) && time() - $POSTERS[$g]['t'] < 7 * 86400) return $POSTERS[$g]['u'];
-  if ($NEWPOSTERS++ >= (isset($GLOBALS['BUDGET']) ? 200 : 6)) { $GLOBALS['PENDING'] = ($GLOBALS['PENDING'] ?? 0) + 1; return $POSTERS[$g]['u'] ?? ''; }             /* a few at a time, so that no visit waits long */
+  if (!empty($GLOBALS['DEFER_NET']) || $NEWPOSTERS++ >= (isset($GLOBALS['BUDGET']) ? 200 : 6)) { $GLOBALS['PENDING'] = ($GLOBALS['PENDING'] ?? 0) + 1; return $POSTERS[$g]['u'] ?? ''; }             /* a few at a time, so that no visit waits long */
   $h = get("https://player.mediadelivery.net/embed/{$CFG['bunny']}/$g");
   $u = ($h && (preg_match('/og:image["\']\s+content=["\']([^"\']+)/', $h, $m) || preg_match('#(https://[^"\'\s]+/' . preg_quote($g, '#') . '/thumbnail[^"\'\s]*\.jpg)#', $h, $m)))
     ? html_entity_decode($m[1]) : ($POSTERS[$g]['u'] ?? '');
