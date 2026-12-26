@@ -17,9 +17,9 @@ YEAR
 2026
 
 SETUP
-EN 3 synched square screens of 3×3m
-FR 3 écrans carrés synchronisés de 3×3m
-KR 3×3m 정사각 스크린 3면 동기화
+EN 3×3m
+FR 3×3m
+KR 3×3m
 
 TEXT
 FR Le musée de Busan m'a commandé cette oeuvre dans le cadre du sommet mondial de l'Unesco, dans l'idée de présenter le patrimoine coréen sous un autre regard. L'œuvre montre deux lieux emblématiques de Séoul : le palais de Changdeokgung et le sanctuaire Jongmyo. Ces lieux sont remarquables par la relation que l'architecture entretient avec la nature environnante. Arbres centenaires, jardin et plans d'eau se mêlent aux palais et sanctuaires, dans un silence végétal en plein cœur de Séoul.
