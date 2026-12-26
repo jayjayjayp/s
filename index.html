@@ -260,7 +260,7 @@ body.portrait #sb i{left:0}
 /* the loading line: across the whole screen, it shrinks with the real loading until it is the − and the + */
 #ld{position:fixed;left:0;width:100vw;top:50%;height:var(--px);background:#fff;z-index:22;transition:left .45s ease,width .45s ease;display:none;pointer-events:none}
 #ld.on{display:block} body.light #ld{background:var(--ink)}
-#pm.ldg{opacity:0;pointer-events:none;transition:none}
+#pm.ldg{opacity:0;pointer-events:none;transition:none} #pm.ldg .minus,#pm.ldg .plus,#pm.ldg svg{transition:none}   /* while loading, the signs take their place at once (a page, a phone), so the line never closes on a sign that is still moving */
 #pm .plus .v{transform-box:fill-box;transform-origin:center;transition:transform .45s ease}
 #pm.grow .plus .v{transform:scaleY(0);transition:none}
 #pm.grow{transition:none}
@@ -385,16 +385,16 @@ const ld=document.getElementById('ld'); let ldP=1, ldS=1, ldT=null, ldF=0, ldEnd
 /* ?timing in the address: when each step of the opening came, in milliseconds, written at the bottom of the screen */
 const TIMING=/[?&]timing/.test(location.search)? [] : null;
 const mark=w=>{ if(!TIMING) return; TIMING.push(w+' '+Math.round(performance.now())); let d=document.getElementById('tmg'); if(!d){ d=document.createElement('div'); d.id='tmg'; d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000c;padding:4px 6px;pointer-events:none;white-space:pre'; document.body.appendChild(d); } d.textContent=TIMING.join('\n'); };
-/* the span of the − (and of the + on the reel): where the line ends */
+/* where the line ends */
 function ldSpan(){
-  const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
-  const both=document.body.dataset.level==='reel'; return {l:mi.left, r:both?pl.right:mi.right, y:mi.top+mi.height/2}; }
+  const pmEl=document.getElementById('pm'), c=$((document.body.dataset.level==='reel'?'.plus':'.minus')+' svg',pmEl).getBoundingClientRect();
+  return {l:c.left, r:c.right, y:c.top+c.height/2}; }   /* the sign at the centre (the + on the reel, the − on a page): the line closes on it, around the same centre from start to end */
 /* the line shrinks a little on every frame from the first one: it runs toward the real steps (the page, the list of clips, the still, the clip
    as it arrives), slows down as it nears the next one so that it never stops nor goes back, and closes in a quarter of a second once the clip can play */
 function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transition='none'; ldP=0.06; ldS=0; ldEnd=0; ldLast=performance.now(); ld.classList.add('on'); pmEl.classList.add('ldg'); ldDraw(); mark('line');
   cancelAnimationFrame(ldF); ldF=requestAnimationFrame(ldTick);
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),4000); }   /* a clip that does not come (a browser inside an app, a slow line): after four seconds the site shows itself all the same, on the clip's still */
-function ldDraw(){ const sp=ldSpan(), W=innerWidth, l=sp.l*ldS, r=W-(W-sp.r)*ldS; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=Math.max(0,r-l).toFixed(1)+'px'; }
+function ldDraw(){ const sp=ldSpan(), W=document.documentElement.clientWidth, l=sp.l*ldS, r=W-(W-sp.r)*ldS; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=Math.max(0,r-l).toFixed(1)+'px'; }
 const LDTR=/[?&]ldtrace/.test(location.search)? {rows:[],t0:performance.now(),until:0}:null;
 function ldTrace(tag){ if(!LDTR) return; const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
   LDTR.rows.push([Math.round(performance.now()-LDTR.t0),tag,ldS.toFixed(3),ld.style.left,ld.style.width,(mi.left+mi.width/2).toFixed(1),mi.width.toFixed(0),(pl.left+pl.width/2).toFixed(1),document.body.dataset.level[0],document.body.classList.contains('portrait')?'P':'L',innerWidth-document.documentElement.clientWidth,getComputedStyle(pmEl).opacity].join(' '));
