@@ -6,7 +6,7 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    It works by rounds of 20 seconds and starts again by itself until everything is ready. */
 $BUDGET = 20; $PENDING = 0;
 @set_time_limit(60);
-ob_start(); include __DIR__ . '/content.php'; ob_end_clean();
+$INCLUDED = true; ob_start(); include __DIR__ . '/content.php'; ob_end_clean();
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
 $n = 0; $done = 0;
 foreach ($data['works'] as $w) foreach ($w['pictures'] ?? [] as $p) { $n++; if (!empty($p['f']) && isset($p['sizes'])) $done++; }

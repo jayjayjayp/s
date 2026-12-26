@@ -344,6 +344,10 @@ const L={
 let lang=(()=>{ try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
 const T=k=>L[lang][k]||L.en[k];
+/* the visit counts (index.php?hit): no cookie, nothing kept in this browser, sent only to this site; nothing when the page is opened from a file or by a robot */
+const ST=(()=>{ const m=document.querySelector('meta[name=hit]'); if(!m||navigator.webdriver||!navigator.sendBeacon) return ()=>{};
+  return o=>{ try{ navigator.sendBeacon(m.content,JSON.stringify(o)); }catch(e){} }; })();
+ST({t:'v',r:document.referrer,l:lang,b:navigator.language||'',m:matchMedia('(pointer:coarse)').matches?1:0,e:(location.hash||'').replace(/^#\/?|\/$/g,'').split('/')[0]||'reel',z:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })()});
 
 let WK={}, SITE={}, ALL=[], SEL=[], COM=[], REEL=[];
 const tx=(w,k)=>(w&&(w[k+'-'+lang]||w[k+'-en']||w[k+'-fr']||w[k+'-kr']||(k==='title'?w.title:'')))||'';
@@ -900,6 +904,9 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
         idle:(z,paused)=>{ s._z=z; s._p=paused; overFilm(); },
         closed:(at,snd)=>{ s.classList.remove('spaced'); s._z=false; fb.style.height=fb.style.transition=fb.style.aspectRatio=''; fb.classList.remove('loading'); b.classList.remove('wait'); lit(null); if(!open_) s._space=null; if(snd!==undefined){ muted=!snd; v.muted=muted; $('.snd',ct).classList.toggle('muted',muted); } if(v._go&&at&&fb.isConnected&&!inSp.with) try{ v.currentTime=at; }catch(e){} }}); })); }
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null; v._film=1; v.addEventListener('play',()=>onlyOne(v));
+  { let mx=0, on=0, pt=0; const fin=()=>{ clearTimeout(pt); if(!on) return; on=0; ST({t:'q',w:w.slug,f:Math.round(mx*100)/100}); mx=0; };   /* counts: a film started, and how much of it was watched (sent when it ends, after half a minute of pause, or when the page is left) */
+    v.addEventListener('play',()=>{ clearTimeout(pt); if(!on){ on=1; ST({t:'p',w:w.slug}); } }); v.addEventListener('timeupdate',()=>{ if(v.duration&&on) mx=Math.max(mx,v.currentTime/v.duration); });
+    v.addEventListener('pause',()=>{ clearTimeout(pt); pt=setTimeout(fin,30000); }); v.addEventListener('ended',fin); addEventListener('pagehide',fin); }
   im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
   fetch(STREAM+F[0].g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; if(m&&!(SPACES[w.slug]||{}).first) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
   { const f1=(SPACES[w.slug]||{}).first; if(f1){ im.src=IMG+'jean-julien-pous-'+w.slug+'-'+f1+'.jpg'; im.style.objectFit='contain'; } }
@@ -1163,7 +1170,7 @@ addEventListener('touchend',e=>{ if(!t0||busy) return; if(t0.room){ t0=null; ret
 /* jjpo.us/<work>, jjpo.us/index, jjpo.us/about; under /s/ (test) the addresses are #/<work> */
 const HTTP=/^https?:/.test(location.protocol)&&!window.HASHROUTE;
 const href=s=>HTTP?'/'+s:'#/'+s;
-function nav(path){ const u=HTTP?'/'+path:'#/'+path; if((HTTP?location.pathname:location.hash||'#/')!==u) try{ history.pushState({p:path},'',u); }catch(e){} }
+function nav(path){ if(path&&path!=='index') ST({t:'w',w:path}); const u=HTTP?'/'+path:'#/'+path; if((HTTP?location.pathname:location.hash||'#/')!==u) try{ history.pushState({p:path},'',u); }catch(e){} }
 /* In space, the words above the film on the page of a work: a film unfolded in its installation. The 3D (space.js, built from src/space.js) is loaded only then */
 let SPACE=null, SPTOK=0;   /* the open room (1 while it loads) */
 addEventListener('resize',()=>{ if(SPACE&&SPACE.host&&!document.fullscreenElement) SPACE.host._fit(); });

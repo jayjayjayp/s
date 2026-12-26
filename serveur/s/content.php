@@ -562,7 +562,8 @@ echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
    Never during maj.php's own check of the site (?maj), nor for the portfolio script. */
 if (!isset($_GET['maj']) && !isset($_GET['portfolio']) && is_file($HERE . '/maj.php')) {
   $ping = $CACHE . '/maj-ping';
-  if (time() - (int)@filemtime($ping) > 600 && @touch($ping)) {
+  if (!empty($INCLUDED)) { if (time() - (int)@filemtime($ping) > 600) $MAJ_DUE = true; }   /* inside index.php or prepare.php: they call it after their own answer (here, the answer would be cut and the visitor would get these data instead of the page) */
+  elseif (time() - (int)@filemtime($ping) > 600 && @touch($ping)) {
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
     @file_get_contents('https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/maj.php?auto=1', false, $ctx);   /* a fixed host: never one that a visitor's request names */

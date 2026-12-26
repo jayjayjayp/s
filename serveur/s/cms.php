@@ -9,6 +9,7 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
 const REPO = 'jayjayjayp/s', BRANCH = 'main';
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; $IMG = $HERE . '/img'; @mkdir($CACHE, 0755, true);
 $CONF = is_file($HERE . '/config.php') ? (include $HERE . '/config.php') : [];
+define('STATS_LIB', 1); include $HERE . '/index.php';   /* the visit counts (st_ functions), shared with the site's page */
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
 header('X-Frame-Options: DENY');
 
@@ -121,9 +122,9 @@ if (isset($_GET['pdf'])) {
 }
 
 /* ---------- GitHub ---------- */
-function gh($method, $path, $body = null) {
+function gh($method, $path, $body = null, $timeout = 15) {
   global $TOKEN;
-  $ctx = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 15,
+  $ctx = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => $timeout,
     'header' => "User-Agent: jjpo.us cms\r\nAccept: application/vnd.github+json\r\nAuthorization: Bearer $TOKEN\r\nContent-Type: application/json\r\n",
     'content' => $body === null ? null : json_encode($body)]]);
   $r = @file_get_contents('https://api.github.com/repos/' . REPO . '/' . $path, false, $ctx);
@@ -269,13 +270,29 @@ function slugify($s) {
   return trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-');
 }
 function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
-function pdf_links() {                            /* the PDFs on the site, with the day they were made */
-  global $HERE; $out = []; $t = 0;
-  foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l) { $f = "$HERE/files/jean-julien-pous-$k-$l.pdf"; if (!is_file($f)) continue;
-    $t = max($t, filemtime($f)); $out[] = '<a href="files/' . basename($f) . '?v=' . filemtime($f) . '" target="_blank">' . ($k === 'cv' ? 'CV' : 'Portfolio') . ' ' . strtoupper($l) . '</a>'; }
-  return $out ? '<br><small>' . tr('PDF of ', 'PDF du ', 'PDF 날짜 ') . date('d/m/Y', $t) . ' : </small>' . implode(' · ', $out) : '<br><small>' . tr('No PDF on the site yet.', 'Pas encore de PDF sur le site.', '아직 사이트에 PDF가 없습니다.') . '</small>';
+/* the settings kept on the server only (report by mail, verification codes), in cache/settings.json, read by index.php too */
+function sets_put($a) { global $CACHE; $c = st_settings(); foreach ($a as $k => $v) $c[$k] = $v; file_put_contents("$CACHE/settings.json", json_encode($c, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX); }
+/* the PDFs of the portfolio and the CV, as the site gives them: the copies kept with the site's code on GitHub (pdf/), with the day each was last changed */
+const PDFN = ['portfolio' => 'Portfolio', 'cv' => 'CV'];
+function pdf_name($k, $l) { return 'Jean-Julien-Pous-' . PDFN[$k] . '-' . strtoupper($l) . '.pdf'; }
+function pdf_state() {
+  global $CACHE; $f = "$CACHE/pdfstate.json"; $j = json_decode((string)@file_get_contents($f), true);
+  if (is_array($j) && time() - ($j['t'] ?? 0) < 900) return $j['p'];
+  $p = []; $any = false;
+  foreach (array_keys(PDFN) as $k) foreach (['fr', 'en', 'kr'] as $l) {
+    [$c, $r] = gh('GET', 'commits?path=' . rawurlencode('pdf/' . pdf_name($k, $l)) . '&sha=' . BRANCH . '&per_page=1');
+    $d = $c === 200 && isset($r[0]['commit']['committer']['date']) ? strtotime($r[0]['commit']['committer']['date']) : 0; $p["$k-$l"] = $d; if ($d) $any = true; }
+  if ($any) file_put_contents($f, json_encode(['t' => time(), 'p' => $p]));
+  return $p;
 }
-
+function pdf_rows() {
+  $p = pdf_state(); $k = e(csrf()); $o = '<div class="list pdfs" id="pdf">';
+  foreach (PDFN as $key => $label) foreach (['fr', 'en', 'kr'] as $l) { $d = $p["$key-$l"] ?? 0;
+    $o .= '<form method="post" enctype="multipart/form-data" class="row"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="pdf"><input type="hidden" name="p" value="' . $key . '-' . $l . '">'
+      . '<a href="' . $key . '/' . ($l === 'en' ? '' : "$l/") . '" target="_blank">' . $label . ' ' . strtoupper($l) . '</a><small>' . ($d ? date('d/m/Y', $d) : tr('not found', 'introuvable', '없음')) . '</small>'
+      . '<label class="lnk">' . tr('Replace', 'Remplacer', '교체') . '<input type="file" name="f" accept="application/pdf,.pdf" hidden onchange="this.form.submit()"></label></form>'; }
+  return $o . '</div>';
+}
 /* ---------- cms.php?maj: the page that updates the site (maj.php) cannot replace itself, so this page does it, then opens it.
    It takes maj.php from GitHub (the last version of main), only if it differs from the one on the server, and only when it is
    whole, starts with <?php, has a valid PHP syntax and is the update page (its MAJ-PAGE mark). The old one is kept in
@@ -312,7 +329,8 @@ function bunny_state() {
   if (empty($CONF['bunny_storage_key'])) return tr("The reel cannot read its clips: the Bunny storage key is missing from config.php ('bunny_storage_key', the read-only password of FTP & API Access).", "La reel ne peut pas lire ses clips : la clé du stockage Bunny manque dans config.php ('bunny_storage_key', le mot de passe en lecture seule de FTP & API Access).", "릴이 클립을 읽을 수 없습니다. config.php에 Bunny 스토리지 키('bunny_storage_key', FTP & API Access의 읽기 전용 비밀번호)가 없습니다.") . $link;
   $j = json_decode((string)@file_get_contents("$CACHE/clips.json"), true); $n = is_array($j) ? count($j['files'] ?? []) : 0;
   if (!$n) return tr('Bunny has not answered with the storage key of config.php yet: check it.', "Bunny n'a pas encore répondu avec la clé de config.php : vérifie-la.", 'config.php의 키로 Bunny가 아직 응답하지 않았습니다. 키를 확인해 주세요.') . $link;
-  return tr("Bunny: $n clips read on ", "Bunny : $n clips lus le ", "Bunny: 클립 {$n}개, 읽은 날짜 ") . date('d/m/Y', (int)$j['t']) . '.';
+  if (time() - (int)($j['t'] ?? 0) > 3 * 86400) return tr('Bunny has not been read for ', "Bunny n'a pas été lu depuis ", 'Bunny를 읽지 못한 지 ') . (int)((time() - (int)$j['t']) / 86400) . tr(' days: check the storage key.', ' jours : vérifie la clé du stockage.', '일이 지났습니다. 스토리지 키를 확인해 주세요.') . $link;
+  return '';   /* all is well: nothing to say */
 }
 
 /* ---------- the pencil on the site: a page of the site asks, in the same browser, whether the CMS is open, and gets the words of the work to correct ---------- */
@@ -405,6 +423,71 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if ($new !== $txt && ($e = write_file($path, $new, $sha, "CMS: $w translations"))) { $msg = $e; break; } }
     tr_keep($s); if (!$msg) { header('Location: cms.php?trn=' . $n . '&left=' . $left); exit; }
   }
+  $back = function ($sec, $ok = 1) { header('Location: cms.php?settings&ok=' . $ok . '#' . $sec); exit; };
+  $NOSITE = tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.');
+  if ($a === 'pdf') {                             /* a PDF of the portfolio or the CV replaced by hand: it goes to GitHub (pdf/), where the site takes it */
+    $pp = (string)($_POST['p'] ?? ''); $F = $_FILES['f'] ?? null;
+    if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', $pp, $m)) $msg = 'PDF ?';
+    elseif (!$F || $F['error'] !== UPLOAD_ERR_OK) $msg = ($F['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? tr('This PDF is larger than the server allows (' . ini_get('upload_max_filesize') . ').', 'Ce PDF dépasse la taille permise par le serveur (' . ini_get('upload_max_filesize') . ').', '서버가 허용하는 크기(' . ini_get('upload_max_filesize') . ')보다 큰 PDF입니다.') : tr('The PDF did not arrive.', "Le PDF n'est pas arrivé.", 'PDF가 도착하지 않았습니다.');
+    else { $b = (string)file_get_contents($F['tmp_name']);
+      if (strncmp($b, '%PDF-', 5) !== 0) $msg = tr('This file is not a PDF.', "Ce fichier n'est pas un PDF.", 'PDF 파일이 아닙니다.');
+      else { @set_time_limit(180); $path = 'pdf/' . pdf_name($m[1], $m[2]); [$c, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
+        $body = ['message' => "CMS: $pp PDF", 'content' => base64_encode($b), 'branch' => BRANCH]; if ($c === 200 && !empty($j['sha'])) $body['sha'] = $j['sha'];
+        [$c2] = gh('PUT', 'contents/' . $path, $body, 150);
+        if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
+        $msg = tr("GitHub refused the PDF (code $c2).", "GitHub a refusé le PDF (code $c2).", "GitHub에서 PDF를 거부했습니다 (코드 $c2)."); } }
+  }
+  if ($a === 'eye' || $a === 'order') {          /* shown on the site or not (in the list of the works, INDEX), and the place in that list */
+    $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
+    if ($txt === null || $w === '') $msg = $NOSITE;
+    else { $ix = field($txt, 'INDEX'); $i = array_search($w, $ix, true);
+      if ($a === 'order') { $j = $i === false ? false : $i + (($_POST['d'] ?? '') === 'up' ? -1 : 1);
+        if ($j !== false && $j >= 0 && $j < count($ix)) { [$ix[$i], $ix[$j]] = [$ix[$j], $ix[$i]]; } }
+      elseif ($i !== false) array_splice($ix, $i, 1);
+      else { $yr = fn($x) => preg_match('/^YEAR\s*\R\s*(\d{4})/m', (string)@file_get_contents("$CACHE/content/$x/work.txt"), $mm) ? (int)$mm[1] : 0;   /* back in the list at the place of its year */
+        $y = $yr($w); $pos = count($ix); foreach ($ix as $n => $x) if ($yr($x) < $y) { $pos = $n; break; } array_splice($ix, $pos, 0, [$w]); }
+      $msg = write_file('content/_site/site.txt', set_field($txt, 'INDEX', implode("\n", $ix)), $sha, "CMS: $w " . ($a === 'order' ? 'moved' : (in_array($w, $ix, true) ? 'shown' : 'hidden')));
+      if (!$msg) { header('Location: cms.php' . ($a === 'order' ? '?settings#order' : '#s-' . $w)); exit; } }
+  }
+  if ($a === 'about') {                           /* the Video artist page: its text, the collaborators, the contact */
+    [$txt, $sha] = read_file('content/_site/site.txt');
+    if ($txt === null) $msg = $NOSITE;
+    else { $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v)))); $new = $txt;
+      foreach (['FR', 'EN', 'KR'] as $L) { $v = $norm($_POST['ab'][$L] ?? ''); if ($norm(part_of($new, 'ABOUT', $L) ?? '') !== $v) $new = set_part($new, 'ABOUT', $L, $v); }
+      $co = array_values(array_filter(array_map('trim', explode("\n", $norm($_POST['collab'] ?? ''))), 'strlen')); $new = set_field($new, 'COLLABORATORS', implode("\n", $co));
+      $mail = trim((string)($_POST['mail'] ?? '')); $ig = trim((string)($_POST['ig'] ?? ''));
+      if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) $msg = tr('This e-mail address is not valid.', "Cette adresse e-mail n'est pas valable.", '올바른 이메일 주소가 아닙니다.');
+      else { $keep = array_values(array_filter(field($new, 'CONTACT'), fn($l) => strpos($l, 'mail:') !== 0 && strpos($l, '@') === false && stripos($l, 'instagram.com') === false));
+        $ct = array_merge($mail !== '' ? ['mail:' . base64_encode(strrev($mail))] : [], $ig !== '' ? [preg_match('#^https?://#', $ig) ? $ig : 'https://www.instagram.com/' . ltrim($ig, '@') ] : [], $keep);   /* the address never in clear on GitHub nor in the page */
+        $new = set_field($new, 'CONTACT', implode("\n", $ct));
+        if ($new === $txt) $back('about', 0);
+        $msg = write_file('content/_site/site.txt', $new, $sha, 'CMS: Video artist page'); if (!$msg) $back('about'); } }
+  }
+  if ($a === 'names' || $a === 'subs') {          /* the names in Korean (names.txt, "Latin = 한글") and the reel lines (subtitles.txt, "EN | FR | KR"), as tables */
+    $file = $a === 'names' ? 'names' : 'subtitles'; [$txt, $sha] = read_file("content/_site/$file.txt");
+    if ($txt === null) $msg = $NOSITE;
+    else { $lines = preg_split('/\r\n|\n|\r/', rtrim($txt)); $head = []; $rows = []; $sep = $a === 'names' ? ' = ' : ' | ';
+      $h0 = true; foreach ($lines as $l) { if ($h0) { if (trim($l) === '') { $h0 = false; continue; } $head[] = $l; continue; } if (trim($l) === '') continue; $rows[] = array_map('trim', explode(trim($sep), $l)); }   /* the first paragraph explains the file: kept as it is */
+      $cl = fn($v) => trim(str_replace(['=', '|', "\n", "\r"], ' ', (string)$v));
+      $A = (array)($_POST['c0'] ?? []); $B = (array)($_POST['c1'] ?? []); $C = (array)($_POST['c2'] ?? []); $got = [];
+      foreach ($A as $i => $x) { $x = $cl($x); if ($x === '') continue; $got[$x] = $a === 'names' ? [$x, $cl($B[$i] ?? '')] : [$x, $cl($B[$i] ?? ''), $cl($C[$i] ?? '')]; }
+      if (($_POST['all'] ?? '') === '1') $rows = array_values($got);                 /* the whole table, from the settings */
+      else { foreach ($rows as $n => $r) if (isset($got[$r[0]])) { $rows[$n] = $got[$r[0]]; unset($got[$r[0]]); } foreach ($got as $r) $rows[] = $r; }   /* the names of one work: changed in place, new ones added */
+      $out = implode("\n", $head); $out = rtrim($out) . "\n\n" . implode("\n", array_map(fn($r) => $a === 'names' ? $r[0] . ' =' . ($r[1] !== '' ? ' ' . $r[1] : '') : implode(' | ', $r), $rows)) . "\n";
+      if ($out === $txt) { if ($slug) { header("Location: cms.php?w=$slug&ok=0"); exit; } $back($file, 0); }
+      $msg = write_file("content/_site/$file.txt", $out, $sha, "CMS: $file"); if (!$msg) { if ($slug) { header("Location: cms.php?w=$slug&ok=1#names"); exit; } $back($file); } }
+  }
+  if ($a === 'report') {                          /* the report by mail: how often, to whom, in the language of the CMS */
+    $f = in_array($_POST['f'] ?? '', ['month', 'week'], true) ? $_POST['f'] : ''; $to = trim((string)($_POST['to'] ?? ''));
+    if ($to !== '' && !filter_var($to, FILTER_VALIDATE_EMAIL)) $msg = tr('This e-mail address is not valid.', "Cette adresse e-mail n'est pas valable.", '올바른 이메일 주소가 아닙니다.');
+    else { sets_put(['report' => $f, 'report_to' => $to, 'report_lang' => $LANG]);
+      if (!empty($_POST['test'])) { if ($to === '') $back('report', 'nomail'); [$sub, $body] = st_report(st_day(time() - 30 * 86400), st_day(), $LANG); $back('report', st_mail($to, $sub, $body) ? 'sent' : 'notsent'); }
+      $back('report'); }
+  }
+  if ($a === 'verif') {                           /* the codes of Google Search Console and Naver Search Advisor: the code alone, or the whole line they give */
+    $code = function ($v) { $v = (string)$v; if (preg_match('/content\s*=\s*["\']([^"\']+)/i', $v, $m)) $v = $m[1]; return preg_replace('/[^A-Za-z0-9_\-]/', '', trim($v)); };
+    sets_put(['verify_google' => $code($_POST['google'] ?? ''), 'verify_naver' => $code($_POST['naver'] ?? '')]); $back('verif');
+  }
   if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles', 'portfolio', 'cv'], true))) {
     $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
     $msg = write_file($path, (string)$_POST['text'], (string)$_POST['sha'] ?: null, 'CMS: ' . ($slug ?: $site));
@@ -471,6 +554,11 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
 }
 
 /* ---------- pages ---------- */
+const ICON_GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+const ICON_STATS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>';
+const ICON_STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>';
+const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg>';
 ?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'ko' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
 <style>
@@ -480,7 +568,18 @@ a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
 header{display:flex;gap:1.2em;align-items:baseline;padding:6vw 0 4vw;flex-wrap:wrap}header b{color:#fff;font-weight:normal;font-size:20px;margin-right:auto}
 h1{font-weight:normal;color:#fff;font-size:28px;margin:.5em 0 .6em}h2{font-weight:normal;color:#fff;font-size:19px;margin:2.2em 0 .6em}
 .list a{display:block;padding:.55em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
-.stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;font-size:22px;line-height:1;padding:10px 4px;color:#333}.stars button.on{color:#ffc400}.list span{color:#666;font-size:14px;margin-left:.5em}
+.stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
+header .ic{line-height:0;color:#999}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
+.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#555}.row.off .eye button{color:#555}
+.list .row small{color:#666;margin:0 .6em}.lnk{color:#999;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
+section{border-top:1px solid #222;padding:.4em 0 1.6em}section h2{margin-top:1em}.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
+.fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
+select{background:#0b0b0b;color:#eee;border:1px solid #333;padding:10px;font:16px Georgia,serif}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1em;margin:1em 0}.nums b{display:block;color:#fff;font-weight:normal;font-size:28px}.nums small{display:block}
+.bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin:1em 0 .3em}.bars i{flex:1;background:#fff;min-height:1px;position:relative}.bars i.z{background:#333}
+.kv{width:100%;border-collapse:collapse;font-size:16px}.kv td{padding:6px 0;border-top:1px solid #1a1a1a}.kv td:last-child{text-align:right;color:#fff;white-space:nowrap;padding-left:1em}.kv td small{display:block}
+.per a{color:#777;margin-right:.8em}.per b{color:#fff;font-weight:normal;margin-right:.8em}
+@media (max-width:600px){.nums{grid-template-columns:1fr 1fr}.nums div:last-child{grid-column:1/-1}}
 textarea{width:100%;min-height:70vh;background:#0b0b0b;color:#eee;border:1px solid #333;padding:14px;font:16px/1.55 Georgia,serif;resize:vertical}
 input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0b0b;color:#eee;border:1px solid #333;padding:12px;font:17px Georgia,serif}
 button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px Georgia,serif;cursor:pointer;margin:.6em .4em .6em 0}
@@ -503,7 +602,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 small{color:#777;font-size:14px}
 .lang{font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}
 </style></head><body>
-<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in()) echo '<a href="./" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a href="cms.php?maj&amp;k=' . csrf() . '">' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '</a><a href="cms.php?setup">' . tr('Password', 'Mot de passe', '비밀번호') . '</a><a href="cms.php?out=1">' . tr('Sign out', 'Sortir', '로그아웃') . '</a>'; echo langbar(); ?></header>
+<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="./" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
 <?php
 if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? tr('Install the CMS', 'Installer le CMS', 'CMS 설치') : tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰'); ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -540,7 +639,7 @@ if ($slug || $site) {
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved. The site is up to date.', 'Enregistré. Le site est à jour.', '저장했습니다. 사이트에 바로 반영됩니다.')) . '</p>'; }
     if ($slug) echo '<p><a href="./#/' . e($slug) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
-    if ($site === 'portfolio' || $site === 'cv') echo '<p><small>' . tr('The Google script remakes the portfolio and the CV in FR, EN and KR within ten minutes of a change, then puts the PDFs on the site.', 'Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.', '내용을 바꾸면 10분 안에 Google 스크립트가 포트폴리오와 이력서를 FR, EN, KR로 다시 만들어 사이트에 PDF를 올립니다.') . '</small>' . pdf_links() . '</p>';
+    if ($site === 'portfolio' || $site === 'cv') echo '<p><small>' . tr('The Google script remakes the portfolio and the CV in FR, EN and KR within ten minutes of a change, then puts the PDFs on the site.', 'Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.', '내용을 바꾸면 10분 안에 Google 스크립트가 포트폴리오와 이력서를 FR, EN, KR로 다시 만들어 사이트에 PDF를 올립니다.') . '</small></p>' . pdf_rows();
     ?>
     <?php if ($slug) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
@@ -700,45 +799,139 @@ let prev='';
     <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><a href="cms.php?w=<?= e($slug) ?>&amp;raw=1"><?= tr('Raw text (advanced)', 'Texte brut (avancé)', '원본 텍스트 (고급)') ?></a></small></div></form>
     <script>/* the translation line shows once the field is changed */
       document.querySelectorAll('.fields .fld').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
+    <?php /* the names of this work's credits, in Korean (names.txt, shared by all the works): next to the credits they are for */
+      $nm = []; foreach (explode("\n", (string)(part_of($txt, 'CREDITS', 'EN') ?? '')) as $l) if (strpos($l, ' - ') !== false)
+        foreach (preg_split('/\s*(?:,|&)\s*/u', trim(explode(' - ', $l)[0])) as $x) { $x = trim($x); if ($x !== '' && mb_strlen($x) < 60 && preg_match('/^\p{Lu}/u', $x)) $nm[$x] = 1; }
+      if ($nm) { $have = []; foreach (preg_split('/\r\n|\n|\r/', (string)@file_get_contents("$CACHE/content/_site/names.txt")) as $l) if (strpos($l, '=') !== false) { [$a_, $b_] = array_map('trim', explode('=', $l, 2)); $have[$a_] = $b_; }
+        echo '<form method="post" id="names"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="names"><h2>' . tr('Names of the credits in Korean', 'Noms des crédits en coréen', '크레딧 이름의 한국어 표기') . '</h2><table class="tbl">';
+        foreach (array_keys($nm) as $x) echo '<tr><td>' . e($x) . '<input type="hidden" name="c0[]" value="' . e($x) . '"></td><td><input type="text" name="c1[]" value="' . e($have[$x] ?? '') . '" lang="ko"></td></tr>';
+        echo '</table><small>' . tr('Left empty, the name stays in Latin letters on the Korean page.', 'Laissé vide, le nom reste en lettres latines sur la page coréenne.', '비워 두면 한국어 페이지에서 라틴 문자로 남습니다.') . '</small><br><button>' . tr('Save', 'Enregistrer', '저장') . '</button></form>'; } ?>
     <?php } else { ?>
     <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
     <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><?= tr('A line in CAPITALS is a heading; FR, EN or KR at the start of a line gives its language.', "Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.", '대문자로 된 줄은 항목 제목이고, 줄 앞의 FR, EN, KR은 그 줄의 언어입니다.') ?></small></div></form><?php if ($slug) echo '<p><small><a href="cms.php?w=' . e($slug) . '">' . tr('Back to the fields', 'Revenir aux champs', '항목으로 돌아가기') . '</a></small></p>'; } ?>
     <?php
   }
-} else {
-  /* the list: the works of the index in their order, then the others */
-  $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
-  $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = in_array($t, ['INDEX', 'COMMISSIONS']); continue; } if ($in && $t !== '') $order[] = $t; } }
-  $all = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); $all[$s] = title_of(file_get_contents($f)) ?: $s; }
-  $rest = array_diff(array_keys($all), $order); sort($rest);
-  /* the version of the site, and a link to the earlier ones */
+} elseif (isset($_GET['settings'])) {
+  /* ---------- the settings, one subject after the other, in plain fields ---------- */
+  [$stxt] = read_file('content/_site/site.txt'); $stxt = (string)$stxt; $okv = $_GET['ok'] ?? null;
+  echo '<h1>' . tr('Settings', 'Réglages', '설정') . '</h1>';
+  if ($okv !== null) echo '<p class="' . (in_array($okv, ['notsent', 'nomail'], true) ? 'msg' : 'ok') . '">' . ['0' => tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.'), 'sent' => tr('A test report has left for your address.', 'Un rapport d’essai est parti vers ton adresse.', '시험 보고서를 주소로 보냈습니다.'), 'notsent' => tr('The server could not send the mail.', "Le serveur n'a pas pu envoyer le mail.", '서버가 메일을 보내지 못했습니다.'), 'nomail' => tr('Write the address first.', "Écris d'abord l'adresse.", '먼저 주소를 적어 주세요.')][$okv] ?? tr('Saved.', 'Enregistré.', '저장했습니다.') . '</p>';
+  if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
+  $save = '<button>' . tr('Save', 'Enregistrer', '저장') . '</button>'; $hid = fn($a) => '<input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '">';
+
+  /* the Video artist page */
+  $mail = ''; $ig = ''; foreach (field($stxt, 'CONTACT') as $l) { if (strpos($l, 'mail:') === 0) $mail = strrev((string)base64_decode(substr($l, 5))); elseif (strpos($l, '@') !== false && strpos($l, 'http') !== 0) $mail = $l; elseif (stripos($l, 'instagram.com') !== false) $ig = $l; }
+  echo '<section id="about"><h2>' . tr('The Video artist page', 'La page Artiste vidéo', '비디오 아티스트 페이지') . '</h2><form method="post" class="fields grid2">' . $hid('about');
+  foreach (['FR', 'EN', 'KR'] as $L) { $v = (string)(part_of($stxt, 'ABOUT', $L) ?? ''); echo '<div class="fld"><label>' . tr('Text', 'Texte', '글') . ' ' . $L . '</label><textarea name="ab[' . $L . ']" rows="' . max(4, min(16, substr_count($v, "\n") * 2 + 3)) . '">' . e($v) . '</textarea></div>'; }
+  $co = implode("\n", field($stxt, 'COLLABORATORS'));
+  echo '<div class="fld"><label>' . tr('Regular collaborators', 'Collaborateurs réguliers', '함께 작업해 온 사람들') . '</label><textarea name="collab" rows="' . (substr_count($co, "\n") + 2) . '">' . e($co) . '</textarea><small>' . tr('One line each: Name | address of their site', 'Une ligne par personne : Nom | adresse de son site', '한 줄에 한 명: 이름 | 사이트 주소') . '</small></div>'
+    . '<div class="fld"><label>' . tr('Contact e-mail', 'E-mail de contact', '연락 이메일') . '</label><input type="text" name="mail" value="' . e($mail) . '" inputmode="email"><small>' . tr('Never written in clear on the site.', 'Jamais écrit en clair sur le site.', '사이트에 그대로 노출되지 않습니다.') . '</small></div>'
+    . '<div class="fld"><label>Instagram</label><input type="text" name="ig" value="' . e($ig) . '"></div>' . $save . '</form></section>';
+
+  /* the order of the selected works */
+  $ix = field($stxt, 'INDEX');
+  echo '<section id="order"><h2>' . tr('Selected works, in their order', 'Œuvres choisies, dans leur ordre', '선별 작품 순서') . '</h2><p><small>' . tr('The eye, on the list of the works, shows or hides a work.', 'L’œil, sur la liste des œuvres, montre ou cache une œuvre.', '작품 목록의 눈 모양으로 작품을 보이거나 숨깁니다.') . '</small></p><div class="list">';
+  foreach ($ix as $i => $w) echo '<div class="row" id="s-' . e($w) . '"><a href="cms.php?w=' . e($w) . '">' . e(st_title($w)) . '</a><form method="post" class="ord">' . $hid('order') . '<input type="hidden" name="w" value="' . e($w) . '">'
+    . ($i ? '<button name="d" value="up" aria-label="' . tr('Up', 'Monter', '위로') . '">↑</button>' : '') . ($i < count($ix) - 1 ? '<button name="d" value="down" aria-label="' . tr('Down', 'Descendre', '아래로') . '">↓</button>' : '') . '</form></div>';
+  echo '</div></section>';
+
+  /* the names in Korean and the reel lines: tables */
+  $table = function ($file, $a, $cols, $sep) use ($hid, $save) {
+    [$t] = read_file("content/_site/$file.txt"); $rows = []; $in = false;
+    foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { if (!$in) { if (trim($l) === '') $in = true; continue; } if (trim($l) !== '') $rows[] = array_map('trim', explode(trim($sep), $l)); }   /* after the first paragraph, which explains the file */
+    $o = '<details><summary class="lnk">' . tr('Open the table', 'Ouvrir le tableau', '표 열기') . ' (' . count($rows) . ')</summary><form method="post">' . $hid($a) . '<input type="hidden" name="all" value="1"><table class="tbl"><tr>';
+    foreach ($cols as $c) $o .= '<td><small>' . $c . '</small></td>'; $o .= '</tr>';
+    foreach (array_merge($rows, array_fill(0, 3, [])) as $r) { $o .= '<tr>'; foreach ($cols as $i => $c) $o .= '<td><input type="text" name="c' . $i . '[]" value="' . e($r[$i] ?? '') . '"></td>'; $o .= '</tr>'; }
+    return $o . '</table><small>' . tr('Empty the first box to remove a line.', 'Vide la première case pour retirer une ligne.', '첫 칸을 비우면 그 줄이 지워집니다.') . '</small><br>' . $save . '</form></details>';
+  };
+  echo '<section id="names"><h2>' . tr('Names in Korean, for the credits', 'Noms en coréen, pour les crédits', '크레딧의 한국어 이름') . '</h2><p><small>' . tr('Left empty, a name stays in Latin letters on the Korean page. Each work also shows the names of its own credits, under them.', 'Laissé vide, un nom reste en lettres latines sur la page coréenne. Chaque œuvre montre aussi les noms de ses crédits, sous ceux-ci.', '비워 두면 한국어 페이지에서 라틴 문자로 남습니다. 각 작품 페이지의 크레딧 아래에도 그 작품의 이름들이 있습니다.') . '</small></p>'
+    . $table('names', 'names', [tr('Name in the credits', 'Nom dans les crédits', '크레딧의 이름'), '한글'], ' = ') . '</section>';
+  echo '<section id="subtitles"><h2>' . tr('The lines under the titles of the reel', 'Les lignes sous les titres de la reel', '릴 제목 아래 문구') . '</h2><p><small>' . tr('They come from the names of the clips on Bunny, in English, in pieces. The same pieces serve several works, hence one table for all.', 'Elles viennent des noms des clips sur Bunny, en anglais, par morceaux. Les mêmes morceaux servent à plusieurs œuvres, d’où un seul tableau pour toutes.', 'Bunny 클립 이름(영어)을 조각으로 나눈 것입니다. 같은 조각이 여러 작품에 쓰이므로 표 하나로 모았습니다.') . '</small></p>'
+    . $table('subtitles', 'subs', ['EN', 'FR', 'KR'], ' | ') . '</section>';
+
+  /* the portfolio and the CV */
+  echo '<section><h2>' . tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') . '</h2>' . pdf_rows()
+    . '<p><small>' . tr('The PDFs the site gives, with the day each was last changed. The Google script remakes them within ten minutes of a change of their texts:', 'Les PDF que donne le site, avec le jour de leur dernier changement. Le script Google les refait dans les dix minutes qui suivent un changement de leurs textes :', '사이트에서 내려받는 PDF와 마지막으로 바뀐 날짜입니다. 글을 바꾸면 10분 안에 Google 스크립트가 다시 만듭니다:') . '</small> <a class="lnk" href="cms.php?site=portfolio">' . tr('texts of the portfolio', 'textes du portfolio', '포트폴리오 글') . '</a> · <a class="lnk" href="cms.php?site=cv">' . tr('texts of the CV', 'textes du CV', '이력서 글') . '</a></p></section>';
+
+  /* the statistics and their report by mail */
+  $C = st_settings(); $R = json_decode((string)@file_get_contents("$CACHE/report.json"), true) ?: [];
+  echo '<section id="report"><h2>' . tr('Statistics', 'Statistiques', '통계') . '</h2><p><a href="cms.php?stats">' . tr('See the statistics', 'Voir les statistiques', '통계 보기') . '</a></p><form method="post" class="fields">' . $hid('report')
+    . '<div class="fld"><label>' . tr('Report by mail', 'Rapport par mail', '메일 보고서') . '</label><br><select name="f">'
+    . implode('', array_map(fn($v, $t) => '<option value="' . $v . '"' . (($C['report'] ?? '') === $v ? ' selected' : '') . '>' . $t . '</option>', ['', 'month', 'week'], [tr('Never', 'Jamais', '보내지 않음'), tr('Each month, on the 1st at 8 am', 'Chaque mois, le 1er à 8 h', '매달 1일 오전 8시'), tr('Each week, on Monday at 8 am', 'Chaque semaine, le lundi à 8 h', '매주 월요일 오전 8시')]))
+    . '</select></div><div class="fld"><label>' . tr('To', 'À', '받는 주소') . '</label><input type="text" name="to" value="' . e($C['report_to'] ?? '') . '" inputmode="email" autocomplete="email"></div>'
+    . $save . '<button name="test" value="1">' . tr('Send me a test', "M'envoyer un essai", '시험 보고서 받기') . '</button>'
+    . '<p><small>' . tr('Seoul time, for the month (or the week) just ended, in the language of this CMS. The server sends it by itself with the first visit of the site after 8 am: nothing to set at OVH.', 'Heure de Séoul, pour le mois (ou la semaine) qui vient de finir, dans la langue de ce CMS. Le serveur l’envoie tout seul à la première visite du site après 8 h : rien à régler chez OVH.', '서울 시간 기준으로, 막 끝난 달(또는 주)의 보고서를 이 CMS의 언어로 보냅니다. 오전 8시 이후 첫 방문 때 서버가 알아서 보내므로 OVH에서 설정할 것은 없습니다.') . (!empty($R['at']) ? ' ' . tr('Last report: ', 'Dernier rapport : ', '마지막 보고서: ') . date('d/m/Y', (int)$R['at']) . '.' : '') . '</small></p></form></section>';
+
+  /* the search engines */
+  echo '<section id="verif"><h2>' . tr('Search engines', 'Moteurs de recherche', '검색 엔진') . '</h2><form method="post" class="fields">' . $hid('verif')
+    . '<p><small>' . tr('Each service asks for a code that proves the site is yours. Paste the code, or the whole line &lt;meta …&gt; it gives.', 'Chaque service demande un code qui prouve que le site est à toi. Colle le code, ou toute la ligne &lt;meta …&gt; qu’il donne.', '각 서비스는 사이트가 본인 것임을 확인하는 코드를 요구합니다. 코드나 &lt;meta …&gt; 줄 전체를 붙여 넣으세요.') . '</small></p>'
+    . '<div class="fld"><label><a href="https://search.google.com/search-console" target="_blank" rel="noopener">Google Search Console</a></label><input type="text" name="google" value="' . e($C['verify_google'] ?? '') . '" spellcheck="false"></div>'
+    . '<div class="fld"><label><a href="https://searchadvisor.naver.com/" target="_blank" rel="noopener">Naver Search Advisor</a></label><input type="text" name="naver" value="' . e($C['verify_naver'] ?? '') . '" spellcheck="false"></div>' . $save . '</form></section>';
+
+  /* translation, version, account */
   $V = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/version.json'), true); $AU = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/auto.json'), true);
-  echo '<p class="ver"><small>' . (!empty($AU['paused']) ? tr('Automatic updates paused', 'Mises à jour automatiques en pause', '자동 업데이트 일시 정지') : tr('The site updates itself', 'Le site se met à jour tout seul', '사이트가 스스로 업데이트됩니다'))
-    . (!empty($V['sha']) ? ' · ' . tr('version ', 'version ', '버전 ') . e(substr($V['sha'], 0, 7)) . (!empty($V['at']) ? ' (' . e(substr($V['at'], 0, 10)) . ')' : '') : '')
-    . ' · <a href="cms.php?maj&amp;k=' . csrf() . '">' . tr('History', 'Historique', '기록') . '</a></small></p>';
+  echo '<section><h2>' . tr('Automatic translation', 'Traduction automatique', '자동 번역') . '</h2><p>' . ($DEEPL !== '' ? tr('A DeepL key is saved.', 'Une clé DeepL est enregistrée.', 'DeepL 키가 저장되어 있습니다.') : tr('No DeepL key: the other languages wait for a translation.', 'Pas de clé DeepL : les autres langues attendent une traduction.', 'DeepL 키 없음: 다른 언어는 번역을 기다립니다.')) . ' <a class="lnk" href="cms.php?setup#deepl">' . tr('DeepL key', 'Clé DeepL', 'DeepL 키') . '</a></p></section>'
+    . '<section id="version"><h2>' . tr('The site and the CMS', 'Le site et le CMS', '사이트와 CMS') . '</h2><p>' . (!empty($AU['paused']) ? tr('Automatic updates paused', 'Mises à jour automatiques en pause', '자동 업데이트 일시 정지') : tr('The site updates itself', 'Le site se met à jour tout seul', '사이트가 스스로 업데이트됩니다'))
+    . (!empty($V['sha']) ? ' · ' . tr('version ', 'version ', '버전 ') . e(substr($V['sha'], 0, 7)) . (!empty($V['at']) ? ' (' . e(substr($V['at'], 0, 10)) . ')' : '') : '') . '</p><div class="fx">'
+    . '<a class="lnk" href="cms.php?maj&amp;k=' . $k . '">' . tr('Updates and going back', 'Mises à jour et retour arrière', '업데이트와 되돌리기') . '</a><a class="lnk" href="cms.php?setup">' . tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰') . '</a><a class="lnk" href="cms.php?out=1">' . tr('Sign out', 'Sortir', '로그아웃') . '</a></div></section>';
+} elseif (isset($_GET['stats'])) {
+  /* ---------- the statistics ---------- */
+  $per = [7 => tr('7 days', '7 jours', '7일'), 30 => tr('30 days', '30 jours', '30일'), 90 => tr('3 months', '3 mois', '3개월'), 365 => tr('12 months', '12 mois', '12개월')];
+  $p = (int)($_GET['p'] ?? 30); if (!isset($per[$p])) $p = 30;
+  $to = st_day(); $from = st_day(time() - ($p - 1) * 86400); $S = st_sum($from, $to); $P = st_sum(st_day(time() - (2 * $p - 1) * 86400), st_day(time() - $p * 86400)); $first = st_first();
+  $dd = fn($d) => $LANG === 'kr' ? str_replace('-', '.', $d) : implode('/', array_reverse(explode('-', $d)));
+  $delta = function ($a, $b) { if (!$b) return ''; $d = (int)round(($a - $b) / $b * 100); return '<small>' . ($d >= 0 ? '+' : '') . $d . ' % ' . tr('vs the period before', 'sur la période d’avant', '이전 기간 대비') . '</small>'; };
+  echo '<h1>' . tr('Statistics', 'Statistiques', '통계') . '</h1><p class="per">';
+  foreach ($per as $n => $t) echo $n === $p ? '<b>' . $t . '</b>' : '<a href="cms.php?stats&amp;p=' . $n . '">' . $t . '</a>';
+  echo '</p>';
+  if (!$first) echo '<p class="msg">' . tr('The counting starts with this version of the site: the first figures appear after the first visits.', 'Le comptage commence avec cette version du site : les premiers chiffres apparaissent après les premières visites.', '이번 버전부터 집계를 시작합니다. 첫 방문이 있으면 숫자가 나타납니다.') . '</p>';
+  $films = array_sum($S['p']); $pw = array_sum($S['w']);
+  echo '<div class="nums"><div><b>' . $S['v'] . '</b>' . tr('visits', 'visites', '방문') . $delta($S['v'], $P['v']) . '</div><div><b>' . $S['vis'] . '</b>' . tr('visitors', 'visiteurs', '방문자') . $delta($S['vis'], $P['vis']) . '</div><div><b>' . $films . '</b>' . tr('films started', 'films lancés', '영상 재생') . $delta($films, array_sum($P['p'])) . '</div></div>';
+  /* the visits day by day (by month over twelve months) */
+  $bars = []; if ($p === 365) { foreach ($S['by'] as $d => $x) { $m = substr($d, 0, 7); $bars[$m] = ($bars[$m] ?? 0) + $x[0]; } } else foreach ($S['by'] as $d => $x) $bars[$d] = $x[0];
+  $mx = max(1, max($bars ?: [0])); echo '<div class="bars">'; foreach ($bars as $d => $n) echo '<i' . ($n ? '' : ' class="z"') . ' style="height:' . max(1, round($n / $mx * 100)) . '%" title="' . e(($p === 365 ? $d : $dd($d)) . ' : ' . $n) . '"></i>'; echo '</div>';
+  echo '<p><small>' . $dd($from) . ' – ' . $dd($to) . ' · ' . tr('highest: ', 'au plus haut : ', '최고: ') . $mx . '</small></p>';
+  $kv = function ($title, $rows, $id = '') { if (!$rows) return; echo '<section' . ($id ? ' id="' . $id . '"' : '') . '><h2>' . $title . '</h2><table class="kv">'; foreach ($rows as $r) echo '<tr><td>' . $r[0] . '</td><td>' . $r[1] . '</td></tr>'; echo '</table></section>'; };
+  $rows = []; foreach ($S['w'] as $s => $n) { $q = $S['q'][$s] ?? null; $f = $S['p'][$s] ?? 0;
+    $rows[] = [e(st_title($s)) . ($f ? '<small>' . $f . ' ' . tr('films started', 'films lancés', '영상 재생') . ($q && $q[1] ? ', ' . round($q[0] / $q[1] * 100) . ' % ' . tr('watched on average', 'regardé en moyenne', '평균 시청') : '') . '</small>' : ''), $n]; }
+  $kv(tr('Works most viewed', 'Œuvres les plus vues', '가장 많이 본 작품'), $rows);
+  /* where the visitors came from */
+  $grp = ['s' => [], 'o' => [], 'l' => [], 'd' => []]; foreach ($S['r'] as $kk => $n) { [$g, $nm] = explode('|', $kk, 2); $grp[$g][$nm] = $n; }
+  echo '<section id="ref"><h2>' . tr('Where the visitors came from', 'D’où viennent les visiteurs', '방문자는 어디에서 왔나') . '</h2><table class="kv">';
+  foreach (['s' => tr('Search engines', 'Moteurs de recherche', '검색 엔진'), 'o' => tr('Social networks', 'Réseaux', '소셜 네트워크'), 'l' => tr('Sites and links', 'Sites et liens', '사이트와 링크'), 'd' => tr('Direct: address typed, bookmark, app, mail', 'Accès direct : adresse tapée, favori, appli, mail', '직접 방문: 주소 입력, 즐겨찾기, 앱, 메일')] as $g => $t) {
+    if (!$grp[$g]) continue; $tot = array_sum($grp[$g]); echo '<tr><td><b style="font-weight:normal;color:#fff">' . $t . '</b></td><td>' . $tot . '</td></tr>';
+    if ($g !== 'd') { arsort($grp[$g]); foreach ($grp[$g] as $nm => $n) { $land = '';
+        if ($g === 'l' && !empty($S['rl'][$nm])) { arsort($S['rl'][$nm]); $land = '<small>' . tr('arrived on ', 'arrivés sur ', '도착 페이지: ') . e(implode(', ', array_map(fn($x, $c) => st_title($x) . ($c > 1 ? " ($c)" : ''), array_keys($S['rl'][$nm]), $S['rl'][$nm]))) . '</small>'; }
+        echo '<tr><td>&nbsp;&nbsp;' . e($nm) . $land . '</td><td>' . $n . '</td></tr>'; } } }
+  echo '</table><p><small>' . tr('The words typed in Google or Naver are not passed on to the sites they lead to: they are read in Google Search Console and Naver Search Advisor, once the site is proved yours there (codes in the settings).', 'Les mots tapés dans Google ou Naver ne sont pas transmis aux sites où ils mènent : ils se lisent dans Google Search Console et Naver Search Advisor, une fois le site prouvé à toi chez eux (codes dans les réglages).', 'Google이나 Naver에 입력한 검색어는 사이트에 전달되지 않습니다. Google Search Console과 Naver Search Advisor에서 사이트 소유를 확인한 뒤 그곳에서 볼 수 있습니다 (코드는 설정에).') . '</small></p></section>';
+  $kv(tr('First page seen', 'Première page vue', '첫 페이지'), array_map(fn($x, $n) => [e(st_title($x)), $n], array_keys($S['e']), $S['e']));
+  $kv(tr('Countries, from the time zone of the visitor', 'Pays, d’après le fuseau horaire du visiteur', '국가 (방문자 시간대 기준)'), array_map(fn($c, $n) => [e($c[0] === '~' ? str_replace('_', ' ', substr($c, 1)) : st_cname($c, $LANG)), $n], array_keys($co = st_countries($S)), $co));
+  $kv(tr('Language of the site', 'Langue du site', '사이트 언어'), array_map(fn($l, $n) => [strtoupper($l), $n], array_keys($S['l']), $S['l']));
+  $kv(tr('Language of the browser', 'Langue du navigateur', '브라우저 언어'), array_map(fn($l, $n) => [strtoupper($l), $n], array_keys($S['bl']), $S['bl']));
+  $kv(tr('Phone or computer', 'Téléphone ou ordinateur', '휴대폰 또는 컴퓨터'), array_map(fn($d, $n) => [$d === 'm' ? tr('Phone, tablet', 'Téléphone, tablette', '휴대폰, 태블릿') : tr('Computer', 'Ordinateur', '컴퓨터'), $n], array_keys($S['d']), $S['d']));
+  $kv(tr('PDF downloaded', 'PDF téléchargés', 'PDF 다운로드'), array_map(fn($k_, $n) => [(strpos($k_, 'cv') === 0 ? 'CV' : 'Portfolio') . ' ' . strtoupper(substr($k_, -2)), $n], array_keys($S['dl']), $S['dl']));
+  echo '<section><p><small>' . ($first ? tr('Counted since ', 'Comptées depuis le ', '집계 시작일: ') . $dd($first) . '. ' : '') . tr('A visit is one opening of the site; a visitor, one browser on one day (someone who comes back another day counts again). No cookie, no address kept, no outside service; robots and your own visits signed in to this CMS are not counted. The old site (Indexhibit) keeps its own statistics in its database, in its own admin; they are not read here.', 'Une visite, c’est une ouverture du site ; un visiteur, un navigateur sur une journée (quelqu’un qui revient un autre jour compte à nouveau). Sans cookie, aucune adresse gardée, aucun service extérieur ; les robots et tes propres visites connectées à ce CMS ne sont pas comptés. L’ancien site (Indexhibit) garde ses propres statistiques dans sa base, dans son admin ; elles ne sont pas lues ici.', '방문은 사이트를 한 번 연 것, 방문자는 하루 동안의 브라우저 하나입니다 (다른 날 다시 오면 다시 셉니다). 쿠키 없음, 주소 저장 없음, 외부 서비스 없음. 로봇과 이 CMS에 로그인한 본인의 방문은 세지 않습니다. 예전 사이트(Indexhibit)의 통계는 그 데이터베이스와 관리 화면에 따로 있으며 여기서 읽지 않습니다.') . '</small></p></section>';
+} else {
+  /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
+  $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
+  $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = $t === 'INDEX'; continue; } if ($in && $t !== '') $order[] = $t; } }
+  $all = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $all[$s] = title_of(file_get_contents($f)) ?: $s; }
+  $rest = array_diff(array_keys($all), $order); natcasesort($rest);
+  if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
   if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
   $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
-  if ($TD) echo '<form method="post" class="ver"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
+  if ($TD) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
     . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
-  echo '<h1>' . tr('Works', 'Œuvres', '작품') . '</h1><p><small>' . tr('Stars: how often a work comes in the reel. 3 for the works of this year, which open it; 0, rare, never hidden.', "Étoiles : la place d'une œuvre dans la reel. 3 pour les œuvres de l'année, qui l'ouvrent ; 0, rare, jamais cachée.", '별: 릴에 작품이 나오는 정도. 3은 올해 작품으로 릴을 엽니다. 0은 드물게 나오며 숨겨지지 않습니다.') . '</small></p><div class="list">';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
-  foreach (array_merge(array_intersect($order, array_keys($all)), $rest) as $s) { $n = $ST[$s] ?? 1;
-    echo '<div class="row" id="s-' . e($s) . '"><form method="post" class="stars"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
-    for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">★</button>';
-    echo '</form><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (in_array($s, $order) ? '' : '<span>' . tr('not in the index', 'hors index', '목록에 없음') . '</span>') . '</a></div>'; }
+  echo '<div class="list">';
+  foreach (array_merge(array_values(array_intersect($order, array_keys($all))), array_values($rest)) as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true);
+    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
+    echo '</form><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . '</a><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form></div>'; }
   echo '</div>';
   ?>
-  <h2><?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></h2>
-  <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form>
-  <h2><?= tr('Settings', 'Réglages', '설정') ?></h2><div class="list">
-  <a href="cms.php?site=site"><?= tr('Site settings', 'Réglages du site', '사이트 설정') ?> <span><?= tr('order of the index, about, contact', "ordre de l'index, à propos, contact", '목록 순서, 소개, 연락처') ?></span></a>
-  <a href="cms.php?site=names"><?= tr('Names in Korean', 'Noms en coréen', '한국어 이름') ?> <span><?= tr('for the credits', 'pour les crédits', '크레딧용') ?></span></a>
-  <a href="cms.php?site=subtitles"><?= tr('Translations of the reel lines', 'Traductions des lignes de la reel', '릴 문구 번역') ?></a>
-  <a href="prepare.php" target="_blank"><?= tr('Prepare all the pictures', 'Préparer toutes les images', '모든 이미지 준비') ?></a></div>
-  <p><small><?= bunny_state() ?></small></p>
-  <h2><?= tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') ?></h2><div class="list">
-  <a href="cms.php?site=portfolio"><?= tr('Portfolio', 'Portfolio', '포트폴리오') ?> <span><?= tr('the works, their texts and their order', 'les œuvres, leurs textes et leur ordre', '작품, 글, 순서') ?></span></a>
-  <a href="cms.php?site=cv"><?= tr('CV', 'CV', '이력서') ?></a></div><p><?= pdf_links() ?></p>
+  <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
+  <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
 <?php } ?>
 </body></html>
