@@ -221,6 +221,15 @@ $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
    (/s/breath/, /s/fr/breath/, /s/kr/about/...) is a folder holding one line of PHP that names the page and the language, then asks this page */
 $BASE = $PAGE_BASE ?? rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/';
 $PAGE = preg_match('/^[a-z0-9-]{1,80}$/', (string)($PAGE ?? '')) ? $PAGE : ''; $PLANG = in_array($PAGE_LANG ?? '', ['en', 'fr', 'kr'], true) ? $PAGE_LANG : '';
+/* the site at the root (once the root .htaccess sends jjpo.us/<anything> here, see docs/passage-a-la-racine.md): the address itself names the page,
+   /breath/, /fr/breath/, /kr/; an old address of Indexhibit (/installations/breath/) moves for good to the new one */
+$ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), $BASE) !== 0;
+$ASKED = '';
+if ($ATROOT) { $BASE = '/'; $ASKED = trim(rawurldecode((string)parse_url((string)$_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
+  if (preg_match('#^(fr|kr|en)(/|$)#', $ASKED, $m)) { $PLANG = $m[1]; $ASKED = substr($ASKED, strlen($m[0])); }
+  if ($ASKED === 'robots.txt') { header('Content-Type: text/plain; charset=utf-8'); echo "User-agent: *\nAllow: /\nDisallow: /s/\n\nSitemap: https://jjpo.us/sitemap.xml\n"; exit; }
+  if ($ASKED === 'sitemap.xml') $_GET['sitemap'] = 1;
+  elseif (preg_match('/^[a-z0-9-]{1,80}$/', $ASKED)) $PAGE = $ASKED; }
 /* the portfolio and the CV in PDF, at short addresses: /s/portfolio/ and /s/cv/ in English, /s/portfolio/fr/, /s/cv/kr/... in the other languages.
    Each is a folder holding one line of PHP that asks this page; this page makes them when they are missing (no .htaccess needed) */
 foreach (['portfolio', 'cv'] as $k) foreach (['', 'fr', 'en', 'kr'] as $l) {
@@ -266,6 +275,12 @@ if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered
 $BUDGET = 0.3; $INCLUDED = true;
 ob_start(); include $HERE . '/content.php'; $json = ob_get_clean();
 if (isset($_GET['sitemap'])) { header('Content-Type: application/xml; charset=utf-8'); echo seo_sitemap($json, $BASE); exit; }
+if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($PAGE !== 'about' && $PAGE !== 'index' && !isset(json_decode($json, true)['works'][$PAGE])))) {
+  $D_ = json_decode($json, true); $to = null;   /* an old address: the work whose OLD URL it is, for good (301); else this page answers 404 and shows the site */
+  foreach ($D_['works'] ?? [] as $sl => $w_) foreach ((array)($w_['old'] ?? []) as $o) if (trim($o, '/') === $ASKED) $to = $sl;
+  if ($to === null && preg_match('#^(installations|commissions)/([a-z0-9-]+)$#', $ASKED, $m) && isset($D_['works'][$m[2]])) $to = $m[2];
+  if ($to !== null) { header('Location: https://jjpo.us/' . ($PLANG && $PLANG !== 'en' ? "$PLANG/" : '') . $to . '/', true, 301); exit; }
+  http_response_code(404); $PAGE = ''; }
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache');
 $json_raw = $json;
