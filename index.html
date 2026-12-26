@@ -331,7 +331,8 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 /* ============================== data ============================== */
 const CDN='https://jjpous.b-cdn.net/', STREAM='https://vz-50877253-d2a.b-cdn.net/';
 const BASE=window.SITE_BASE||(location.hostname==='jjpo.us'?(location.pathname.startsWith('/s/')?'/s/':'/'):'https://jjpo.us/s/');
-const IMG=BASE+'img/';
+const AB=window.SITE_ASSETS||(location.hostname==='jjpo.us'?'/s/':BASE);   /* the folder of the pictures, the texts, the counts and the CMS: /s/, also when the pages are at the root */
+const IMG=AB+'img/';
 /* the pictures exist in several sizes (img/_t/<width>/, made by content.php): the smallest that fills px pixels of screen */
 let WEBP=false; const DPR=Math.min(2,devicePixelRatio||1);
 const sized=(fn,sizes,px,a)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR; const w=sizes.find(s=>s>=px*0.92);
@@ -347,8 +348,10 @@ let lang=(()=>{ if(window.START&&L[START.l]) return START.l;   /* an address in 
 const T=k=>L[lang][k]||L.en[k];
 /* a work's own address under /s/ (/s/breath/, /s/fr/breath/), served with its words for the search engines: the test site goes on with its #/ addresses */
 if(window.START&&window.HASHROUTE){ try{ history.replaceState(null,'',BASE+(START.p?'#/'+START.p:'')); }catch(e){} }
+/* the test site (/s/), once the root shows the new site: the same page there (whatever the server's files of /s/ do) */
+if(window.HASHROUTE&&location.hostname==='jjpo.us'&&BASE==='/s/') fetch('/s/index.php?ping=1',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ if(/^ok new/.test(t)){ const h=(location.hash||'').replace(/^#\/?|\/$/g,''); location.replace('/'+(h? h+'/' : '')); } }).catch(()=>{});
 /* the visit counts (index.php?hit): no cookie, nothing kept in this browser, sent only to this site; nothing when the page is opened from a file or by a robot */
-const ST=(()=>{ const m=document.querySelector('meta[name=hit]'), u=m? m.content : location.hostname==='jjpo.us'? BASE+'index.php?hit=1' : '';   /* /s/ opened through the old index.html, which has no such line: the same address */
+const ST=(()=>{ const m=document.querySelector('meta[name=hit]'), u=m? m.content : location.hostname==='jjpo.us'? AB+'index.php?hit=1' : '';   /* /s/ opened through the old index.html, which has no such line: the same address */
   if(!u||navigator.webdriver||!navigator.sendBeacon) return ()=>{};
   return o=>{ try{ navigator.sendBeacon(u,JSON.stringify(o)); }catch(e){} }; })();
 ST({t:'v',r:document.referrer,l:lang,b:navigator.language||'',m:matchMedia('(pointer:coarse)').matches?1:0,e:(window.START&&START.p)||(location.hash||'').replace(/^#\/?|\/$/g,'').split('/')[0]||'reel',z:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })()});
@@ -1032,7 +1035,7 @@ function penSync(){ const on=level==='page'&&!busy&&pageSlug;
   if(!on){ if(editing) stopEdit(true); return; }
   if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ penMarks(); return; }
   const slug=pageSlug; pen._slug=slug; pen._j=null;
-  fetch(BASE+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+  fetch(AB+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
     if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; penMarks(); }).catch(()=>{ EDIT=false; }); }
 /* the pencils of the page shown, beside each field that exists in its language */
 function penMarks(){ if(!page||!pen._j||editing) return;
@@ -1067,7 +1070,7 @@ function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug
   const lines=(edTop? edTop.box.innerText.split('\n') : F.els().flatMap(x=>F.lines? x.innerText.split('\n') : [x.innerText.replace(/\s*\n\s*/g,' ')])).map(x=>x.trim()).filter(Boolean), val= h==='TITLE'? lines.join(' ') : lines.join('\n');   /* in a list or a text, a new line is a new entry or a new paragraph */
   const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1'); fd.append('f['+h+']['+K+']',val);
   ok.disabled=true; say(sy,T('saving'));
-  fetch(BASE+'cms.php?'+(slug==='about'? 'site=site' : 'w='+encodeURIComponent(slug)),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
+  fetch(AB+'cms.php?'+(slug==='about'? 'site=site' : 'w='+encodeURIComponent(slug)),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
     if(!a.ok){ say(sy,a.msg||T('notsaved')); return; }
     if(w){ const key={TITLE:'title',TEXT:'text',QUOTE:'quote',CREDITS:'credits',AWARDS:'awards',SCREENINGS:'screenings',BROADCASTING:'broadcasting'}[h]; if(key) w[K==='-'? key : key+'-'+lang]= h==='TITLE'? val : h==='TEXT'? lines.join('\n\n') : lines; }
     if(h==='ABOUT') SITE['about-'+lang]=lines.join('\n\n');
@@ -1308,6 +1311,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(v0){ const up=()=>{ if(v0.duration) ldSet(0.5+0.45*bufEnd(v0)/v0.duration); };
     v0.addEventListener('progress',up); v0.addEventListener('loadedmetadata',up); v0.addEventListener('canplay',()=>{ mark('clip can play'); ldSet(1); },{once:true}); v0.addEventListener('playing',()=>mark('clip plays'),{once:true}); v0.addEventListener('error',()=>ldSet(1),{once:true}); }
   else ldSet(1);
+  if(HTTP&&/^#\/./.test(location.hash)) try{ history.replaceState(null,'',at(location.hash.replace(/^#\/?|\/$/g,'').replace(/^(fr|kr|en)(\/|$)/,''))); }catch(e){}   /* an old link of the test site (/s/#/breath), now at the root: /breath/ */
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')){ route(path,true); if(level==='page') ldSet(1); } }
 let rz=null, fsT=0; addEventListener('fullscreenchange',()=>fsT=Date.now()); addEventListener('webkitfullscreenchange',()=>fsT=Date.now());
 addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFullscreenElement||Date.now()-fsT<2500) return; clearTimeout(rz); rz=later(()=>{ if(document.fullscreenElement||Date.now()-fsT<2500) return; const was=portrait; measure(); if(was!==portrait) texts(); fitCaps(); placeTitle(); layReel(false); bar();
@@ -1317,7 +1321,7 @@ addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFu
   if(level==='strip') centreStrip((REEL[cur]||{}).slug); },200); });
 measure(); texts();
 /* index.php puts the texts in the page itself (CONTENT_DATA); otherwise they are asked of content.php */
-const CONTENT=window.CONTENT_DATA? Promise.resolve(window.CONTENT_DATA) : fetch((window.CONTENT_URL||BASE+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+const CONTENT=window.CONTENT_DATA? Promise.resolve(window.CONTENT_DATA) : fetch((window.CONTENT_URL||AB+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
 /* the reel is drawn by content.php; the old get_videos.php is asked only if content.php has no reel */
 const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Math.random(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
 /* the clips met on earlier visits are kept in this browser for a month: a returning visitor's reel is drawn from them at once, and the list is refreshed behind */

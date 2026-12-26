@@ -484,6 +484,12 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if (!empty($_POST['test'])) { if ($to === '') $back('report', 'nomail'); [$sub, $body] = st_report(st_day(time() - 30 * 86400), st_day(), $LANG); $back('report', st_mail($to, $sub, $body) ? 'sent' : 'notsent'); }
       $back('report'); }
   }
+  if ($a === 'site') {                            /* which site jjpo.us shows: the new one or the old one (Indexhibit), at once (see rt_set in index.php) */
+    $w = ($_POST['site'] ?? '') === 'old' ? 'old' : 'new'; $r = rt_set($w); $t = time();
+    if ($r === 'busy') $back('site', 'sitebusy');
+    sets_put($r === '' ? ['site' => $w, 'site_at' => $t, 'site_done' => $t, 'site_error' => '', 'site_301' => !empty($_POST['p301']) && $w === 'new'] : ['site_error' => $r]);
+    $back('site', $r === '' ? 'site' : 'siteerr');
+  }
   if ($a === 'verif') {                           /* the codes of Google Search Console and Naver Search Advisor: the code alone, or the whole line they give */
     $code = function ($v) { $v = (string)$v; if (preg_match('/content\s*=\s*["\']([^"\']+)/i', $v, $m)) $v = $m[1]; return preg_replace('/[^A-Za-z0-9_\-]/', '', trim($v)); };
     sets_put(['verify_google' => $code($_POST['google'] ?? ''), 'verify_naver' => $code($_POST['naver'] ?? '')]); $back('verif');
@@ -593,6 +599,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .planche .hd{position:absolute;bottom:4px;right:4px;padding:2px 6px;margin:0;font-size:12px;background:#000;border-color:#555;color:#aaa;opacity:0}
 .planche .cell:hover .hd,.planche .cell:focus-within .hd{opacity:1}@media (hover:none){.planche .hd{opacity:.8}}
 .fields .fld{margin:0 0 18px}.fields label{display:block;color:#888;font-size:14px}.fields .fld>label{display:inline}
+.fields label.chk{display:inline-block;color:inherit;font-size:inherit;margin-right:1.4em}
 .fields input[type=text]{max-width:none}.fields textarea{min-height:0}.fields .also{font-size:14px;color:#888;margin-top:4px}.fields .also label{display:inline;margin-right:10px}
 .fields .todo{color:#ffc400;font-size:13px}.fields .auto{color:#666;font-size:13px}
 .hid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.pic{position:relative}
@@ -602,7 +609,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 small{color:#777;font-size:14px}
 .lang{font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}
 </style></head><body>
-<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="./" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
+<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="' . (rt_now() === 'new' ? '/' : './') . '" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
 <?php
 if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? tr('Install the CMS', 'Installer le CMS', 'CMS 설치') : tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰'); ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -816,9 +823,19 @@ let prev='';
   /* ---------- the settings, one subject after the other, in plain fields ---------- */
   [$stxt] = read_file('content/_site/site.txt'); $stxt = (string)$stxt; $okv = $_GET['ok'] ?? null;
   echo '<h1>' . tr('Settings', 'Réglages', '설정') . '</h1>';
-  if ($okv !== null) echo '<p class="' . (in_array($okv, ['notsent', 'nomail'], true) ? 'msg' : 'ok') . '">' . ['0' => tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.'), 'sent' => tr('A test report has left for your address.', 'Un rapport d’essai est parti vers ton adresse.', '시험 보고서를 주소로 보냈습니다.'), 'notsent' => tr('The server could not send the mail.', "Le serveur n'a pas pu envoyer le mail.", '서버가 메일을 보내지 못했습니다.'), 'nomail' => tr('Write the address first.', "Écris d'abord l'adresse.", '먼저 주소를 적어 주세요.')][$okv] ?? tr('Saved.', 'Enregistré.', '저장했습니다.') . '</p>';
+  if ($okv !== null) echo '<p class="' . (in_array($okv, ['notsent', 'nomail', 'siteerr', 'sitebusy'], true) ? 'msg' : 'ok') . '">' . ['0' => tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.'), 'site' => (rt_now() === 'new' ? tr('jjpo.us now shows the new site.', 'jjpo.us montre maintenant le nouveau site.', 'jjpo.us에 이제 새 사이트가 보입니다.') : tr('jjpo.us now shows the old site (Indexhibit).', 'jjpo.us montre maintenant l’ancien site (Indexhibit).', 'jjpo.us에 이제 예전 사이트(Indexhibit)가 보입니다.')), 'siteerr' => tr('Nothing changed, the site stays as it was: ', 'Rien n’a changé, le site reste comme il était : ', '아무것도 바뀌지 않았습니다. 사이트는 그대로입니다: ') . e((string)(st_settings()['site_error'] ?? '')), 'sitebusy' => tr('Another change is under way: try again in a minute.', 'Un autre changement est en cours : réessaie dans une minute.', '다른 변경이 진행 중입니다. 1분 뒤에 다시 시도해 주세요.'), 'sent' => tr('A test report has left for your address.', 'Un rapport d’essai est parti vers ton adresse.', '시험 보고서를 주소로 보냈습니다.'), 'notsent' => tr('The server could not send the mail.', "Le serveur n'a pas pu envoyer le mail.", '서버가 메일을 보내지 못했습니다.'), 'nomail' => tr('Write the address first.', "Écris d'abord l'adresse.", '먼저 주소를 적어 주세요.')][$okv] ?? tr('Saved.', 'Enregistré.', '저장했습니다.') . '</p>';
   if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
   $save = '<button>' . tr('Save', 'Enregistrer', '저장') . '</button>'; $hid = fn($a) => '<input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '">';
+
+  /* which site jjpo.us shows */
+  $NOW = rt_now(); $CS = st_settings();
+  echo '<section id="site"><h2>' . tr('The site shown', 'Site affiché', '보이는 사이트') . '</h2><form method="post" class="fields" onsubmit="return confirm(this.site.value===\'old\' ? ' . e(json_encode(tr('Show the old site (Indexhibit) on jjpo.us now?', 'Montrer l’ancien site (Indexhibit) sur jjpo.us maintenant ?', '지금 jjpo.us에 예전 사이트(Indexhibit)를 보일까요?'))) . ' : ' . e(json_encode(tr('Show the new site on jjpo.us now?', 'Montrer le nouveau site sur jjpo.us maintenant ?', '지금 jjpo.us에 새 사이트를 보일까요?'))) . ')">' . $hid('site')
+    . '<div class="fld">' . implode(' ', array_map(fn($v, $t) => '<label class="chk"><input type="radio" name="site" value="' . $v . '"' . ($NOW === $v ? ' checked' : '') . '> ' . $t . '</label>', ['new', 'old'], [tr('New', 'Nouveau', '새 사이트'), tr('Old (Indexhibit)', 'Ancien (Indexhibit)', '예전 사이트(Indexhibit)')])) . '</div>'
+    . '<div class="fld"><label class="chk"><input type="checkbox" name="p301" value="1"' . (!empty($CS['site_301']) ? ' checked' : '') . '> ' . tr('The old addresses lead to the new ones for good (301)', 'Les anciennes adresses mènent aux nouvelles pour de bon (301)', '예전 주소를 새 주소로 영구 이동(301)') . '</label></div>'
+    . '<button>' . tr('Apply now', 'Appliquer maintenant', '지금 적용') . '</button>'
+    . '<p><small>' . tr('The change is immediate, and checked by the server, which undoes it if a page stops answering. The old site stays whole: only a few lines at the top of the file .htaccess of the root come and go. Keep the old addresses temporary (unticked) for a few weeks, as long as a return to the old site is possible; then tick it, for the search engines.', 'Le changement est immédiat, et vérifié par le serveur, qui l’annule si une page ne répond plus. L’ancien site reste entier : seules quelques lignes en haut du fichier .htaccess de la racine vont et viennent. Garde les anciennes adresses en provisoire (non coché) quelques semaines, tant qu’un retour à l’ancien site est possible ; coche ensuite, pour les moteurs de recherche.', '변경은 즉시 적용되며, 서버가 확인하고 페이지가 응답하지 않으면 되돌립니다. 예전 사이트는 그대로 남고, 루트의 .htaccess 맨 위 몇 줄만 바뀝니다. 예전 사이트로 돌아갈 수 있는 몇 주 동안은 예전 주소를 임시(체크 안 함)로 두고, 그 뒤 검색 엔진을 위해 체크하세요.') . '<br>'
+    . tr('Without the CMS (a breakdown): over FTP, remove the lines from “# BEGIN nouveau site” to “# END nouveau site” at the top of the file .htaccess of the root, or put back the copy .htaccess-avant-nouveau-site-… under the name .htaccess.', 'Sans le CMS (une panne) : par FTP, enlève les lignes de « # BEGIN nouveau site » à « # END nouveau site » en haut du fichier .htaccess de la racine, ou remets la copie .htaccess-avant-nouveau-site-… sous le nom .htaccess.', 'CMS 없이(고장 시): FTP로 루트 .htaccess 맨 위의 “# BEGIN nouveau site”부터 “# END nouveau site”까지 지우거나, 사본 .htaccess-avant-nouveau-site-…를 .htaccess 이름으로 되돌려 놓으세요.') . '</small></p>'
+    . '<p><a class="lnk" href="/ndxzstudio/" target="_blank" rel="noopener">' . tr('The administration of Indexhibit', 'L’administration d’Indexhibit', 'Indexhibit 관리') . '</a></p></form></section>';
 
   /* the Video artist page */
   $mail = ''; $ig = ''; foreach (field($stxt, 'CONTACT') as $l) { if (strpos($l, 'mail:') === 0) $mail = strrev((string)base64_decode(substr($l, 5))); elseif (strpos($l, '@') !== false && strpos($l, 'http') !== 0) $mail = $l; elseif (stripos($l, 'instagram.com') !== false) $ig = $l; }

@@ -1,38 +1,28 @@
-# Passage du nouveau site à la racine de jjpo.us
+# Le nouveau site à la racine de jjpo.us
 
-Préparé le 26 décembre 2026. Rien n'est fait tant que JJ n'a pas dit oui.
+Accord de JJ le 26 décembre 2026 (« remplace le site dès maintenant », avec un interrupteur pour revenir à l'ancien).
 
-## Ce qui est déjà prêt dans le code (sans effet tant que la racine n'a pas changé)
+## Comment ça marche
 
-- `serveur/s/index.php` reconnaît une adresse de la racine : `jjpo.us/breath/`, `jjpo.us/fr/breath/`, `jjpo.us/kr/`, `jjpo.us/about/`.
-- Chaque ancienne adresse d'Indexhibit (`/installations/<œuvre>/`, `/commissions/<œuvre>/`, champ OLD URL de chaque œuvre) répond par une redirection permanente (301) vers la nouvelle. Une adresse inconnue répond 404 et montre le site.
-- À la racine : plus de `noindex`, adresses réelles dans la barre du navigateur, `robots.txt` et `sitemap.xml` servis par `index.php`.
-- `/s/` reste hors des moteurs de recherche (`noindex` et `Disallow: /s/`), pour éviter un double.
+- La bascule est un bloc de lignes en haut du fichier `.htaccess` de la racine, entre `# BEGIN nouveau site jjpo.us` et `# END nouveau site jjpo.us`. Les lignes d'Indexhibit restent dessous, telles quelles. Aucun fichier d'Indexhibit n'est touché, ni sa base.
+- Avant la première écriture, le `.htaccess` d'Indexhibit est copié à la racine sous le nom `.htaccess-avant-nouveau-site-AAAAMMJJ-HHMMSS` (illisible depuis le web), et chaque version précédente dans `s/cache/racine/`.
+- Le serveur vérifie chaque changement (`s/index.php?ping`, la page d'accueil, `/ndxzstudio/`) et l'annule si une page ne répond plus. Journal : `s/cache/racine.log`.
+- Deux façons de demander : l'interrupteur du CMS (roue dentée > Site affiché), et `racine.txt` dans ce dépôt (`nouveau` ou `ancien`, puis une date). La plus récente des deux gagne. Elle n'est appliquée qu'une fois : un retrait fait à la main par FTP n'est jamais défait.
+- `s/index.php?ping` répond `ok new` ou `ok old` (et la dernière erreur s'il y en a une).
 
-## Les étapes, le jour du passage
+## Avec le nouveau site à la racine
 
-1. Sauvegarder la racine actuelle d'Indexhibit par FTP (tout le dossier `www/` sauf `s/`), et sa base de données depuis l'espace client OVH.
-2. Renommer le `.htaccess` d'Indexhibit en `.htaccess-indexhibit` et son `index.php` en `index-indexhibit.php`.
-3. Poser ce `.htaccess` à la racine :
+- Pages : `/`, `/fr/`, `/kr/`, `/<œuvre>/`, `/fr/<œuvre>/`, `/about/`. Sans `noindex`. `robots.txt` (celui de la racine, réservé aux IA, plus le sitemap) et `sitemap.xml` servis par `s/index.php`.
+- Anciennes adresses d'Indexhibit (`/installations/…`, `/commissions/…`, champ OLD URL, `index.php?/…`) : redirection temporaire (302) vers la nouvelle. Une case du CMS les passe en permanentes (301), quand le retour à l'ancien site n'est plus envisagé.
+- `/s/`, `/s/<œuvre>/`, `/s/fr/<œuvre>/`, `/s/#/<œuvre>` mènent à la même page à la racine (302).
+- Images, textes, statistiques et CMS restent dans `/s/` (`/s/cms.php`). `/portfolio/` et `/cv/` (et `/fr/`, `/kr/`) donnent les PDF.
+- L'administration d'Indexhibit : `/ndxzstudio/`, dans les deux positions.
 
-```
-RewriteEngine On
-# les fichiers du nouveau site restent dans /s/
-RewriteRule ^(img|files|portfolio|cv)/(.*)$ s/$1/$2 [L]
-# le reste (les pages, robots.txt, sitemap.xml, les anciennes adresses) : la page du site
-RewriteCond %{REQUEST_URI} !^/s/
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ s/index.php [L,QSA]
-```
+## Retour en arrière sans le CMS
 
-4. Ouvrir `jjpo.us/`, `jjpo.us/fr/breath/`, `jjpo.us/installations/breath/` (doit mener à `/breath/`), `jjpo.us/sitemap.xml`, `jjpo.us/robots.txt`.
-5. Le CMS reste à `jjpo.us/s/cms.php` (son cookie de connexion est pour `/s/`). Les visites de JJ à la racine seraient alors comptées : changer le chemin du cookie du CMS en `/` ce jour-là.
-
-## Retour arrière
-
-Remettre `.htaccess-indexhibit` et `index-indexhibit.php` à leur nom : l'ancien site revient tel quel, rien n'a été effacé.
+Par FTP, enlever les lignes de `# BEGIN nouveau site` à `# END nouveau site` en haut du `.htaccess` de la racine, ou remettre la copie `.htaccess-avant-nouveau-site-…` sous le nom `.htaccess`. Ou pousser `racine.txt` avec `ancien` et une date du jour : le serveur l'applique à la visite suivante, en dix minutes au plus.
 
 ## Ce que JJ fera lui-même
 
-- Google Search Console : ajouter la propriété `https://jjpo.us/`, choisir la vérification par balise HTML, coller le code dans CMS > Réglages > Moteurs de recherche, valider, puis envoyer `https://jjpo.us/sitemap.xml`.
-- Naver Search Advisor : même chose (site `https://jjpo.us`, vérification par balise HTML, code dans les réglages, puis le sitemap).
+- Google Search Console : propriété `https://jjpo.us/`, vérification par balise HTML, code collé dans CMS > Réglages > Moteurs de recherche, puis envoi de `https://jjpo.us/sitemap.xml`.
+- Naver Search Advisor : la même chose.

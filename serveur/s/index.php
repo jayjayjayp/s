@@ -157,7 +157,7 @@ function seo($json, $page, $lang, $base) {
   $e = fn($x) => htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8'); $tx = fn($w, $k) => $w["$k-$l"] ?? $w["$k-en"] ?? $w[$k] ?? '';
   $name = $l === 'kr' ? '장줄리앙 푸스' : 'Jean-Julien Pous';
   $img = function ($w) use ($base) { foreach ($w['pictures'] ?? [] as $p) { if (empty($p['file'])) continue; $sz = array_values(array_filter($p['sizes'] ?? [], fn($x) => $x <= 1600));
-      return 'https://jjpo.us' . $base . 'img/' . ($sz ? '_t/' . end($sz) . '/' . ($w['dir'] ?? '') . preg_replace('/\.\w+$/', '.jpg', $p['file']) : ($w['dir'] ?? '') . $p['file']); } return ''; };
+      return 'https://jjpo.us/s/img/' . ($sz ? '_t/' . end($sz) . '/' . ($w['dir'] ?? '') . preg_replace('/\.\w+$/', '.jpg', $p['file']) : ($w['dir'] ?? '') . $p['file']); } return ''; };
   $HOME = ['en' => ['Jean-Julien Pous · video artist, video installations, films, animation', 'Jean-Julien Pous, French video artist and filmmaker based between France and Korea: video installations, films and animation for museums, including the National Museum of Korea.'],
            'fr' => ['Jean-Julien Pous · artiste vidéo, installations vidéo, films, animation', 'Jean-Julien Pous, artiste vidéo et réalisateur français, entre la France et la Corée : installations vidéo, films et animation pour des musées, dont le Musée national de Corée.'],
            'kr' => ['장줄리앙 푸스 · 영상 작가, 미디어아트, 비디오 설치, 영상, 애니메이션', '장줄리앙 푸스(Jean-Julien Pous), 프랑스와 한국을 오가는 프랑스 영상 작가. 국립중앙박물관 등 박물관을 위한 비디오 설치, 영상, 애니메이션, 미디어아트.']];
@@ -214,9 +214,75 @@ function seo_sitemap($json, $base) {
     $o .= "</url>\n"; }
   return $o . '</urlset>';
 }
+/* ---------- which site jjpo.us shows: the new one (this folder, s/) or the old one (Indexhibit).
+   The new one is a block of lines at the top of the root .htaccess, between the two lines RT_BEGIN and RT_END; Indexhibit's own lines stay
+   under it as they are, and no file of Indexhibit is touched. Back to the old site = the block goes away (by the CMS, by racine.txt on GitHub,
+   or by hand over FTP: remove the lines from BEGIN to END, or put back the dated copy .htaccess-avant-nouveau-site-...). ---------- */
+const RT_BEGIN = "# BEGIN nouveau site jjpo.us (dossier s/). Pour remettre l'ancien site : enlever ces lignes jusqu'a END.";
+const RT_END = '# END nouveau site jjpo.us';
+function rt_file() { return dirname(__DIR__) . '/.htaccess'; }
+function rt_now() { return strpos((string)@file_get_contents(rt_file()), RT_BEGIN) !== false ? 'new' : 'old'; }
+function rt_block() {
+  return RT_BEGIN . "\n<IfModule mod_rewrite.c>\nRewriteEngine On\n"
+    . "# the old test address (jjpo.us/s/) leads to the site, at the root\nRewriteCond %{REQUEST_URI} ^/s/(index\\.html)?$\nRewriteRule ^ / [R=302,L]\n"
+    . "# the home page, robots.txt, sitemap.xml and the old index.php of Indexhibit: the page of the new site\nRewriteRule ^(robots\\.txt|sitemap\\.xml|index\\.php)?$ s/index.php [L]\n"
+    . "# the portfolio and the CV in PDF\nRewriteRule ^(portfolio|cv)/?$ s/$1/index.php [L]\nRewriteRule ^(portfolio|cv)/(fr|en|kr)/?$ s/$1/$2/index.php [L]\n"
+    . "# every other address that is not a file or a folder (the works, the languages, the old addresses of Indexhibit): the page of the new site.\n"
+    . "# The administration of Indexhibit (ndxzstudio/) and its pictures (files/) are folders and files: they answer as before\n"
+    . "RewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n"
+    . "</IfModule>\n" . RT_END . "\n";
+}
+/* one look at an address of this site, by the server itself: [status, body] ([0, ''] when it cannot reach itself) */
+function rt_get($path) {
+  $h = (string)($_SERVER['HTTP_HOST'] ?? 'jjpo.us'); if (!preg_match('/^[a-z0-9.\-:]+$/i', $h)) $h = 'jjpo.us';
+  $b = @file_get_contents((empty($_SERVER['HTTPS']) && $h !== 'jjpo.us' ? 'http://' : 'https://') . $h . $path, false, stream_context_create(['http' => ['timeout' => 12, 'ignore_errors' => true, 'follow_location' => 0, 'header' => "User-Agent: jjpo.us self-check\r\nCache-Control: no-cache\r\n"], 'ssl' => ['verify_peer' => $h === 'jjpo.us']]));
+  $st = 0; foreach ($http_response_header ?? [] as $l) if (preg_match('#^HTTP/\S+\s+(\d+)#', $l, $m)) $st = (int)$m[1];
+  return [$st, (string)$b];
+}
+function rt_log($s) { @file_put_contents(__DIR__ . '/cache/racine.log', date('c') . " $s\n", FILE_APPEND | LOCK_EX); }
+/* shows the new site ('new') or the old one ('old'): '' when done, else why nothing changed (and the file is as it was) */
+function rt_set($want) {
+  $f = rt_file(); @mkdir(__DIR__ . '/cache/racine', 0755, true);
+  $lk = @fopen(__DIR__ . '/cache/racine/lock', 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return 'busy';
+  $was = is_file($f) ? (string)file_get_contents($f) : null;
+  $rest = preg_replace('/^' . preg_quote(RT_BEGIN, '/') . '.*?' . preg_quote(RT_END, '/') . "\\R?\\R?/s", '', (string)$was);
+  $new = $want === 'new' ? rt_block() . ($rest !== '' ? "\n" . $rest : '') : $rest;
+  if ($new === (string)$was) return '';
+  $stamp = date('Ymd-His');
+  if ($was !== null) { if (!glob(dirname($f) . '/.htaccess-avant-nouveau-site-*')) @copy($f, dirname($f) . "/.htaccess-avant-nouveau-site-$stamp");   /* the file of Indexhibit, once, as it was */
+    @file_put_contents(__DIR__ . "/cache/racine/htaccess-$stamp", $was); }
+  [$ps] = rt_get('/s/index.php?ping=1');   /* can the server look at itself? then every change is checked, and undone if something breaks */
+  $tmp = "$f.tmp-$stamp"; if (@file_put_contents($tmp, $new) !== strlen($new) || !@rename($tmp, $f)) { @unlink($tmp); return 'the file .htaccess of the root could not be written'; }
+  if ($ps !== 200) { rt_log("$want unchecked"); return ''; }
+  $bad = ''; [$a] = rt_get('/s/index.php?ping=1'); if ($a !== 200) $bad = "s/ answers $a";
+  if (!$bad) { [$b, $body] = rt_get('/?selfcheck=' . time()); $isnew = strpos($body, 'CONTENT_DATA') !== false;
+    if ($b !== 200 || $isnew !== ($want === 'new')) $bad = "the home page answers $b" . ($b === 200 ? ' with the ' . ($isnew ? 'new' : 'old') . ' site' : ''); }
+  if (!$bad) { [$c] = rt_get('/ndxzstudio/'); if ($c >= 500 || $c === 404) $bad = "the administration of Indexhibit answers $c"; }
+  if ($bad) { if ($was === null) @unlink($f); else @file_put_contents($f, $was); rt_log("$want cancelled: $bad"); return $bad; }
+  rt_log("$want ok"); return '';
+}
+/* what is asked: the CMS switch (settings site, site_at) or racine.txt on GitHub ("nouveau" or "ancien", then a date): the latest of the two.
+   It is applied once, when it changes, so that a change made by hand over FTP is never undone */
+function rt_want() {
+  $c = __DIR__ . '/cache/racine/github.txt'; @mkdir(dirname($c), 0755, true);
+  if (!is_file($c) || time() - filemtime($c) > 600) { @touch($c); $t = @file_get_contents('https://raw.githubusercontent.com/jayjayjayp/s/main/racine.txt?t=' . time(), false, stream_context_create(['http' => ['timeout' => 5, 'header' => "User-Agent: jjpo.us\r\n"]]));
+    if ($t !== false) @file_put_contents($c, $t); }
+  $g = preg_split('/\s+/', trim((string)@file_get_contents($c))); $gw = ['nouveau' => 'new', 'ancien' => 'old'][$g[0] ?? ''] ?? ''; $gt = strtotime($g[1] ?? '') ?: 0;
+  $s = st_settings(); $sw = in_array($s['site'] ?? '', ['new', 'old'], true) ? $s['site'] : ''; $st = (int)($s['site_at'] ?? 0);
+  return $sw !== '' && $st >= $gt ? [$sw, $st] : ($gw !== '' ? [$gw, $gt] : ['', 0]);
+}
+function rt_auto() {
+  [$w, $t] = rt_want(); if ($w === '' || !$t) return; $s = st_settings(); if ((int)($s['site_done'] ?? 0) >= $t) return;
+  $r = rt_set($w); if ($r === 'busy') return;
+  $s = st_settings(); $s['site_done'] = $t; $s['site_error'] = $r; @file_put_contents(__DIR__ . '/cache/settings.json', json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
+}
 if (defined('STATS_LIB')) return;          /* cms.php takes the functions above, and nothing else of this page */
 $REPO = 'jayjayjayp/s'; $TTL = 60;
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
+/* index.php?ping: the server's look at itself (see rt_set), and which site the root shows */
+if (isset($_GET['ping'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); $s_ = st_settings(); echo 'ok ' . rt_now() . (!empty($s_['site_error']) ? ' / ' . $s_['site_error'] : ''); exit; }
+$HB = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/';   /* the folder of this file (/s/): the pictures, the counts, the CMS stay there, whatever the address of the page */
+$RTNEW = rt_now() === 'new';
 /* the folder of the site (/s/ now, / once the site is at the root), and the page an address asks for: a work's own address
    (/s/breath/, /s/fr/breath/, /s/kr/about/...) is a folder holding one line of PHP that names the page and the language, then asks this page */
 $BASE = $PAGE_BASE ?? rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/';
@@ -225,10 +291,17 @@ $PAGE = preg_match('/^[a-z0-9-]{1,80}$/', (string)($PAGE ?? '')) ? $PAGE : ''; $
    /breath/, /fr/breath/, /kr/; an old address of Indexhibit (/installations/breath/) moves for good to the new one */
 $ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), $BASE) !== 0;
 $ASKED = '';
+/* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
+if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj'])) {
+  header('Location: ' . seo_url('/', $PLANG, $PAGE), true, 302); exit; }
 if (!$ATROOT && $BASE !== '/') header('X-Robots-Tag: noindex, nofollow');   /* the test site stays out of the search engines, in the header too (whatever the server's .htaccess says) */
 if ($ATROOT) { $BASE = '/'; $ASKED = trim(rawurldecode((string)parse_url((string)$_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
+  if ($ASKED === 'index.php') $ASKED = trim(rawurldecode((string)strtok((string)($_SERVER['QUERY_STRING'] ?? ''), '&')), '/');   /* an old address of Indexhibit: index.php?/installations/breath/ */
+  elseif ($ASKED === '' && strncmp((string)($_SERVER['QUERY_STRING'] ?? ''), '/', 1) === 0) $ASKED = trim(rawurldecode((string)strtok((string)$_SERVER['QUERY_STRING'], '&')), '/');
   if (preg_match('#^(fr|kr|en)(/|$)#', $ASKED, $m)) { $PLANG = $m[1]; $ASKED = substr($ASKED, strlen($m[0])); }
-  if ($ASKED === 'robots.txt') { header('Content-Type: text/plain; charset=utf-8'); echo "User-agent: *\nAllow: /\nDisallow: /s/\n\nSitemap: https://jjpo.us/sitemap.xml\n"; exit; }
+  if ($ASKED === 'robots.txt') { header('Content-Type: text/plain; charset=utf-8');   /* the robots.txt of the root as it is (no training of AI on the site), and the list of the pages */
+    $r_ = (string)@file_get_contents(dirname($HERE) . '/robots.txt'); if (trim($r_) === '') $r_ = "User-agent: *\nAllow: /\n";
+    echo rtrim(preg_replace('/^Sitemap:.*$/mi', '', $r_)) . "\n\nSitemap: https://jjpo.us/sitemap.xml\n"; exit; }
   if ($ASKED === 'sitemap.xml') $_GET['sitemap'] = 1;
   elseif (preg_match('/^[a-z0-9-]{1,80}$/', $ASKED)) $PAGE = $ASKED; }
 /* the portfolio and the CV in PDF, at short addresses: /s/portfolio/ and /s/cv/ in English, /s/portfolio/fr/, /s/cv/kr/... in the other languages.
@@ -280,7 +353,7 @@ if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($P
   $D_ = json_decode($json, true); $to = null;   /* an old address: the work whose OLD URL it is, for good (301); else this page answers 404 and shows the site */
   foreach ($D_['works'] ?? [] as $sl => $w_) foreach ((array)($w_['old'] ?? []) as $o) if (trim($o, '/') === $ASKED) $to = $sl;
   if ($to === null && preg_match('#^(installations|commissions)/([a-z0-9-]+)$#', $ASKED, $m) && isset($D_['works'][$m[2]])) $to = $m[2];
-  if ($to !== null) { header('Location: https://jjpo.us/' . ($PLANG && $PLANG !== 'en' ? "$PLANG/" : '') . $to . '/', true, 301); exit; }
+  if ($to !== null) { header('Location: https://jjpo.us/' . ($PLANG && $PLANG !== 'en' ? "$PLANG/" : '') . $to . '/', true, empty(st_settings()['site_301']) ? 302 : 301); exit; }   /* for a while 302, so that a return to the old site is not kept by the browsers */
   http_response_code(404); $PAGE = ''; }
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache');
@@ -293,12 +366,12 @@ $head = '<script>' . ($ROOT ? '' : 'window.HASHROUTE=1;') . ($start ? 'window.ST
 $html = preg_replace(['#<title>.*?</title>\s*#s', '#<meta name="description"[^>]*>\s*#', '#<link rel="canonical"[^>]*>\s*#', '#<meta property="og:(title|description|url|image)"[^>]*>\s*#', '#<script type="application/ld\+json">.*?</script>\s*#s', '#<html lang="[^"]*">#', '#<meta name="robots" content="([^"]*)">#'], ['', '', '', '', '', '<html lang="' . (['fr' => 'fr', 'kr' => 'ko'][$PLANG] ?? 'en') . '">', '<meta name="robots" content="' . ($ROOT ? '' : 'noindex, nofollow, ') . '$1">'], $html);   /* one robots line: noindex joined to noai off the root, so that no reader keeps only one of two lines */
 if ($ssr !== '') $html = preg_replace_callback('/<body[^>]*>/i', fn($m) => $m[0] . $ssr, $html, 1);
 /* where the page sends its visit counts, and the codes that prove to Google and Naver that the site is JJ's (set in the CMS settings) */
-$head .= '<meta name="hit" content="' . $BASE . 'index.php?hit=1">';
+$head .= '<meta name="hit" content="' . $HB . 'index.php?hit=1">';
 foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verification'] as $k => $nm) { $c = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)(st_settings()["verify_$k"] ?? '')); if ($c !== '') $head .= '<meta name="' . $nm . '" content="' . $c . '">'; }
 echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 
 /* after the page has left: the report by mail, when it is due, and the addresses of the pages */
-if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $BASE, $HERE); }
+if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $HB, $HERE); rt_auto(); }
 /* after the page has left: the site's own update (maj.php?auto), at most every ten minutes, as content.php asked */
 if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping') && function_exists('fastcgi_finish_request')) {
   @file_get_contents('https://jjpo.us' . $BASE . 'maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
