@@ -559,6 +559,8 @@ $data['site']['passages'] = [];
 foreach (@file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
   $p = array_map('trim', explode('|', $l)); if (count($p) < 2 || !preg_match('/^[a-z0-9-]+$/', $p[0]) || !is_numeric($p[1])) continue;
   $g = preg_match('/^[0-9a-f-]{36}$/', $p[3] ?? '') ? $p[3] : '';
+  if (preg_match('/^\d{1,2}$/', $p[3] ?? '')) { $f = (string)(((array)($data['works'][$p[0]]['films'] ?? []))[(int)$p[3] - 1] ?? '');   /* 2: the work's second film (BUNNY ID), whatever its id: a film put back on Bunny keeps its passages */
+    $f = trim(preg_replace('/^\(hidden\)\s*/i', '', trim(explode('|', $f)[0]))); if (!preg_match('/^[0-9a-f-]{36}$/', $f)) continue; $g = $f; }
   if ($g === '') foreach ((array)($data['works'][$p[0]]['films'] ?? []) as $f) { $f = trim(explode('|', (string)$f)[0]); if (preg_match('/^[0-9a-f-]{36}$/', $f)) { $g = $f; break; } }
   if ($g !== '') $data['site']['passages'][$p[0]][] = [round((float)$p[1], 2), max(3, min(30, (float)($p[2] ?? 0) ?: 10)), $g, preg_match('/^(noir|black)$/i', $p[4] ?? '') ? 1 : 0,
     is_file($CFG['img'] . '/_t/passages/' . ($sn = $p[0] . '-' . str_replace('.', '_', (string)round((float)$p[1], 2)) . '.jpg')) ? $sn : '',
