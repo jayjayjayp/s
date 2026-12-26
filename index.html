@@ -173,6 +173,8 @@ h2{font-size:var(--fx);font-weight:400;margin:0 0 1.2em;opacity:.72;letter-spaci
 .tabs{display:flex;gap:1.6em;margin-bottom:1em;font-size:var(--fx)}
 .tabs.sp .wait{animation:breathe 1.4s ease-in-out infinite}
 .tabs button{opacity:.55;transition:opacity .3s} .tabs button.on{opacity:1}
+.trow{display:flex;justify-content:space-between;align-items:baseline;gap:1.6em;margin-bottom:1em} .trow .tabs{margin-bottom:0}
+.trow .tabs.sp{margin-left:auto;justify-content:flex-end} .trow .tabs.sp .note{order:-1;margin-left:0;margin-right:auto}
 .fbox{position:relative;width:100%;aspect-ratio:var(--fr,1.7778);background:#000;overflow:hidden;cursor:pointer}
 body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(.5625,var(--fr,1.7778),2.3333)}   /* on a phone, a very wide film is cropped to 21:9 at most, or it would be a thin band (full screen shows all of it) */
 .fbox .md{position:absolute;inset:0}
@@ -223,7 +225,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .film:fullscreen .fbox .md{height:100%}
 .film:fullscreen .fbox img{display:none}
 .film:fullscreen .fbox video{object-fit:contain}
-.film:fullscreen .tabs{position:absolute;top:3.5vh;left:4vw;right:4vw;z-index:6;margin:0;color:#fff;mix-blend-mode:difference}   /* full screen keeps the words above the film (On site, 3D, Floor...), at the top, always: they are there to be used */
+.film:fullscreen .trow .tabs{position:static} .film:fullscreen .trow,.film:fullscreen>.tabs{position:absolute;top:3.5vh;left:4vw;right:4vw;z-index:6;margin:0;color:#fff;mix-blend-mode:difference}   /* full screen keeps the words above the film (On site, 3D, Floor...), at the top, always: they are there to be used */
 .film:fullscreen .ctl{left:0;right:0;padding:60px 4vw 3.5vh}
 .film:fullscreen.idle{cursor:none}
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:var(--fx);line-height:1.75}
@@ -346,6 +348,8 @@ const L={
  en:{f_type:'type',f_dur:'duration',f_fmt:'format',f_year:'year',f_setup:'setup',saving:'Saving…',saved:'Saved.',savedtr:'Saved, and translated into',savedwait:'Saved. The other languages will follow.',same:'Nothing changed.',notsaved:'Not saved: try again from the CMS.',watch:'Watch',ch1:'Single channel',dip:'Diptych',ch2:'Two channels',ch3:'Three channels',cube:'Four channels, cube of square screens',curved:'Curved screen, floor and ceiling mirrors',film:'Film',Prologue:'Prologue',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'3D',site:'On site',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',collab:'Regular collaborators',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
  fr:{f_type:'type',f_dur:'durée',f_fmt:'format',f_year:'année',f_setup:'dispositif',saving:'Enregistrement…',saved:'Enregistré.',savedtr:'Enregistré, et traduit en',savedwait:'Enregistré. Les autres langues suivront.',same:'Rien n\'a changé.',notsaved:'Pas enregistré : réessaie depuis le CMS.',watch:'Voir',ch1:'Un écran',dip:'Diptyque',ch2:'Deux écrans',ch3:'Trois écrans',cube:"Quatre écrans carrés en cube",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',collab:'Collaborateurs réguliers',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
  kr:{f_type:'형식',f_dur:'길이',f_fmt:'포맷',f_year:'연도',f_setup:'설치 구성',saving:'저장 중…',saved:'저장했습니다.',savedtr:'저장하고 번역했습니다:',savedwait:'저장했습니다. 다른 언어는 곧 이어집니다.',same:'바뀐 것이 없습니다.',notsaved:'저장하지 못했습니다. CMS에서 다시 시도해 주세요.',watch:'보기',ch1:'싱글채널',dip:'2부작',ch2:'2채널',ch3:'3채널',cube:'4채널, 정사각형 스크린 큐브',curved:'곡면 스크린, 바닥과 천장 거울',film:'영상',Prologue:'프롤로그','In space':'공간','Full film':'전체 영상',Trailer:'예고편',Floor:'바닥',Wall:'벽',Drain:'배수로',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'3D',site:'현장',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',collab:'함께 작업해 온 사람들',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
+/* the word that opens a film in its room, in one place (it was 3D): change it here only */
+const SPACEW={en:'In space',fr:"Dans l'espace",kr:'공간'}; ['en','fr','kr'].forEach(l=>{ L[l].space=SPACEW[l]; });
 let lang=(()=>{ if(window.START&&L[START.l]) return START.l;   /* an address in a language (fr/…, kr/…) opens the site in it, for this visit */
   try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
@@ -962,6 +966,12 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     if(site) F=grp;
     const tb=el('div','tabs sp'), B=acts.map(a=>{ const b=el('button'); b.textContent=a.t; tb.appendChild(b); return b; }), b1=B[acts.findIndex(a=>a.m===1)], note=el('span','note'), lit=(m,f)=>{ B.forEach((b,i)=>{ b.classList.toggle('on',m===null?i===0:acts[i].m===(m?1:0)&&(!grp||m||acts[i].f===f)); }); note.style.display=m?'':'none'; }; tb.appendChild(note); lit(null); if(inSp.first) tb.style.display='none';
     if(inSp.first||grp) s._space=b1; s.insertBefore(tb,fb);
+    /* two sides, nothing drawn: what is watched on the left (Film, Prologue; On site, Floor, Wall, Drain), on the right one word, In space, grey when flat.
+       Flat is the normal state and has no word. A second touch on In space goes back flat, to the film chosen on the left */
+    let back=null; B.forEach((b,i)=>{ if(acts[i].m) return; if(!inSp.with&&!grp) b.style.display='none'; });
+    b1.addEventListener('click',e=>{ if(SPACE&&SPACE.host===fb&&fb._md===1){ e.stopImmediatePropagation(); (back||B.find((b,i)=>!acts[i].m)).click(); return; }
+      back=B.find((b,i)=>!acts[i].m&&b.classList.contains('on'))||null; });
+    s._lr={left:inSp.with&&!acts[0].m? [B[0]] : [],tb};   /* On site alone on the left; In space, Floor, Wall, Drain on the right, one lit at a time */
     /* the room opens in the frame of the film, which grows to its shape; flat again, the frame goes back to the shape of the film. Full screen only with its button */
     const view=()=>{ const w=fb.clientWidth; return [w,Math.round(portrait?Math.min(w*1.3,VH*.74):Math.min(w*.5625,VH*.86))]; }, mine=()=>SPACE&&SPACE.host===fb;
     const shape=(m,slow)=>{ const [w,h]=view(), fr=(mine()&&SPACE.ratio)||parseFloat(getComputedStyle(fb).getPropertyValue('--fr'))||1.7778, to=m?h:Math.min(h,Math.round(w/fr)); fb.style.height=fb.offsetHeight+'px'; fb.style.aspectRatio='auto'; void fb.offsetHeight; fb.style.transition=slow?'height '+slow+'s cubic-bezier(.45,.05,.25,1)':'none'; fb.style.height=to+'px';
@@ -1028,6 +1038,8 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     fb.classList.add('loading'); lb(0.03); v._ld=1; load(i,0,true); }
   if(apart){ v.addEventListener('loadedmetadata',()=>{ $('.tc',ct).textContent=tc(v.currentTime)+' / '+tc(v.duration); });
     v.addEventListener('ended',()=>{ if(k<F.length-1) pick(k+1); }); }
+  { const a=$('.tabs:not(.sp)',s), lr=s._lr; if(lr&&lr.tb.style.display!=='none'){ const row=el('div','trow'), left=el('div','tabs lf'); s.insertBefore(row,a||lr.tb);
+      if(a){ a.classList.add('lf'); row.appendChild(a); } else { lr.left.forEach(b=>left.appendChild(b)); row.appendChild(left); } row.appendChild(lr.tb); } }
   s._stop=()=>{ v._ld=0; v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
   return s; }
 let muted=false;
@@ -1308,7 +1320,7 @@ const SPACES={ 'barren-garden':{film:'ac4282f7-35b9-4f73-a800-f4c5c1dc7327',one:
 /* one film at a time on a page: the one that starts pauses the others, flat or in a room (the silent clips are not films) */
 function onlyOne(me){ for(const o of $$('video')) if(o!==me&&o._film&&!o.paused) o.pause(); if(me!=='room'&&SPACE&&SPACE.pause) SPACE.pause(); }
 function openSpace(id,o={}){ if(SPACE) return; const slug=SPACES[id]?id:'barren-garden', q=SPACES[slug]; SPACE=1; pauseReel();
-  const W={en:{flat:'Flat',space:'3D'},fr:{flat:'À plat',space:'3D'},kr:{flat:'평면',space:'3D'}}[lang];
+  const W={en:{flat:'Flat',space:SPACEW.en},fr:{flat:'À plat',space:SPACEW.fr},kr:{flat:'평면',space:SPACEW.kr}}[lang];
   const tok=++SPTOK, back=(t,snd)=>{ if(tok===SPTOK||SPACE&&SPACE.tok===tok) SPACE=null; o.closed&&o.closed(t,snd); };
   Promise.all([needHls(),fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/space.js').then(r=>r.ok?r.text():Promise.reject())]).then(([,t])=>import(URL.createObjectURL(new Blob([t],{type:'text/javascript'}))))
   .then(m=>m.open({room:(q.rooms||{})[o.film]||slug, hls:STREAM+(o.film||q.film)+'/playlist.m3u8', mp4:STREAM+(o.film||q.film)+'/play_720p.mp4', one:q.one?{hls:STREAM+q.one.hls+'/playlist.m3u8',cuts:q.one.cuts}:null, from:o.from||q.from||0, sound:!!o.sound, words:W, asset:n=>'https://raw.githubusercontent.com/jayjayjayp/s/main/rooms/'+n, more:(o.more||[]).map(g=>STREAM+g+'/playlist.m3u8'), start:o.start, face:o.face, host:o.host, view:o.view, noflat:o.noflat, tabs:o.tabs, toFull, played:()=>onlyOne('room'), deep:COARSE, gyro:COARSE?gyroAsk:null, mode:o.mode, idle:o.idle, visitors:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), visitors2:()=>fetch('https://raw.githubusercontent.com/jayjayjayp/s/main/people2.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()), closed:back }))
