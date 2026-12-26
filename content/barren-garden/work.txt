@@ -16,13 +16,8 @@ FORMAT
 YEAR
 2022
 
-SETUP
-EN 3 screens at right angles
-FR 3 écrans à angle droit
-KR 직각으로 배치된 3면 스크린
-
 TEXT
-FR En tant qu'artiste et père vivant entre France et Corée, je suis saturé d'actualités : guerre, dérégulation climatique, pandémies. Je passe toujours plus de temps devant des écrans, coupé du monde réel par des écouteurs sans fil. Le métavers et les IA promettent de remplacer mes interactions humaines par un monde toujours disponible et à mon service. Je n'aurais donc plus besoin de rien qu'une connexion internet. Plus besoin de moment passé avec un proche, de l'air d'une forêtm, du contact de l'eau sur la peau.
+FR En tant qu'artiste et père vivant entre France et Corée, je suis saturé d'actualités : guerre, dérégulation climatique, pandémies. Je passe toujours plus de temps devant des écrans, coupé du monde réel par des écouteurs sans fil. Le métavers et les IA promettent de remplacer mes interactions humaines par un monde toujours disponible et à mon service. Je n'aurais donc plus besoin de rien qu'une connexion internet. Plus besoin de moment passé avec un proche, de l'air d'une forêt, du contact de l'eau sur la peau.
 En 2021, j'ai filmé une scène au temple Tongdosa qui m'a profondément ému : un moine rasant lentement, doucement, la tête d'un autre. Un acte simple de tendresse, ce que les Coréens appellent jeong 정. Dans Jardin Stérile, des humains de tous âges errent dans des espaces vides en béton, isolés. Ils ont accès à un monde virtuel qui supplante leur vision, symbolisé par un casque-cube, faisant apparaître un proche qui les caresse et qui les lave sous forme de nuages de points. Un instant de réconfort. Puis la connexion se coupe. Ils se retrouvent seuls, mais ont-ils jamais cessé de l'être ? Au fond, une fenêtre, des escaliers. Une autre voie possible ?
 
 EN As an artist and a father living between France and Korea, I am saturated with the news: war, climate breakdown, pandemics. I spend more and more time in front of screens, cut off from the real world by wireless earbuds. The metaverse and AI promise to replace my human interactions with a world that is always available and always at my service. I would then need nothing but an internet connection. No more time spent with someone close, no more air of a forest, no more feel of water on skin.
