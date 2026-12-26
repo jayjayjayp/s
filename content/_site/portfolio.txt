@@ -73,13 +73,13 @@ KR 단편 애니메이션, 컬러, 스테레오 사운드, 3분 17초
 로테르담국제영화제 NPS 신인상 (Best New Arrival), 2009
 
 TEXT
-FR Le film auquel je suis le plus attaché, parce qu'il raconte ma vraie histoire : je suis tombé éperdument amoureux de Hong Kong. Cette ville me met à fleur de peau. Alcool, nuits blanches, chaleur étouffante. Premières amours, premières passions. J'ai voulu en faire un poème érotique, un hymne à la ville : explorer Hong Kong comme on explore un corps et son odeur — jungle de flore et de béton, effluves enivrants et remugles du « port parfumé ».
+FR Le film auquel je suis le plus attaché, parce qu'il raconte ma vraie histoire : je suis tombé éperdument amoureux de Hong Kong. Cette ville me met à fleur de peau. Alcool, nuits blanches, chaleur étouffante. Premières amours, premières passions. J'ai voulu en faire un poème érotique, un hymne à la ville : explorer Hong Kong comme on explore un corps et son odeur : jungle de flore et de béton, effluves enivrants et remugles du « port parfumé ».
 Les sens décuplés, j'y ai connu des solitudes immenses et des étreintes brèves. Elle m'a beaucoup donné, beaucoup pris, puis m'a jeté : on m'a refusé la résidence permanente, alors que j'étais le seul de ma famille à vouloir y rester. Comme un amant éconduit, je suis parti, sans jamais effacer son souvenir.
-Animation in his hands has more vitality than I had known — it became for me more "Asian". I believe a new visual experience will be shared, a new animated vocabulary will emerge.
+Animation in his hands has more vitality than I had known, it became for me more "Asian". I believe a new visual experience will be shared, a new animated vocabulary will emerge.
 Christopher Doyle, directeur de la photographie, 2010
 EN The film I am most attached to, because it tells my true story: I fell madly in love with Hong Kong. This city leaves my nerves bare. Alcohol, sleepless nights, stifling heat. First loves, first passions. I wanted to make it an erotic poem, a hymn to the city: exploring Hong Kong the way one explores a body and its smell, a jungle of plants and concrete, the intoxicating scents and the stale reek of the "fragrant harbour".
 With my senses heightened, I knew immense loneliness there, and brief embraces. The city gave me a lot, took a lot, then threw me out: I was refused permanent residency, though I was the only one in my family who wanted to stay. Like a rejected lover, I left, without ever erasing its memory.
-Animation in his hands has more vitality than I had known — it became for me more "Asian". I believe a new visual experience will be shared, a new animated vocabulary will emerge.
+Animation in his hands has more vitality than I had known, it became for me more "Asian". I believe a new visual experience will be shared, a new animated vocabulary will emerge.
 Christopher Doyle, cinematographer, 2010
 KR 가장 애착이 가는 작품이다. 내 진짜 이야기를 담고 있기 때문이다. 나는 홍콩과 미친 듯이 사랑에 빠졌다. 이 도시는 내 신경을 온통 곤두서게 한다. 술, 잠 못 이루는 밤, 숨 막히는 더위. 첫사랑, 첫 열정. 에로틱한 시, 도시에 바치는 찬가를 만들고 싶었다. 몸과 그 체취를 탐험하듯 홍콩을 탐험하는 것. 식물과 콘크리트의 정글, ‘향기로운 항구’의 취할 듯한 향기와 퀴퀴한 악취를.
 감각이 곤두선 채, 나는 그곳에서 깊은 고독과 짧은 포옹을 겪었다. 도시는 내게 많은 것을 주고, 많은 것을 빼앗고, 끝내 나를 내쫓았다. 가족 중 남고 싶어 한 사람은 나뿐이었는데도 영주권을 거절당했다. 버림받은 연인처럼 떠났지만, 그 기억은 한 번도 지우지 못했다.
@@ -343,7 +343,7 @@ EN Video work, sound
 KR 영상, 사운드
 
 TEXT
-FR En 1763, après que Joseon – l'ancienne Corée – eut établi des relations diplomatiques avec le Japon, une délégation de Joseon fut envoyée dans la ville d'Akamagaseki au Japon. La nuit, des calligraphes et leurs disciples se rencontrèrent. Un débat intellectuel s'ensuivit sous sa forme la plus sophistiquée, non par la parole, mais par la calligraphie de caractères chinois.
+FR En 1763, après que Joseon (l'ancienne Corée) eut établi des relations diplomatiques avec le Japon, une délégation de Joseon fut envoyée dans la ville d'Akamagaseki au Japon. La nuit, des calligraphes et leurs disciples se rencontrèrent. Un débat intellectuel s'ensuivit sous sa forme la plus sophistiquée, non par la parole, mais par la calligraphie de caractères chinois.
 EN In 1763, after Joseon, the former Korea, had established diplomatic relations with Japan, a Joseon delegation was sent to the city of Akamagaseki in Japan. At night, calligraphers and their disciples met. An intellectual debate followed in its most sophisticated form, not through speech, but through the calligraphy of Chinese characters.
 KR 1763년, 일본과 국교를 맺은 조선은 아카마가세키에 사절단을 보낸다. 밤이 되자 서예가들과 제자들이 만난다. 말이 아니라 한자를 쓰는 붓으로, 가장 세련된 형태의 지적 토론이 이어진다.
 
