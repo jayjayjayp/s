@@ -348,8 +348,9 @@ const T=k=>L[lang][k]||L.en[k];
 /* a work's own address under /s/ (/s/breath/, /s/fr/breath/), served with its words for the search engines: the test site goes on with its #/ addresses */
 if(window.START&&window.HASHROUTE){ try{ history.replaceState(null,'',BASE+(START.p?'#/'+START.p:'')); }catch(e){} }
 /* the visit counts (index.php?hit): no cookie, nothing kept in this browser, sent only to this site; nothing when the page is opened from a file or by a robot */
-const ST=(()=>{ const m=document.querySelector('meta[name=hit]'); if(!m||navigator.webdriver||!navigator.sendBeacon) return ()=>{};
-  return o=>{ try{ navigator.sendBeacon(m.content,JSON.stringify(o)); }catch(e){} }; })();
+const ST=(()=>{ const m=document.querySelector('meta[name=hit]'), u=m? m.content : location.hostname==='jjpo.us'? BASE+'index.php?hit=1' : '';   /* /s/ opened through the old index.html, which has no such line: the same address */
+  if(!u||navigator.webdriver||!navigator.sendBeacon) return ()=>{};
+  return o=>{ try{ navigator.sendBeacon(u,JSON.stringify(o)); }catch(e){} }; })();
 ST({t:'v',r:document.referrer,l:lang,b:navigator.language||'',m:matchMedia('(pointer:coarse)').matches?1:0,e:(window.START&&START.p)||(location.hash||'').replace(/^#\/?|\/$/g,'').split('/')[0]||'reel',z:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })()});
 
 let WK={}, SITE={}, ALL=[], SEL=[], COM=[], REEL=[];
