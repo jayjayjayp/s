@@ -1,0 +1,66 @@
+# Passages of the reel: each 5-second clip lengthened to 10 s from the same moment of its film (found by ?clipmatch, checked by eye).
+# work | start (s) | length (s) | film (its number in the work's BUNNY ID list, 1 when empty: a film put back on Bunny keeps its passages) | noir (black words) | the clip it lengthens | x/y: the part of a wider film the clip showed
+# A clip with no line here plays as before. Lines starting with # are notes.
+# Write "off" alone on the first line to play the 5-second clips again everywhere.
+2030-1500 | 16.99 | 10 | 3 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-6
+2030-1500 | 22.37 | 10 | 2 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-3
+2030-1500 | 36.58 | 10 | | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-2
+2030-1500 | 55.24 | 10 | 3 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-7
+2030-1500 | 57.49 | 10 | 2 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-4
+2030-1500 | 76.21 | 10 | 2 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-5
+2030-1500 | 101.53 | 10 | 3 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-8
+2030-1500 | 166.49 | 10 | | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-1
+2030-1500 | 204.25 | 10 | 3 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-9
+afterimage | 47.03 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-1
+afterimage | 59.06 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-2
+afterimage | 128.91 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-3
+afterimage | 354.89 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-5
+breath | 7.07 | 10 | 2 | | 0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-4
+breath | 17.4 | 10 | | | 0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-1
+breath | 147.41 | 10 | | | 0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-2
+breath | 234.5 | 10 | | | 0-installations-Breath-VideoInstallation,NationalMuseumOfKorea-3
+beneath-breath-toward-light | 18.44 | 10 | | | 0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-1
+beneath-breath-toward-light | 45.41 | 10 | | | 0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-4
+beneath-breath-toward-light | 124.19 | 10 | | | 0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-2
+beneath-breath-toward-light | 308.53 | 10 | | | 0-installations-BeneathBreathTowardLight-VideoInstallation,BusanMuseum-3
+une-nuit-a-akamagaseki | 4.58 | 10 | | | 0-installations-UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory-1
+une-nuit-a-akamagaseki | 106.21 | 10 | | | 0-installations-UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory-2
+une-nuit-a-akamagaseki | 146.53 | 10 | | | 0-installations-UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory-3
+une-nuit-a-akamagaseki | 186.62 | 10 | | | 0-installations-UneNuitÀAkamagaseki-VideoInstallation,SeoulMuseumOfHistory-4
+mouvement | 374.86 | 10 | | | 1-installations-Mouvement-ImmersiveExperience,KoreanCulturalCenterParis-3
+mouvement | 397.65 | 10 | | | 1-installations-Mouvement-ImmersiveExperience,KoreanCulturalCenterParis-2
+mouvement | 523.83 | 10 | | | 1-installations-Mouvement-ImmersiveExperience,KoreanCulturalCenterParis-1
+a-collectors-mind | 172.44 | 10 | | | 1-installations-ACollector'sMind-VideoInstallation,BusanMuseum-2
+a-collectors-mind | 245.45 | 10 | | | 1-installations-ACollector'sMind-VideoInstallation,BusanMuseum-1
+a-collectors-mind | 268.34 | 10 | | | 1-installations-ACollector'sMind-VideoInstallation,BusanMuseum-3
+a-collectors-mind | 354.88 | 10 | | | 1-installations-ACollector'sMind-VideoInstallation,BusanMuseum-4
+barren-garden | 41.92 | 10 | | | 1-installations-BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju-2
+barren-garden | 306.13 | 10 | | | 1-installations-BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju-1
+barren-garden | 373.68 | 10 | | | 1-installations-BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju-3
+a-room-of-quiet-contemplation | 27.49 | 10 | 2 | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-1
+a-room-of-quiet-contemplation | 30.73 | 10 | | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-4
+a-room-of-quiet-contemplation | 34.69 | 10 | 2 | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-2
+a-room-of-quiet-contemplation | 108.01 | 10 | | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-5
+a-room-of-quiet-contemplation | 142.42 | 10 | 2 | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-3
+a-room-of-quiet-contemplation | 283.27 | 10 | | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-6
+seeking-you | 49.5 | 10 | | | 1-installations-SeekingYou-AnimationShort-1
+seeking-you | 63.19 | 10 | | | 1-installations-SeekingYou-AnimationShort-2
+seeking-you | 103.13 | 10 | | | 1-installations-SeekingYou-AnimationShort-4
+seeking-you | 116.33 | 10 | | | 1-installations-SeekingYou-AnimationShort-5
+seeking-you | 130.49 | 10 | | | 1-installations-SeekingYou-AnimationShort-6
+voyage-et-rencontre-de-la-delegation-diplomatique | 84.9 | 10 | | | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-1 | x28
+voyage-et-rencontre-de-la-delegation-diplomatique | 190.61 | 10 | | | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-2 | x47
+retablir-la-communication-par-la-confiance | 219.29 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-2
+retablir-la-communication-par-la-confiance | 249.94 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-3
+voyage-et-rencontre-de-la-delegation-diplomatique | 243.4 | 10 | | | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-4 | x47
+voyage-et-rencontre-de-la-delegation-diplomatique | 281.53 | 10 | | | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-6 | x44
+voyage-et-rencontre-de-la-delegation-diplomatique | 406.64 | 10 | 2 | | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-5
+retablir-la-communication-par-la-confiance | 12.52 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-1
+resonances | 230.37 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,France-Korea-1
+resonances | 368.77 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,France-Korea-5
+resonances | 466.54 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,France-Korea-2
+resonances | 572.6 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,France-Korea-3
+afterimage | 265.1 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-4
+seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
+# Kept on their 5-second clips: Winter Time 1, 2, 3 (views of the exhibition, not in the film), Voyage et rencontre 3 (a closer framing not found in the film),
+# Résonances 4 and 6 (not found surely enough). Subtitles burnt into the film show in Voyage et rencontre, Rétablir la communication and Résonances (JJ: fine).

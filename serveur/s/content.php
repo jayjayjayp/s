@@ -556,7 +556,9 @@ foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l
 /* the passages of the films shown in the reel: content/_site/passages.txt, "work | start in seconds | length in seconds | film | noir" (film: its Bunny id,
    or empty for the work's first film), a line each, as many as wanted for a work; the reel plays them right in the film, no clip file */
 $data['site']['passages'] = [];
-foreach (@file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+$PL = @file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [];
+foreach ($PL as $l) { $l = trim($l); if ($l === '' || $l[0] === '#') continue; if (preg_match('/^(off|non|aucun)$/i', $l)) $PL = []; break; }   /* "off" as the first line: the reel plays its 5-second clips again, as before */
+foreach ($PL as $l) {
   $p = array_map('trim', explode('|', $l)); if (count($p) < 2 || !preg_match('/^[a-z0-9-]+$/', $p[0]) || !is_numeric($p[1])) continue;
   $g = preg_match('/^[0-9a-f-]{36}$/', $p[3] ?? '') ? $p[3] : '';
   if (preg_match('/^\d{1,2}$/', $p[3] ?? '')) { $f = (string)(((array)($data['works'][$p[0]]['films'] ?? []))[(int)$p[3] - 1] ?? '');   /* 2: the work's second film (BUNNY ID), whatever its id: a film put back on Bunny keeps its passages */
