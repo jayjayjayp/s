@@ -1373,7 +1373,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
           for(const r of k.refs){ while(j0<sm.length-1&&sm[j0].t<t) j0++; let j=i; while(j<sm.length-1&&sm[j].t<t+r.o) j++; s+=cor(r,sm[j]); n++; } s/=n; if(s>best.sc) best={sc:s,t,f}; } }
       found.push({...k,best}); }
     /* to the frame: the first picture of the clip against the film around the time found, step 1/25 s */
-    for(const k of found){ const b=k.best; if(!b.f||b.sc<.6) continue; const v=b.f.v; let bt=b.t, bs=-2;
+    for(const k of found){ const b=k.best; if(!b.f||b.sc<.45) continue; const v=b.f.v; let bt=b.t, bs=-2;
       const r0=k.refs[0]; for(let t=Math.max(0,b.t-.4);t<=b.t+.4;t+=.04){ await seek(v,t+r0.o); try{ const s=cor(r0,vec(v)); if(s>bs){ bs=s; bt=t; } }catch(e){} }
       b.t=Math.round(bt*100)/100; b.fine=bs; await seek(v,b.t); b.pic=shot(v,240);
       const late=b.f.sm.filter(x=>x.t>=b.t+5&&x.t<=b.t+10), mu=late.length? late.reduce((p,x)=>p+x.mu,0)/late.length : 0, first=b.f.sm.filter(x=>x.t>=b.t&&x.t<b.t+5), mu0=first.length? first.reduce((p,x)=>p+x.mu,0)/first.length : 0;
@@ -1382,7 +1382,8 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
     const txt=[slug+'  ('+F.length+' film'+(F.length>1?'s':'')+', '+found.length+' clip'+(found.length>1?'s':'')+')'];
     found.forEach((k,i)=>{ const b=k.best, base=k.c.base_filename;
       if(k.err){ txt.push('  # '+base+' : clip illisible, gardé tel quel'); return; }
-      if(!b.f||b.sc<.6){ txt.push('  # '+base+' : introuvable dans le film (meilleur '+(b.sc||0).toFixed(2)+'), gardé tel quel'); return; }
+      if(!b.f||b.sc<.45){ txt.push('  # '+base+' : introuvable dans le film (meilleur '+(b.sc||0).toFixed(2)+'), gardé tel quel'); return; }
+      if(b.sc<.6){ txt.push('  # à vérifier : '+slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(BLACKCLIPS.has(base)?'noir':'')+' | '+base+'   (ressemblance '+b.sc.toFixed(2)+' / '+(b.fine||0).toFixed(2)+')'); return; }
       const nx=found.slice(i+1).find(o=>o.best.f===b.f&&o.best.sc>=.6), over=nx&&nx.best.t<b.t+10? '  # chevauche le suivant ('+Math.floor(nx.best.t/60)+':'+pad(Math.floor(nx.best.t%60))+')' : '';
       const noir=BLACKCLIPS.has(base), warn=(!noir&&b.mu>165)? '  # 5 s ajoutées très blanches' : (noir&&b.mu<90? '  # 5 s ajoutées sombres' : '');
       const l=slug+' | '+b.t+' | 10 | '+(b.f.fi? b.f.g : '')+' | '+(noir?'noir':'')+' | '+base; lines.push(l);
@@ -1390,7 +1391,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
     out.textContent=out.textContent.replace(slug+' …\n',txt.join('\n')+'\n');
     const row=el('div',''); row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px;align-items:flex-end'; row.appendChild(document.createTextNode(slug+' '));
     found.forEach(k=>{ const d=el('div',''); d.style.cssText='display:flex;flex-direction:column;gap:2px;border-left:1px solid #555;padding-left:4px'; if(k.pic) d.appendChild(k.pic); if(k.best.pic) d.appendChild(k.best.pic);
-      d.appendChild(document.createTextNode(k.best.t!=null&&k.best.sc>=.6? Math.floor(k.best.t/60)+':'+pad(Math.floor(k.best.t%60)) : 'non trouvé')); row.appendChild(d); }); box.appendChild(row);
+      d.appendChild(document.createTextNode(k.best.t!=null&&k.best.sc>=.45? Math.floor(k.best.t/60)+':'+pad(Math.floor(k.best.t%60))+(k.best.sc<.6?' ?':'') : 'non trouvé')); row.appendChild(d); }); box.appendChild(row);
     films_.forEach(f=>{ try{ f.h.destroy(); }catch(e){} }); }
   out.textContent+='\n# passages.txt\n'+lines.join('\n')+'\nfini\n'; out.dataset.done=1; }
 /* ?clip=<work> or ?clip=<clip file name> in the address: that clip first, and it plays on in a loop (to look at one clip) */
