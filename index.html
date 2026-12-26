@@ -811,7 +811,7 @@ function aboutPage(p,inn){ p.classList.add('about');
   if((SITE.collab||[]).length){ const k=section('collab'), kh=el('h3'); kh.textContent=T('collab'); k.appendChild(kh);
     SITE.collab.forEach(x=>{ const dv=el('div'), a=el(x.u?'a':'span'); a.textContent=lang==='kr'&&x.kr? x.kr : x.n; if(x.u){ a.href=x.u; a.target='_blank'; a.rel='noopener'; } dv.appendChild(a); k.appendChild(dv); });
     inn.appendChild(k); }
-  (SITE.contact||[]).forEach(x=>{ const a=el('a'), dv=el('div');
+  (SITE.contact||[]).filter(x=>/^(mail:|https:\/\/)\S+$/.test(x)).forEach(x=>{ const a=el('a'), dv=el('div');   /* an address or a link alone on its line, nothing else */
     if(/^mail:/.test(x)){ const m=unmail(x), [u,dm]=m.split('@'); a.append(document.createTextNode(u),el('span',null,'&#64;'),document.createTextNode(dm||'')); a.href='#';
       a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
     else if(/instagram\.com/.test(x)){ a.className='ig'; a.setAttribute('aria-label','Instagram'); a.href=x; a.target='_blank'; a.rel='noopener';   /* Instagram: its sign alone, drawn in the colour of the text */
