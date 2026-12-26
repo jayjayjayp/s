@@ -3,14 +3,9 @@ EN Résonances
 KR 울림
 
 CATEGORY
-EN Short Documentary
-FR Court métrage documentaire
-KR 단편 다큐멘터리
-
-PLACE
-EN France-Korea
-FR France-Corée
-KR 프랑스-한국
+EN Documentary installation
+FR Installation documentaire
+KR 다큐멘터리 설치
 
 TYPE
 EN Two channels
