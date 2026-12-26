@@ -577,28 +577,28 @@ const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 <meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
 <style>
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#000;color:#ccc;font:17px/1.5 Georgia,serif;padding:0 5vw 20vh;max-width:980px}
+body{margin:0;background:#000;color:#ddd;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:0 5vw 20vh;max-width:920px;letter-spacing:.005em}
 a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
-header{display:flex;gap:1.2em;align-items:baseline;padding:6vw 0 4vw;flex-wrap:wrap}header b{color:#fff;font-weight:normal;font-size:20px;margin-right:auto}
-h1{font-weight:normal;color:#fff;font-size:28px;margin:.5em 0 .6em}h2{font-weight:normal;color:#fff;font-size:19px;margin:2.2em 0 .6em}
-.list a{display:block;padding:.55em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
+header{display:flex;gap:1.2em;align-items:baseline;padding:6vw 0 4vw;flex-wrap:wrap}header b{color:#fff;font-weight:600;font-size:18px;margin-right:auto}
+h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-.01em}h2{font-weight:600;color:#fff;font-size:19px;margin:2.4em 0 .8em}
+.list a{display:block;padding:.75em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
-.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#555}.row.off .eye button{color:#555}
-.works .row{display:grid;grid-template-columns:1fr 3.2em auto 2.4em;align-items:center;gap:0 .9em}.works .row a{padding:.6em 0}.works .yr{color:#888;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
-.works .hd{border-top:0;color:#555;font-size:13px;padding-bottom:.3em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
-.list .row small{color:#666;margin:0 .6em}.lnk{color:#999;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
-section{border-top:1px solid #222;padding:.4em 0 1.6em}section h2{margin-top:1em}.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
+.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
+.works .row{display:grid;grid-template-columns:1fr 3.2em auto 2.4em;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
+.works .hd span{margin-left:0;font-size:13px;color:#888}.row.off .stars svg{opacity:.35}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
+.list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
+section{border-top:1px solid #333;padding:.6em 0 2.6em;margin-top:1.4em}section h2{margin-top:1.1em}.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
-select{background:#0b0b0b;color:#eee;border:1px solid #333;padding:10px;font:16px Georgia,serif}
+select{background:#0b0b0b;color:#eee;border:1px solid #333;padding:10px;font:16px inherit}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1em;margin:1em 0}.nums b{display:block;color:#fff;font-weight:normal;font-size:28px}.nums small{display:block}
 .bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin:1em 0 .3em}.bars i{flex:1;background:#fff;min-height:1px;position:relative}.bars i.z{background:#333}
 .kv{width:100%;border-collapse:collapse;font-size:16px}.kv td{padding:6px 0;border-top:1px solid #1a1a1a}.kv td:last-child{text-align:right;color:#fff;white-space:nowrap;padding-left:1em}.kv td small{display:block}
 .per a{color:#777;margin-right:.8em}.per b{color:#fff;font-weight:normal;margin-right:.8em}
 @media (max-width:600px){.nums{grid-template-columns:1fr 1fr}.nums div:last-child{grid-column:1/-1}}
-textarea{width:100%;min-height:70vh;background:#0b0b0b;color:#eee;border:1px solid #333;padding:14px;font:16px/1.55 Georgia,serif;resize:vertical}
-input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0b0b;color:#eee;border:1px solid #333;padding:12px;font:17px Georgia,serif}
-button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px Georgia,serif;cursor:pointer;margin:.6em .4em .6em 0}
+textarea{width:100%;min-height:70vh;background:#0b0b0b;color:#eee;border:1px solid #333;padding:14px;font:16px/1.55 inherit;resize:vertical}
+input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0b0b;color:#eee;border:1px solid #333;padding:12px;font:17px inherit}
+button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px inherit;cursor:pointer;margin:.6em .4em .6em 0}
 .bar{position:sticky;bottom:0;background:#000;padding:8px 0;border-top:1px solid #222}
 .msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}
 .planche{position:relative;margin:8px 0 4px}.planche .cell,.planche .tz{position:absolute;overflow:hidden}
@@ -608,7 +608,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .planche .tag{position:absolute;top:4px;right:6px;background:#000;color:#ffc400;font-size:12px;padding:0 4px}
 .planche .hd{position:absolute;bottom:4px;right:4px;padding:2px 6px;margin:0;font-size:12px;background:#000;border-color:#555;color:#aaa;opacity:0}
 .planche .cell:hover .hd,.planche .cell:focus-within .hd{opacity:1}@media (hover:none){.planche .hd{opacity:.8}}
-.fields .fld{margin:0 0 18px}.fields label{display:block;color:#888;font-size:14px}.fields .fld>label{display:inline}
+.fields .fld{margin:0 0 24px}.fields label{display:block;color:#aaa;font-size:14px;margin-bottom:6px}.fields .fld>label{display:inline}
 .lt{display:flex;gap:1.1em;margin:.3em 0 .7em;font-size:15px}.lt button{all:unset;cursor:pointer;color:#777;padding:2px 0}.lt button.on{color:#fff;border-bottom:1px solid #fff}.lt i{font-style:normal;color:#666;font-size:12px;margin-left:.35em}
 .fields label.chk{display:inline-block;color:inherit;font-size:inherit;margin-right:1.4em}
 .fields input[type=text]{max-width:none}.fields textarea{min-height:0}.fields .also{font-size:14px;color:#888;margin-top:4px}.fields .also label{display:inline;margin-right:10px}
@@ -617,7 +617,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111;opacity:.35}
 .pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
 .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
-small{color:#777;font-size:14px}
+small{color:#999;font-size:14px;line-height:1.5}
 .lang{font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}
 </style></head><body>
 <header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="' . (rt_now() === 'new' ? '/' : './') . '" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
