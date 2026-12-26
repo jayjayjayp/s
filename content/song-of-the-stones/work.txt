@@ -29,6 +29,25 @@ KR 절대적인 밤 속에서 빛으로 그리기. 경주의 석탑과 고분을
 BUNNY ID
 481ab37c-3d4d-4b76-ab88-034315ff95bf
 
+CREDITS
+FR
+Emmanuel Wolfs - Lumière et direction technique
+Kang Aa-Yeong - Pilote de drone
+Francisco Lopez - Sons environnementaux
+Production : Musée national de Gyeongju
+
+EN
+Emmanuel Wolfs - Lighting & technical direction
+Kang Aa-Yeong - Drone pilot
+Francisco Lopez - Environmental sound
+Commissioned by Gyeongju National Museum
+
+KR
+Emmanuel Wolfs - 조명 및 기술 감독
+Kang Aa-Yeong - 드론 조종
+Francisco Lopez - 환경음
+국립경주박물관 제공
+
 IMAGES
 song-of-the-stones
 
