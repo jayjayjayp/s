@@ -395,12 +395,18 @@ function ldStart(){ const pmEl=document.getElementById('pm'); ld.style.transitio
   cancelAnimationFrame(ldF); ldF=requestAnimationFrame(ldTick);
   clearTimeout(ldT); ldT=setTimeout(()=>ldSet(1),4000); }   /* a clip that does not come (a browser inside an app, a slow line): after four seconds the site shows itself all the same, on the clip's still */
 function ldDraw(){ const sp=ldSpan(), W=innerWidth, l=sp.l*ldS, r=W-(W-sp.r)*ldS; ld.style.top=onPx(sp.y)+'px'; ld.style.left=l.toFixed(1)+'px'; ld.style.width=Math.max(0,r-l).toFixed(1)+'px'; }
-function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now;
+const LDTR=/[?&]ldtrace/.test(location.search)? {rows:[],t0:performance.now(),until:0}:null;
+function ldTrace(tag){ if(!LDTR) return; const pmEl=document.getElementById('pm'), mi=$('.minus svg',pmEl).getBoundingClientRect(), pl=$('.plus svg',pmEl).getBoundingClientRect();
+  LDTR.rows.push([Math.round(performance.now()-LDTR.t0),tag,ldS.toFixed(3),ld.style.left,ld.style.width,(mi.left+mi.width/2).toFixed(1),mi.width.toFixed(0),(pl.left+pl.width/2).toFixed(1),document.body.dataset.level[0],document.body.classList.contains('portrait')?'P':'L',innerWidth-document.documentElement.clientWidth,getComputedStyle(pmEl).opacity].join(' '));
+  let d=document.getElementById('ldtr'); if(!d){ d=document.createElement('pre'); d.id='ldtr'; d.style.cssText='position:fixed;left:0;top:0;z-index:99;font:9px/1.15 monospace;color:#0f0;background:#000d;margin:0;padding:2px;pointer-events:none;max-height:100vh;overflow:hidden'; document.body.appendChild(d); }
+  const r=LDTR.rows; d.textContent='ms tag S lineL lineW miX miW plX lvl or sb op\n'+r.filter((x,i)=>i<4||i>r.length-60).join('\n'); }
+function ldTraceAfter(){ if(!LDTR) return; const t=performance.now(); ldTrace('after'); if(t-LDTR.t0<LDTR.until) requestAnimationFrame(ldTraceAfter); }
+function ldTick(now){ const dt=Math.min(0.1,(now-ldLast)/1000); ldLast=now; ldTrace('tick');
   if(ldP>=1){ if(!ldEnd){ ldEnd=now; ldFrom=ldS; } const k=Math.min(1,(now-ldEnd)/250); ldS=ldFrom+(1-ldFrom)*(1-(1-k)*(1-k)); ldDraw(); if(k<1) ldF=requestAnimationFrame(ldTick); else ldDone(); return; }
   const aim=Math.min(0.94,ldP+0.16);   /* ahead of the last step, never beyond the next */
   ldS=Math.max(ldS, ldS<ldP? ldS+(ldP-ldS)*Math.min(1,dt*5) : ldS+(aim-ldS)*dt*0.55); ldDraw(); ldF=requestAnimationFrame(ldTick); }
 function ldSet(p){ if(ldP>=1) return; ldP=Math.max(ldP,Math.min(1,p||0)); if(ldP>=1){ clearTimeout(ldT); mark('open'); } }
-function ldDone(){ const pmEl=document.getElementById('pm');
+function ldDone(){ const pmEl=document.getElementById('pm'); if(LDTR){ LDTR.until=performance.now()-LDTR.t0+1800; requestAnimationFrame(ldTraceAfter); }
     setTimeout(()=>{ pmEl.classList.add('grow'); pmEl.classList.remove('ldg'); ld.classList.remove('on'); void pmEl.offsetWidth; pmEl.classList.remove('grow');   /* the − and the + take the line's place; the + grows its bar */
       setTimeout(()=>{ const B=document.body.classList; B.add('intro'); B.remove('loading'); setTimeout(()=>B.remove('intro'),2200); },450); },220); }
 /* hls.js (the player for the films), fetched only when a film is played */
