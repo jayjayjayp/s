@@ -62,5 +62,7 @@ resonances | 466.54 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,Fr
 resonances | 572.6 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,France-Korea-3
 afterimage | 265.1 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-4
 seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
+vessels-of-light | 204 |  |  |  |  | 
+instant-karma | 151 |  |  |  |  | 
 # Kept on their 5-second clips: Winter Time 1, 2, 3 (views of the exhibition, not in the film), Voyage et rencontre 3 (a closer framing not found in the film),
 # Résonances 4 and 6 (not found surely enough). Subtitles burnt into the film show in Voyage et rencontre, Rétablir la communication and Résonances (JJ: fine).
