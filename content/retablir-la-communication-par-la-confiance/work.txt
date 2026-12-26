@@ -28,13 +28,13 @@ YEAR
 2025
 
 TEXT
-FR Un voyage mental filmé comme une errance. Pendant des mois, j'ai cherché comment filmer l'État en action, incarné. Comment rendre sensible le doute diplomatique ? J'ai choisi de matérialiser l'espace intérieur des hauts fonctionnaires face à l'impasse. Ils marchent dans le brouillard glacial, cherchent une issue qui n'existe pas. Le froid n'est pas métaphore, c'est leur paralysie devenue paysage, leur angoisse transformée en blizzard. Des corps qui avancent sans destination, un temps suspendu dans la nuit diplomatique.
+FR J'ai mis des mois à chercher comment filmer l'État en action, incarné, comment filmer le doute diplomatique de manière sensible. J'ai choisi de m'éloigner de la réalité matérielle du conseil politique pour entrer dans l'espace mental des hauts fonctionnaires : un voyage intérieur, un parcours mental, cherchant une issue à travers le brouillard politique. Ils errent dans une longue nuit diplomatique faite de tâtonnements, dans un froid glacial qui est la métaphore de leur état mental.
 Librement inspiré du conseil de sécurité de Joseon (Bibyeonsa) en 1606 : rétablir le dialogue avec le Japon après la guerre, sans connaître ses intentions.
 
-EN A mental journey filmed as a wandering. For months, I searched for how to film the State in action, embodied. How to make diplomatic doubt tangible? I chose to materialize the inner space of officials facing deadlock. They walk through freezing fog, searching for an exit that doesn't exist. The cold is not metaphor, it's their paralysis made landscape, their anguish transformed into blizzard. Bodies moving without destination, time suspended in diplomatic night.
-Freely inspired by the Joseon Security Council (Bibyeonsa) in 1606: restoring dialogue with Japan after war, without knowing its intentions.
+EN I spent months looking for a way to film the State in action, embodied, a way to film diplomatic doubt through the senses. I chose to move away from the material reality of the political council and enter the mental space of the high officials: an inner journey, a mental path, looking for a way out through the political fog. They wander through a long diplomatic night of groping, in a freezing cold that is a metaphor for their state of mind.
+Freely inspired by the Joseon Security Council (Bibyeonsa) in 1606: restoring dialogue with Japan after the war, without knowing its intentions.
 
-KR 방황으로 찍은 정신의 여정. 몇 달 동안, 움직이는 국가를, 몸을 가진 국가를 어떻게 찍을 수 있을지 찾았다. 외교의 의심을 어떻게 손에 잡히게 만들 수 있을까? 나는 교착 상태 앞에 선 관리들의 내면 공간을 물질화하기로 했다. 그들은 얼어붙은 안개 속을 걸으며, 존재하지 않는 출구를 찾는다. 추위는 은유가 아니다. 풍경이 된 그들의 마비이고, 눈보라로 변한 그들의 불안이다. 목적지 없이 움직이는 몸들, 외교의 밤 속에 멈춘 시간.
+KR 움직이는 국가, 몸을 가진 국가를 어떻게 찍을지, 외교의 의심을 어떻게 감각으로 찍을지 몇 달 동안 찾았다. 나는 정치 회의의 물질적 현실에서 벗어나 고위 관리들의 정신 공간으로 들어가기로 했다. 정치의 안개 속에서 출구를 찾는 내면의 여정, 정신의 길이다. 그들은 더듬어 나아가는 긴 외교의 밤을 헤맨다. 얼어붙은 추위는 그들의 마음 상태에 대한 은유다.
 1606년 조선의 비변사에서 자유롭게 영감을 받았다. 전쟁 이후, 그 의도를 알지 못한 채 일본과의 대화를 되살리는 일.
 
 BUNNY ID

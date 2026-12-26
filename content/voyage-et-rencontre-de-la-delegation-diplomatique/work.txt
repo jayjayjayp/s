@@ -28,17 +28,11 @@ YEAR
 2025
 
 TEXT
-FR Une caravane de 300 diplomates traverse mers et montagnes, de Busan à Edo. J'ai créé ce périple comme une tapisserie de mémoire et de mouvement : paysages à l'encre de Chine, rues d'Edo grouillantes, foules japonaises émerveillées deviennent présences spectrales dans un entre-deux temporel.
-Mon dispositif ne reconstitue pas l'histoire : il dialogue avec l'intemporalité elle-même. L'animation 3D rend tangible ce qui est virtuel, ressuscite ce qui fut. Un voyage non contraint par le temps, mais en conversation avec ce qui perdure.
-Librement inspiré des délégations de Joseon envoyées au Japon au début du 18ᵉ siècle, acclamées par des foules et commémorées encore aujourd'hui.
+FR Au début du 18ᵉ siècle, Joseon envoie une délégation de plusieurs centaines de personnes rencontrer le shogun au Japon, afin de rétablir officiellement les relations diplomatiques. On les suit dans un périple qui leur fait traverser mers et terres, de Busan à Edo, en passant par Ainoshima, Osaka et le mont Fuji. Ils sont acclamés par une foule de Japonais, qui assistent à un rare spectacle, encore commémoré aujourd'hui. Le film est entièrement en animation 3D : un voyage qui converse avec l'intemporalité.
 
-EN A 300-diplomat caravan crosses seas and mountains, from Busan to Edo. I created this journey as a tapestry of memory and motion: ink-wash landscapes, bustling Edo streets, awestruck Japanese crowds become spectral presences in temporal in-between.
-My approach does not reconstruct history: it converses with timelessness itself. 3D animation renders tangible what is virtual, resurrects what was. A voyage not bound by time, but in dialogue with what endures.
-Freely inspired by Joseon delegations sent to Japan in the early 18th century, acclaimed by crowds and commemorated to this day.
+EN In the early 18th century, Joseon sends a delegation of several hundred people to meet the shogun in Japan, to officially restore diplomatic relations. We follow them on a journey across seas and lands, from Busan to Edo, by way of Ainoshima, Osaka and Mount Fuji. They are cheered by crowds of Japanese people watching a rare spectacle, still commemorated today. The film is entirely in 3D animation: a journey conversing with timelessness itself.
 
-KR 300명의 외교관 행렬이 부산에서 에도까지 바다와 산을 건넌다. 나는 이 여정을 기억과 움직임의 태피스트리로 만들었다. 수묵 풍경, 북적이는 에도의 거리, 경탄하는 일본의 군중이 시간의 틈새에 놓인 유령 같은 존재가 된다.
-나의 접근은 역사를 재구성하지 않는다. 시간을 넘어선 것 그 자체와 대화한다. 3D 애니메이션은 가상의 것을 손에 잡히게 하고, 있었던 것을 되살린다. 시간에 묶이지 않고, 남아 있는 것과 대화하는 여행.
-18세기 초 일본에 파견되어 군중의 환호를 받았고 오늘날까지 기려지는 조선통신사에서 자유롭게 영감을 받았다.
+KR 18세기 초, 조선은 일본과의 외교 관계를 공식적으로 회복하기 위해 수백 명의 사절단을 보내 쇼군을 만나게 한다. 우리는 부산에서 에도까지, 아이노시마와 오사카, 후지산을 거쳐 바다와 땅을 건너는 그들의 여정을 따라간다. 그들은 보기 드문 광경을 지켜보는 일본 군중의 환호를 받고, 이 일은 오늘날까지 기려진다. 영화는 모두 3D 애니메이션이다. 시간을 넘어선 것과 대화하는 여행이다.
 
 BUNNY ID
 5b84d59c-b0f0-4e37-b72c-0ad31e14af03
