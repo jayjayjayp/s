@@ -153,14 +153,28 @@ function localposter($g, $u) {
   @mkdir(dirname($base), 0755, true); imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82); if ($WEBP) imagewebp($im, $base . '.webp', 80);
   return basename($base);
 }
+/* SETUP, as written in the CMS ("2D-3D animation, … · Floor 12×6m, wall 6×3m, drain 7×2m · Quadraphonic sound, black and white"):
+   the sizes alone ("12×6 m + 6×3 m + 7×2 m"), the technique apart; the screens' names, their description and the sound are not shown */
+function setup_split($setup) {
+  $sizes = []; $tech = [];
+  foreach (array_filter(array_map('trim', explode(' · ', $setup)), 'strlen') as $p) {
+    if (preg_match_all('/(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*m\b/u', $p, $m, PREG_SET_ORDER)) { foreach ($m as $x) $sizes[] = $x[1] . '×' . $x[2] . ' m'; continue; }
+    if (preg_match('/\bsound\b|\bson\b|사운드|음향|curved screen|écran incurvé|곡면|mirror|miroir|거울|black and white|noir et blanc|흑백/iu', $p)) continue;
+    $tech[] = $p;
+  }
+  return [implode(' + ', $sizes), implode(' · ', $tech)];
+}
 function work($file) {
   $s = readtxt($file);
   $dur = implode(' ', plain($s, 'DURATION')); $fmt = implode(' ', plain($s, 'FORMAT')); $year = implode(' ', plain($s, 'YEAR'));
   $w = [];
   foreach (['EN' => 'en', 'FR' => 'fr', 'KR' => 'kr'] as $L => $l) {
     $w["title-$l"] = implode(' ', pick($s, 'TITLE', $L));
-    $parts = array_filter([implode(' ', pick($s, 'TYPE', $L)), $L === 'KR' ? krtime($dur) : $dur, $fmt, $year, implode(' ', pick($s, 'SETUP', $L))], 'strlen');
-    $w["subtitle-$l"] = implode(' · ', $parts);
+    [$sizes, $tech] = setup_split(implode(' ', pick($s, 'SETUP', $L)));
+    $parts = array_filter([implode(' ', pick($s, 'TYPE', $L)), $sizes, $L === 'KR' ? krtime($dur) : $dur, $year], 'strlen');
+    $w["subtitle-$l"] = implode(' · ', $parts);   /* the line under the title: type · sizes · duration · year (JJ, 26/12); the resolution, the screens' names and the sound stay in the file, not on the page */
+    $w["tech-$l"] = $tech;                         /* the technique, alone on the next line */
+    $w["subtitle-full-$l"] = implode(' · ', array_filter([implode(' ', pick($s, 'TYPE', $L)), $L === 'KR' ? krtime($dur) : $dur, $fmt, $year, implode(' ', pick($s, 'SETUP', $L))], 'strlen'));   /* everything, as before, to go back easily */
     $w["category-$l"] = implode(' ', $s['CATEGORY'][$L] ?? []); $w["place-$l"] = implode(' ', $s['PLACE'][$L] ?? []);   /* the two lines under the title: what it is, where (written in each language, else the clip's name) */
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);

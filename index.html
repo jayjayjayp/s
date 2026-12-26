@@ -586,7 +586,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
         else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t0; }catch(e){} },{once:true}); v.src=STREAM+pp[2]+'/720p/video.m3u8'; }
         if(v._want) v.play().catch(()=>{}); }); };
       v.dataset.src=''; fr.appendChild(v);
-      a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!portrait){ v._want=1; v._go(); v.play().catch(()=>{}); } }); a.addEventListener('mouseleave',()=>{ if(!portrait){ v._want=0; v.pause(); } }); }
+      }
     else if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
       const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
@@ -600,7 +600,8 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
   stripText(); }
 /* in the strip, the drawn works play their little clip */
 /* the clips of the strip show a still frame, in grey; they play only under the hand */
-const stripObs=new IntersectionObserver(es=>es.forEach(e=>{ const v=e.target; if(e.isIntersecting&&level==='strip'&&!v.src&&v.dataset.src){ v.preload='auto'; v.src=v.dataset.src; }   /* a passage in its film waits to be played (v._go) */ }),{root:stripEl,rootMargin:'0px 300px'});
+const stripObs=new IntersectionObserver(es=>es.forEach(e=>{ const v=e.target; if(v._go){ if(e.isIntersecting&&level==='strip'){ v._want=1; v._go(); v.play().catch(()=>{}); } else { v._want=0; v.pause(); } return; }   /* a passage in its film plays by itself while its tile is on screen, on a phone as on a computer; off screen it rests */
+  if(e.isIntersecting&&level==='strip'&&!v.src&&v.dataset.src){ v.preload='auto'; v.src=v.dataset.src; } }),{root:stripEl,rootMargin:'0px'});
 function stripPlay(on){ $$('.tile video',rail).forEach(v=>{ if(on) stripObs.observe(v); else { stripObs.unobserve(v); v.pause(); } }); if(on) focusStrip(); }
 /* phone: the frame in focus is the one at mid-height. The first ones cannot climb down to the middle, so at the very top
    the line of focus starts on the first frame and joins the middle as the strip scrolls: every frame gets its turn */
@@ -610,7 +611,7 @@ function focusStrip(){ if(!portrait||level!=='strip') return; const ts=$$('.tile
   const y=stripEl.scrollTop; $('#hd').style.transform= y>0? 'translateY('+(-Math.min(y,400))+'px)' : '';   /* the header leaves with the strip, as on a page: no title slides under it */
   const at=Math.min(y+VH/2,tileMid(ts[0])+2*y); let best=ts[0];
   ts.forEach(t=>{ if(Math.abs(tileMid(t)-at)<Math.abs(tileMid(best)-at)) best=t; });
-  if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>{ v._want=0; v.pause(); }); }
+  if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>{ if(!v._go) v.pause(); }); }
   clearTimeout(focT); focT=later(()=>{ if(level!=='strip') return; const v=$('video',best); if(!v) return; if(v._go){ v._want=1; v._go(); } else if(!v.src){ v.preload='auto'; v.src=v.dataset.src; } if(v.paused) v.play().catch(()=>{}); },140); }   /* its clip plays once the strip rests on it, not on the way */
 stripEl.addEventListener('scroll',focusStrip,{passive:true});
 /* the strip: the + stands on the frame in focus (on a phone the one at mid-height, on a computer the one nearest the middle of the screen) and opens it */
@@ -859,7 +860,8 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   p.classList.toggle('narrow',NW);
   /* 1. the planche, with the title */
   const plan=el('section','plan'); inn.appendChild(plan);
-  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); tt.style.maxWidth='var(--zw)'; putTitle(tt,tx(w,'title'));   /* the same width as on the reel from the start: the title never wraps differently on its way */ putSub($('.s',tt),subOf(slug)); if(workSub(slug)){ const sp=$$('.s > span',tt), hs=['CATEGORY','PLACE'].filter(h=>(w[(h==='CATEGORY'?'category-':'place-')+lang]||'').trim()); sp.forEach((x,i)=>{ if(hs[i]) x.dataset.h=hs[i]; }); } $('.sp',tt).textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */ plan.appendChild(tt);
+  const tt=el('div','ttl','<h1 class="t"></h1><div class="s"></div><div class="sp"></div>'); tt.style.maxWidth='var(--zw)'; putTitle(tt,tx(w,'title'));   /* the same width as on the reel from the start: the title never wraps differently on its way */ putSub($('.s',tt),subOf(slug)); if(workSub(slug)){ const sp=$$('.s > span',tt), hs=['CATEGORY','PLACE'].filter(h=>(w[(h==='CATEGORY'?'category-':'place-')+lang]||'').trim()); sp.forEach((x,i)=>{ if(hs[i]) x.dataset.h=hs[i]; }); } { const sp=$('.sp',tt), t2=(tx(w,'tech')||'').trim(); sp.textContent=specOf(w,slug).replace(/ · /g,'\u00a0· ');   /* a line never starts with the dot */
+    if(t2){ sp.appendChild(document.createElement('br')); sp.appendChild(document.createTextNode(t2.replace(/ · /g,'\u00a0· '))); } }   /* the technique alone on the next line (JJ, 26/12) */ plan.appendChild(tt);
   if(films(w).length){ const sp=$('.sp',tt), go=el('a','watch'); go.href='#'; go.textContent=T('watch');   /* the first thing a hurried visitor wants: the film (the click is caught below, on the document, so it survives a change of language) */
     /* all the facts on one line, Watch alone under it; a line too long for the screen breaks between two facts (or after a comma), never inside one (4mn30 + 3mn15 stays whole) */
     const items=sp.textContent.split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean), specs=el('span','spi'); sp.textContent='';
@@ -1199,6 +1201,9 @@ function picToggle(n,what,b){ const j=pen._j, slug=pen._slug, P=j&&j.pics; if(!P
 const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
 let edSpec=[];   /* the line of details being corrected: one piece per field */
 const SPECF=[['TYPE',1,'f_type'],['DURATION',0,'f_dur'],['FORMAT',0,'f_fmt'],['YEAR',0,'f_year'],['SETUP',1,'f_setup']];
+/* as content.php: the sizes of SETUP alone, the technique apart; the screens' names, their description and the sound are not shown */
+const setupSplit=x=>{ const sz=[], te=[]; String(x).split(' · ').map(p=>p.trim()).filter(Boolean).forEach(p=>{ const m=[...p.matchAll(/(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*m\b/g)]; if(m.length){ m.forEach(x=>sz.push(x[1]+'×'+x[2]+' m')); return; }
+  if(/\bsound\b|\bson\b|사운드|음향|curved screen|écran incurvé|곡면|mirror|miroir|거울|black and white|noir et blanc|흑백/i.test(p)) return; te.push(p); }); return [sz.join(' + '), te.join(' · ')]; };
 const krT=d=>d.replace(/(\d+)mn(\d*)|(\d+)s\b/g,(m,a,b,c)=>c? c+'초' : a+'분'+(b!==''&&b!==undefined? ' '+parseInt(b,10)+'초' : ''));
 /* on a phone, ✓ and × stay just above the keyboard while one writes */
 let dockK=null; const dockAt=()=>{ if(!dockK) return; const v=visualViewport; dockK.style.bottom=Math.max(0,innerHeight-(v.offsetTop+v.height))+'px'; };
@@ -1240,7 +1245,7 @@ function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug
     if(!n){ stopEdit(true); return; } ok.disabled=true; say(sy,T('saving'));
     fetch(AB+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
       if(!a.ok){ say(sy,a.msg||T('notsaved')); return; }
-      if(w) w['subtitle-'+lang]=[val.TYPE, lang==='kr'? krT(val.DURATION||'') : val.DURATION, val.FORMAT, val.YEAR, val.SETUP].filter(Boolean).join(' · ');
+      if(w){ const [sz,te]=setupSplit(val.SETUP||''); w['subtitle-'+lang]=[val.TYPE, sz, lang==='kr'? krT(val.DURATION||'') : val.DURATION, val.YEAR].filter(Boolean).join(' · '); w['tech-'+lang]=te; }
       const msg=a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : T('saved');
       undock(); edSpec=[]; editing=null; pen._j=null; pen._slug=null; rebuildPage();
       const sp=$('.plan .ttl .sp',page); if(sp){ const m=el('span','say'); m.style.position='absolute'; m.textContent=msg; sp.after(m); later(()=>m.remove(),6000); }
