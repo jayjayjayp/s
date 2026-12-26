@@ -838,7 +838,7 @@ const specOf=(w,slug)=>{ const a=tx(w,'subtitle').split(' · '), typ=(subOf(slug
   if(CHAN[slug]&&a.length>1&&a[0].trim().localeCompare(T(CHAN[slug]),undefined,{sensitivity:'base'})===0) return a.join(' · ');   /* the CMS's type is already the channels (Three-channel video): as written */
   if(CHAN[slug]&&a.length>1) return (typ? [T(CHAN[slug]),...a.slice(1)] : [a[0],T(CHAN[slug]),...a.slice(1)]).join(' · ');   /* with no type above (a work without a clip), the type stays */
   if(same) return a.slice(1).join(' · ');
-  return a.length>1&&portrait&&!/^\d+\s*(mn|min|h|s|K|분|초)/.test(a[0])&&!/\(/.test(a[0])&&subOf(slug)? a.slice(1).join(' · ') : a.join(' · '); };
+  return a.join(' · '); };   /* the same line on a phone as on a computer: the screens (Triptych, Single channel) are never dropped */
 function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; const inn=el('div','in'); p.appendChild(inn);
   if(slug==='about') return aboutPage(p,inn);
   const w=WK[slug], C=cols(), NW=C<4, Wd=NW?VW:VW-2*M, U=(Wd-(C-1)*G)/C;   /* narrow screens: pictures and films run from edge to edge */
