@@ -871,9 +871,9 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     if(t2){ sp.appendChild(document.createElement('br')); sp.appendChild(document.createTextNode(t2.replace(/ · /g,'\u00a0· '))); } }   /* the technique alone on the next line (JJ, 26/12) */ plan.appendChild(tt);
   if(films(w).length){ const sp=$('.sp',tt), go=el('a','watch'); go.href='#'; go.textContent=T('watch');   /* the first thing a hurried visitor wants: the film (the click is caught below, on the document, so it survives a change of language) */
     /* all the facts on one line, Watch alone under it; a line too long for the screen breaks between two facts (or after a comma), never inside one (4mn30 + 3mn15 stays whole) */
-    const items=sp.textContent.split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean), specs=el('span','spi'); sp.textContent='';
+    const tech=sp.querySelector('br')? sp.lastChild.textContent : '', items=(sp.firstChild&&sp.firstChild.nodeType===3? sp.firstChild.textContent : sp.textContent).split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean), specs=el('span','spi'); sp.textContent='';   /* the technique keeps its own line under the facts */
     items.forEach((t,i)=>{ if(i) specs.append(' · '); t.split(/,\s+/).forEach((u,j)=>{ if(j) specs.append(', '); const n=el('span'); n.style.whiteSpace='nowrap'; n.textContent=u; specs.append(n); }); });
-    if(items.length) sp.append(specs); sp.append(go); }
+    if(items.length) sp.append(specs); if(tech){ const te=el('span','spi'); te.textContent=tech; sp.append(document.createElement('br'),te); } sp.append(go); }
   p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; mixText(plan,res,zr,inn,U,C); };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
