@@ -212,7 +212,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
 .ctl .tc{opacity:.75;min-width:96px;text-align:right}
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
-.pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top{top:-6px;right:-38px;margin:0} .pk.top{top:calc(-1.7em - 8px);left:0;margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
+.pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top,.pk.top{margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn svg,.pk svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:1.2} .ttl .t .pn svg{width:18px;height:18px}
 .pk{position:absolute;z-index:6;display:flex;align-items:center;gap:14px;margin-top:.2em;padding:0 10px 0 0;background:var(--paper);font-size:var(--fx)} .pk button{padding:6px 4px;line-height:1;color:inherit} .pk .say,.plan .say,.page .say{opacity:.72;font-size:var(--fx)}
 .ed{outline:none;background:rgba(128,128,128,.13);-webkit-mask:none!important;mask:none!important;opacity:1!important}
@@ -1034,7 +1034,7 @@ function penSync(){ const on=level==='page'&&!busy&&pageSlug;
 function penMarks(){ if(!page||!pen._j||editing) return;
   Object.entries(FIELDS).forEach(([h,F])=>{ if(LKEY(h)===null) return; const els=F.els(); if(!els.length) return;
     (F.each? els : [F.top? els[0].parentNode : F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn'+(F.top?' top':''),PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
-      if(F.top&&getComputedStyle(x).position==='static') x.style.position='relative';
+      if(F.top){ if(getComputedStyle(x).position==='static') x.style.position='relative'; const p0=els[0]; b.style.left=(p0.offsetLeft+p0.offsetWidth+2)+'px'; b.style.top=(p0.offsetTop-4)+'px'; }   /* just right of the first line */
       b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); }); }
 { const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
 /* the words as written in the file: a title in italics goes back to *its stars* */
@@ -1044,7 +1044,7 @@ function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn
   const F=FIELDS[h], raw=F.lines? String(pen._j.f[h][LKEY(h)]||'').split('\n') : null, asIs=raw&&raw.length===edWas.length;   /* a list: each line as the file has it */
   edWas.forEach(([x],i)=>{ x.classList.remove('rv','rvt'); x.textContent= asIs? raw[i] : srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
   /* ✓ and × right beside the field, where its pencil was */
-  const k=el('span','pk'+(F.top?' top':'')), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); if(F.top) at.appendChild(k); else at.after(k);
+  const k=el('span','pk'+(F.top?' top':'')), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); if(F.top){ const p0=edWas[0][0]; at.appendChild(k); k.style.left=p0.offsetLeft+'px'; k.style.top=(p0.offsetTop-k.offsetHeight-6)+'px'; } else at.after(k);   /* a text: ✓ and × just above it */
   ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
   (edWas.find(([x])=>x===at)||edWas[0])[0].focus(); }
 function stopEdit(back){ if(!editing) return; editing=null; if(page) $$('.pk',page).forEach(k=>k.remove());
