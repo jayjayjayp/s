@@ -1303,10 +1303,13 @@ function scanFilm(){ const q=new URLSearchParams(location.search), w=WK[q.get('s
   document.body.appendChild(box); const v=document.createElement('video'); v.muted=true; v.playsInline=true;
   needHls().then(()=>{ const h=new Hls({startLevel:0,capLevelToPlayerSize:false,maxBufferLength:4}); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v);
     h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; });
-    v.addEventListener('loadedmetadata',async()=>{ const end=Math.min(v.duration,+(q.get('to')||1e9)); box.dataset.dur=v.duration.toFixed(1);
+    v.addEventListener('loadedmetadata',async()=>{ const end=Math.min(v.duration,+(q.get('to')||1e9)), d0=[]; box.dataset.dur=v.duration.toFixed(1);
       for(let t=+(q.get('from')||0);t<end;t+=ev){ await new Promise(ok=>{ const done=()=>{ v.removeEventListener('seeked',done); ok(); }; v.addEventListener('seeked',done); v.currentTime=t; setTimeout(done,8000); });
         const c=document.createElement('canvas'); c.width=160; c.height=Math.round(160*(v.videoHeight||9)/(v.videoWidth||16)); c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-        const d=el('div',''); d.style.cssText='width:160px'; d.appendChild(c); d.appendChild(document.createTextNode(Math.floor(t/60)+':'+pad(Math.floor(t%60)))); box.appendChild(d); }
+        let yl=''; if(q.has('y')){ const Y=document.createElement('canvas'), w=480, hh=Math.round(480*v.videoHeight/v.videoWidth), y0=Math.round(hh*.7); Y.width=w; Y.height=hh-y0; const yx=Y.getContext('2d'); yx.drawImage(v,0,v.videoHeight*.7,v.videoWidth,v.videoHeight*.3,0,0,w,hh-y0);
+          const dd=yx.getImageData(0,0,w,hh-y0).data; let n=0; for(let i=0;i<dd.length;i+=4){ const r=dd[i],g=dd[i+1],b=dd[i+2]; if(r>150&&g>120&&b<110&&r-b>70&&g-b>50) n++; } yl=n>=20? ' ST'+n : ''; if(n>=20) d0.push(Math.round(t)); }   /* ?y: yellow subtitle letters counted */
+        const d=el('div',''); d.style.cssText='width:160px'; d.appendChild(c); d.appendChild(document.createTextNode(Math.floor(t/60)+':'+pad(Math.floor(t%60))+yl)); box.appendChild(d); }
+      if(q.has('y')){ const o=document.createElement('pre'); o.id='subs'; o.style.cssText='width:100%;color:#ff0'; o.textContent='sous-titres à : '+d0.join(' '); box.prepend(o); }
       box.dataset.done=1; },{once:true}); }); }
 /* ?autoscan=<work>,<work>… or ?autoscan=all: each film played fast, one small grey picture per frame shown, to find its cuts and propose
    10-second passages inside one shot, away from the title and the credits (a tool: nothing of it shows otherwise; the choice stays a person's) */
