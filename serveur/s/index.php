@@ -307,7 +307,7 @@ $PAGE = preg_match('/^[a-z0-9-]{1,80}$/', (string)($PAGE ?? '')) ? $PAGE : ''; $
 $ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), $BASE) !== 0;
 $ASKED = '';
 /* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
-if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj'])) {
+if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj', 'refresh'])) {
   header('Location: ' . seo_url('/', $PLANG, $PAGE), true, 302); exit; }
 if (!$ATROOT && $BASE !== '/') header('X-Robots-Tag: noindex, nofollow');   /* the test site stays out of the search engines, in the header too (whatever the server's .htaccess says) */
 if ($ATROOT) { $BASE = '/'; $ASKED = trim(rawurldecode((string)parse_url((string)$_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
@@ -360,6 +360,14 @@ function html_fetch($file, $branch) { global $REPO;
 }
 if (!is_file($file)) html_fetch($file, $branch);
 $HTML_DUE = time() - (int)@filemtime($file) > $TTL;
+/* index.php?refresh: the work a visit must never wait for (the new page and texts from GitHub, some picture sizes, the site's own update).
+   The page asks for it by itself a moment after it has shown, only when something is due, and does not wait for the answer.
+   This server cannot always go on working after it has answered (no fastcgi_finish_request), hence this second, silent request */
+if (isset($_GET['refresh'])) { @ignore_user_abort(true); @set_time_limit(60); header('Cache-Control: no-store');
+  if (time() - (int)@filemtime($file) > $TTL) html_fetch($file, $branch);
+  $INCLUDED = true; $BUDGET = 8; ob_start(); include $HERE . '/content.php'; ob_end_clean();   /* inline: brings the texts if GitHub has new ones, and makes some picture sizes */
+  if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping')) @file_get_contents('https://jjpo.us/s/maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed address */
+  http_response_code(204); exit; }
 $html = @file_get_contents($file);
 if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered: the old way */
 
@@ -412,6 +420,9 @@ if ($PAGE === '' && isset($_GET['films'])) {   /* for now only with ?films in th
     $pre .= '<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js">';
     $head = $pre . $head; } }
 foreach (['google' => 'google-site-verification', 'naver' => 'naver-site-verification'] as $k => $nm) { $c = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)(st_settings()["verify_$k"] ?? '')); if ($c !== '') $head .= '<meta name="' . $nm . '" content="' . $c . '">'; }
+if ($HTML_DUE || !empty($SYNC_DUE) || !empty($PENDING) || !empty($MAJ_DUE)) {   /* something is due: the page asks index.php?refresh once it has shown (see above) */
+  $self = '/' . trim(substr(__DIR__, strlen(rtrim((string)realpath($_SERVER['DOCUMENT_ROOT'] ?? ''), '/'))), '/') . '/'; if (!preg_match('#^/[\w/.-]*$#', $self) || $self === '//') $self = '/s/';
+  $head .= '<script>addEventListener("load",function(){setTimeout(function(){try{fetch(' . json_encode($self . 'index.php?refresh=1' . ($branch !== 'main' ? '&b=' . rawurlencode($branch) : '')) . ',{cache:"no-store",keepalive:true}).catch(function(){})}catch(e){}},2500)})</script>'; }
 echo preg_replace_callback('/<head>/i', fn($m) => $m[0] . $head, $html, 1);   /* a callback: nothing in the texts ($1, \\1) can be read as part of the replacement */
 
 /* after the page has left: the new page and texts from GitHub, when the copies here are older than a minute */

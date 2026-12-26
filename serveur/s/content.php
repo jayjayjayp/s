@@ -61,7 +61,7 @@ function content_sync() {
 
 if ($CFG['repo']) {
   $src = $CACHE . '/content';
-  if (empty($DEFER_NET) || !is_dir($src)) content_sync(); else $SYNC_DUE = true;
+  if (empty($DEFER_NET) || !is_dir($src)) content_sync(); else $SYNC_DUE = !file_exists($CACHE . '/checked') || time() - filemtime($CACHE . '/checked') > $CFG['ttl'];
 }
 
 /* 2. read a text file. A line in CAPITALS is a heading (TITLE, TYPE, TEXT, CREDITS…).
