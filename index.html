@@ -631,7 +631,10 @@ function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr'
   else stripEl.scrollTop=t.offsetTop+f.offsetHeight/2-VH/2;
   $$('.tile',rail).forEach(x=>x.classList.toggle('here',x===t)); }
 /* phone: between the tall reel and a frame of the index, the window on the clip changes shape, never the picture (it stays "cover") */
-function reelBox(r,anim){ const s=reelEl.style; s.transform='none'; s.transition=anim?['left','top','width','height'].map(k=>k+` ${DUR}ms ${EZ}`).join(','):'none';
+/* a work opened from Selected works: its frame grows a little slower than the other moves, with a very soft end, then the picture stays alone
+   a moment before the title and the text come (JJ, December 26). Before: the frame grew in DUR (900 ms) and the page came at once */
+const OPEN_ZOOM=DUR===1?1:Math.round(DUR*1.5), OPEN_HOLD=DUR===1?0:500, OPEN_EZ='cubic-bezier(.33,0,.12,1)';
+function reelBox(r,anim,dur,ez){ const s=reelEl.style; s.transform='none'; s.transition=anim?['left','top','width','height'].map(k=>k+` ${dur||DUR}ms ${ez||EZ}`).join(','):'none';
   Object.assign(s,{right:'auto',bottom:'auto',left:(r?r.left:0)+'px',top:(r?r.top:0)+'px',width:(r?r.width:VW)+'px',height:(r?r.height:VH)+'px'});
   if(!r&&!anim) Object.assign(s,{left:'',top:'',right:'',bottom:'',width:'',height:''}); }
 function toStrip(instant){ if(busy||level==='strip') return;
@@ -651,14 +654,17 @@ function fromPageToStrip(){ if(busy||!page) return; busy=true; const p=page, a=D
   stripEl.classList.add('on'); stripEl.style.transition='none'; stripEl.style.opacity=1; centreStrip((REEL[cur]||{}).slug); stripPlay(true);
   move(p,a,'100%',true); document.body.classList.remove('light'); ui();
   later(()=>{ p.remove(); page=null; pageSlug=null; busy=false; ui(); document.title='Jean-Julien Pous · video installations, films, animation'; },DUR); }
-function backToReel(then){ if(busy) return; busy=true; level='reel'; ui(); stripPlay(false);
+function backToReel(then,open){ if(busy) return; busy=true; level='reel'; ui(); stripPlay(false);
+  const D=open?OPEN_ZOOM:DUR;   /* opening a work: the slower growth */
   const slug=(REEL[cur]||{}).slug; centreStrip(slug); const r=frameRect(slug); layReel(false);
   const t=tileOf(slug); if(t) t.classList.add('hold');   /* the frame empties as the clip leaves it: one picture only */
-  reelBox(r,false); reelEl.style.visibility='visible'; playCur(); setTitle(); reelEl.classList.add('nott'); void reelEl.offsetWidth; reelBox(null,true);
-  stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0;
-  later(()=>{ reelBox(null,false); reelEl.classList.remove('nott'); stripEl.classList.remove('on'); if(t) t.classList.remove('hold'); busy=false; ui(); if(then) then(); else nav(''); },DUR); }
+  reelBox(r,false); reelEl.style.visibility='visible'; playCur(); setTitle(); reelEl.classList.add('nott'); void reelEl.offsetWidth; reelBox(null,true,D,open?OPEN_EZ:'');
+  stripEl.style.transition=`opacity ${D*0.5}ms ease`; stripEl.style.opacity=0;
+  later(()=>{ reelBox(null,false); if(!open) reelEl.classList.remove('nott'); stripEl.classList.remove('on'); if(t) t.classList.remove('hold');
+    const go=()=>{ if(go.done) return; go.done=1; ['pointerdown','wheel','keydown','touchstart'].forEach(k=>removeEventListener(k,go,true)); reelEl.classList.remove('nott'); busy=false; ui(); if(then) then(); else nav(''); };
+    if(open&&OPEN_HOLD){ ['pointerdown','wheel','keydown','touchstart'].forEach(k=>addEventListener(k,go,{capture:true,passive:true})); later(go,OPEN_HOLD); } else go(); },D); }   /* the picture alone a moment; a touch, a scroll or a key brings the page at once */
 function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===slug);
-  if(ri>=0){ cur=ri; backToReel(()=>openPage(slug,{from:'strip'})); }
+  if(ri>=0){ cur=ri; backToReel(()=>openPage(slug,{from:'strip'}),true); }
   else { /* a work not in this draw: no clip; its page comes up from below the strip */
     stripPlay(false); stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0; openPage(slug,{from:'strip'});
     later(()=>stripEl.classList.remove('on'),DUR); } }
