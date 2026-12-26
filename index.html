@@ -328,6 +328,13 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 <div id="ld"></div>
 <div id="pm" class="ldg"><button class="minus" aria-label="Back"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/></svg></button><button class="plus" aria-label="Open"><svg viewBox="-1 -1 2 2" preserveAspectRatio="none"><line x1="-1" y1="0" x2="1" y2="0"/><line class="v" x1="0" y1="-1" x2="0" y2="1"/></svg></button></div>
 <script>
+/* TEST BRANCH ONLY: pretends the CMS is open, to see the pencils */
+{ const of=window.fetch; window.fetch=(u,o)=>{ const m=String(u).match(/cms\.php\?edit=([a-z0-9-]+)/); if(!m) return of(u,o);
+  const sl=m[1], f={}, L3=['fr','en','kr'], K=l=>l==='kr'?'KR':l.toUpperCase(), J=v=>Array.isArray(v)?v.join('\n'):v;
+  if(sl==='about'){ f.ABOUT={}; L3.forEach(l=>{ const v=SITE['about-'+l]; if(v) f.ABOUT[K(l)]=v.replace(/\n\n/g,'\n'); }); f.COLLABORATORS={'-':(SITE.collab||[]).map(x=>x.n+' | '+x.u).join('\n')}; }
+  else { const w=WK[sl]||{}; [['TITLE','title'],['TEXT','text'],['QUOTE','quote'],['CREDITS','credits'],['AWARDS','awards'],['SCREENINGS','screenings'],['BROADCASTING','broadcasting']].forEach(([h,k])=>{ L3.forEach(l=>{ const v=w[k+'-'+l]; if(v!=null&&J(v)!=='') (f[h]=f[h]||{})[K(l)]=J(v); }); if(!f[h]&&w[k]!=null&&J(w[k])!=='') f[h]={'-':J(w[k])}; }); }
+  return Promise.resolve(new Response(JSON.stringify({ok:true,k:'x',sha:'x',f}),{headers:{'Content-Type':'application/json'}})); }; }
+
 /* ============================== data ============================== */
 const CDN='https://jjpous.b-cdn.net/', STREAM='https://vz-50877253-d2a.b-cdn.net/';
 const BASE=window.SITE_BASE||(location.hostname==='jjpo.us'?(location.pathname.startsWith('/s/')?'/s/':'/'):'https://jjpo.us/s/');
@@ -801,6 +808,8 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
 const para=x=>{ const q=el('p'); x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(i%2){ const e=el('em'); e.textContent=t; q.appendChild(e); } else q.appendChild(document.createTextNode(t)); }); return q; };
 /* the address is never written in the page: it is put together when it is shown */
 const unmail=x=>{ try{ return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
+function collabFill(k){ k.replaceChildren(); const kh=el('h3'); kh.textContent=T('collab'); k.appendChild(kh);
+  (SITE.collab||[]).forEach(x=>{ const dv=el('div'), a=el(x.u?'a':'span'); a.textContent=lang==='kr'&&x.kr? x.kr : x.n; if(x.u){ a.href=x.u; a.target='_blank'; a.rel='noopener'; } dv.appendChild(a); k.appendChild(dv); }); }
 function aboutPage(p,inn){ p.classList.add('about');
   const d=section('desc'), txt=SITE['about-'+lang]||SITE['about-en']||'';
   txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>d.appendChild(para(x)));
@@ -808,9 +817,7 @@ function aboutPage(p,inn){ p.classList.add('about');
      on a narrow screen it comes right after the text */
   const c=section('contact'), h=el('h3'); h.textContent=T('contact'); c.appendChild(h); inn.append(c,d);
   /* the people I work with again and again, right after the text: each name a link to their own page (COLLABORATORS in site.txt) */
-  if((SITE.collab||[]).length){ const k=section('collab'), kh=el('h3'); kh.textContent=T('collab'); k.appendChild(kh);
-    SITE.collab.forEach(x=>{ const dv=el('div'), a=el(x.u?'a':'span'); a.textContent=lang==='kr'&&x.kr? x.kr : x.n; if(x.u){ a.href=x.u; a.target='_blank'; a.rel='noopener'; } dv.appendChild(a); k.appendChild(dv); });
-    inn.appendChild(k); }
+  if((SITE.collab||[]).length){ const k=section('collab'); collabFill(k); inn.appendChild(k); }
   (SITE.contact||[]).filter(x=>/^(mail:|https:\/\/)\S+$/.test(x)).forEach(x=>{ const a=el('a'), dv=el('div');   /* an address or a link alone on its line, nothing else */
     if(/^mail:/.test(x)){ const m=unmail(x), [u,dm]=m.split('@'); a.append(document.createTextNode(u),el('span',null,'&#64;'),document.createTextNode(dm||'')); a.href='#';
       a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
@@ -1002,20 +1009,29 @@ const PENSVG='<svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3 7.6-7.6 2.4 2.4-7
 const pen={_j:null,_slug:null};
 const LG=()=>lang==='kr'?'KR':lang.toUpperCase();
 /* the fields: what is corrected, and where its pencil stands */
+/* lines: a list, one line per entry, corrected as written in the file (a name in Latin letters, "name | address") */
+const listOf=k=>()=>{ const h=$$('.cred h2',page).find(x=>x.dataset.k===k); return h? $$('li',h.parentNode) : []; }, listAt=els=>els[0]&&$('h2',els[0].closest('div'));
 const FIELDS={
   TITLE:{els:()=>[$('.plan .ttl .t',page)].filter(Boolean)},
   TEXT:{els:()=>$$('.desc p',page), each:true},
   QUOTE:{els:()=>$$('.quote p',page), at:els=>els[els.length-1]},
-  CREDITS:{els:()=>{ const h=$$('.cred h2',page).find(x=>x.dataset.k==='credits'); return h? $$('li',h.parentNode) : []; }, at:els=>els[0]&&$('h2',els[0].closest('div'))}};
-function penSync(){ const on=level==='page'&&!busy&&pageSlug&&pageSlug!=='about';
+  CREDITS:{els:listOf('credits'), at:listAt, lines:true},
+  AWARDS:{els:listOf('awards'), at:listAt, lines:true},
+  SCREENINGS:{els:listOf('screenings'), at:listAt, lines:true},
+  BROADCASTING:{els:listOf('broadcasting'), at:listAt, lines:true},
+  ABOUT:{els:()=>$$('.about .desc p',page), each:true},
+  COLLABORATORS:{els:()=>$$('.collab > div',page), at:els=>els[0]&&$('h3',els[0].parentNode), lines:true}};
+/* which part of the file a field is in the language shown: that language, else the lines in no language ('-') */
+const LKEY=h=>{ const f=(pen._j&&pen._j.f||{})[h]; if(!f) return null; const L=LG(); return f[L]!=null? L : f['-']!=null? '-' : null; };
+function penSync(){ const on=level==='page'&&!busy&&pageSlug;
   if(!on){ if(editing) stopEdit(true); return; }
   if(EDIT===false) return; if(pen._slug===pageSlug&&pen._j){ penMarks(); return; }
   const slug=pageSlug; pen._slug=slug; pen._j=null;
   fetch(BASE+'cms.php?edit='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
     if(!j||!j.ok){ EDIT=false; return; } EDIT=true; if(pageSlug!==slug) return; pen._j=j; penMarks(); }).catch(()=>{ EDIT=false; }); }
 /* the pencils of the page shown, beside each field that exists in its language */
-function penMarks(){ if(!page||!pen._j||editing) return; const L=LG(), f=pen._j.f||{};
-  Object.entries(FIELDS).forEach(([h,F])=>{ if(!f[h]||f[h][L]==null) return; const els=F.els(); if(!els.length) return;
+function penMarks(){ if(!page||!pen._j||editing) return;
+  Object.entries(FIELDS).forEach(([h,F])=>{ if(LKEY(h)===null) return; const els=F.els(); if(!els.length) return;
     (F.each? els : [F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn',PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
       b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); }); }
 { const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
@@ -1023,7 +1039,8 @@ function penMarks(){ if(!page||!pen._j||editing) return; const L=LG(), f=pen._j.
 const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
 function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn',page).forEach(b=>b.remove());
   edWas=FIELDS[h].els().map(x=>[x,x.innerHTML]);
-  edWas.forEach(([x])=>{ x.classList.remove('rv','rvt'); x.textContent=srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
+  const F=FIELDS[h], raw=F.lines? String(pen._j.f[h][LKEY(h)]||'').split('\n') : null, asIs=raw&&raw.length===edWas.length;   /* a list: each line as the file has it */
+  edWas.forEach(([x],i)=>{ x.classList.remove('rv','rvt'); x.textContent= asIs? raw[i] : srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
   /* ✓ and × right beside the field, where its pencil was */
   const k=el('span','pk'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.after(k);
   ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
@@ -1031,16 +1048,19 @@ function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn
 function stopEdit(back){ if(!editing) return; editing=null; if(page) $$('.pk',page).forEach(k=>k.remove());
   edWas.forEach(([x,h])=>{ x.contentEditable='false'; x.classList.remove('ed'); if(back) x.innerHTML=h; }); edWas=[]; penMarks(); }
 function say(sy,t){ sy.textContent=t; }
-function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, L=LG(), w=WK[slug]; if(!j||!page) return;
-  const lines=FIELDS[h].els().map(x=>x.innerText.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean), val= h==='TITLE'? lines.join(' ') : lines.join('\n');
-  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1'); fd.append('f['+h+']['+L+']',val);
+function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug], F=FIELDS[h]; if(!j||!page||!K) return;
+  const lines=F.els().flatMap(x=>F.lines? x.innerText.split('\n') : [x.innerText.replace(/\s*\n\s*/g,' ')]).map(x=>x.trim()).filter(Boolean), val= h==='TITLE'? lines.join(' ') : lines.join('\n');   /* in a list, a new line is a new entry */
+  const fd=new FormData(); fd.append('a','fields'); fd.append('k',j.k); fd.append('sha',j.sha); fd.append('ajax','1'); fd.append('f['+h+']['+K+']',val);
   ok.disabled=true; say(sy,T('saving'));
-  fetch(BASE+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
+  fetch(BASE+'cms.php?'+(slug==='about'? 'site=site' : 'w='+encodeURIComponent(slug)),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
     if(!a.ok){ say(sy,a.msg||T('notsaved')); return; }
-    if(w){ const key={TITLE:'title',TEXT:'text',QUOTE:'quote',CREDITS:'credits'}[h]; w[key+'-'+lang]= h==='TITLE'||h==='TEXT'? val : val.split('\n'); }
+    if(w){ const key={TITLE:'title',TEXT:'text',QUOTE:'quote',CREDITS:'credits',AWARDS:'awards',SCREENINGS:'screenings',BROADCASTING:'broadcasting'}[h]; if(key) w[K==='-'? key : key+'-'+lang]= h==='TITLE'||h==='TEXT'? val : val.split('\n'); }
+    if(h==='ABOUT') SITE['about-'+lang]=lines.join('\n\n');
+    if(h==='COLLABORATORS'){ const was=SITE.collab||[]; SITE.collab=lines.map(l=>{ const [n,u='']=l.split('|').map(x=>x.trim()), o=was.find(x=>x.n===n); return {n, kr:o?o.kr:n, u:/^https:\/\//.test(u)?u:''}; }); }
     const msg=a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : a.tr&&a.tr.length? T('savedtr')+' '+a.tr.join(', ') : T('saved');
     edWas.forEach(([x])=>{ const s=srcOf(x); x.textContent=''; s.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; x.appendChild(e); } else x.appendChild(document.createTextNode(t)); }); });
     edWas=edWas.map(([x])=>[x,x.innerHTML]); stopEdit(false); pen._j=null; pen._slug=null;
+    if(h==='COLLABORATORS'){ const k=$('.collab',page); if(k) collabFill(k); }   /* the names come back as links */
     const n=el('span','say'); n.textContent=msg; const f0=FIELDS[h].els(), at=FIELDS[h].at? FIELDS[h].at(f0) : f0[0]; if(at){ at.after(n); later(()=>n.remove(),6000); }
     penSync(); }).catch(()=>say(sy,T('notsaved'))).finally(()=>{ ok.disabled=false; }); }
 addEventListener('keydown',e=>{ if(editing&&e.target&&(e.target.isContentEditable||e.target.closest&&e.target.closest('.pk'))) e.stopImmediatePropagation(); },true);   /* while writing, the arrows and the space bar write, they do not scroll or change page */
@@ -1187,7 +1207,7 @@ $$('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(
     langTargets().forEach((g,i)=>g.forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:IN,delay:i*STEP,easing:'ease-out',fill:'backwards'})));
     setTimeout(()=>langBusy=false,IN+2*STEP); },OUT+2*STEP*.6+20); }));
 let langBusy=false;
-function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
+function switchLang(L){ if(editing) stopEdit(true); lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
   texts(); setTitle(); stripText();
   /* a work's page: only its words change; the planche, the films and the scroll stay as they are */
   if(level==='page'&&page&&pageSlug!=='about'){ const fresh=buildPage(pageSlug);
@@ -1195,13 +1215,13 @@ function switchLang(L){ lang=L; try{ localStorage.setItem('lang',lang); }catch(x
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
-      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); $$('.plan .mix',page).forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
+      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); $$('.plan .desc.mix',page).forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
       else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent=nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
-    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .mix',page); if(n&&mx.length){ const np=$$('p',n); mx.forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); } }   /* all the text was between the pictures */
-    bar(); return; }
+    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .desc.mix',page); if(n&&mx.length){ const np=$$('p',n); mx.forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); } }   /* all the text was between the pictures */
+    bar(); penMarks(); return; }   /* the pencils come back beside the new words */
   if(level==='page'&&page){ const st=page.scrollTop, old=page, p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p);
     $$('.film',p).forEach((nf,i)=>{ const of=$$('.film',old)[i]; if(of){ const h=$('h2',nf), oh=$('h2',of); if(h&&oh) oh.textContent=h.textContent; nf.replaceWith(of); } });
-    $$('video',old).forEach(v=>v.pause()); p.scrollTop=st; old.remove(); page=p; bar(); } }
+    $$('video',old).forEach(v=>v.pause()); p.scrollTop=st; old.remove(); page=p; bar(); penMarks(); } }
 
 /* ============================== start ============================== */
 const slugOfLink=l=>{ try{ return new URL(l,'https://jjpo.us/').pathname.replace(/^\/|\/$/g,'').split('/').pop().toLowerCase(); }catch(e){ return ''; } };

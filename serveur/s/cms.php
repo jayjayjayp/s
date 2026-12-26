@@ -320,8 +320,10 @@ if (isset($_GET['edit'])) {
   header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
   $sl = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['edit']);
   if (!signed_in() || $TOKEN === '' || $sl === '') { echo '{"ok":false}'; exit; }
-  [$txt, $sha] = read_file("content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
-  $f = []; foreach (['TITLE', 'TEXT', 'QUOTE', 'CREDITS'] as $h) foreach (['FR', 'EN', 'KR'] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg] = $v; }
+  $about = $sl === 'about';   /* the Video artist page: its text and its regular collaborators, in site.txt */
+  [$txt, $sha] = read_file($about ? 'content/_site/site.txt' : "content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
+  $f = []; foreach ($about ? ['ABOUT', 'COLLABORATORS'] : ['TITLE', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING'] as $h)
+    foreach (['FR', 'EN', 'KR', ''] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg === '' ? '-' : $lg] = $v; }   /* '-': the lines in no language */
   echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== ''], JSON_UNESCAPED_UNICODE); exit;
 }
 
@@ -341,6 +343,19 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if ($okw && rename($tmp, $SECF)) {
         $SEC = $new; $DEEPL = $dk; header('Location: cms.php?setup&deepl=' . ($dk === '' ? 0 : (deepl(['Bonjour'], 'FR', 'EN') ? 1 : 2))); exit; }
       @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
+  }
+  if ($a === 'fields' && !$slug && $site === 'site' && !empty($_POST['ajax'])) {   /* the pencil on the Video artist page: its text (ABOUT) and its collaborators, saved as written, nothing translated */
+    $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
+    [$txt, $sha] = read_file('content/_site/site.txt');
+    if ($txt === null) $json(['ok' => false, 'msg' => tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.')]);
+    if ($sha !== (string)($_POST['sha'] ?? '')) $json(['ok' => false, 'msg' => tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.')]);
+    $new = $txt; $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v))));
+    foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, ['ABOUT', 'COLLABORATORS'], true) || !is_array($byl)) continue;
+      foreach ($byl as $lg => $v) { $lg = $lg === '-' ? '' : (string)$lg; if (!in_array($lg, ['', 'FR', 'EN', 'KR'], true)) continue;
+        if ($norm(part_of($new, $h, $lg) ?? '') !== $norm($v)) $new = set_part($new, $h, $lg, $norm($v)); } }
+    if ($new === $txt) $json(['ok' => true, 'same' => true]);
+    $msg = write_file('content/_site/site.txt', $new, $sha, 'CMS: Video artist page');
+    $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => [], 'todo' => []]);
   }
   if ($a === 'fields' && $slug) {               /* the fields of a work, in the language of the CMS; the other languages follow where asked */
     $path = "content/$slug/work.txt"; [$txt, $sha] = read_file($path);
