@@ -1231,10 +1231,10 @@ lb.addEventListener('touchend',e=>{ e.stopPropagation(); if(lbX==null) return; c
 /* ============================== − and + , keys, wheel, touch ============================== */
 function overFilm(){ const y0=parseFloat(getComputedStyle(pm).top)||0; let dy=0, on=false, hide=false;
   if(level==='page'&&page) for(const f of $$('.fbox',page)){ if(f.closest('.film').parentElement.closest('.film')) continue; const b=f.getBoundingClientRect(); if(y0<b.top-20||y0>b.bottom+20||innerWidth/2<b.left||innerWidth/2>b.right) continue;
-    const c=(b.top+b.bottom)/2, s=f.parentElement; if(Math.abs(c-y0)<96) dy=c-96-y0; const y=y0+dy; on=y>b.top&&y<b.bottom; const sp=s.classList.contains('spaced'), plays=sp?!s._p:f.classList.contains('on')&&!f.classList.contains('paused'); hide=on&&plays&&(sp?!!s._z:portrait||s.classList.contains('idle')); break; }
-  pm.style.translate='0 '+Math.round(dy)+'px'; pm.classList.toggle('onfilm',on); pm.classList.toggle('over',hide);
+    on=true; hide=true; break; }   /* over a player the − keeps its place and only fades away, then comes back (JJ, December 26: it no longer steps above or below the film) */
+  pm.style.translate=''; pm.classList.toggle('onfilm',false); pm.classList.toggle('over',false);
   let txt=false; if(level==='page'&&page){ const y=y0+dy, x=innerWidth/2; for(const t of $$('.desc p,.quote p,.contact',page)){ const b=t.getBoundingClientRect(); if(y>b.top-48&&y<b.bottom+48&&x>b.left-40&&x<b.right+40){ txt=true; break; } } if(!txt) for(const t of $$('.plan .ttl .sp,.plan .ttl .s',page)){ const b=t.getBoundingClientRect(); if(y>b.top-14&&y<b.bottom+14&&x>b.left-30&&x<b.right+30){ txt=true; break; } } }   /* the lines under the title too, closer: the − never runs under Watch */
-  pm.classList.toggle('overtext',txt); }
+  pm.classList.toggle('overtext',txt||hide); }
 ['playing','pause'].forEach(k=>addEventListener(k,()=>later(overFilm,0),true));
 function ui(){ document.body.dataset.level=level; stripPm(); penSync(); { const here=level==='strip'||level==='page'&&pageSlug&&pageSlug!=='about'?'strip':level==='page'&&pageSlug==='about'?'about':''; $$('#hd .ln').forEach(a=>{ const on=a.dataset.go===here; a.classList.toggle('here',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); }); } if(level!=='page'){ pm.classList.remove('over','onfilm'); pm.style.translate=''; } else if(!busy) overFilm(); pm.classList.toggle('busy',busy); if(level!=='page'){ document.body.classList.remove('light'); $('#hd').style.transform=''; focusStrip(); } else if(!busy) document.body.classList.add('light'); }
 $('.minus',pm).addEventListener('click',e=>{ e.stopPropagation(); level==='page'? closePage() : toStrip(); });
