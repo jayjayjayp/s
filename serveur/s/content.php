@@ -59,7 +59,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -347,6 +347,10 @@ if (file_exists($src . '/_site/site.txt')) {
   $data['site']['importance'] = [];
   foreach (plain($t, 'IMPORTANCE') as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $data['site']['importance'][$m[1]] = (int)$m[2];
   foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
+  /* COLLABORATORS: one line each, "Name | address"; on the Korean page the name as names.txt writes it in 한글 */
+  $data['site']['collab'] = [];
+  foreach (plain($t, 'COLLABORATORS') as $l) { [$n, $u] = array_map('trim', explode('|', $l, 2) + [1 => '']);
+    if ($n !== '') $data['site']['collab'][] = ['n' => $n, 'kr' => $NAMES[$n] ?? $n, 'u' => preg_match('~^https://~', $u) ? $u : '']; }
 }
 /* the CV, content/_site/cv.txt: FR, EN, KR on a line alone, then the first line says who; a line without | is a part
    (Installations, Awards…), a line with | is a row: year | work | place */

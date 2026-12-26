@@ -2,6 +2,7 @@ Les noms des crédits en coréen : à gauche le nom tel qu'il est écrit dans le
 Une ligne laissée vide à droite garde le nom en lettres latines sur la page coréenne.
 
 Dongmyeong Kim = 김동명
+Tony Hayère = 토니하예르
 In Vitro =
 Ronan Polcri = 로낭 폴크리
 Damien Hautefaye = 다미앵 오트페
