@@ -657,7 +657,12 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           $ext = strtolower(pathinfo($F['name'][$i], PATHINFO_EXTENSION));
           $dest = $dir . '/jean-julien-pous--' . $name . '--' . (++$n);
           if ($ext === 'mp4') { move_uploaded_file($tmp, "$dest.mp4"); $added++; continue; }
-          $im = @imagecreatefromstring(file_get_contents($tmp));
+          $z = @getimagesize($tmp); $im = false; @ini_set('memory_limit', '1024M');   /* its size first: a picture too large for the memory is reduced by Imagick, or kept as it is for the site to prepare, never opened whole */
+          $ml = (string)ini_get('memory_limit'); $mn = (int)$ml * (stripos($ml, 'g') ? 1 << 30 : (stripos($ml, 'm') ? 1 << 20 : 1)); $left = $ml === '-1' ? 4 << 30 : $mn - memory_get_usage(true);
+          if ($z && $z[0] * $z[1] * 5.2 + filesize($tmp) * 2 + (24 << 20) < $left) $im = @imagecreatefromstring(file_get_contents($tmp));
+          elseif (class_exists('Imagick')) { try { $mk = new Imagick(); $mk->setOption('jpeg:size', '3840x3840'); $mk->readImage($tmp); $mk->thumbnailImage(min(3840, $mk->getImageWidth()), 0); $mk->setImageFormat('png'); $im = @imagecreatefromstring($mk->getImageBlob()); $mk->clear(); } catch (\Throwable $e) { $im = false; } }
+          if (!$im && $z && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { move_uploaded_file($tmp, $dest . '.' . ($ext === 'jpeg' ? 'jpg' : $ext)); $added++; $msg = $F['name'][$i] . tr(' is very large: kept as it is, the site makes its web sizes when it can.', ' est très grande : gardée telle quelle, le site en fait les tailles web quand il le peut.', ': 매우 큰 이미지입니다. 원본 그대로 보관하고, 사이트가 웹용 크기를 만듭니다.'); continue; }
+          if (!$im && $ext === 'tif' || !$im && $ext === 'tiff') { $msg = $F['name'][$i] . tr(' is a TIFF, which this server cannot read: send it as JPG.', ' est un TIFF, que ce serveur ne sait pas lire : envoie-la en JPG.', ': 이 서버는 TIFF를 읽을 수 없습니다. JPG로 보내주세요.'); $n--; continue; }
           if (!$im) { $msg = $F['name'][$i] . tr(' is not a picture I can read (JPG, PNG or WebP).', " n'est pas une image que je sais lire (JPG, PNG ou WebP).", ': 읽을 수 없는 이미지입니다 (JPG, PNG, WebP만 가능).'); $n--; continue; }
           if (!imageistruecolor($im)) imagepalettetotruecolor($im);
           $w = imagesx($im); $h = imagesy($im); $alpha = has_alpha($im);   /* a transparent PNG or WebP stays transparent, in PNG */

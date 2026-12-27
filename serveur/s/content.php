@@ -799,6 +799,9 @@ if (isset($_GET['symdbg']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['s
     if ($a_ > 0) { $lx = $ox + (int)($a_ * $dw); imageline($out_, $lx, $oy, $lx, $oy + $dh, $kept ? $rd : $gr); }
     imagestring($out_, 3, $ox + 2, $oy + $TH + 6, $p_['n'] . ($multi ? '.' . ($i + 1) : '') . '  a ' . $r_[0] . '  s ' . $r_[1] . '  r ' . $r_[2] . ($kept ? '  KEPT' : ''), $kept ? $wh : $gr); }
   header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
+/* content.php?toobig: the pictures set aside for being too large, and what the server can do (memory, Imagick) */
+if (isset($_GET['toobig'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $ml0 = ini_get('memory_limit'); mem_left();
+  echo json_encode(['memory_limit_before' => $ml0, 'memory_limit_now' => ini_get('memory_limit'), 'imagick' => class_exists('Imagick'), 'set_aside' => @json_decode(@file_get_contents($CACHE . '/toobig.json'), true) ?: (object)[]]); exit; }
 /* content.php?coverhunt[=<film id>]: for each film's cover, the closest pictures among those of the site (the works' folders, never the folders inside them)
    and of the old site (files/gimgs): to find a cover's own picture without its title. Read only; text out */
 if (isset($_GET['coverhunt']) && function_exists('imagecreatetruecolor')) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); @set_time_limit(300);
