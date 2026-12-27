@@ -1492,7 +1492,7 @@ function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!IOS
 /* ?scan=<work>[&f=<film number, from 0>][&every=<seconds>][&from=<s>][&to=<s>]: a contact sheet of a film, one picture every few seconds with its time,
    to choose the passages of the reel (a cut shows as a change from one picture to the next). A tool: nothing of it shows otherwise */
 function scanFilm(){ const q=new URLSearchParams(location.search), w=WK[q.get('scan')]; if(!w) return; pauseReel();
-  const F=films(w), g=(F[+(q.get('f')||0)]||F[0]||{}).g; if(!g) return; const ev=+(q.get('every')||2), AT=q.has('at')? q.get('at').split(',').map(Number).filter(x=>x>=0) : null, TW=+(q.get('w')||160);   /* ?at=16,52…&w=1280: those moments only, large, in the best quality (the sheets of pictures for the grid) */
+  const F=films(w), g=/^[0-9a-f-]{36}$/.test(q.get('g')||'')? q.get('g') : (F[+(q.get('f')||0)]||F[0]||{}).g; if(!g) return;   /* &g=<id>: any film of the library */ const ev=+(q.get('every')||2), AT=q.has('at')? q.get('at').split(',').map(Number).filter(x=>x>=0) : null, TW=+(q.get('w')||160);   /* ?at=16,52…&w=1280: those moments only, large, in the best quality (the sheets of pictures for the grid) */
   const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;font:11px system-ui;color:#fff';
   document.body.appendChild(box); const v=document.createElement('video'); v.muted=true; v.playsInline=true;
   needHls().then(()=>{ const h=new Hls({startLevel:0,capLevelToPlayerSize:false,maxBufferLength:4}); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v);
