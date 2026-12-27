@@ -57,8 +57,32 @@ function content_sync() {
       }
       file_put_contents($CACHE . '/shas.json', json_encode($shas));
       grille_import($tree['tree']);
+      couverture_import($tree['tree']);
     }
   }
+}
+
+/* a film's own cover, chosen by JJ or cleaned of its title (couvertures/<film id>.jpg on GitHub): copied once into img/_t/posters/
+   under a name of its own (<id>-own<sha>), and shown instead of Bunny's poster; the weekly reading of Bunny never touches it */
+function couverture_import($tree) {
+  global $CFG, $CACHE, $WEBP;
+  if (empty($CFG['img']) || !is_dir($CFG['img']) || !function_exists('imagecreatefromstring')) return;
+  $own = @json_decode(@file_get_contents($CACHE . '/couvertures.json'), true) ?: []; $seen = []; $n = 0;
+  foreach ($tree as $f) {
+    if ($f['type'] !== 'blob' || !preg_match('#^couvertures/([0-9a-f-]{36})\.jpg$#', $f['path'], $m)) continue;
+    $g = $m[1]; $stem = $g . '-own' . substr($f['sha'], 0, 8); $seen[$g] = 1; $base = $CFG['img'] . '/_t/posters/' . $stem;
+    if (($own[$g] ?? '') === $stem && is_file($base . '.jpg')) continue;
+    if ($n++ >= 4) break;
+    $jpg = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/" . $f['path'] . '?t=' . time());
+    if ($jpg === false || sha1('blob ' . strlen($jpg) . "\0" . $jpg) !== $f['sha'] || substr($jpg, 0, 3) !== "\xFF\xD8\xFF" || !($src = @imagecreatefromstring($jpg))) continue;
+    $W = min(1920, imagesx($src)); $H = (int)round(imagesy($src) * $W / imagesx($src)); $im = imagecreatetruecolor($W, $H);
+    imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
+    @mkdir(dirname($base), 0755, true); imageinterlace($im, true);
+    if (!imagejpeg($im, $base . '.jpg', 86)) continue; if (function_exists('imagewebp')) imagewebp($im, $base . '.webp', 84);
+    $own[$g] = $stem;
+  }
+  foreach (array_keys($own) as $g) if (!isset($seen[$g])) unset($own[$g]);   /* a cover taken off GitHub: Bunny's poster again (the file stays) */
+  @file_put_contents($CACHE . '/couvertures.json', json_encode($own));
 }
 
 /* grid pictures taken from the films (grille/<images name>/<second>.jpg on GitHub): each one is copied once into the work's own
@@ -193,8 +217,8 @@ function work($file) {
   $w['credits'] = $w['credits-en'];
   $w['films'] = plain($s, 'BUNNY ID');
   $w['player'] = strtolower(trim(implode(' ', plain($s, 'PLAYER'))));   /* 'tabs': all the films of the work in one player, one tab each */
-  $w['posters'] = []; $w['plocal'] = [];
-  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if (preg_match('/^[0-9a-f-]{30,}$/i', $g) && ($u = poster($g))) { $w['posters'][$g] = $u; if ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }
+  $w['posters'] = []; $w['plocal'] = []; static $OWN = null; if ($OWN === null) $OWN = @json_decode(@file_get_contents($GLOBALS['CACHE'] . '/couvertures.json'), true) ?: [];
+  foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if (preg_match('/^[0-9a-f-]{30,}$/i', $g) && ($u = poster($g))) { $w['posters'][$g] = $u; if (isset($OWN[$g]) && is_file($GLOBALS['CFG']['img'] . '/_t/posters/' . $OWN[$g] . '.jpg')) $w['plocal'][$g] = $OWN[$g]; elseif ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }   /* JJ's own cover first */
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);
   /* prizes, screenings and broadcast may be written per language (FR / EN / KR), like the credits */
@@ -312,6 +336,25 @@ function sym_pass(&$items, $dir, $name) {
     if ($src) imagedestroy($src);
     if (count($b) > 2) { if (max($axs) > 0) $it['axs'] = $axs; } elseif ($axs[0] > 0) $it['ax'] = $axs[0]; }
   unset($it);
+}
+/* a fingerprint of a picture (64 bits, as 16 hex digits): two pictures of the same shot have close fingerprints */
+function dhash($f) { $src = img_open($f); if (!$src) return '';
+  $im = imagecreatetruecolor(9, 8); imagecopyresampled($im, $src, 0, 0, 0, 0, 9, 8, imagesx($src), imagesy($src)); imagedestroy($src); $bits = '';
+  for ($y = 0; $y < 8; $y++) for ($x = 0; $x < 8; $x++) { $a = imagecolorat($im, $x, $y); $b = imagecolorat($im, $x + 1, $y);
+    $la = ($a >> 16 & 255) + ($a >> 8 & 255) + ($a & 255); $lb = ($b >> 16 & 255) + ($b >> 8 & 255) + ($b & 255); $bits .= $la > $lb ? '1' : '0'; }
+  imagedestroy($im); $h = ''; foreach (str_split($bits, 4) as $q) $h .= dechex(bindec($q)); return $h; }
+function dham($a, $b) { if (strlen($a) !== 16 || strlen($b) !== 16) return 64; $n = 0; for ($i = 0; $i < 16; $i++) { $x = hexdec($a[$i]) ^ hexdec($b[$i]); $n += substr_count(decbin($x), '1'); } return $n; }
+/* the poster first (JJ, December 27): the film's own poster on Bunny, or a picture of the same shot, opens the grid, never last beside the player;
+   a picture named ...--affiche-... or ...--poster-... (the poster of the film or of the exhibition) comes before it */
+function poster_marks(&$w) {
+  global $CFG, $LOOKS, $NEWLOOKS, $SYM_ALL;
+  $dir = $CFG['img'] . '/' . ($w['dir'] ?? ''); $g = trim(explode('|', (string)($w['films'][0] ?? ''))[0]); $pl = $w['plocal'][$g] ?? ''; $ph = '';
+  if ($pl && is_file($pf = $CFG['img'] . '/_t/posters/' . $pl . '.jpg')) { $k = 'ph:' . $pl; if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = dhash($pf); $NEWLOOKS++; } $ph = $LOOKS[$k] ?? ''; }
+  foreach ($w['pictures'] as &$p) { if (preg_match('/--(affiche|poster)\b/i', $p['file'] ?? '')) { $p['aff'] = 1; continue; }
+    if ($ph === '' || isset($p['cuts'])) continue; $f = $dir . $p['file']; if (!is_file($f)) continue; $k = 'dh:' . $p['file'] . '@' . filemtime($f);
+    if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = dhash($f); $NEWLOOKS++; }
+    if (isset($LOOKS[$k]) && dham($LOOKS[$k], $ph) <= 10) $p['poster'] = 1; }
+  unset($p);
 }
 function looks($f) {
   $src = img_open($f); if (!$src) return null;
@@ -477,6 +520,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star'])) $pic['s'] = 1; unset($pic);
   unset($w['star']);
   $w['dir'] = imgdir($w['images']);
+  poster_marks($w);
   $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4');
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
@@ -716,11 +760,20 @@ if (isset($_GET['symdbg']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['s
     if ($a_ > 0) { $lx = $ox + (int)($a_ * $dw); imageline($out_, $lx, $oy, $lx, $oy + $dh, $kept ? $rd : $gr); }
     imagestring($out_, 3, $ox + 2, $oy + $TH + 6, $p_['n'] . ($multi ? '.' . ($i + 1) : '') . '  a ' . $r_[0] . '  s ' . $r_[1] . '  r ' . $r_[2] . ($kept ? '  KEPT' : ''), $kept ? $wh : $gr); }
   header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
+/* content.php?posterboard: every film's cover as the site shows it, with its work and film id (to find the ones with a title written over) */
+if (isset($_GET['posterboard']) && function_exists('imagecreatetruecolor')) {
+  $cells = []; foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['plocal'] ?? []) as $g_ => $st_) $cells[] = [$sl_, $g_, $st_];
+  $pg_ = max(0, (int)$_GET['posterboard'] - 1); $cells = array_slice($cells, $pg_ * 24, 24);
+  $TW = 288; $TH = 162; $cols = 4; $rows = max(1, (int)ceil(count($cells) / $cols)); $out_ = imagecreatetruecolor($cols * ($TW + 8), $rows * ($TH + 30)); $wh = imagecolorallocate($out_, 255, 255, 255);
+  foreach ($cells as $c => [$sl_, $g_, $st_]) { $src_ = img_open($CFG['img'] . '/_t/posters/' . $st_ . '.jpg'); if (!$src_) continue; $ox = ($c % $cols) * ($TW + 8); $oy = intdiv($c, $cols) * ($TH + 30);
+    imagecopyresampled($out_, $src_, $ox, $oy, 0, 0, $TW, $TH, imagesx($src_), imagesy($src_)); imagestring($out_, 3, $ox + 2, $oy + $TH + 2, $sl_ . (strpos($st_, '-own') ? ' (own)' : ''), $wh); imagestring($out_, 2, $ox + 2, $oy + $TH + 15, $g_, $wh); imagedestroy($src_); }
+  header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
 /* content.php?symall: every work at once; the axes kept, as text to copy (work n[.screen] axis) */
 if (isset($_GET['symall'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
   foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['pictures'] ?? []) as $p_) {
     if (isset($p_['axs'])) foreach ($p_['axs'] as $i => $a_) { if ($a_ > 0) echo "$sl_ {$p_['n']}." . ($i + 1) . " $a_\n"; }
-    elseif (isset($p_['ax'])) echo "$sl_ {$p_['n']} {$p_['ax']}\n"; }
+    elseif (isset($p_['ax'])) echo "$sl_ {$p_['n']} {$p_['ax']}\n";
+    if (!empty($p_['poster']) || !empty($p_['aff'])) echo "POSTER $sl_ {$p_['n']}" . (!empty($p_['aff']) ? ' (affiche)' : '') . "\n"; }
   exit; }
 foreach ($data['works'] as &$w_) foreach ($w_['pictures'] as &$p_) unset($p_['symr']); unset($w_, $p_);
 
