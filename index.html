@@ -174,7 +174,7 @@ h2{font-size:var(--fx);font-weight:400;margin:0 0 1.2em;opacity:.72;letter-spaci
 .tabs.sp .wait{animation:breathe 1.4s ease-in-out infinite}
 .tabs button{opacity:.55;transition:opacity .3s} .tabs button.on{opacity:1}
 .trow{display:flex;justify-content:space-between;align-items:baseline;gap:1.6em;margin-bottom:1em} .trow .tabs{margin-bottom:0}
-.trow .tabs.sp{margin-left:auto;justify-content:flex-end} .trow .tabs.sp .note{order:-1;margin-left:0;margin-right:auto}
+.trow .tabs.sp{margin-left:auto;justify-content:flex-end} .trow .tabs.sp.solo{margin-left:0;justify-content:flex-start} .tabs.sp.solo button{transition:opacity .22s} .trow .tabs.sp .note{order:-1;margin-left:0;margin-right:auto}
 .fbox{position:relative;width:100%;aspect-ratio:var(--fr,1.7778);background:#000;overflow:hidden;cursor:pointer}
 body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(.5625,var(--fr,1.7778),2.3333)}   /* on a phone, a very wide film is cropped to 21:9 at most, or it would be a thin band (full screen shows all of it) */
 .fbox .md{position:absolute;inset:0}
@@ -635,7 +635,7 @@ function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr'
 /* phone: between the tall reel and a frame of the index, the window on the clip changes shape, never the picture (it stays "cover") */
 /* a work opened from Selected works: its frame grows a little slower than the other moves, with a very soft end, then the picture stays alone
    a moment before the title and the text come (JJ, December 26). Before: the frame grew in DUR (900 ms) and the page came at once */
-const OPEN_ZOOM=DUR===1?1:Math.round(DUR*1.5), OPEN_HOLD=DUR===1?0:500, OPEN_EZ='cubic-bezier(.33,0,.12,1)';
+const OPEN_ZOOM=DUR===1?1:Math.round(DUR*1.22), OPEN_HOLD=DUR===1?0:300, OPEN_EZ='cubic-bezier(.33,0,.12,1)';
 function reelBox(r,anim,dur,ez){ const s=reelEl.style; s.transform='none'; s.transition=anim?['left','top','width','height'].map(k=>k+` ${dur||DUR}ms ${ez||EZ}`).join(','):'none';
   Object.assign(s,{right:'auto',bottom:'auto',left:(r?r.left:0)+'px',top:(r?r.top:0)+'px',width:(r?r.width:VW)+'px',height:(r?r.height:VH)+'px'});
   if(!r&&!anim) Object.assign(s,{left:'',top:'',right:'',bottom:'',width:'',height:''}); }
@@ -1016,7 +1016,8 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     const acts= site? [{m:0,f:0,t:T('site')},{m:1,t:T('space')},...grp.slice(1).map((g,i)=>({m:0,f:i+1,t:T(g.l)||g.l}))]
       : grp? [{m:1,t:T('space')},...grp.map((g,i)=>({m:0,f:i,t:T(g.l)||g.l})).reverse()] : [{m:0,t:T(inSp.with?'site':'flat')},{m:1,t:T('space')}];
     if(site) F=grp;
-    const tb=el('div','tabs sp'), B=acts.map(a=>{ const b=el('button'); b.textContent=a.t; tb.appendChild(b); return b; }), b1=B[acts.findIndex(a=>a.m===1)], note=el('span','note'), lit=(m,f)=>{ B.forEach((b,i)=>{ b.classList.toggle('on',m===null?i===0:acts[i].m===(m?1:0)&&(!grp||m||acts[i].f===f)); }); note.style.display=m?'':'none'; }; tb.appendChild(note); lit(null); if(inSp.first) tb.style.display='none';
+    const tb=el('div','tabs sp'), B=acts.map(a=>{ const b=el('button'); b.textContent=a.t; tb.appendChild(b); return b; }), b1=B[acts.findIndex(a=>a.m===1)], note=el('span','note'), lit=(m,f)=>{ B.forEach((b,i)=>{ b.classList.toggle('on',m===null?i===0:acts[i].m===(m?1:0)&&(!grp||m||acts[i].f===f)); }); note.style.display=m?'':'none';
+      if(tb.classList.contains('solo')){ b1.classList.remove('on'); const t=m?T('flat'):T('space'); if(b1.textContent!==t){ b1.style.opacity=0; later(()=>{ b1.textContent=t; b1.style.opacity=''; },220); } } };   /* the one word under the player says where it goes: In space, then Flat once in the room (JJ, 27/12) */ tb.appendChild(note); lit(null); if(inSp.first) tb.style.display='none';
     if(inSp.first||grp||inSp.lead) s._space=b1; s.insertBefore(tb,fb);
     /* two sides, nothing drawn: what is watched on the left (Film, Prologue; On site, Floor, Wall, Drain), on the right one word, In space, grey when flat.
        Flat is the normal state and has no word. A second touch on In space goes back flat, to the film chosen on the left */
@@ -1091,7 +1092,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   if(apart){ v.addEventListener('loadedmetadata',()=>{ $('.tc',ct).textContent=tc(v.currentTime)+' / '+tc(v.duration); });
     v.addEventListener('ended',()=>{ if(k<F.length-1) pick(k+1); }); }
   { const a=$('.tabs:not(.sp)',s), lr=s._lr; if(lr&&lr.tb.style.display!=='none'){ const row=el('div','trow'), left=el('div','tabs lf'); s.insertBefore(row,a||lr.tb);
-      if(a){ a.classList.add('lf'); row.appendChild(a); } else { lr.left.forEach(b=>left.appendChild(b)); row.appendChild(left); } row.appendChild(lr.tb); } }
+      if(a){ a.classList.add('lf'); row.appendChild(a); } else { lr.left.forEach(b=>left.appendChild(b)); row.appendChild(left); } row.appendChild(lr.tb); if(!a&&!lr.left.length) lr.tb.classList.add('solo'); } }   /* In space alone: on the left */
   s._stop=()=>{ v._ld=0; v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
   return s; }
 let muted=false;
