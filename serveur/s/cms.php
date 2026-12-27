@@ -770,7 +770,7 @@ const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 /* a translation waiting (todo) is done once the site's own copy of the file shows another text in that language: the asterisk goes then, not before */
 function tr_sync() { global $CACHE; $s = tr_state(); $ch = false;
-  foreach ($s as $k => $v) { if (empty($v['todo']) || empty($v['th'])) continue; [$w, $h, $o] = explode('|', $k); $t = @file_get_contents("$CACHE/content/$w/work.txt"); if ($t === false) continue;
+  foreach ($s as $k => $v) { if (empty($v['todo']) || empty($v['th'])) continue; [$w, $h, $o] = explode('|', $k); $t = @file_get_contents($CACHE . '/' . (in_array($w, ['about', '_site', 'site'], true) ? 'content/_site/site.txt' : "content/$w/work.txt")); if ($t === false) continue;
     $cur = (string)part_of($t, $h, $o); if ($cur !== '' && md5($cur) !== $v['th']) { $s[$k] = ['h' => md5($cur), 'auto' => 1]; $ch = true; } }
   if ($ch) tr_keep($s); return $s; }
 if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? '');
