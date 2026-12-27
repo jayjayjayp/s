@@ -205,6 +205,33 @@ function seo_dirs($json, $base, $here) {
     $code = "<?php $V \$PAGE = " . var_export($p, true) . "; \$PAGE_LANG = '$l'; \$PAGE_BASE = " . var_export($base, true) . "; require dirname(__DIR__" . ($depth > 1 ? ", $depth" : '') . ") . '/index.php';\n";
     if ((is_dir($d) || @mkdir($d, 0755, true)) && @file_get_contents("$d/index.php") !== $code) @file_put_contents("$d/index.php", $code); }
 }
+/* the folders of the pages (s/breath/, s/fr/breath/…, one line of PHP each) are no longer made: one rule in s/.htaccess sends those addresses to this page,
+   which reads the page from the address. Once the rule is written and checked, the folders made by seo_dirs go away: only a folder holding nothing
+   but that exact line (never img, content, files, cache, portfolio, cv or any other). What went and what stayed: index.php?seoclean */
+const SC_BEGIN = '# BEGIN pages du nouveau site sans dossiers (ecrit par index.php)';
+const SC_END = '# END pages du nouveau site sans dossiers';
+function seo_clean($here) {
+  $stamp = "$here/cache/seo-clean"; if (is_file($stamp) && time() - filemtime($stamp) < 3600) return; @touch($stamp);
+  $base = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? ''))), '/') . '/'; if (!preg_match('#^/[a-z0-9/_.\-]*$#i', $base) || $base === '/') return;
+  $log = function($a) use ($here) { @file_put_contents("$here/cache/seo-clean.log", json_encode(['at' => date('c')] + $a, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)); };
+  $ht = "$here/.htaccess"; $cur = (string)@file_get_contents($ht);
+  if (strpos($cur, SC_BEGIN) === false) { if ($cur === '' && is_file($ht)) { $log(['error' => 'cannot read .htaccess']); return; }
+    @file_put_contents("$here/cache/htaccess-avant-" . date('Ymd-His') . '.txt', $cur);
+    $blk = SC_BEGIN . "\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteBase $base\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^((fr|kr|en)/)?([a-z0-9-]+/?)?$ index.php [L]\n</IfModule>\n" . SC_END . "\n";
+    if (@file_put_contents($ht, rtrim($cur) . "\n\n" . $blk, LOCK_EX) === false) { $log(['error' => 'cannot write .htaccess']); return; } }
+  [$st] = rt_get($base . 'fr/zz-verification-adresse/'); if ($st !== 200 && $st !== 302) { $log(['error' => "the rule does not answer ($st): nothing removed"]); return; }
+  $re = '#^<\?php /\* seo-1 \*/ \$PAGE = \'[a-z0-9-]*\'; \$PAGE_LANG = \'(en|fr|kr)\'; \$PAGE_BASE = \'[^\'\\\\]*\'; require dirname\(__DIR__(, [23])?\) \. \'/index\.php\';\n$#';
+  $keep = ['img', 'cache', 'files', 'portfolio', 'cv', 'content', 'maj-sauvegarde', 'pdf', 'docs', 'tools', 'fr', 'kr', 'en'];
+  $gone = []; $left = [];
+  $one = function($d) use ($re, $here, &$gone) { if (is_link($d) || !is_dir($d)) return false; $L = @scandir($d); if (!is_array($L)) return false; $L = array_values(array_diff($L, ['.', '..']));
+    if ($L !== ['index.php'] || !preg_match($re, (string)@file_get_contents("$d/index.php"))) return false;
+    if (@unlink("$d/index.php") && @rmdir($d)) { $gone[] = substr($d, strlen($here) + 1); return true; } return false; };
+  foreach (['', 'fr', 'kr', 'en'] as $l) { $root = $l ? "$here/$l" : $here; if (!is_dir($root) || is_link($root)) continue;
+    foreach ((array)@scandir($root) as $n) { if ($n === '.' || $n === '..' || (!$l && in_array($n, $keep, true)) || !preg_match('/^[a-z0-9-]{1,80}$/', $n) || !is_dir("$root/$n")) continue;
+      if (!$one("$root/$n")) $left[] = ($l ? "$l/" : '') . $n; } }
+  foreach (['fr', 'kr', 'en'] as $l) if (is_dir("$here/$l") && !$one("$here/$l")) $left[] = $l;
+  $prev = json_decode((string)@file_get_contents("$here/cache/seo-clean.log"), true);
+  $log(['gone' => array_merge((array)($prev['gone'] ?? []), $gone), 'gone_now' => count($gone), 'left' => $left]); }
 /* index.php?sitemap: the list of the pages for the search engines, each with its three languages */
 function seo_sitemap($json, $base) {
   $D = json_decode((string)$json, true); $pages = array_merge(['', 'about'], array_values(array_filter($D['site']['index'] ?? [], fn($s) => isset($D['works'][$s]))));
@@ -306,6 +333,9 @@ $PAGE = preg_match('/^[a-z0-9-]{1,80}$/', (string)($PAGE ?? '')) ? $PAGE : ''; $
    /breath/, /fr/breath/, /kr/; an old address of Indexhibit (/installations/breath/) moves for good to the new one */
 $ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), $BASE) !== 0;
 $ASKED = '';
+if (!isset($PAGE_BASE) && !$ATROOT && $BASE !== '/' && $PAGE === '') { $r_ = trim(substr(rawurldecode((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH)), strlen($BASE)), '/');   /* s/breath/, s/fr/breath/: the page is in the address (the rule of s/.htaccess, seo_clean) */
+  if (preg_match('#^(fr|kr|en)(/|$)#', $r_, $m_)) { $PLANG = $m_[1]; $r_ = substr($r_, strlen($m_[0])); } if (preg_match('/^[a-z0-9-]{1,80}$/', $r_) && $r_ !== 'index') $PAGE = $r_; }
+if (isset($_GET['seoclean'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo (string)@file_get_contents("$HERE/cache/seo-clean.log") ?: '{}'; exit; }
 /* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
 if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj', 'refresh'])) {
   header('Location: ' . seo_url('/', $PLANG, $PAGE), true, 302); exit; }
@@ -433,7 +463,7 @@ if (function_exists('fastcgi_finish_request') && ($HTML_DUE || !empty($SYNC_DUE)
   if ($HTML_DUE && time() - (int)@filemtime($file) > $TTL) html_fetch($file, $branch);
   if (!empty($SYNC_DUE)) content_sync(); }
 /* after the page has left: the report by mail, when it is due, and the addresses of the pages */
-if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_dirs($json_raw, $HB, $HERE); rt_auto($json_raw); }
+if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); @ignore_user_abort(true); st_report_due(); if (!isset($PAGE_BASE)) seo_clean($HERE); rt_auto($json_raw); }
 /* after the page has left: the site's own update (maj.php?auto), at most every ten minutes, as content.php asked */
 if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping') && function_exists('fastcgi_finish_request')) {
   @file_get_contents('https://jjpo.us' . $HB . 'maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed host: never one that a visitor's request names */
