@@ -55,7 +55,7 @@ function signed_in() {
   if (!$SEC) return $in = count($c) === 2 && (int)$c[0] > time() && hash_equals(sign($c[0]), $c[1]);
   if (count($c) !== 3 || (int)$c[0] <= time() || !hash_equals(sign($c[0] . '.' . $c[1]), $c[2])) return false;
   $tk = unseal($c[1], $KEY); if ($tk === null) return false;
-  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); if (!empty($SEC['deepl'])) $DEEPL = (string)(unseal($SEC['deepl'], $tk) ?? ''); if (!empty($SEC['fire'])) $GLOBALS['FIRE'] = json_decode((string)(unseal($SEC['fire'], $tk) ?? ''), true) ?: null; return $in = true;
+  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); if (!empty($SEC['deepl'])) $DEEPL = (string)(unseal($SEC['deepl'], $tk) ?? ''); if (!empty($SEC['fire'])) $GLOBALS['FIRE'] = json_decode((string)(unseal($SEC['fire'], $tk) ?? ''), true) ?: null; if (!empty($SEC['bunny'])) $GLOBALS['BUNNYKEY'] = (string)(unseal($SEC['bunny'], $tk) ?? ''); return $in = true;
 }
 function session_key() { global $KEY; $c = explode('.', $_COOKIE['cms'] ?? ''); return count($c) === 3 ? unseal($c[1], $KEY) : null; }
 function csrf() { return sign('form|' . explode('.', $_COOKIE['cms'] ?? '')[0]); }
@@ -97,7 +97,7 @@ if (isset($_POST['pw1']) && (!$READY || signed_in())) {
   else {
     if ($tok === '') $tok = $TOKEN;   /* left empty: the token stays the one already there */
     $salt = bin2hex(random_bytes(16)); $tk = token_key($pw, $salt);
-    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk), 'fire' => empty($GLOBALS['FIRE']) ? '' : seal(json_encode($GLOBALS['FIRE']), $tk)];
+    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk), 'fire' => empty($GLOBALS['FIRE']) ? '' : seal(json_encode($GLOBALS['FIRE']), $tk), 'bunny' => empty($GLOBALS['BUNNYKEY']) ? '' : seal($GLOBALS['BUNNYKEY'], $tk)];
     $tmp = "$SECF." . bin2hex(random_bytes(4));
     $ok_ = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only) and the GitHub token (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
     @chmod($tmp, 0600);
@@ -527,6 +527,16 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if ($okw && rename($tmp, $SECF)) { $SEC = $new; $FIRE = $v; header('Location: cms.php?settings&fire=' . ($v ? 1 : 0) . '#fire'); exit; }
       @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
   }
+  if ($a === 'bunnykey') {                      /* the Bunny key: encrypted in secrets.php, never shown again; empty saves nothing */
+    $bk = trim((string)($_POST['bunny'] ?? '')); $tk = session_key(); $bdel = ($_POST['del'] ?? '') === '1';
+    if (!empty($_POST['try'])) { [$c] = bunny_get('statistics'); header('Location: cms.php?settings&bun=' . ($c === 200 ? 'yes' : (int)$c) . '#bunny'); exit; }
+    if ($bk === '' && !$bdel) { header('Location: cms.php?settings#bunny'); exit; }
+    if (!$SEC || $tk === null) $msg = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
+    else { $new = $SEC; $new['bunny'] = $bdel ? '' : seal($bk, $tk); $new['bunny_at'] = $bdel ? 0 : time(); $tmp = "$SECF." . bin2hex(random_bytes(4));
+      $okw = file_put_contents($tmp, "<?php /* Written by cms.php: the CMS password (hash only) and its keys (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n"); @chmod($tmp, 0600);
+      if ($okw && rename($tmp, $SECF)) { $SEC = $new; $GLOBALS['BUNNYKEY'] = $bdel ? '' : $bk; if (!$bdel) { [$c] = bunny_get('statistics'); if ($c === 200) bunny_stats(true); } else $c = 0; header('Location: cms.php?settings&bun=' . ($bdel ? 'del' : ($c === 200 ? 'yes' : (int)$c)) . '#bunny'); exit; }
+      @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
+  }
   if ($a === 'fire_test') { $c = fire_now('essai'); header('Location: cms.php?settings&fire=' . ($c === 200 ? 'yes' : 'no' . (int)$c) . '#fire'); exit; }
   if ($a === 'fire_go') { header('Content-Type: application/json'); $d = fire_due(); if ($d === 0) { $f = fire_state(); $retry = (int)($f['change'] ?? 0) <= (int)($f['last'] ?? 0); $c = fire_now(); $f = fire_state(); if ($retry) $f['retry'] = 1; fire_keep($f); echo json_encode(['fired' => $c]); } else echo json_encode(['wait' => $d]); exit; }
   if ($a === 'deepl') {                          /* the DeepL key, encrypted in secrets.php like the GitHub token */
@@ -784,6 +794,34 @@ const ICON_STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg>';
 
+/* Bunny Stream, read only: the library's statistics (views and watch time by day and by country, a year at most) and the views of each film.
+   The key is the library's API key (or a key allowed to read its statistics); kept six hours in cache/bunny-stats.json, never the key */
+function bunny_get($path) { $k = (string)($GLOBALS['BUNNYKEY'] ?? ''); if ($k === '') return [0, null];
+  $ctx = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'timeout' => 20, 'header' => "AccessKey: $k\r\nAccept: application/json\r\nUser-Agent: jjpo.us cms\r\n"]]);
+  $r = @file_get_contents('https://video.bunnycdn.com/library/644842/' . $path, false, $ctx); $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);
+  $c = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0; return [$c, $c === 200 ? json_decode((string)$r, true) : null]; }
+function bunny_stats($force = false) { global $CACHE; $f = "$CACHE/bunny-stats.json"; $o = json_decode((string)@file_get_contents($f), true);
+  if (!$force && is_array($o) && time() - (int)($o['t'] ?? 0) < 6 * 3600) return $o;
+  if (empty($GLOBALS['BUNNYKEY'])) return is_array($o) ? $o : null;
+  $n = ['t' => time(), 'days' => [], 'c30' => [], 'c365' => [], 'films' => []];
+  foreach ([365 => 'c365', 30 => 'c30'] as $d => $ck) { [$c, $j] = bunny_get('statistics?dateFrom=' . gmdate('Y-m-d\T00:00:00\Z', time() - ($d - 1) * 86400) . '&dateTo=' . gmdate('Y-m-d\T23:59:59\Z'));
+    if ($c !== 200 || !is_array($j)) { $n['error'] = $c; break; }
+    if ($d === 365) { foreach ((array)($j['viewsChart'] ?? []) as $k => $v) $n['days'][substr((string)$k, 0, 10)][0] = (int)$v; foreach ((array)($j['watchTimeChart'] ?? []) as $k => $v) $n['days'][substr((string)$k, 0, 10)][1] = (int)$v; }
+    foreach ((array)($j['countryViewCounts'] ?? []) as $k => $v) $n[$ck][strtoupper((string)$k)][0] = (int)$v; foreach ((array)($j['countryWatchTime'] ?? []) as $k => $v) $n[$ck][strtoupper((string)$k)][1] = (int)$v; }
+  if (empty($n['error'])) for ($pg = 1; $pg <= 5; $pg++) { [$c, $j] = bunny_get("videos?page=$pg&itemsPerPage=100&orderBy=date"); if ($c !== 200 || empty($j['items'])) break;
+    foreach ($j['items'] as $v) if (!empty($v['guid'])) $n['films'][] = [(string)($v['title'] ?? ''), (int)($v['views'] ?? 0), (string)$v['guid'], (int)($v['totalWatchTime'] ?? 0)]; if (count($j['items']) < 100) break; }
+  if (!empty($n['error']) && is_array($o)) { $o['error'] = $n['error']; return $o; }
+  $n['days'] = array_merge((array)($o['days'] ?? []), $n['days']); ksort($n['days']);   /* kept here day after day: the history goes beyond Bunny's year */
+  @file_put_contents($f, json_encode($n)); return $n; }
+function bunny_form($k) { global $SEC; $has = !empty($GLOBALS['BUNNYKEY']); $b = $_GET['bun'] ?? null; $at = (int)($SEC['bunny_at'] ?? 0); $exp = $at ? $at + 365 * 86400 : 0;
+  $why = fn($c) => $c === '401' ? tr('the key is refused', 'la clé est refusée', '키가 거부됨') : ($c === '403' ? tr('the key cannot read the statistics: give it the Statistics permission of the library', 'la clé ne peut pas lire les statistiques : donne-lui la permission Statistics de la bibliothèque', '키에 통계 권한이 없음: 라이브러리의 Statistics 권한을 주세요') : ($c === '0' ? tr('Bunny did not answer, try again later', 'Bunny n’a pas répondu, réessaie plus tard', 'Bunny 응답 없음, 나중에 다시 시도') : tr('answer ', 'réponse ', '응답 ') . $c));
+  return '<form method="post" autocomplete="off" class="fields" id="bunny"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="bunnykey"><h3>' . tr('Bunny key (statistics of the films)', 'Clé Bunny (statistiques des films)', 'Bunny 키 (영상 통계)') . '</h3>'
+    . ($b === 'yes' ? '<p class="ok">' . tr('Yes, Bunny answers.', 'Oui, Bunny répond.', '네, Bunny가 응답합니다.') . '</p>' : ($b !== null && $b !== 'saved' && $b !== 'del' ? '<p class="msg">' . tr('No: ', 'Non : ', '아니요: ') . e($why((string)$b)) . '.</p>' : ($b === 'saved' ? '<p class="ok">' . tr('Saved.', 'Enregistrée.', '저장했습니다.') . '</p>' : '')))
+    . '<div class="fld"><label>' . ($has ? tr('A key is saved. Paste a new one to replace it.', 'Une clé est enregistrée. Colle une nouvelle clé pour la remplacer.', '키가 저장되어 있습니다. 바꾸려면 새 키를 붙여 넣으세요.') : tr('A key allowed to read the Statistics of the video library 644842.', 'Une clé autorisée à lire les Statistics de la bibliothèque vidéo 644842.', '비디오 라이브러리 644842의 Statistics를 읽을 수 있는 키.')) . '</label><input type="password" name="bunny" autocomplete="off" spellcheck="false"></div>'
+    . ($has && $exp ? '<p' . ($exp - time() < 30 * 86400 ? ' class="msg"' : '') . '><small>' . ($exp - time() < 30 * 86400 ? tr('The key expires soon, around ', 'La clé expire bientôt, vers le ', '키가 곧 만료됩니다: ') : tr('Key valid until about ', 'Clé valable jusque vers le ', '키 유효 기한 (대략): ')) . date('d/m/Y', $exp) . tr(' if it was made for a year.', ' si elle a été faite pour un an.', ' (1년짜리 키 기준)') . '</small></p>' : '')
+    . '<button>' . tr('Save', 'Enregistrer', '저장') . '</button></form>'
+    . ($has ? '<form method="post" class="inl"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="bunnykey"><input type="hidden" name="try" value="1"><button>' . tr('Try', 'Essayer', '시험') . '</button></form>'
+      . '<form method="post" class="inl"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="bunnykey"><input type="hidden" name="del" value="1"><button class="lnk">' . tr('Remove', 'Retirer', '지우기') . '</button></form>' : ''); }
 /* the translation routine (and the DeepL key while one is saved): shown in the settings */
 function keys_forms() { global $DEEPL, $FIRE, $SEC, $msg; ?>
   <?php if ($SEC) { $dg = $_GET['deepl'] ?? null; ?>
@@ -1215,79 +1253,82 @@ let prev='';
     . '</section>';
   echo '</div>';
 } elseif (isset($_GET['stats'])) {
-  /* ---------- the statistics ---------- */
-  $per = [7 => tr('7 days', '7 jours', '7일'), 30 => tr('30 days', '30 jours', '30일'), 90 => tr('3 months', '3 mois', '3개월'), 365 => tr('12 months', '12 mois', '12개월')];
+  /* ---------- the statistics: the figures, one curve since 2018, the map and its countries, works and films, where the visitors came from ---------- */
+  $per = [30 => tr('30 days', '30 jours', '30일'), 365 => tr('12 months', '12 mois', '12개월'), 0 => tr('All', 'Tout', '전체')];
   $p = (int)($_GET['p'] ?? 30); if (!isset($per[$p])) $p = 30;
-  $to = st_day(); $from = st_day(time() - ($p - 1) * 86400); $S = st_sum($from, $to); $P = st_sum(st_day(time() - (2 * $p - 1) * 86400), st_day(time() - $p * 86400)); $first = st_first();
+  $first = st_first(); $to = st_day(); $from = $p ? st_day(time() - ($p - 1) * 86400) : ($first ?: $to);
+  $S = st_sum($from, $to); $P = $p ? st_sum(st_day(time() - (2 * $p - 1) * 86400), st_day(time() - $p * 86400)) : null;
   $dd = fn($d) => $LANG === 'kr' ? str_replace('-', '.', $d) : implode('/', array_reverse(explode('-', $d)));
-  $delta = function ($a, $b) { if (!$b) return ''; $d = (int)round(($a - $b) / $b * 100); return '<small>' . ($d >= 0 ? '+' : '') . $d . ' % ' . tr('vs the period before', 'sur la période d’avant', '이전 기간 대비') . '</small>'; };
+  $nf_ = fn($n) => number_format((float)$n, 0, ',', ' ');
+  $delta = function ($a, $b) { if (!$b) return ''; $d = (int)round(($a - $b) / $b * 100); return '<small>' . ($d >= 0 ? '+' : '') . $d . ' %</small>'; };
+  $nfm = $CACHE . '/ndx-stats.json'; if (isset($_GET['ndx']) && function_exists('ndx_import')) ndx_import(); $N = is_file($nfm) ? (json_decode((string)file_get_contents($nfm), true) ?: []) : [];
+  $B = bunny_stats(isset($_GET['bunny'])) ?: []; $bd = $B['days'] ?? [];
+  $bsum = function ($f, $t) use ($bd) { $v = 0; $w = 0; foreach ($bd as $d => $x) if ($d >= $f && $d <= $t) { $v += $x[0] ?? 0; $w += $x[1] ?? 0; } return [$v, $w]; };
+  [$bv, $bw] = $bsum($p ? $from : '0000', $to); [$pbv, $pbw] = $p ? $bsum(st_day(time() - (2 * $p - 1) * 86400), st_day(time() - $p * 86400)) : [0, 0];
+  $hrs = fn($sec) => $sec >= 3600 ? $nf_(round($sec / 3600)) . ' h' : $nf_(round($sec / 60)) . ' min';
   echo '<h1>' . tr('Statistics', 'Statistiques', '통계') . '</h1><p class="per">';
   foreach ($per as $n => $t) echo $n === $p ? '<b>' . $t . '</b>' : '<a href="cms.php?stats&amp;p=' . $n . '">' . $t . '</a>';
   echo '</p>';
-  /* the world map: the outlines of the countries (Natural Earth, public domain, in the repository), 1 px, grey to white with the visits of the new site
-     over the period and of the old site (Indexhibit) since it counts; the country and its number on hover or tap */
+  /* 1. the figures */
+  $oldv = $p ? 0 : array_sum(array_map(fn($x) => (int)($x[1] ?? 0), $N['months'] ?? []));
+  echo '<div class="nums">'
+    . '<div><b>' . $nf_($S['vis'] + $oldv) . '</b>' . tr('visitors', 'visiteurs', '방문자') . ($P ? $delta($S['vis'], $P['vis']) : ($oldv ? '<small>' . tr('of which the old site ', 'dont ancien site ', '이전 사이트 ') . $nf_($oldv) . '</small>' : '')) . '</div>'
+    . '<div><b>' . $nf_($S['v']) . '</b>' . tr('visits', 'visites', '방문') . ($P ? $delta($S['v'], $P['v']) : '') . '</div>'
+    . ($B ? '<div><b>' . $nf_($bv) . '</b>' . tr('film views', 'vues des films', '영상 조회') . ($P ? $delta($bv, $pbv) : '') . '</div><div><b>' . $hrs($bw) . '</b>' . tr('watched', 'regardées', '시청 시간') . ($P ? $delta($bw, $pbw) : '') . '</div>' : '')
+    . '</div>';
+  /* 2. one curve since February 2018: the old site by month, the new site, the films; a month with no figure stays empty */
+  $mon = []; foreach ($N['months'] ?? [] as $m => $x) $mon[$m][0] = (int)($x[1] ?? 0);
+  $SA = st_sum($first ?: $to, $to); foreach ($SA['by'] ?? [] as $d => $x) { $m = substr($d, 0, 7); $mon[$m][1] = ($mon[$m][1] ?? 0) + (int)$x[0]; }
+  foreach ($bd as $d => $x) { $m = substr($d, 0, 7); $mon[$m][2] = ($mon[$m][2] ?? 0) + (int)($x[0] ?? 0); }
+  if ($mon) { ksort($mon); $m0 = array_key_first($mon); $ml = []; for ($dt = new DateTime($m0 . '-01'), $end = date('Y-m'); $dt->format('Y-m') <= $end; $dt->modify('+1 month')) $ml[] = $dt->format('Y-m');
+    $mx = 1; foreach ($mon as $x) foreach ($x as $v) $mx = max($mx, $v); $W = 900; $H = 150; $n = max(1, count($ml) - 1); $X = fn($i) => round($i / $n * $W, 1); $Y = fn($v) => round($H - sqrt($v / $mx) * ($H - 6) - 1, 1);
+    $lines = ''; foreach ([0 => .45, 1 => 1, 2 => .7] as $k => $op) { $seg = []; $path = ''; foreach ($ml as $i => $m) { if (isset($mon[$m][$k])) $seg[] = $X($i) . ',' . $Y($mon[$m][$k]); else { if (count($seg) > 1) $path .= 'M' . implode('L', $seg); elseif (count($seg) === 1) $path .= 'M' . $seg[0] . 'h1'; $seg = []; } }
+      if (count($seg) > 1) $path .= 'M' . implode('L', $seg); elseif (count($seg) === 1) $path .= 'M' . $seg[0] . 'h1'; if ($path) $lines .= '<path d="' . $path . '" fill="none" stroke="#fff" stroke-opacity="' . $op . '" stroke-width="1" vector-effect="non-scaling-stroke"' . ($k === 0 ? ' stroke-dasharray="2 2"' : '') . '/>'; }
+    $years = ''; foreach ($ml as $i => $m) if (substr($m, 5) === '01') $years .= '<line x1="' . $X($i) . '" x2="' . $X($i) . '" y1="0" y2="' . $H . '" stroke="#222" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+    $lab = [tr('old site, visitors', 'ancien site, visiteurs', '이전 사이트, 방문자'), tr('site, visits', 'site, visites', '사이트, 방문'), tr('films, views', 'films, vues', '영상, 조회')];
+    echo '<section id="curve"><svg viewBox="0 0 ' . $W . ' ' . $H . '" preserveAspectRatio="none" style="width:100%;height:150px;display:block">' . $years . $lines . '<line id="cvx" x1="-9" x2="-9" y1="0" y2="' . $H . '" stroke="#666" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>'
+      . '<p class="cvl"><small id="cvw">' . e(substr($ml[0], 0, 4)) . ' – ' . e(substr(end($ml), 0, 4)) . ' · <span class="k0">┄ ' . $lab[0] . '</span> · <span class="k1">— ' . $lab[1] . '</span>' . ($bd ? ' · <span class="k2">— ' . $lab[2] . '</span>' : '') . '</small></p></section>';
+    echo '<script>{ const M=' . json_encode($ml) . ', V=' . json_encode(array_map(fn($m) => $mon[$m] ?? null, $ml)) . ', L=' . json_encode($lab, JSON_UNESCAPED_UNICODE) . ', sv=document.querySelector("#curve svg"), x=document.getElementById("cvx"), w=document.getElementById("cvw"), t0=w.innerHTML;
+  const at=e=>{ const r=sv.getBoundingClientRect(), i=Math.max(0,Math.min(M.length-1,Math.round((e.clientX-r.left)/r.width*(M.length-1)))); x.setAttribute("x1",i/(M.length-1||1)*' . $W . '); x.setAttribute("x2",i/(M.length-1||1)*' . $W . ');
+    const v=V[i]||{}; w.textContent=M[i]+" · "+[0,1,2].filter(k=>v[k]!=null).map(k=>L[k]+" "+v[k]).join(" · ")||M[i]; };
+  sv.addEventListener("pointermove",at); sv.addEventListener("pointerdown",at); sv.addEventListener("pointerleave",()=>{ x.setAttribute("x1",-9); x.setAttribute("x2",-9); w.innerHTML=t0; }); }</script>';
+  }
+  /* 3. the map, and the countries just under it: visits of the site and views of the films, two figures, never added */
+  $cs = []; foreach (st_countries($S) as $c => $n) if ($c[0] !== '~') $cs[$c] = $n;
+  $cf = []; foreach (($p === 30 ? ($B['c30'] ?? []) : ($B['c365'] ?? [])) as $c => $x) if (preg_match('/^[A-Z]{2}$/', $c)) $cf[$c] = (int)($x[0] ?? 0);
+  $all_c = array_unique(array_merge(array_keys($cs), array_keys($cf))); usort($all_c, fn($a, $b) => (($cs[$b] ?? 0) + ($cf[$b] ?? 0)) <=> (($cs[$a] ?? 0) + ($cf[$a] ?? 0)));
   $mapf = $CACHE . '/carte.svg'; if (!is_file($mapf) || filemtime($mapf) < time() - 7 * 86400) { [$mt] = read_file('serveur/s/carte.svg'); if ($mt) @file_put_contents($mapf, $mt); }
   $msvg = (string)@file_get_contents($mapf);
   if ($msvg !== '') {
-    $nfm = $CACHE . '/ndx-stats.json'; $Nm = is_file($nfm) ? (json_decode((string)file_get_contents($nfm), true) ?: []) : [];
-    $cv = []; foreach (st_countries($S) as $c => $n) if ($c[0] !== '~') $cv[$c] = ($cv[$c] ?? 0) + $n;
-    $old = []; foreach ($Nm['countries'] ?? [] as $c => $n) { $c = strtoupper((string)$c); if (preg_match('/^[A-Z]{2}$/', $c)) { $old[$c] = $n; $cv[$c] = ($cv[$c] ?? 0) + $n; } }
-    $mxc = max(1, max($cv ?: [0])); $css = '';
-    foreach ($cv as $c => $n) { $g = (int)round(70 + 185 * log(1 + $n) / log(1 + $mxc)); $css .= '#map #c-' . $c . '{stroke:rgb(' . "$g,$g,$g" . ')}'; }
-    $names = []; foreach ($cv as $c => $n) $names[$c] = [st_cname($c, $LANG), $n, $old[$c] ?? 0];
+    $ms_ = max(1, max($cs ?: [0])); $mf_ = max(1, max($cf ?: [0])); $css = ''; $names = [];
+    foreach ($all_c as $c) { $sh = max(isset($cs[$c]) ? log(1 + $cs[$c]) / log(1 + $ms_) : 0, isset($cf[$c]) ? log(1 + $cf[$c]) / log(1 + $mf_) : 0); $g = (int)round(70 + 185 * $sh); $css .= '#map #c-' . $c . '{stroke:rgb(' . "$g,$g,$g" . ')}'; $names[$c] = [st_cname($c, $LANG), $cs[$c] ?? 0, $cf[$c] ?? 0]; }
+    $vl = tr('visits', 'visites', '방문'); $fl = tr('film views', 'vues des films', '영상 조회');
     echo '<section id="map"><style>#map svg{width:100%;height:auto;display:block}#map path,#map circle{fill:none;pointer-events:all;stroke:#333;stroke-width:1;vector-effect:non-scaling-stroke}' . $css . '#map path:hover,#map circle:hover,#map .on{stroke:#fff}#map p{min-height:1.4em;margin:.4em 0 0}</style>'
-      . preg_replace('/^.*?(<svg)/s', '$1', $msvg)
-      . '<p><small id="mapw">' . tr('New site over the period, old site since ', 'Nouveau site sur la période, ancien site depuis ', '새 사이트는 이 기간, 이전 사이트는 ') . e((string)(array_key_first($Nm['days'] ?? []) ?? '')) . '</small></p></section>';
-    echo '<script>{ const N=' . json_encode($names, JSON_UNESCAPED_UNICODE) . ', w=document.getElementById("mapw"), t0=w.textContent; let on=null;
-  document.querySelectorAll("#map path,#map circle").forEach(el=>{ const c=el.id.slice(2), show=()=>{ if(on) on.classList.remove("on"); on=el; el.classList.add("on"); const x=N[c]; w.textContent=(x?x[0]:el.dataset.n)+" : "+(x?x[1]:0); };
-    el.addEventListener("mouseenter",show); el.addEventListener("click",show); el.addEventListener("mouseleave",()=>{ el.classList.remove("on"); on=null; w.textContent=t0; }); }); }</script>';
+      . preg_replace('/^.*?(<svg)/s', '$1', $msvg) . '<p><small id="mapw">&nbsp;</small></p>';
+    echo '<script>{ const N=' . json_encode($names, JSON_UNESCAPED_UNICODE) . ', w=document.getElementById("mapw"); let on=null;
+  document.querySelectorAll("#map path,#map circle").forEach(el=>{ const c=el.id.slice(2), show=()=>{ if(on) on.classList.remove("on"); on=el; el.classList.add("on"); const x=N[c]; w.textContent=(x?x[0]:el.dataset.n)+" : "+(x?x[1]:0)+" ' . $vl . '"' . ($B ? '+" · "+(x?x[2]:0)+" ' . $fl . '"' : '') . '; };
+    el.addEventListener("mouseenter",show); el.addEventListener("click",show); el.addEventListener("mouseleave",()=>{ el.classList.remove("on"); on=null; w.innerHTML="&nbsp;"; }); }); }</script>';
+    if ($all_c) { echo '<table class="kv"><tr><td></td><td><small>' . $vl . '</small></td>' . ($B ? '<td><small>' . $fl . '</small></td>' : '') . '</tr>';
+      foreach (array_slice($all_c, 0, 15) as $c) echo '<tr><td>' . e(st_cname($c, $LANG)) . '</td><td>' . ($cs[$c] ?? '') . '</td>' . ($B ? '<td>' . ($cf[$c] ?? '') . '</td>' : '') . '</tr>';
+      echo '</table>'; }
+    echo '</section>';
   }
-  if (!$first) echo '<p class="msg">' . tr('The counting starts with this version of the site: the first figures appear after the first visits.', 'Le comptage commence avec cette version du site : les premiers chiffres apparaissent après les premières visites.', '이번 버전부터 집계를 시작합니다. 첫 방문이 있으면 숫자가 나타납니다.') . '</p>';
-  $films = array_sum($S['p']); $pw = array_sum($S['w']);
-  echo '<div class="nums"><div><b>' . $S['v'] . '</b>' . tr('visits', 'visites', '방문') . $delta($S['v'], $P['v']) . '</div><div><b>' . $S['vis'] . '</b>' . tr('visitors', 'visiteurs', '방문자') . $delta($S['vis'], $P['vis']) . '</div><div><b>' . $films . '</b>' . tr('films started', 'films lancés', '영상 재생') . $delta($films, array_sum($P['p'])) . '</div></div>';
-  /* the visits day by day (by month over twelve months) */
-  $bars = []; if ($p === 365) { foreach ($S['by'] as $d => $x) { $m = substr($d, 0, 7); $bars[$m] = ($bars[$m] ?? 0) + $x[0]; } } else foreach ($S['by'] as $d => $x) $bars[$d] = $x[0];
-  $mx = max(1, max($bars ?: [0])); echo '<div class="bars">'; foreach ($bars as $d => $n) echo '<i' . ($n ? '' : ' class="z"') . ' style="height:' . max(1, round($n / $mx * 100)) . '%" title="' . e(($p === 365 ? $d : $dd($d)) . ' : ' . $n) . '"></i>'; echo '</div>';
-  echo '<p><small>' . $dd($from) . ' – ' . $dd($to) . ' · ' . tr('highest: ', 'au plus haut : ', '최고: ') . $mx . '</small></p>';
+  /* 4. works and films most seen, then where the visitors came from */
   $kv = function ($title, $rows, $id = '') { if (!$rows) return; echo '<section' . ($id ? ' id="' . $id . '"' : '') . '><h2>' . $title . '</h2><table class="kv">'; foreach ($rows as $r) echo '<tr><td>' . $r[0] . '</td><td>' . $r[1] . '</td></tr>'; echo '</table></section>'; };
-  $rows = []; foreach ($S['w'] as $s => $n) { $q = $S['q'][$s] ?? null; $f = $S['p'][$s] ?? 0;
-    $rows[] = [e(st_title($s)) . ($f ? '<small>' . $f . ' ' . tr('films started', 'films lancés', '영상 재생') . ($q && $q[1] ? ', ' . round($q[0] / $q[1] * 100) . ' % ' . tr('watched on average', 'regardé en moyenne', '평균 시청') : '') . '</small>' : ''), $n]; }
-  $kv(tr('Works most viewed', 'Œuvres les plus vues', '가장 많이 본 작품'), $rows);
-  /* where the visitors came from */
+  $rows = []; foreach ($S['w'] as $s_ => $n) { $q = $S['q'][$s_] ?? null; $f = $S['p'][$s_] ?? 0;
+    $rows[] = [e(st_title($s_)) . ($f ? '<small>' . $f . ' ' . tr('films started', 'films lancés', '영상 재생') . ($q && $q[1] ? ', ' . round($q[0] / $q[1] * 100) . ' % ' . tr('watched on average', 'regardé en moyenne', '평균 시청') : '') . '</small>' : ''), $n]; }
+  $kv(tr('Works most viewed on the site', 'Œuvres les plus vues sur le site', '사이트에서 가장 많이 본 작품'), $rows);
+  if (!empty($B['films'])) { $fs = $B['films']; usort($fs, fn($a, $b) => $b[1] <=> $a[1]); $kv(tr('Films most viewed on Bunny, since they were put there', 'Films les plus vus sur Bunny, depuis leur mise en ligne', 'Bunny에서 가장 많이 본 영상 (업로드 이후)'), array_map(fn($x) => [e($x[0]), $nf_($x[1])], array_slice(array_filter($fs, fn($x) => $x[1] > 0), 0, 15))); }
   $grp = ['s' => [], 'o' => [], 'l' => [], 'd' => []]; foreach ($S['r'] as $kk => $n) { [$g, $nm] = explode('|', $kk, 2); $grp[$g][$nm] = $n; }
-  echo '<section id="ref"><h2>' . tr('Where the visitors came from', 'D’où viennent les visiteurs', '방문자는 어디에서 왔나') . '</h2><table class="kv">';
-  foreach (['s' => tr('Search engines', 'Moteurs de recherche', '검색 엔진'), 'o' => tr('Social networks', 'Réseaux', '소셜 네트워크'), 'l' => tr('Sites and links', 'Sites et liens', '사이트와 링크'), 'd' => tr('Direct: address typed, bookmark, app, mail', 'Accès direct : adresse tapée, favori, appli, mail', '직접 방문: 주소 입력, 즐겨찾기, 앱, 메일')] as $g => $t) {
-    if (!$grp[$g]) continue; $tot = array_sum($grp[$g]); echo '<tr><td><b style="font-weight:normal;color:#fff">' . $t . '</b></td><td>' . $tot . '</td></tr>';
-    if ($g !== 'd') { arsort($grp[$g]); foreach ($grp[$g] as $nm => $n) { $land = '';
-        if ($g === 'l' && !empty($S['rl'][$nm])) { arsort($S['rl'][$nm]); $land = '<small>' . tr('arrived on ', 'arrivés sur ', '도착 페이지: ') . e(implode(', ', array_map(fn($x, $c) => st_title($x) . ($c > 1 ? " ($c)" : ''), array_keys($S['rl'][$nm]), $S['rl'][$nm]))) . '</small>'; }
-        echo '<tr><td>&nbsp;&nbsp;' . e($nm) . $land . '</td><td>' . $n . '</td></tr>'; } } }
-  echo '</table><p><small>' . tr('The words typed in Google or Naver are not passed on to the sites they lead to: they are read in Google Search Console and Naver Search Advisor, once the site is proved yours there (codes in the settings).', 'Les mots tapés dans Google ou Naver ne sont pas transmis aux sites où ils mènent : ils se lisent dans Google Search Console et Naver Search Advisor, une fois le site prouvé à toi chez eux (codes dans les réglages).', 'Google이나 Naver에 입력한 검색어는 사이트에 전달되지 않습니다. Google Search Console과 Naver Search Advisor에서 사이트 소유를 확인한 뒤 그곳에서 볼 수 있습니다 (코드는 설정에).') . '</small></p></section>';
-  $kv(tr('First page seen', 'Première page vue', '첫 페이지'), array_map(fn($x, $n) => [e(st_title($x)), $n], array_keys($S['e']), $S['e']));
-  $kv(tr('Countries, from the time zone of the visitor', 'Pays, d’après le fuseau horaire du visiteur', '국가 (방문자 시간대 기준)'), array_map(fn($c, $n) => [e($c[0] === '~' ? str_replace('_', ' ', substr($c, 1)) : st_cname($c, $LANG)), $n], array_keys($co = st_countries($S)), $co));
-  $kv(tr('Language of the site', 'Langue du site', '사이트 언어'), array_map(fn($l, $n) => [strtoupper($l), $n], array_keys($S['l']), $S['l']));
-  $kv(tr('Language of the browser', 'Langue du navigateur', '브라우저 언어'), array_map(fn($l, $n) => [strtoupper($l), $n], array_keys($S['bl']), $S['bl']));
-  $kv(tr('Phone or computer', 'Téléphone ou ordinateur', '휴대폰 또는 컴퓨터'), array_map(fn($d, $n) => [$d === 'm' ? tr('Phone, tablet', 'Téléphone, tablette', '휴대폰, 태블릿') : tr('Computer', 'Ordinateur', '컴퓨터'), $n], array_keys($S['d']), $S['d']));
+  if (array_filter($grp)) { echo '<section id="ref"><h2>' . tr('Where the visitors came from', 'D’où viennent les visiteurs', '방문자는 어디에서 왔나') . '</h2><table class="kv">';
+    foreach (['s' => tr('Search engines', 'Moteurs de recherche', '검색 엔진'), 'o' => tr('Social networks', 'Réseaux', '소셜 네트워크'), 'l' => tr('Sites and links', 'Sites et liens', '사이트와 링크'), 'd' => tr('Direct', 'Accès direct', '직접 방문')] as $g => $t) {
+      if (!$grp[$g]) continue; echo '<tr><td><b style="font-weight:normal;color:#fff">' . $t . '</b></td><td>' . array_sum($grp[$g]) . '</td></tr>';
+      if ($g !== 'd') { arsort($grp[$g]); foreach ($grp[$g] as $nm => $n) echo '<tr><td>&nbsp;&nbsp;' . e($nm) . '</td><td>' . $n . '</td></tr>'; } }
+    echo '</table></section>'; }
+  $kv(tr('Phone or computer', 'Téléphone ou ordinateur', '휴대폰 또는 컴퓨터'), array_map(fn($d, $n) => [$d === 'm' ? tr('Phone, tablet', 'Téléphone, tablette', '휴대폰, 태블릿') : tr('Computer', 'Ordinateur', '컴퓨터'), $n], array_keys($S['d'] ?? []), $S['d'] ?? []));
   $kv(tr('PDF downloaded', 'PDF téléchargés', 'PDF 다운로드'), array_map(fn($k_, $n) => [(strpos($k_, 'cv') === 0 ? 'CV' : 'Portfolio') . ' ' . strtoupper(substr($k_, -2)), $n], array_keys($S['dl']), $S['dl']));
-  /* the old site (Indexhibit): its own monthly summary since 2018 and the detailed visits it still holds; totals only, read once a day */
-  $nf = $CACHE . '/ndx-stats.json'; $N = is_file($nf) ? json_decode((string)file_get_contents($nf), true) : null;
-  if (isset($_GET['ndx']) && function_exists('ndx_import')) $N = ndx_import() ?: $N;   /* read again only on demand (cms.php?stats&ndx) */
-  if ($N && !empty($N['months'])) {
-    echo '<section id="ndx"><h2>' . tr('The old site (Indexhibit)', 'L’ancien site (Indexhibit)', '이전 사이트 (Indexhibit)') . '</h2>';
-    $ms = $N['months']; $f0 = array_key_first($ms); $f1 = array_key_last($ms); $all_m = []; for ($d = new DateTime($f0 . '-01'); $d->format('Y-m') <= $f1; $d->modify('+1 month')) $all_m[] = $d->format('Y-m');
-    $hits = array_sum(array_column($ms, 0)); $uniq = array_sum(array_column($ms, 1)); $gap = count($all_m) - count($ms);
-    echo '<div class="nums"><div><b>' . number_format($hits, 0, ',', ' ') . '</b>' . tr('pages seen', 'pages vues', '페이지 조회') . '</div><div><b>' . number_format($uniq, 0, ',', ' ') . '</b>' . tr('visitors, month by month', 'visiteurs, mois par mois', '방문자 (월별 합계)') . '</div><div><b>' . count($ms) . '</b>' . tr('months counted', 'mois relevés', '집계된 달') . '</div></div>';
-    $mx = max(1, max(array_column($ms, 0))); echo '<div class="bars">';
-    foreach ($all_m as $m) echo isset($ms[$m]) ? '<i style="height:' . max(1, round($ms[$m][0] / $mx * 100)) . '%" title="' . e($m . ' : ' . $ms[$m][0] . ' / ' . $ms[$m][1]) . '"></i>' : '<i class="g" title="' . e($m . ' : ' . tr('not counted', 'pas de relevé', '집계 없음')) . '"></i>';
-    echo '</div><p><small>' . e($f0 . ' – ' . $f1) . ($gap ? ' · ' . $gap . ' ' . tr('months without figures, left empty', 'mois sans relevé, laissés vides', '집계 없는 달 (빈칸)') : '') . '</small></p>';
-    if (!empty($N['days'])) { $dy = $N['days']; $all = array_sum(array_column($dy, 0)); $rb = array_sum(array_column($dy, 2)); $mxd = max(1, max(array_map(fn($x) => $x[0] - $x[2], $dy)));
-      echo '<h2>' . tr('Its detailed visits', 'Ses visites détaillées', '상세 방문 기록') . '</h2><div class="bars">'; foreach ($dy as $d => $x) echo '<i style="height:' . max(1, round(($x[0] - $x[2]) / $mxd * 100)) . '%" title="' . e($dd($d) . ' : ' . ($x[0] - $x[2]) . ' · ' . $x[1] . ' ' . tr('visitors', 'visiteurs', '방문자')) . '"></i>'; echo '</div>';
-      echo '<p><small>' . $dd(array_key_first($dy)) . ' – ' . $dd(array_key_last($dy)) . ' · ' . (!empty($N['noagent']) ? $all . ' ' . tr('pages seen; the old site did not keep the browser, so robots are counted in', 'pages vues ; l’ancien site ne gardait pas le navigateur, les robots y sont donc comptés', '페이지 조회 (이전 사이트는 브라우저 정보를 남기지 않아 로봇도 포함)') : ($all - $rb) . ' ' . tr('pages seen by people', 'pages vues par des personnes', '사람이 본 페이지') . ', ' . $rb . ' ' . tr('more by robots, set apart', 'de plus par des robots, écartées', '로봇 조회 (제외)') . ' (' . $all . ')') . '</small></p>'; }
-    $kv(tr('Its pages most seen', 'Ses pages les plus vues', '가장 많이 본 페이지'), array_map(fn($u, $n) => [e(urldecode($u)), $n], array_keys(array_slice($N['pages'] ?? [], 0, 15, true)), array_slice($N['pages'] ?? [], 0, 15, true)));
-    $kv(tr('Its countries', 'Ses pays', '국가'), array_map(fn($c, $n) => [e(st_cname($c, $LANG)), $n], array_keys(array_slice($N['countries'] ?? [], 0, 15, true)), array_slice($N['countries'] ?? [], 0, 15, true)));
-    $kv(tr('Where its visitors came from', 'D’où venaient ses visiteurs', '방문자는 어디에서 왔나'), array_map(fn($k_, $n) => [e(explode('|', $k_, 2)[1] ?? $k_), $n], array_keys(array_slice($N['refs'] ?? [], 0, 15, true)), array_slice($N['refs'] ?? [], 0, 15, true)));
-    echo '<p><small>' . tr('Read only from the old site’s database, once a day; only totals are kept here, no address or visitor.', 'Lues seulement dans la base de l’ancien site, une fois par jour ; seuls des totaux sont gardés ici, aucune adresse ni visiteur.', '이전 사이트 데이터베이스에서 하루 한 번 읽기만 합니다. 합계만 보관하며 주소나 방문자 정보는 보관하지 않습니다.') . '</small></p></section>';
-  }
-  echo '<section><p><small>' . ($first ? tr('Counted since ', 'Comptées depuis le ', '집계 시작일: ') . $dd($first) . '. ' : '') . tr('A visit is one opening of the site; a visitor, one browser on one day (someone who comes back another day counts again). No cookie, no address kept, no outside service; robots and your own visits signed in to this CMS are not counted. The old site (Indexhibit) keeps its own statistics in its database, in its own admin; they are not read here.', 'Une visite, c’est une ouverture du site ; un visiteur, un navigateur sur une journée (quelqu’un qui revient un autre jour compte à nouveau). Sans cookie, aucune adresse gardée, aucun service extérieur ; les robots et tes propres visites connectées à ce CMS ne sont pas comptés. L’ancien site (Indexhibit) garde ses propres statistiques dans sa base, dans son admin ; elles ne sont pas lues ici.', '방문은 사이트를 한 번 연 것, 방문자는 하루 동안의 브라우저 하나입니다 (다른 날 다시 오면 다시 셉니다). 쿠키 없음, 주소 저장 없음, 외부 서비스 없음. 로봇과 이 CMS에 로그인한 본인의 방문은 세지 않습니다. 예전 사이트(Indexhibit)의 통계는 그 데이터베이스와 관리 화면에 따로 있으며 여기서 읽지 않습니다.') . '</small></p></section>';
+  /* one line of notes */
+  echo '<p class="note"><small>' . tr('New site counted since ', 'Nouveau site compté depuis le ', '새 사이트 집계 시작: ') . ($first ? $dd($first) : '–') . (!empty($N['months']) ? tr('; old site by month since ', ' ; ancien site par mois depuis ', '; 이전 사이트 월별 집계 ') . e(array_key_first($N['months'])) . tr(', robots included', ', robots compris', ', 로봇 포함') : '') . ($B ? tr('; films: Bunny, a year at most', ' ; films : Bunny, un an au plus', '; 영상: Bunny, 최대 1년') . (!empty($B['error']) ? ' (' . tr('last reading failed: ', 'dernière lecture échouée : ', '마지막 읽기 실패: ') . (int)$B['error'] . ')' : '') : tr('; films: Bunny key not given yet (Settings, Access)', ' ; films : clé Bunny pas encore donnée (Réglages, Accès)', '; 영상: Bunny 키 없음 (설정, 접근)')) . '.</small></p>';
 } else {
   /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
   $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
