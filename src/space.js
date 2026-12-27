@@ -22,10 +22,10 @@ import * as THREE from 'three';
 /* Vessels of Light (Gwangju National Museum), from the plan (화면1 1000 x 1000 mm, 화면2 3940 mm, films 1200 x 1200 and 3254 x 1200 px) and the drawing:
    an alcove, a curved screen around it, taken to wrap 234 degrees so that its opening is 3.94 m wide and its pixels stay square (radius 2.27 m, 3.42 m high);
    the round screen (1 m) in the middle on a thin pole, its centre at 1.6 m; mirrors on the floor and the ceiling of the alcove; seen from outside through a round hole
-   in the wall (2.75 m across, centre 1.6 m). The curve is made of flat strips. vessel = R, H, z of the wall, the hole */
+   in the wall (3.2 m across, centre 1.9 m, from the film shot in the room). The curve is made of flat strips. vessel = R, H, z of the wall, the hole */
 function vessel(){ const R=2.27, H=3.42, A=234, N=12, d=Math.PI/180, st=A/N, rc=R*Math.cos(st/2*d), zf=-R*Math.cos(A/2*d), s=[{ cut:[0,1,0,1], h:1, at:[0,1.6,0], turn:0, round:true, film:1 }];
   for(let i=0;i<N;i++){ const f=-A/2+(i+.5)*st; s.push({ cut:[i/N,(i+1)/N,0,1], h:H, at:[rc*Math.sin(f*d),H/2,-rc*Math.cos(f*d)], turn:-f }); }
-  return { top:'none', ceiling:4, glow:.5, matte:.3, shade:.4, reach:24, vessel:{ R, H, z:zf, hole:[0,1.6,1.375], echo:3 }, screens:s,
+  return { top:'none', ceiling:4, glow:.5, matte:.3, shade:.4, reach:24, vessel:{ R, H, z:zf, hole:[0,1.9,1.6], echo:3 }, screens:s,
     camera:{ mid:[0,0], out:[4.7,5.3], look:1.6, start:0, turn:[-.28,.28], inside:[.15,2.75,0] },
     people:[ { who:'*', x:-.45, z:zf+.9, a:180, thin:.95, t:0 } ] }; }   /* one visitor, a different one each time (*), in front of the hole, seen from behind */
 export const ROOMS = {
