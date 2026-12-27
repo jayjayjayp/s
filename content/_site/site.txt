@@ -13,6 +13,7 @@ soil-water-hand
 barren-garden
 a-room-of-quiet-contemplation
 instant-karma
+song-of-the-stones
 winter-time
 resonances
 seeking-you
@@ -46,7 +47,6 @@ winter-time 1
 REEL ONLY
 sous-l-eau
 from-the-hands
-song-of-the-stones
 chollo-chollo
 drift-away
 
