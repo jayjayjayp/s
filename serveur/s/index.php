@@ -332,7 +332,8 @@ function ndx_db() {
 }
 /* the old site's figures (Indexhibit), read only, kept as totals in cache/ndx-stats.json: by month since 2018 (its own summary),
    by day, page, country and origin for the detailed visits it still holds. No address, no visitor: only counts. Robots apart, both figures kept */
-function ndx_import() {
+function ndx_import() { try { return ndx_import_(); } catch (\Throwable $e) { @file_put_contents(__DIR__ . '/cache/ndx-error.txt', date('c') . ' ' . get_class($e) . ' line ' . $e->getLine() . ': ' . substr(preg_replace('/\s+/', ' ', $e->getMessage()), 0, 300)); return null; } }   /* a failure never stops the page */
+function ndx_import_() {
   [$db, $pre] = ndx_db(); if (!$db) return null;
   $T = fn($n) => '`' . $db->real_escape_string($pre . $n) . '`'; $q = fn($sql) => $db->query($sql);
   $BOT = "(hit_agent = '' OR hit_agent REGEXP 'bot|crawl|spider|slurp|yeti|daumoa|facebookexternalhit|meta-externalagent|bingpreview|headless|python|curl|wget|java/|go-http|scrapy|ahrefs|semrush|mj12|dotbot|petal|bytespider|gptbot|claude|perplexity|amazonbot|applebot')";
@@ -344,7 +345,7 @@ function ndx_import() {
   if ($r = $q("SELECT hit_referrer, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT AND hit_referrer <> '' GROUP BY hit_referrer")) while ($x = $r->fetch_row()) { $f = st_ref((string)$x[0]); if ($f) { $k = $f[0] . '|' . $f[1]; $o['refs'][$k] = ($o['refs'][$k] ?? 0) + (int)$x[1]; } }   /* only the kind and the site: never the address it came from */
   arsort($o['refs']); $o['refs'] = array_slice($o['refs'], 0, 40, true);
   if ($r = $q("SELECT stor_url, stor_count FROM " . $T('stats_exhibits') . " ORDER BY stor_count DESC LIMIT 80")) while ($x = $r->fetch_row()) { $u = (string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'; $o['exhibits'][$u] = ($o['exhibits'][$u] ?? 0) + (int)$x[1]; }
-  $rows = (int)($q("SELECT COUNT(*) FROM " . $T('stats'))->fetch_row()[0] ?? 0); $bots = (int)($q("SELECT SUM($BOT) FROM " . $T('stats'))->fetch_row()[0] ?? 0);
+  $one = function ($sql) use ($q) { $r = $q($sql); return $r ? (int)($r->fetch_row()[0] ?? 0) : -1; }; $rows = $one("SELECT COUNT(*) FROM " . $T('stats')); $bots = $one("SELECT SUM($BOT) FROM " . $T('stats'));
   $o['check'] = ['rows' => $rows, 'rows_summed' => array_sum(array_column($o['days'], 0)), 'robots' => $bots, 'months' => count($o['months']), 'months_hits' => array_sum(array_column($o['months'], 0))];
   @file_put_contents(__DIR__ . '/cache/ndx-stats.json', json_encode($o, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
   return $o;
@@ -373,6 +374,7 @@ if (isset($_GET['imgls']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['im
    The database access is read by the server from Indexhibit's own configuration and never shown; no address, no single visit, only counts */
 if (isset($_GET['ndximport'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   $f = __DIR__ . '/cache/ndx-stats.json'; $o = (is_file($f) && time() - filemtime($f) < 600) ? json_decode((string)file_get_contents($f), true) : ndx_import();   /* at most once in ten minutes */
+  if (!$o) { $er = (string)@file_get_contents(__DIR__ . '/cache/ndx-error.txt'); echo json_encode(['found' => false, 'error' => preg_replace('/\b\w+@[\w.]+|\bpass\w*\b.*$/i', '…', $er)]); exit; }
   echo json_encode($o ? ['check' => $o['check'], 'first_month' => array_key_first($o['months']), 'last_month' => array_key_last($o['months']), 'days' => count($o['days'])] : ['found' => false]); exit; }
 if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
