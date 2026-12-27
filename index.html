@@ -675,7 +675,7 @@ function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===s
 let GRIDDPR=0, GRIDOLD=false, GRIDEST=false, GRIDCHK=false;   /* ?gridcheck only */
 /* the rule "never larger than its pixels": the limit is the picture's width in CSS pixels, whatever the screen's density.
    To compare (test only): ?grid=dpr counts the screen's density (&dpr=3 imitates a phone) */
-const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'dpr', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
+const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'css', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
 const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.min(3,Math.max(1,devicePixelRatio||1)));   /* the screen's density counts: never larger than the file's own pixels on this screen (JJ, 27/12) */
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
