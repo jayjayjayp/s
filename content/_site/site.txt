@@ -9,10 +9,8 @@ voyage-et-rencontre-de-la-delegation-diplomatique
 une-nuit-a-akamagaseki
 mouvement
 a-collectors-mind
-soil-water-hand
 barren-garden
 a-room-of-quiet-contemplation
-instant-karma
 song-of-the-stones
 winter-time
 resonances
@@ -49,6 +47,8 @@ sous-l-eau
 from-the-hands
 chollo-chollo
 drift-away
+soil-water-hand
+instant-karma
 
 COMMISSIONS
 concept-korea
