@@ -22,8 +22,8 @@ if (isset($_GET['lang']) && in_array($_GET['lang'], LANGS, true)) {
 }
 $LANG = in_array($_COOKIE['cmslang'] ?? '', LANGS, true) ? $_COOKIE['cmslang'] : 'en';
 function tr($en, $fr, $kr) { global $LANG; return $LANG === 'fr' ? $fr : ($LANG === 'kr' ? $kr : $en); }
-function langbar() { global $LANG; $q = $_GET; $o = [];
-  foreach (['en' => 'EN', 'fr' => 'FR', 'kr' => '한'] as $l => $t) { $q['lang'] = $l; $o[] = $l === $LANG ? "<b>$t</b>" : '<a href="cms.php?' . htmlspecialchars(http_build_query($q), ENT_QUOTES) . '">' . $t . '</a>'; }
+function langbar() { global $LANG; $q = $_GET; $o = []; $star = $GLOBALS['LSTAR'] ?? [];   /* one choice for the whole CMS, as on the site: the two other languages only, an asterisk on those waiting for a translation */
+  foreach (['fr' => 'FR', 'en' => 'EN', 'kr' => '한'] as $l => $t) { if ($l === $LANG) continue; $q['lang'] = $l; unset($q['y']); $o[] = '<a class="lsw" href="cms.php?' . htmlspecialchars(http_build_query($q), ENT_QUOTES) . '">' . $t . (!empty($star[strtoupper($l)]) ? '*' : '') . '</a>'; }
   return '<span class="lang">' . implode(' ', $o) . '</span>'; }
 
 /* ---------- the password and the GitHub token ----------
@@ -132,6 +132,26 @@ function gh($method, $path, $body = null, $timeout = 15) {
   $code = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0;
   return [$code, $r ? json_decode($r, true) : null];
 }
+/* several files in one commit (git data API), each checked against the version read before ($expect: path => sha) */
+function write_files($files, $msg, $expect = []) {
+  global $CACHE;
+  [$c, $ref] = gh('GET', 'git/ref/heads/' . BRANCH); $head = $ref['object']['sha'] ?? ''; if (!$head) return tr('GitHub did not answer: try again.', 'GitHub n’a pas répondu : réessaie.', 'GitHub 응답 없음: 다시 시도해 주세요.');
+  foreach ($expect as $path => $sha) { [$c, $j] = gh('GET', 'contents/' . $path . '?ref=' . $head); if (($j['sha'] ?? '') !== $sha) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.'); }
+  [$c, $cm] = gh('GET', 'git/commits/' . $head); $base = $cm['tree']['sha'] ?? ''; $tree = [];
+  foreach ($files as $path => $text) $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => str_replace(["\r\n", "\r"], "\n", $text)];
+  [$c, $t] = gh('POST', 'git/trees', ['base_tree' => $base, 'tree' => $tree]); if (empty($t['sha'])) return tr('GitHub did not take the change.', 'GitHub n’a pas pris la modification.', 'GitHub에 저장되지 않았습니다.');
+  [$c, $nc] = gh('POST', 'git/commits', ['message' => $msg, 'tree' => $t['sha'], 'parents' => [$head]]); if (empty($nc['sha'])) return tr('GitHub did not take the change.', 'GitHub n’a pas pris la modification.', 'GitHub에 저장되지 않았습니다.');
+  [$c, $u] = gh('PATCH', 'git/refs/heads/' . BRANCH, ['sha' => $nc['sha']]); if ($c !== 200) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
+  $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: [];
+  foreach ($files as $path => $text) { $text = str_replace(["\r\n", "\r"], "\n", $text); $dest = $CACHE . '/' . $path; @mkdir(dirname($dest), 0755, true); file_put_contents($dest, $text); $shas[$path] = sha1('blob ' . strlen($text) . "\0" . $text); }
+  file_put_contents($CACHE . '/shas.json', json_encode($shas)); return '';
+}
+/* the translations waiting, as a short list in the repository (content/_site/a-traduire.json): work, field, language written, languages to do, fingerprint of the text written; no text */
+function tr_queue($s) { global $CACHE; $q = [];
+  foreach ($s as $k => $v) { if (empty($v['todo'])) continue; [$w, $h, $o] = explode('|', $k); $id = "$w|$h|{$v['todo']}";
+    if (!isset($q[$id])) { $src = (string)part_of((string)@file_get_contents("$CACHE/content/$w/work.txt"), $h, $v['todo']); $q[$id] = ['work' => $w, 'field' => $h, 'from' => $v['todo'], 'to' => [], 'source' => $v['sh'] ?? md5($src)]; }
+    $q[$id]['to'][] = $o; }
+  return json_encode(array_values($q), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"; }
 function read_file($path) {                       /* [text, sha], or [null, null] when the file is not there */
   [$code, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
   if ($code !== 200 || !isset($j['content'])) return [null, null];
@@ -287,17 +307,15 @@ function pdf_state() {
 }
 /* one language at a time: FR EN 한 above the fields, the other languages kept in the form (hidden), so nothing is lost when saving.
    $empty: the languages with nothing written, marked on their tab */
-function ltabs($empty = []) { global $LANG; $o = '<div class="lt">';
-  foreach (['FR' => 'FR', 'EN' => 'EN', 'KR' => '한'] as $L => $t) $o .= '<button type="button" data-lt="' . $L . '"' . (strtoupper($LANG) === $L ? ' class="on"' : '') . '>' . $t . (in_array($L, $empty, true) ? '<i>' . tr('empty', 'vide', '비어 있음') . '</i>' : '') . '</button>';
-  return $o . '</div>'; }
+function ltabs($empty = []) { global $LANG; return in_array(strtoupper($LANG), $empty, true) ? '<small class="miss">' . tr('missing', 'manque', '없음') . '</small>' : ''; }   /* the language is chosen once, at the top */
 function lp($L) { global $LANG; return ' data-lp="' . $L . '"' . (strtoupper($LANG) === $L ? '' : ' hidden'); }
 function pdf_rows() {
   $p = pdf_state(); $k = e(csrf()); $miss = [];
   foreach (['fr', 'en', 'kr'] as $l) foreach (PDFN as $key => $label) if (empty($p["$key-$l"])) $miss[] = strtoupper($l);
-  $o = ltabs(array_unique($miss)) . '<div class="list pdfs" id="pdf">';
-  foreach (['fr', 'en', 'kr'] as $l) foreach (PDFN as $key => $label) { $d = $p["$key-$l"] ?? 0;
+  global $LANG; $o = '<div class="list pdfs" id="pdf">';
+  foreach ([$LANG] as $l) foreach (PDFN as $key => $label) { $d = $p["$key-$l"] ?? 0;
     $o .= '<form method="post" enctype="multipart/form-data" class="row"' . lp(strtoupper($l)) . '><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="pdf"><input type="hidden" name="p" value="' . $key . '-' . $l . '">'
-      . '<a href="' . $key . '/' . ($l === 'en' ? '' : "$l/") . '" target="_blank">' . $label . ' ' . strtoupper($l) . '</a><small>' . ($d ? date('d/m/Y', $d) : tr('not found', 'introuvable', '없음')) . '</small>'
+      . '<a href="' . $key . '/' . ($l === 'en' ? '' : "$l/") . '" target="_blank">' . $label . '</a><small>' . ($d ? date('d/m/Y', $d) : tr('not found', 'introuvable', '없음')) . '</small>'
       . '<label class="lnk">' . tr('Replace', 'Remplacer', '교체') . '<input type="file" name="f" accept="application/pdf,.pdf" hidden onchange="this.form.submit()"></label></form>'; }
   return $o . '</div>';
 }
@@ -506,11 +524,11 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       foreach ($changed as [$h, $lg, $o]) {
         $src = (string)part_of($new, $h, $lg); if ($src === '') continue;
         $out = deepl(explode("\n", str_replace('· ', '', $src)), $lg, $o);
-        if ($out === null) { $s["$slug|$h|$o"] = ($s["$slug|$h|$o"] ?? []) + ['todo' => $lg]; $s["$slug|$h|$o"]['todo'] = $lg; $todo[$o] = 1; continue; }
+        if ($out === null) { $s["$slug|$h|$o"] = ($s["$slug|$h|$o"] ?? []) + ['todo' => $lg]; $s["$slug|$h|$o"]['todo'] = $lg; $s["$slug|$h|$o"]['th'] = md5((string)part_of($new, $h, $o)); $s["$slug|$h|$o"]['sh'] = md5($src); $todo[$o] = 1; continue; }   /* th: the text there when it started waiting; it changes once the translation is installed */
         $new = set_part($new, $h, $o, implode("\n", $out)); $s["$slug|$h|$o"] = ['h' => md5((string)part_of($new, $h, $o)), 'auto' => 1]; $done[$o] = 1; }
       $ajax = !empty($_POST['ajax']); $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
       if ($new === $txt) { if ($ajax) $json(['ok' => true, 'same' => true]); header("Location: cms.php?w=$slug&ok=0"); exit; }
-      $msg = write_file($path, $new, $sha, "CMS: $slug");
+      $msg = write_files([$path => $new, 'content/_site/a-traduire.json' => tr_queue($s)], "CMS: $slug", [$path => $sha]);   /* the text and the list of what waits for a translation, in one commit */
       if ($ajax) { if (!$msg) tr_keep($s); $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => array_keys($done), 'todo' => array_keys($todo)]); }
       if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
     }
@@ -709,6 +727,14 @@ const ICON_STATS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>';
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg>';
+
+/* a translation waiting (todo) is done once the site's own copy of the file shows another text in that language: the asterisk goes then, not before */
+function tr_sync() { global $CACHE; $s = tr_state(); $ch = false;
+  foreach ($s as $k => $v) { if (empty($v['todo']) || empty($v['th'])) continue; [$w, $h, $o] = explode('|', $k); $t = @file_get_contents("$CACHE/content/$w/work.txt"); if ($t === false) continue;
+    $cur = (string)part_of($t, $h, $o); if ($cur !== '' && md5($cur) !== $v['th']) { $s[$k] = ['h' => md5($cur), 'auto' => 1]; $ch = true; } }
+  if ($ch) tr_keep($s); return $s; }
+if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? '');
+  foreach ($TS_ as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); if ($wq_ === '' || $w === $wq_) $LSTAR[$o] = 1; } }
 ?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'ko' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
 <style>
@@ -758,7 +784,7 @@ small{color:#999;font-size:14px;line-height:1.5}
 #ed .ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#ed .ed-t{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #222}#ed .ed-row button:first-child{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
-.lang{font-size:15px;color:#777}.lang b{color:#fff;font-weight:normal}.lang a{color:#999;margin:0 .15em}
+.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 </style></head><body>
 <header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="' . (rt_now() === 'new' ? '/' : './') . '" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
 <?php
@@ -1156,7 +1182,7 @@ let prev='';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
   echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Site', 'Site', '사이트') . '</span></div>';
   foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true);
-    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
     echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form></div>'; }
   echo '</div>';
@@ -1167,5 +1193,11 @@ let prev='';
 <script>/* the language tabs: show one language, keep the others in the form */
 document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld')||document;
   t.addEventListener('click',e=>{ const b=e.target.closest('button[data-lt]'); if(!b) return; t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-    box.querySelectorAll('[data-lp]').forEach(x=>x.hidden=x.dataset.lp!==b.dataset.lt); }); });</script>
+    box.querySelectorAll('[data-lp]').forEach(x=>x.hidden=x.dataset.lp!==b.dataset.lt); }); });
+/* changing the language never loses what is being typed: the forms changed are saved first, and the page comes back at the same place */
+document.querySelectorAll('form').forEach(f=>f.addEventListener('input',()=>{ f.dataset.dirty=1; }));
+document.querySelectorAll('a.lsw').forEach(a=>a.addEventListener('click',async e=>{ e.preventDefault();
+  for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); }catch(x){} }
+  location.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'y='+Math.round(scrollY); }));
+{ const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>scrollTo(0,y)); }</script>
 </body></html>
