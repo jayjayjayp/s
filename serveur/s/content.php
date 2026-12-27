@@ -30,6 +30,9 @@ function get($url) {
   return @file_get_contents($url, false, $ctx);
 }
 
+/* a file written whole or not at all: beside it first, then in its place; a write cut short (no room left, a process stopped) never leaves an empty text on the site */
+if (!function_exists('put_whole')) { function put_whole($dest, $txt) { @mkdir(dirname($dest), 0755, true); $tmp = $dest . '.tmp-' . bin2hex(random_bytes(4));
+  if (@file_put_contents($tmp, $txt) !== strlen($txt) || !@rename($tmp, $dest)) { @unlink($tmp); return false; } return true; } }
 /* 1. bring the texts from GitHub when they changed (the last good copy stays if GitHub does not answer).
    Inside a visit (index.php sets $DEFER_NET) the page never waits for GitHub: it is built from the copy here,
    and index.php runs content_sync() after the page has left; the next visit has the new texts */
@@ -42,6 +45,10 @@ function content_sync() {
   if (!is_dir($src) || !file_exists($stamp) || time() - filemtime($stamp) > $CFG['ttl']) {
 
     @touch($stamp);
+    /* a copy damaged here is brought back first, straight from its file on GitHub: this does not count in the 60 questions an hour of GitHub's API */
+    $name = fn($t) => sha1('blob ' . strlen($t) . "\0" . $t); $n = 0;
+    foreach (@json_decode((string)@file_get_contents($CACHE . '/shas.json'), true) ?: [] as $p => $sha) { if (!preg_match('#^content/[^/]+/[^/]+\.txt$#', (string)$p) || $name((string)@file_get_contents("$CACHE/$p")) === $sha) continue;
+      $t = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/$p?t=" . time()); if ($t !== false && $name($t) === $sha) put_whole("$CACHE/$p", $t); if (++$n >= 6) break; }
     $tree = json_decode(get("https://api.github.com/repos/{$CFG['repo']}/git/trees/{$CFG['branch']}?recursive=1"), true);
     if ($tree && isset($tree['tree'])) {
       $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: [];
@@ -54,15 +61,14 @@ function content_sync() {
         if (($shas[$f['path']] ?? '') === $f['sha'] && file_exists($dest) && $blob((string)file_get_contents($dest)) === $f['sha']) continue;
         $txt = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/" . $f['path'] . '?t=' . time());
         if ($txt === false || $blob($txt) !== $f['sha']) continue;   /* GitHub's cache still gives the old file: tried again at the next check, never kept as the new one */
-        @mkdir(dirname($dest), 0755, true);
-        file_put_contents($dest, $txt);
+        if (!put_whole($dest, $txt)) continue;
         $shas[$f['path']] = $f['sha'];
       }
       foreach (glob($src . '/*/*.txt') ?: [] as $old) {          /* a work removed on GitHub disappears here too */
         $rel = 'content/' . substr($old, strlen($src) + 1);
         if (!isset($seen[$rel])) { @unlink($old); unset($shas[$rel]); }
       }
-      file_put_contents($CACHE . '/shas.json', json_encode($shas));
+      put_whole($CACHE . '/shas.json', json_encode($shas));
       grille_import($tree['tree']);
       couverture_import($tree['tree']);
     }

@@ -173,8 +173,8 @@ function write_files($files, $msg, $expect = []) {
   [$c, $nc] = gh('POST', 'git/commits', ['message' => $msg, 'tree' => $t['sha'], 'parents' => [$head]]); if (empty($nc['sha'])) return tr('GitHub did not take the change.', 'GitHub n’a pas pris la modification.', 'GitHub에 저장되지 않았습니다.');
   [$c, $u] = gh('PATCH', 'git/refs/heads/' . BRANCH, ['sha' => $nc['sha']]); if ($c !== 200) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: [];
-  foreach ($files as $path => $text) { $text = str_replace(["\r\n", "\r"], "\n", $text); $dest = $CACHE . '/' . $path; @mkdir(dirname($dest), 0755, true); file_put_contents($dest, $text); $shas[$path] = sha1('blob ' . strlen($text) . "\0" . $text); }
-  file_put_contents($CACHE . '/shas.json', json_encode($shas)); return '';
+  foreach ($files as $path => $text) { $text = str_replace(["\r\n", "\r"], "\n", $text); $dest = $CACHE . '/' . $path; put_whole($dest, $text); $shas[$path] = sha1('blob ' . strlen($text) . "\0" . $text); }
+  put_whole($CACHE . '/shas.json', json_encode($shas)); return '';
 }
 /* the translations waiting, as a short list in the repository (content/_site/a-traduire.json): work, field, language written, languages to do, fingerprint of the text written; no text */
 function tr_queue($s) { global $CACHE; $q = [];
@@ -184,6 +184,9 @@ function tr_queue($s) { global $CACHE; $q = [];
     $q[$id]['to'][] = $o; }
   foreach ($q as $id => $e) foreach (['FR', 'EN', 'KR'] as $L) if (!empty($s["{$e['work']}|{$e['field']}|$L"]['hand'])) $q[$id]['hand'][] = $L;   /* corrected by hand: never touched */
   return json_encode(array_values($q), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"; }
+/* a file written whole or not at all (as in content.php) */
+if (!function_exists('put_whole')) { function put_whole($dest, $txt) { @mkdir(dirname($dest), 0755, true); $tmp = $dest . '.tmp-' . bin2hex(random_bytes(4));
+  if (@file_put_contents($tmp, $txt) !== strlen($txt) || !@rename($tmp, $dest)) { @unlink($tmp); return false; } return true; } }
 function read_file($path) {                       /* [text, sha], or [null, null] when the file is not there */
   [$code, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
   if ($code !== 200 || !isset($j['content'])) return [null, null];
@@ -196,9 +199,9 @@ function write_file($path, $text, $sha, $msg) {
   [$code, $j] = gh('PUT', 'contents/' . $path, $body);
   if (!in_array($code, [200, 201]) || empty($j['content']['sha'])) return $code === 409 ? tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.') : tr("GitHub refused to save it (code $code).", "GitHub a refusé l'enregistrement (code $code).", "GitHub에서 저장을 거부했습니다 (코드 $code).");
   /* the site's copy is updated at once, so that it does not wait for GitHub's cache */
-  $dest = $CACHE . '/' . $path; @mkdir(dirname($dest), 0755, true); file_put_contents($dest, $text);
+  $dest = $CACHE . '/' . $path; put_whole($dest, $text);
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: []; $shas[$path] = $j['content']['sha'];
-  file_put_contents($CACHE . '/shas.json', json_encode($shas));
+  put_whole($CACHE . '/shas.json', json_encode($shas));
   return '';
 }
 
@@ -990,7 +993,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 #secs button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;font-family:var(--se);font-size:19px;line-height:1.25;padding:6px 0;color:#fff;opacity:.55;transition:opacity .25s}#secs button:hover,#secs button.on{opacity:1}#secs button:focus-visible{outline:1px solid #888;outline-offset:2px}
 #secs button.on span{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}#secs button.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;margin-left:.5em;vertical-align:middle}
 #secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}#others{margin-top:16px;padding-top:12px;border-top:1px solid #222}#others a{display:block;font-size:13px;line-height:1.3;padding:3px 0;color:#777}#others a.on,#others a:hover{color:#fff;text-decoration:none}
-.works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .eye button,.works .ro button{padding:5px 0 5px 8px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}.works .eye svg{width:20px;height:20px}
+.works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row{scroll-margin:36px 0 8px}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .eye button,.works .ro button{padding:5px 0 5px 8px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}.works .eye svg{width:20px;height:20px}
 .works form.wait{opacity:.35;pointer-events:none}.works .row.at>a{background:linear-gradient(#fff,#fff) 0 calc(100% - 3px)/0 1px no-repeat}
 #order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
 .kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-family:var(--se);font-size:30px;line-height:1.2}.note{margin-top:1em}
@@ -1537,7 +1540,7 @@ const CMS={leave:0};
   const show=(r,sc)=>{ if(!r||r===row&&r.isConnected) return; $$('.works .at').forEach(x=>x.classList.remove('at')); row=r; r.classList.add('at'); put('row',r.id); if(sc) r.scrollIntoView({block:'nearest'});
     if(!prev||!wide()) return; prev.href=$('a',r).href; const u=r.dataset.i, old=$$('img',prev); if(!u){ old.forEach(i=>i.remove()); return; }
     const i=new Image(); i.alt=''; i.onload=()=>{ if(row!==r&&row.id!==r.id) return; prev.append(i); void i.offsetWidth; i.classList.add('on'); old.forEach(o=>{ o.classList.remove('on'); setTimeout(()=>o.remove(),450); }); }; i.src=u; };
-  if(PG==='index'){ const id=location.hash.slice(1)||get('row'); const top=get('top'); show((id&&document.getElementById(id))||rows()[0]); if(top!=null) cont.scrollTop=+top; row&&row.scrollIntoView({block:'nearest'});
+  if(PG==='index'){ const id=location.hash.slice(1)||get('row'); const top=get('top'); show((id&&document.getElementById(id))||rows()[0]); const keep=()=>{ if(top!=null) cont.scrollTop=+top; else cont.scrollTop=0; row&&row.scrollIntoView({block:'nearest'}); }; keep(); addEventListener('load',keep);
     cont.addEventListener('mouseover',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); cont.addEventListener('focusin',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); }
   /* stars, eye, order: sent in the background, the list alone changes */
   document.addEventListener('submit',e=>{ const f=e.target; if(!f.matches('.stars,.eye,.ro,.ord')) return; e.preventDefault(); const fd=new FormData(f), b=e.submitter; if(b&&b.name) fd.set(b.name,b.value); f.classList.add('wait');
