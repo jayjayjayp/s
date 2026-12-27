@@ -72,6 +72,85 @@ function too_many($what) { $n = 0; foreach (tries() as $x) if ($x[0] === $what &
 function failed($what) { global $CACHE; $j = tries(); $j[] = [$what, who(), time()]; file_put_contents("$CACHE/tries.json", json_encode($j), LOCK_EX); sleep(2); }
 $SLOW = tr('Too many tries: try again in a quarter of an hour.', "Trop d'essais : réessaie dans un quart d'heure.", '시도 횟수가 너무 많습니다. 15분 뒤에 다시 시도해 주세요.');
 
+/* ---------- passkeys (WebAuthn): to enter with a fingerprint, a face or Windows Hello. Everything checked here: a challenge used once, the origin,
+   the site's name, the signature with the key given when the passkey was added, its counter. The keys of the CMS (GitHub token…) stay sealed with
+   the key of a session; a passkey opens it with a secret only the device can give back: the PRF of the passkey when the device has it,
+   otherwise a secret kept in that browser under a key it cannot export. The server alone can never open them. ---------- */
+function b64u($b) { return rtrim(strtr(base64_encode($b), '+/', '-_'), '='); }
+function b64ud($s) { return (string)base64_decode(strtr((string)$s, '-_', '+/') . str_repeat('=', (4 - strlen((string)$s) % 4) % 4)); }
+function cbor($b, &$i = 0) { $h = ord($b[$i++]); $t = $h >> 5; $a = $h & 31;
+  if ($a < 24) $n = $a; elseif ($a === 24) $n = ord($b[$i++]); elseif ($a === 25) { $n = unpack('n', substr($b, $i, 2))[1]; $i += 2; } elseif ($a === 26) { $n = unpack('N', substr($b, $i, 4))[1]; $i += 4; } elseif ($a === 27) { $n = unpack('J', substr($b, $i, 8))[1]; $i += 8; } else throw new Exception('cbor');
+  switch ($t) { case 0: return $n; case 1: return -1 - $n; case 2: case 3: $v = substr($b, $i, $n); $i += $n; return $v;
+    case 4: $o = []; for ($k = 0; $k < $n; $k++) $o[] = cbor($b, $i); return $o;
+    case 5: $o = []; for ($k = 0; $k < $n; $k++) { $key = cbor($b, $i); $o[$key] = cbor($b, $i); } return $o;
+    case 7: return $a === 20 ? false : ($a === 21 ? true : null); default: throw new Exception('cbor'); } }
+function der_len($n) { return $n < 128 ? chr($n) : ($n < 256 ? "\x81" . chr($n) : "\x82" . pack('n', $n)); }
+function der($tag, $v) { return chr($tag) . der_len(strlen($v)) . $v; }
+function cose_pem($c) { if (($c[1] ?? 0) === 2 && ($c[-1] ?? 0) === 1 && strlen($c[-2] ?? '') === 32 && strlen($c[-3] ?? '') === 32)
+    $spki = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . "\x04" . $c[-2] . $c[-3];
+  elseif (($c[1] ?? 0) === 3 && !empty($c[-1]) && !empty($c[-2])) { $int = fn($x) => der(2, (ord($x[0]) & 0x80 ? "\x00" : '') . $x);
+    $spki = der(0x30, der(0x30, hex2bin('06092a864886f70d0101010500')) . der(3, "\x00" . der(0x30, $int($c[-1]) . $int($c[-2])))); }
+  else return null;
+  return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n"; }
+function pk_rp() { $h = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''))); return preg_match('/(^|\.)jjpo\.us$/', $h) ? 'jjpo.us' : $h; }
+function pk_origin() { $rp = pk_rp(); return $rp === 'jjpo.us' ? ['https://jjpo.us', 'https://www.jjpo.us'] : [(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '')]; }
+function pk_challenge() { global $CACHE; $f = "$CACHE/pk-ch.json"; $j = json_decode((string)@file_get_contents($f), true) ?: []; $j = array_filter($j, fn($t) => $t > time());
+  $c = random_bytes(32); $j[b64u($c)] = time() + 300; file_put_contents($f, json_encode($j), LOCK_EX); return b64u($c); }
+function pk_use($c) { global $CACHE; $f = "$CACHE/pk-ch.json"; $fh = fopen($f, 'c+'); if (!$fh) return false; flock($fh, LOCK_EX); $j = json_decode((string)stream_get_contents($fh), true) ?: [];
+  $ok = isset($j[$c]) && $j[$c] > time(); unset($j[$c]); ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($j)); fclose($fh); return $ok; }
+function pk_client($cd, $type) { $c = json_decode($cd, true); if (!is_array($c) || ($c['type'] ?? '') !== $type) return null; if (!in_array($c['origin'] ?? '', pk_origin(), true)) return null; if (!pk_use((string)($c['challenge'] ?? ''))) return null; return $c; }
+function pk_auth($ad) { if (strlen($ad) < 37 || !hash_equals(hash('sha256', pk_rp(), true), substr($ad, 0, 32))) return null; $fl = ord($ad[32]); if (!($fl & 1) || !($fl & 4)) return null;   /* user present and verified */
+  return ['flags' => $fl, 'count' => unpack('N', substr($ad, 33, 4))[1]]; }
+function pk_wrapkey($s, $id) { return hash_hmac('sha256', 'jjpo.us passkey|' . $id, $s, true); }
+function pk_save($new) { global $SECF, $SEC; $tmp = "$SECF." . bin2hex(random_bytes(4));
+  $ok = file_put_contents($tmp, "<?php /* Written by cms.php: the CMS password (hash only) and its keys (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX); @chmod($tmp, 0600);
+  if ($ok && rename($tmp, $SECF)) { $SEC = $new; if (function_exists('opcache_invalidate')) @opcache_invalidate($SECF, true); return true; } @unlink($tmp); return false; }
+if (isset($_GET['pk']) && $READY && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $in_ = json_decode((string)file_get_contents('php://input'), true) ?: []; $do = (string)$_GET['pk'];
+  $out = function ($a) { echo json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); exit; };
+  $prfsalt = b64u(hash('sha256', 'jjpo.us cms prf', true));
+  if ($do === 'login-options') { if (too_many('pk')) $out(['ok' => false, 'msg' => $SLOW]);
+    $out(['ok' => true, 'publicKey' => ['challenge' => pk_challenge(), 'rpId' => pk_rp(), 'timeout' => 120000, 'userVerification' => 'required', 'extensions' => ['prf' => ['eval' => ['first' => $prfsalt]]]]]); }
+  if ($do === 'login') { if (too_many('pk')) $out(['ok' => false, 'msg' => $SLOW]);
+    $fail = function ($why) use ($out) { failed('pk'); $out(['ok' => false, 'msg' => $why]); };
+    $id = (string)($in_['id'] ?? ''); $pk = null; foreach ((array)($SEC['pk'] ?? []) as $i => $x) if (hash_equals($x['id'], $id)) { $pk = $x; $pi = $i; }
+    if (!$pk) $fail(tr('This passkey is not one of this CMS.', 'Cette passkey n’est pas une de ce CMS.', '이 CMS의 패스키가 아닙니다.'));
+    $cd = b64ud($in_['clientDataJSON'] ?? ''); $ad = b64ud($in_['authenticatorData'] ?? ''); $sig = b64ud($in_['signature'] ?? '');
+    if (!pk_client($cd, 'webauthn.get')) $fail(tr('The answer of the passkey is not for this page.', 'La réponse de la passkey ne vaut pas pour cette page.', '패스키 응답이 이 페이지용이 아닙니다.'));
+    $au = pk_auth($ad); if (!$au) $fail(tr('The passkey did not check who you are.', 'La passkey n’a pas vérifié que c’est toi.', '패스키가 본인 확인을 하지 않았습니다.'));
+    if (openssl_verify($ad . hash('sha256', $cd, true), $sig, $pk['pub'], OPENSSL_ALGO_SHA256) !== 1) $fail(tr('Wrong signature.', 'Signature fausse.', '서명이 맞지 않습니다.'));
+    if (($au['count'] || $pk['cnt']) && $au['count'] <= $pk['cnt']) $fail(tr('This passkey seems copied: refused.', 'Cette passkey semble copiée : refusée.', '복제된 패스키로 보여 거부합니다.'));
+    $sec_ = b64ud($in_['secret'] ?? ''); $tk = strlen($sec_) >= 32 && !empty($pk['wrap']) ? unseal($pk['wrap'], pk_wrapkey($sec_, $id)) : null;
+    if ($tk === null) $out(['ok' => false, 'again' => true, 'msg' => !empty($pk['stale']) ? tr('The password was changed since this passkey was added: enter with the password, then add this device again.', 'Le mot de passe a changé depuis l’ajout de cette passkey : entre avec le mot de passe, puis ajoute à nouveau cet appareil.', '패스키를 추가한 뒤 비밀번호가 바뀌었습니다. 비밀번호로 들어간 뒤 이 기기를 다시 추가해 주세요.') : tr('This browser no longer has the secret of this passkey: enter with the password once, then add this device again.', 'Ce navigateur n’a plus le secret de cette passkey : entre une fois avec le mot de passe, puis ajoute à nouveau cet appareil.', '이 브라우저에 패스키 비밀이 없습니다. 비밀번호로 한 번 들어간 뒤 이 기기를 다시 추가해 주세요.')]);
+    $new = $SEC; $new['pk'][$pi]['cnt'] = $au['count']; $new['pk'][$pi]['last'] = time(); pk_save($new); open_session($tk); $out(['ok' => true]); }
+  /* adding and removing: signed in only */
+  if (!signed_in() || !hash_equals(csrf(), (string)($in_['k'] ?? ''))) $out(['ok' => false, 'msg' => tr('Sign in again first.', 'Entre à nouveau d’abord.', '먼저 다시 로그인해 주세요.')]);
+  if ($do === 'add-options') { if (too_many('pkadd')) $out(['ok' => false, 'msg' => $SLOW]);
+    if (!password_verify((string)($in_['password'] ?? ''), $SEC['hash'])) { failed('pkadd'); $out(['ok' => false, 'msg' => tr('Wrong password.', 'Mauvais mot de passe.', '비밀번호가 틀렸습니다.')]); }
+    if (empty($SEC['pkuid'])) { $new = $SEC; $new['pkuid'] = b64u(random_bytes(16)); pk_save($new); }
+    $out(['ok' => true, 'publicKey' => ['challenge' => pk_challenge(), 'rp' => ['id' => pk_rp(), 'name' => 'jjpo.us CMS'], 'user' => ['id' => $SEC['pkuid'], 'name' => 'jjpo.us', 'displayName' => 'jjpo.us CMS'],
+      'pubKeyCredParams' => [['type' => 'public-key', 'alg' => -7], ['type' => 'public-key', 'alg' => -257]], 'timeout' => 180000, 'attestation' => 'none',
+      'authenticatorSelection' => ['residentKey' => 'required', 'requireResidentKey' => true, 'userVerification' => 'required'],
+      'excludeCredentials' => array_map(fn($x) => ['type' => 'public-key', 'id' => $x['id']], (array)($SEC['pk'] ?? [])), 'extensions' => ['prf' => ['eval' => ['first' => $prfsalt]], 'credProps' => true]], 'prfsalt' => $prfsalt]); }
+  if ($do === 'add') { $tk = session_key(); if ($tk === null) $out(['ok' => false, 'msg' => tr('Sign in again first.', 'Entre à nouveau d’abord.', '먼저 다시 로그인해 주세요.')]);
+    $cd = b64ud($in_['clientDataJSON'] ?? ''); if (!pk_client($cd, 'webauthn.create')) $out(['ok' => false, 'msg' => tr('The answer of the device is not for this page.', 'La réponse de l’appareil ne vaut pas pour cette page.', '기기 응답이 이 페이지용이 아닙니다.')]);
+    try { $at = cbor(b64ud($in_['attestationObject'] ?? '')); } catch (\Throwable $e) { $at = null; }
+    $ad = is_array($at) ? (string)($at['authData'] ?? '') : ''; $au = pk_auth($ad); if (!$au || !($au['flags'] & 64) || strlen($ad) < 55) $out(['ok' => false, 'msg' => tr('The device did not check who you are.', 'L’appareil n’a pas vérifié que c’est toi.', '기기가 본인 확인을 하지 않았습니다.')]);
+    $ln = unpack('n', substr($ad, 53, 2))[1]; $cid = substr($ad, 55, $ln); $pos = 55 + $ln; try { $cose = cbor($ad, $pos); } catch (\Throwable $e) { $cose = null; }
+    $pem = is_array($cose) ? cose_pem($cose) : null; if (!$pem || !openssl_pkey_get_public($pem)) $out(['ok' => false, 'msg' => tr('Unknown kind of key.', 'Sorte de clé inconnue.', '알 수 없는 키 종류입니다.')]);
+    $id = b64u($cid); if ($id !== (string)($in_['id'] ?? '')) $out(['ok' => false, 'msg' => '?']);
+    $sec_ = b64ud($in_['secret'] ?? ''); if (strlen($sec_) < 32) $out(['ok' => false, 'msg' => tr('No secret from the device.', 'Pas de secret de l’appareil.', '기기의 비밀이 없습니다.')]);
+    $name = mb_substr(trim((string)($in_['name'] ?? '')), 0, 60) ?: tr('Device', 'Appareil', '기기');
+    $new = $SEC; $new['pk'] = array_values(array_filter((array)($SEC['pk'] ?? []), fn($x) => $x['id'] !== $id));
+    $new['pk'][] = ['id' => $id, 'pub' => $pem, 'cnt' => $au['count'], 'name' => $name, 'made' => time(), 'last' => 0, 'kind' => ($in_['kind'] ?? '') === 'prf' ? 'prf' : 'device', 'wrap' => seal($tk, pk_wrapkey($sec_, $id))];
+    $out(pk_save($new) ? ['ok' => true] : ['ok' => false, 'msg' => tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.')]); }
+  if ($do === 'remove') { $id = (string)($in_['id'] ?? ''); $new = $SEC; $new['pk'] = array_values(array_filter((array)($SEC['pk'] ?? []), fn($x) => $x['id'] !== $id)); $out(['ok' => pk_save($new)]); }
+  $out(['ok' => false]);
+}
+function pk_list_html() { global $SEC; $o = '';
+  foreach ((array)($SEC['pk'] ?? []) as $x) $o .= '<div class="row"><span style="flex:1">' . e($x['name']) . ' <small>' . ($x['kind'] === 'prf' ? '' : tr('(secret kept in that browser)', '(secret gardé dans ce navigateur)', '(이 브라우저에 비밀 보관)')) . (!empty($x['stale']) ? ' · ' . tr('to add again (password changed)', 'à refaire (mot de passe changé)', '다시 추가 필요 (비밀번호 변경)') : '') . ' · ' . ($x['last'] ? tr('last used ', 'utilisée le ', '마지막 사용 ') . date('d/m/Y', $x['last']) : tr('not used yet', 'pas encore utilisée', '아직 사용 안 함')) . '</small></span><button type="button" class="lnk pkdel" data-id="' . e($x['id']) . '">' . tr('Remove', 'Retirer', '지우기') . '</button></div>';
+  return $o; }
+
 if (isset($_POST['password']) && $READY) {
   $pw = (string)$_POST['password'];
   if (too_many('password')) $err = $SLOW;
@@ -98,7 +177,7 @@ if (isset($_POST['pw1']) && (!$READY || signed_in())) {
   else {
     if ($tok === '') $tok = $TOKEN;   /* left empty: the token stays the one already there */
     $salt = bin2hex(random_bytes(16)); $tk = token_key($pw, $salt);
-    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk), 'fire' => empty($GLOBALS['FIRE']) ? '' : seal(json_encode($GLOBALS['FIRE']), $tk), 'bunny' => empty($GLOBALS['BUNNYKEY']) ? '' : seal($GLOBALS['BUNNYKEY'], $tk), 'bunny_at' => (int)($SEC['bunny_at'] ?? 0)];   /* a new password: every key sealed again with it, none lost */
+    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk), 'fire' => empty($GLOBALS['FIRE']) ? '' : seal(json_encode($GLOBALS['FIRE']), $tk), 'bunny' => empty($GLOBALS['BUNNYKEY']) ? '' : seal($GLOBALS['BUNNYKEY'], $tk), 'bunny_at' => (int)($SEC['bunny_at'] ?? 0), 'pkuid' => $SEC['pkuid'] ?? '', 'pk' => array_map(fn($x) => $x + ['stale' => 1], (array)($SEC['pk'] ?? []))];   /* a new password: every key sealed again with it, none lost */
     $tmp = "$SECF." . bin2hex(random_bytes(4));
     $ok_ = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only) and the GitHub token (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
     @chmod($tmp, 0600);
@@ -1151,7 +1230,29 @@ if ($SETUP && !$READY) { $first = true; ?>
     </body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
-  <input type="password" name="password" autocomplete="current-password" autofocus><br><button><?= tr('Sign in', 'Entrer', '로그인') ?></button></form></body></html><?php exit; }
+  <?php if (!empty($SEC['pk'])) { ?><p><button type="button" id="pkgo"><?= tr('Enter with a passkey', 'Entrer avec une passkey', '패스키로 들어가기') ?></button> <small id="pkmsg"></small></p><p><small><?= tr('or with the password', 'ou avec le mot de passe', '또는 비밀번호로') ?></small></p><?php } ?>
+  <input type="password" name="password" autocomplete="current-password"<?= empty($SEC['pk']) ? ' autofocus' : '' ?>><br><button><?= tr('Sign in', 'Entrer', '로그인') ?></button></form>
+  <?php if (!empty($SEC['pk'])) { ?><script>/* passkeys: the same code adds a device (Settings, Access) and enters with it (the sign-in page) */
+const PK=(()=>{ const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''), dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+  const post=(do_,o)=>fetch('cms.php?pk='+do_,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(o||{})}).then(r=>r.json());
+  /* the secret kept in this browser when the device has no PRF: under a key the browser cannot export */
+  const db=()=>new Promise((ok,ko)=>{ const r=indexedDB.open('jjpous-cms',1); r.onupgradeneeded=()=>r.result.createObjectStore('pk'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); });
+  const idb=(mode,f)=>db().then(d=>new Promise((ok,ko)=>{ const t=d.transaction('pk',mode), st=t.objectStore('pk'), r=f(st); t.oncomplete=()=>ok(r&&r.result); t.onerror=()=>ko(t.error); }));
+  const keep=async(id,secret)=>{ const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']), iv=crypto.getRandomValues(new Uint8Array(12)), c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,secret); await idb('readwrite',st=>st.put({key,iv,c},id)); };
+  const back=async id=>{ const x=await idb('readonly',st=>st.get(id)); if(!x) return null; return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:x.iv},x.key,x.c)); };
+  const prfOf=r=>{ const x=r.getClientExtensionResults&&r.getClientExtensionResults(); return x&&x.prf&&x.prf.results&&x.prf.results.first? new Uint8Array(x.prf.results.first) : null; };
+  return {
+    async add(k,password,name){ const o=await post('add-options',{k,password}); if(!o.ok) return o.msg; const pk=o.publicKey;
+      pk.challenge=dec(pk.challenge); pk.user.id=dec(pk.user.id); pk.excludeCredentials=(pk.excludeCredentials||[]).map(c=>({type:c.type,id:dec(c.id)})); pk.extensions.prf.eval.first=dec(pk.extensions.prf.eval.first);
+      const c=await navigator.credentials.create({publicKey:pk}); const id=enc(c.rawId); let secret=prfOf(c), kind='prf';
+      if(!secret&&c.getClientExtensionResults().prf&&c.getClientExtensionResults().prf.enabled){ try{ const o2=await post('login-options'); const g=await navigator.credentials.get({publicKey:{challenge:dec(o2.publicKey.challenge),rpId:o2.publicKey.rpId,userVerification:'required',allowCredentials:[{type:'public-key',id:c.rawId}],extensions:{prf:{eval:{first:dec(o.prfsalt)}}}}}); secret=prfOf(g); }catch(e){} }
+      if(!secret){ secret=crypto.getRandomValues(new Uint8Array(32)); kind='device'; await keep(id,secret); }
+      const r=await post('add',{k,id,clientDataJSON:enc(c.response.clientDataJSON),attestationObject:enc(c.response.attestationObject),secret:enc(secret),kind,name}); return r.ok? '' : r.msg; },
+    async login(){ const o=await post('login-options'); if(!o.ok) return o.msg; const pk=o.publicKey; pk.challenge=dec(pk.challenge); pk.extensions.prf.eval.first=dec(pk.extensions.prf.eval.first);
+      const g=await navigator.credentials.get({publicKey:pk}); const id=enc(g.rawId); let secret=prfOf(g); if(!secret){ try{ secret=await back(id); }catch(e){} }
+      const r=await post('login',{id,clientDataJSON:enc(g.response.clientDataJSON),authenticatorData:enc(g.response.authenticatorData),signature:enc(g.response.signature),secret:secret?enc(secret):''}); return r.ok? '' : r.msg; },
+    remove:(k,id)=>post('remove',{k,id}).then(()=>idb('readwrite',st=>st.delete(id)).catch(()=>{})) }; })();
+</script><script>document.getElementById('pkgo').addEventListener('click',async()=>{ const m=document.getElementById('pkmsg'); m.textContent='…'; try{ const e=await PK.login(); if(e){ m.textContent=e; return; } location.reload(); }catch(x){ m.textContent=<?= json_encode(tr('Cancelled.', 'Annulé.', '취소됨.'), JSON_UNESCAPED_UNICODE) ?>; } });</script><?php } ?></body></html><?php exit; }
 if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token to save: <a href="cms.php?settings#acces">add it here</a>.', 'Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?settings#acces">ajoute-le ici</a>.', 'CMS에서 저장하려면 GitHub 토큰이 필요합니다. <a href="cms.php?setup">여기에서 추가해 주세요</a>.') . '</p></body></html>'; exit; }
 /* the rail: on the left the parts of what is open (their titles never move), on the right the part chosen. The - and the + slide along it, as on the site */
 $BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : 'cms.php?settings#' . (in_array($site, ['portfolio', 'cv'], true) ? 'pdfs' : ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
@@ -1396,6 +1497,9 @@ if ($slug || $site) {
     . '<form method="post" autocomplete="off" class="fields"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="token"><h3>' . tr('GitHub token', 'Jeton GitHub', 'GitHub 토큰') . '</h3>'
     . '<div class="fld"><label>' . ($TOKEN !== '' ? tr('A token is saved. Paste a new one to replace it.', 'Un jeton est enregistré. Colle un nouveau jeton pour le remplacer.', '토큰이 저장되어 있습니다. 바꾸려면 새 토큰을 붙여 넣으세요.') : tr('No token yet: the CMS cannot save.', 'Pas encore de jeton : le CMS ne peut pas enregistrer.', '토큰이 없어 CMS가 저장할 수 없습니다.')) . '</label><input type="password" name="token" autocomplete="off" spellcheck="false"></div>'
     . '<small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">' . tr('Make a token on GitHub', 'Faire un jeton sur GitHub', 'GitHub에서 토큰 만들기') . '</a> · ' . tr('Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write.', 'Accès au dépôt : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write.', '저장소 접근: Only select repositories, jayjayjayp/s. 권한: Contents, Read and write.') . '</small><br>' . $save . '</form>'
+    . '<div class="fields" id="passkeys"><h3>' . tr('Passkeys', 'Passkeys', '패스키') . '</h3><div class="list">' . pk_list_html() . '</div>'
+    . '<details><summary class="lnk">' . tr('Add this device', 'Ajouter cet appareil', '이 기기 추가') . '</summary><div class="fld"><label>' . tr('CMS password', 'Mot de passe du CMS', 'CMS 비밀번호') . '</label><input type="password" id="pkpw" autocomplete="current-password"></div>'
+    . '<div class="fld"><label>' . tr('Name of this device', 'Nom de cet appareil', '이 기기 이름') . '</label><input type="text" id="pkname" placeholder="S23, PC…"></div><button type="button" id="pkadd" data-k="' . $k . '">' . tr('Add', 'Ajouter', '추가') . '</button> <small id="pkmsg"></small></details></div>'
     . (function_exists('bunny_form') ? bunny_form($k) : '')
     . '<p style="margin-top:24px"><a class="lnk" href="cms.php?out=1">' . tr('Sign out', 'Se déconnecter', '로그아웃') . '</a></p>'
     . '</section>';
@@ -1609,6 +1713,30 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
       if(!j.ok){ b.classList.remove('busy'); say(j.msg||'?'); return; }
       const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); CMS.leave=1; location.replace(u.toString());
     }catch(e){ b.classList.remove('busy'); say(<?= json_encode(tr('The update did not go through; the site stays as it was.', 'La mise à jour n’est pas passée ; le site reste comme avant.', '업데이트가 되지 않았습니다. 사이트는 그대로입니다.'), JSON_UNESCAPED_UNICODE) ?>); } }); })();</script>
+<script>/* passkeys: the same code adds a device (Settings, Access) and enters with it (the sign-in page) */
+const PK=(()=>{ const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''), dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+  const post=(do_,o)=>fetch('cms.php?pk='+do_,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(o||{})}).then(r=>r.json());
+  /* the secret kept in this browser when the device has no PRF: under a key the browser cannot export */
+  const db=()=>new Promise((ok,ko)=>{ const r=indexedDB.open('jjpous-cms',1); r.onupgradeneeded=()=>r.result.createObjectStore('pk'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); });
+  const idb=(mode,f)=>db().then(d=>new Promise((ok,ko)=>{ const t=d.transaction('pk',mode), st=t.objectStore('pk'), r=f(st); t.oncomplete=()=>ok(r&&r.result); t.onerror=()=>ko(t.error); }));
+  const keep=async(id,secret)=>{ const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']), iv=crypto.getRandomValues(new Uint8Array(12)), c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,secret); await idb('readwrite',st=>st.put({key,iv,c},id)); };
+  const back=async id=>{ const x=await idb('readonly',st=>st.get(id)); if(!x) return null; return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:x.iv},x.key,x.c)); };
+  const prfOf=r=>{ const x=r.getClientExtensionResults&&r.getClientExtensionResults(); return x&&x.prf&&x.prf.results&&x.prf.results.first? new Uint8Array(x.prf.results.first) : null; };
+  return {
+    async add(k,password,name){ const o=await post('add-options',{k,password}); if(!o.ok) return o.msg; const pk=o.publicKey;
+      pk.challenge=dec(pk.challenge); pk.user.id=dec(pk.user.id); pk.excludeCredentials=(pk.excludeCredentials||[]).map(c=>({type:c.type,id:dec(c.id)})); pk.extensions.prf.eval.first=dec(pk.extensions.prf.eval.first);
+      const c=await navigator.credentials.create({publicKey:pk}); const id=enc(c.rawId); let secret=prfOf(c), kind='prf';
+      if(!secret&&c.getClientExtensionResults().prf&&c.getClientExtensionResults().prf.enabled){ try{ const o2=await post('login-options'); const g=await navigator.credentials.get({publicKey:{challenge:dec(o2.publicKey.challenge),rpId:o2.publicKey.rpId,userVerification:'required',allowCredentials:[{type:'public-key',id:c.rawId}],extensions:{prf:{eval:{first:dec(o.prfsalt)}}}}}); secret=prfOf(g); }catch(e){} }
+      if(!secret){ secret=crypto.getRandomValues(new Uint8Array(32)); kind='device'; await keep(id,secret); }
+      const r=await post('add',{k,id,clientDataJSON:enc(c.response.clientDataJSON),attestationObject:enc(c.response.attestationObject),secret:enc(secret),kind,name}); return r.ok? '' : r.msg; },
+    async login(){ const o=await post('login-options'); if(!o.ok) return o.msg; const pk=o.publicKey; pk.challenge=dec(pk.challenge); pk.extensions.prf.eval.first=dec(pk.extensions.prf.eval.first);
+      const g=await navigator.credentials.get({publicKey:pk}); const id=enc(g.rawId); let secret=prfOf(g); if(!secret){ try{ secret=await back(id); }catch(e){} }
+      const r=await post('login',{id,clientDataJSON:enc(g.response.clientDataJSON),authenticatorData:enc(g.response.authenticatorData),signature:enc(g.response.signature),secret:secret?enc(secret):''}); return r.ok? '' : r.msg; },
+    remove:(k,id)=>post('remove',{k,id}).then(()=>idb('readwrite',st=>st.delete(id)).catch(()=>{})) }; })();
+{ const b=document.getElementById('pkadd'); if(b) b.addEventListener('click',async()=>{ const m=document.getElementById('pkmsg'); m.textContent='…';
+    try{ const e=await PK.add(b.dataset.k,document.getElementById('pkpw').value,document.getElementById('pkname').value); if(e){ m.textContent=e; return; } location.replace('cms.php?settings#passkeys'); location.reload(); }catch(x){ m.textContent=<?= json_encode(tr('Cancelled or not possible on this device.', 'Annulé, ou impossible sur cet appareil.', '취소되었거나 이 기기에서는 할 수 없습니다.'), JSON_UNESCAPED_UNICODE) ?>; } });
+  document.querySelectorAll('.pkdel').forEach(x=>x.addEventListener('click',async()=>{ if(!confirm(<?= json_encode(tr('Remove this passkey?', 'Retirer cette passkey ?', '이 패스키를 지울까요?'), JSON_UNESCAPED_UNICODE) ?>)) return; await PK.remove(document.getElementById('pkadd').dataset.k,x.dataset.id); location.reload(); })); }
+</script>
 <script>/* the language tabs: show one language, keep the others in the form */
 document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld')||document;
   t.addEventListener('click',e=>{ const b=e.target.closest('button[data-lt]'); if(!b) return; t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
