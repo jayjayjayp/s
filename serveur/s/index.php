@@ -257,16 +257,18 @@ function rt_block() {
   $b = RT_BEGIN . "\n<IfModule mod_rewrite.c>\nRewriteEngine On\n"
     . "# the old test address (jjpo.us/s/) leads to the site, at the root\nRewriteCond %{REQUEST_URI} ^/s/(index\\.html)?$\nRewriteRule ^ / [R=302,L]\n"
     . "# the home page, robots.txt and sitemap.xml: the page of the new site (s/index.php)\nRewriteRule ^(robots\\.txt|sitemap\\.xml)?$ s/index.php [L]\n"
-    . "# the portfolio and the CV in PDF\nRewriteRule ^(portfolio|cv)/?$ s/$1/index.php [L]\nRewriteRule ^(portfolio|cv)/(fr|en|kr)/?$ s/$1/$2/index.php [L]\n";
+    . "# the portfolio and the CV in PDF\nRewriteRule ^(portfolio|cv)/?$ s/$1/index.php [L]\nRewriteRule ^(portfolio|cv)/(fr|en|kr)/?$ s/$1/$2/index.php [L]\n"
+    . "# the CMS, at a short address\nRewriteRule ^cms(\\.php)?/?$ /s/cms.php [R=302,NC,L]\n";
   if (!$P) return $b . "# every other address that is not a file or a folder: the page of the new site\n"
-    . "RewriteRule ^index\\.php$ s/index.php [L]\nRewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n</IfModule>\n" . RT_END . "\n";
+    . "RewriteRule ^cms(\\.php)?/?$ /s/cms.php [R=302,NC,L]\nRewriteRule ^index\\.php$ s/index.php [L]\nRewriteCond %{REQUEST_URI} !^/(s|ndxzstudio|ndxzsite|files)(/|$)\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n</IfModule>\n" . RT_END . "\n";
   $sl = $q($P['slugs']); $old = array_values(array_filter((array)($P['old'] ?? []), fn($o) => preg_match('#^[a-z0-9/-]{1,120}$#', $o)));
   $u = fn($re) => "RewriteCond %{REQUEST_URI} !^/s/\nRewriteCond %{THE_REQUEST} ^\\S+\\s/$re/?(\\?\\S*)?\\s\nRewriteRule ^ s/index.php [L]\n";   /* on the address as the browser asked it (the server reads /index/ as index.php before these lines) */
   return $b . "# the pages of the new site, in its three languages\n" . $u('(fr|kr|en)') . $u("((fr|kr|en)/)?(about|index|$sl)")
     . "# the old addresses of the works that are on the new site, and the old lists of works: the new site sends them to their new address\n"
     . $u("((fr|kr|en)/)?(installations|commissions|museums)/($sl)") . ($old ? $u('(' . $q($old) . ')') : '') . $u('(installations|commissions|museums)')
-    . "RewriteCond %{QUERY_STRING} ^/?(installations|commissions|museums)/($sl)/?$\nRewriteRule ^index\\.php$ s/index.php [L]\n"
-    . "# every other address (the works that are not on the new site, the administration ndxzstudio/, files/) stays with Indexhibit, below\n</IfModule>\n" . RT_END . "\n";
+    . "# index.php with any question, and every other address that is not a file or a folder: the new site, which answers 404 with its own page\n"
+    . "# (the old site is shown only by the switch of the CMS; its administration ndxzstudio/ and its files are real folders and stay as they are)\n"
+    . "RewriteRule ^index\\.php$ s/index.php [L]\nRewriteCond %{REQUEST_URI} !^/(s|ndxzstudio|ndxzsite|files)(/|$)\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ s/index.php [L]\n</IfModule>\n" . RT_END . "\n";
 }
 /* one look at an address of this site, by the server itself: [status, body] ([0, ''] when it cannot reach itself) */
 function rt_get($path) {
@@ -344,7 +346,7 @@ if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), [
   header('Location: ' . seo_url('/', $PLANG, $PAGE), true, 302); exit; }
 if (!$ATROOT && $BASE !== '/') header('X-Robots-Tag: noindex, nofollow');   /* the test site stays out of the search engines, in the header too (whatever the server's .htaccess says) */
 if ($ATROOT) { $BASE = '/'; $ASKED = trim(rawurldecode((string)parse_url((string)$_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
-  if ($ASKED === 'index.php') $ASKED = trim(rawurldecode((string)strtok((string)($_SERVER['QUERY_STRING'] ?? ''), '&')), '/');   /* an old address of Indexhibit: index.php?/installations/breath/ */
+  if ($ASKED === 'index.php') { $q_ = (string)($_SERVER['QUERY_STRING'] ?? ''); $ASKED = strncmp($q_, '/', 1) === 0 ? trim(rawurldecode((string)strtok($q_, '&')), '/') : ''; }   /* index.php?fbclid=...: the home page */   /* an old address of Indexhibit: index.php?/installations/breath/ */
   elseif ($ASKED === '' && strncmp((string)($_SERVER['QUERY_STRING'] ?? ''), '/', 1) === 0) $ASKED = trim(rawurldecode((string)strtok((string)$_SERVER['QUERY_STRING'], '&')), '/');
   if (preg_match('#^(fr|kr|en)(/|$)#', $ASKED, $m)) { $PLANG = $m[1]; $ASKED = substr($ASKED, strlen($m[0])); }
   if ($ASKED === 'robots.txt') { header('Content-Type: text/plain; charset=utf-8');   /* the robots.txt of the root as it is (no training of AI on the site), and the list of the pages */
@@ -413,7 +415,9 @@ if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($P
   $D_ = json_decode($json, true); $to = null;   /* an old address: the work whose OLD URL it is, for good (301); else this page answers 404 and shows the site */
   foreach ($D_['works'] ?? [] as $sl => $w_) foreach ((array)($w_['old'] ?? []) as $o) if (trim($o, '/') === $ASKED) $to = $sl;
   if ($to === null && preg_match('#^(installations|commissions|museums)/([a-z0-9-]+)$#', $ASKED, $m) && isset($D_['works'][$m[2]])) $to = $m[2];
-  if ($to === null && preg_match('#^(installations|commissions|museums)$#', $ASKED)) $to = 'index';   /* the old lists of works: the selected works */
+  if ($to === null && preg_match('#^(installations|commissions|museums)$#', $ASKED)) $to = 'index';
+  if ($to === null) { $lc_ = strtolower(preg_replace('/\.(html?|php|aspx?)$/i', '', $ASKED)); $lc_ = preg_replace('#^(installations|commissions|museums)/#', '', $lc_);   /* /Breath/, /breath.html: the page meant */
+    if ($lc_ !== $ASKED && preg_match('/^[a-z0-9-]{1,80}$/', $lc_) && ($lc_ === 'about' || $lc_ === 'index' || isset($D_['works'][$lc_]))) $to = $lc_; }   /* the old lists of works: the selected works */
   if ($to !== null) { header('Location: https://jjpo.us/' . ($PLANG && $PLANG !== 'en' ? "$PLANG/" : '') . $to . '/', true, empty(st_settings()['site_301']) ? 302 : 301); exit; }   /* for a while 302, so that a return to the old site is not kept by the browsers */
   http_response_code(404); $PAGE = ''; }
 header('Content-Type: text/html; charset=utf-8');
