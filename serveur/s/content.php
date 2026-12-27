@@ -430,18 +430,21 @@ function pictures($name, $exclude, $ext) {
   if (!$name) return $out;
   $dir = imgdir($name); $q = preg_quote($name, '/'); $img = $ext === 'img'; $re = $img ? '(' . PICEXT . ')' : '(mp4)';
   /* only the files of the work's folder itself: a folder put inside it is never read (glob does not go down into it, and is_file leaves out a folder whose name looks like a picture) */
-  $files = array_filter(glob($CFG['img'] . "/" . $dir . "*$name-*.*") ?: [], 'is_file');
+  $files = array_filter(glob($CFG['img'] . "/" . $dir . ($dir !== '' ? '*.*' : "*$name-*.*")) ?: [], 'is_file');   /* in the work's own folder, every file, whatever its name (27/12) */ $loose = 0;
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
   foreach ($files as $f) {
     $b = basename($f);
     if ($img && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--(?:affiche|poster)-?\d*[abc]?\.' . $re . '$/i', $b)) $b_ = $b; else $b_ = '';
     if ($img && $b_ === '' && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--photo-?(\d+)([abc])?\.' . $re . '$/i', $b, $mp)) { $m = [0, '', '', (string)(100 + (int)$mp[1]), $mp[2] ?? '']; $b_ = '+'; }   /* JJ's photographs of the work (…--photo-1a.jpg): in the grid after the pictures of the film */   /* JJ's own poster of the film (…--poster-1.jpg): a picture of the grid, number 0, before all the others */
-    if ($b_ === '+') {} elseif ($b_ !== '') $m = [0, '', '', '0', '']; elseif (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) continue;   /* installation views and making-of are apart */
-    $n = (int)$m[3];
+    if ($b_ === '+') {} elseif ($b_ !== '') $m = [0, '', '', '0', '']; elseif (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) {
+      if ($dir === '' || !preg_match('/\.' . $re . '$/i', $b) || preg_match('/(?:^|[-_ ])(space|view|making)(?:[-_ ]|\d)/i', $b) || $b[0] === '.') continue;   /* installation views and making-of keep their own place */
+      $m = [0, '', '', '0', '']; $nn = preg_match_all('/\d+/', preg_replace('/\.\w+$/', '', $b), $dg) ? (int)end($dg[0]) : 0; $loose++;
+      $m[3] = $nn > 0 && $nn < 100 ? (string)($nn + 0.5) : (string)(200 + $loose); }   /* any other name: just after the picture of the same number (6q after 6), or at the end */   /* installation views and making-of are apart */
+    $n = strpos((string)$m[3], '.') !== false ? (float)$m[3] : (int)$m[3];
     $l = ($m[4] ?? '') !== '' ? $m[4] : $m[2];                                   /* 1a, and the earlier A1 */
     $m[1] = $l !== '' ? (string)(stripos('abc', $l) + 1) : $m[1];
     if (in_array($n, $exclude)) continue;
-    if (isset($seen[$n])) continue; $seen[$n] = 1;
+    if (isset($seen[(string)$n])) continue; $seen[(string)$n] = 1;
     $item = ['n' => $n, 'file' => $b, 'p' => (int)$m[1]];
     if ($img) {
       $key = $b . '@' . filemtime($f);
