@@ -270,6 +270,24 @@ function sizes($f, $rel, $alpha = false) {
    fx, fy: the centre of the subject (0 to 1, from the left and from the top); fill: the share of the frame the subject covers;
    box: the frame around the subject (left, top, right, bottom); l: the mean lightness (0 black, 1 white). The background is taken as the colour of the edges; the subject is what differs from it.
    A transparent part counts as the black of the page, where it will be seen. */
+/* the left-right axis of a symmetric picture (a pavilion, a door, a round screen), as a share of its width, or -1.
+   Only an axis near the middle (40 to 60 %) counts: the grid then keeps it in the middle of the square (JJ, December 27) */
+function symaxis($f) {
+  $src = img_open($f); if (!$src) return -1;
+  $W = 96; $H = max(8, (int)round(imagesy($src) * $W / imagesx($src)));
+  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
+  $L = []; for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) { $c = imagecolorat($im, $x, $y); $L[$y][$x] = (($c >> 16 & 255) * .3 + ($c >> 8 & 255) * .59 + ($c & 255) * .11) / 255; }
+  $best = 9; $at = -1; $all = [];
+  for ($a2 = (int)($W * .6); $a2 <= (int)($W * 1.4); $a2++) { $ax = $a2 / 2; $d = 0; $var = 0;
+    for ($k = 1; $k <= $W * .45; $k++) { $x1 = (int)round($ax - $k + ($a2 % 2 ? .5 : 0)); $x2 = (int)round($ax + $k - ($a2 % 2 ? .5 : 0)); if ($x1 < 0 || $x2 >= $W) break;
+      $wt = exp(-pow($k / ($W * .18), 2));   /* what is near the axis counts most */
+      for ($y = 0; $y < $H; $y++) { $d += $wt * abs($L[$y][$x1] - $L[$y][$x2]); $var += $wt * abs($L[$y][$x1] - $L[$y][min($W - 1, $x1 + 7)]); } }
+    if ($k < $W * .2) continue;
+    $sc = $d / max(1e-6, $var); $all[] = $sc; if ($sc < $best) { $best = $sc; $at = ($ax + .5) / $W; } }
+  if (!$all || $at < .4 || $at > .6) return -1;
+  sort($all); $med = $all[intdiv(count($all), 2)];
+  return $best < .9 && $best / max(1e-6, $med) < .72 ? round($at, 3) : -1;
+}
 function looks($f) {
   $src = img_open($f); if (!$src) return null;
   $W = 64; $H = max(4, (int)round(imagesy($src) * $W / imagesx($src)));
@@ -327,6 +345,8 @@ function pictures($name, $exclude, $ext) {
       $item['sizes'] = sizes($f, $dir . $b, !empty($item['a']));
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
+      if (!isset($LOOKS['sym:' . $key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS['sym:' . $key] = symaxis($f); $NEWLOOKS++; }
+      if (($LOOKS['sym:' . $key] ?? -1) > 0) $item['ax'] = $LOOKS['sym:' . $key];   /* symmetric: its axis stays in the middle of the square */
     }
     $out[] = $item;
   }
