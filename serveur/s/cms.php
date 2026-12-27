@@ -399,7 +399,7 @@ function maj_state() { global $HERE, $CACHE; $f = "$CACHE/latest.json"; $j = jso
   $v = json_decode((string)@file_get_contents("$HERE/maj-sauvegarde/version.json"), true); $have = is_array($v) ? (string)($v['sha'] ?? '') : '';
   return ['latest' => $j['sha'], 'have' => $have]; }
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */
-if (($_GET['maj'] ?? '') === 'json' && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Content-Type: application/json'); echo json_encode(['ok' => true]); exit; }
+if (($_GET['maj'] ?? '') === 'json' && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); @unlink("$CACHE/latest.json");   /* the dot of the update sign looks again */ header('Content-Type: application/json'); echo json_encode(['ok' => true]); exit; }
 if (isset($_GET['maj']) && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Location: maj.php'); exit; }
 
 /* ---------- the administration of Indexhibit (/ndxzstudio/) opens only to someone signed in to the CMS ----------
