@@ -450,7 +450,7 @@ function pictures($name, $exclude, $ext) {
   /* only the files of the work's folder itself: a folder put inside it is never read (glob does not go down into it, and is_file leaves out a folder whose name looks like a picture) */
   $files = array_filter(glob($CFG['img'] . "/" . $dir . ($dir !== '' ? '*.*' : "*$name-*.*")) ?: [], 'is_file');   /* in the work's own folder, every file, whatever its name (27/12) */ $loose = 0;
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
-  foreach ($files as $f) {
+  foreach ($files as $f) { if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);   /* sent by FTP without the right to be read: refused to every visitor (403) */
     $b = basename($f);
     if ($img && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--(?:affiche|poster)-?\d*[abc]?\.' . $re . '$/i', $b)) $b_ = $b; else $b_ = '';
     if ($img && $b_ === '' && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--photo-?(\d+)([abc])?\.' . $re . '$/i', $b, $mp)) { $m = [0, '', '', (string)(100 + (int)$mp[1]), $mp[2] ?? '']; $b_ = '+'; }   /* JJ's photographs of the work (…--photo-1a.jpg): in the grid after the pictures of the film */   /* JJ's own poster of the film (…--poster-1.jpg): a picture of the grid, number 0, before all the others */
@@ -591,7 +591,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
     $own = imgdir($w['images']) !== '';   /* in the work's own folder, any name that ends in -space-1.jpg (or .png, .webp) counts, whatever comes before */
-    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f)) continue;   /* never a folder */
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f)) continue;   /* never a folder */ if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);
       if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))
         && !($own && preg_match('/^[\w.\-]{0,120}(?:--|-|_)(space|view|making)(?:--|-|_)?[ABCabc]?\d+[abcABC]?\.(jpe?g|png|webp|mp4)$/i', basename($f)))) continue;
       $e = ['file' => basename($f)];

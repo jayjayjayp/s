@@ -22,7 +22,7 @@ if (isset($_GET['lang']) && in_array($_GET['lang'], LANGS, true)) {
   $q = $_GET; unset($q['lang']); header('Location: cms.php' . ($q ? '?' . http_build_query($q) : '')); exit;
 }
 $LANG = in_array($_COOKIE['cmslang'] ?? '', LANGS, true) ? $_COOKIE['cmslang'] : 'en';
-function tr($en, $fr, $kr) { global $LANG; return $LANG === 'fr' ? $fr : ($LANG === 'kr' ? $kr : $en); }
+function tr($en, $fr, $kr) { global $LANG; return $LANG === 'fr' ? $fr : $en; }   /* in Korean only the fields change language: the menus and the names of the fields stay in English (JJ, 27/12) */
 function langbar() { global $LANG; $q = $_GET; $o = []; $star = $GLOBALS['LSTAR'] ?? [];   /* one choice for the whole CMS, as on the site: the two other languages only, an asterisk on those waiting for a translation */
   foreach (['fr' => 'FR', 'en' => 'EN', 'kr' => '한'] as $l => $t) { if ($l === $LANG) continue; $q['lang'] = $l; unset($q['y']); $o[] = '<a class="lsw" href="cms.php?' . htmlspecialchars(http_build_query($q), ENT_QUOTES) . '">' . $t . (!empty($star[strtoupper($l)]) ? '*' : '') . '</a>'; }
   return '<span class="lang">' . implode(' ', $o) . '</span>'; }
@@ -305,12 +305,18 @@ function tr_seen(&$s, $slug, $text) { $ch = false;
   return $ch; }
 
 /* ---------- the pictures of a work, in img/<name>/ ---------- */
+/* a file sent by FTP without the right to be read is refused to everyone (403): put right here */
+function openfile($f) { $p = @fileperms($f); if ($p !== false && !($p & 0004)) @chmod($f, 0644); }
+/* the making-of and the installation views (-making-1.jpg, -space-1.jpg…): [file, what], in number order, as on the site */
+function extras($name) { global $IMG; $out = ['making' => [], 'space' => []]; if (!$name || !is_dir("$IMG/$name")) return $out;
+  foreach (scandir("$IMG/$name") as $b) if (is_file("$IMG/$name/$b") && preg_match('/(?:--|-|_)(space|view|making)(?:--|-|_)?[ABCabc]?(\d+)[abcABC]?\.(jpe?g|png|webp|mp4)$/i', $b, $m)) { openfile("$IMG/$name/$b"); $out[strtolower($m[1]) === 'making' ? 'making' : 'space'][] = [$b, (int)$m[2]]; }
+  foreach ($out as &$l) { usort($l, fn($a, $b) => $a[1] <=> $b[1]); $l = array_column($l, 0); } return $out; }
 function pics($name) {
   global $IMG; $out = [];
   if (!$name || !is_dir("$IMG/$name")) return $out;
   foreach (scandir("$IMG/$name") as $b)   /* only the files of the work's folder itself: a folder put inside it is never read */
     if (is_file("$IMG/$name/$b") && preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)(\d+)([abc]?)\.(jpe?g|png|webp|mp4)$/i', $b, $m)) {
-      $x = ['file' => $b, 'n' => (int)$m[1], 'p' => strtolower($m[2]), 'ext' => strtolower($m[3])];
+      openfile("$IMG/$name/$b"); $x = ['file' => $b, 'n' => (int)$m[1], 'p' => strtolower($m[2]), 'ext' => strtolower($m[3])];
       $k = ($x['ext'] === 'mp4' ? 'v' : 'i') . $x['n'];   /* the same number twice (a JPG and a PNG): the newer one, as on the site */
       if (!isset($out[$k]) || filemtime("$IMG/$name/$b") > filemtime("$IMG/$name/" . $out[$k]['file'])) $out[$k] = $x;
     }
@@ -543,6 +549,8 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
 JS;
   exit; }
 
+if (isset($_GET['bname'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $g_ = strtolower((string)$_GET['bname']); $ok_ = signed_in() && preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/', $g_); if (!$ok_) http_response_code(403); echo json_encode(['name' => $ok_ ? bunny_name($g_) : ''], JSON_UNESCAPED_UNICODE); exit; }
+
 /* ---------- the pencil on the site: a page of the site asks, in the same browser, whether the CMS is open, and gets the words of the work to correct ---------- */
 if (isset($_GET['edit'])) {
   header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
@@ -627,7 +635,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v))));
       /* the films: one field each (fb), with the number each had in the file (fbo, empty for a new one). The passages of the reel name a film by its number, so they follow it, and go with a film taken away */
       $films = null; if (!empty($_POST['fbx'])) { $films = []; $fbl = []; $fbo = (array)($_POST['fbo'] ?? []);
-        foreach ((array)($_POST['fb'] ?? []) as $i => $v) { $v = trim(preg_replace('/\s+/u', ' ', (string)$v)); if ($v === '') continue; $fbl[] = $v; $o = (int)($fbo[$i] ?? 0); if ($o > 0) $films[$o] = count($fbl); }
+        foreach ((array)($_POST['fb'] ?? []) as $i => $v) { $v = trim(preg_replace('/\s+/u', ' ', (string)$v)); if ($v === '') continue; if (preg_match('~https?://\S+~i', $v, $lu) && (preg_match('~vid(?:eo)?(?:Id)?=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})~i', $lu[0], $lm) || preg_match('~([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?!.*[0-9a-f]{8}-)~i', $lu[0], $lm))) $v = str_replace($lu[0], strtolower($lm[1]), $v);   /* a whole Bunny link: its film */ $fbl[] = $v; $o = (int)($fbo[$i] ?? 0); if ($o > 0) $films[$o] = count($fbl); }
         $_POST['f']['BUNNY ID'] = ['-' => implode("\n", $fbl)]; }
       elseif (isset($_POST['f']['BUNNY ID']['-'])) $_POST['f']['BUNNY ID']['-'] = preg_replace('/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?=[0-9a-f]{8}-)/i', "$1\n", (string)$_POST['f']['BUNNY ID']['-']);   /* a page opened before this version put two films on one line: apart again */
       foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, HEADS, true) || !is_array($byl)) continue;
@@ -860,6 +868,11 @@ function bunny_get($path) { $k = (string)($GLOBALS['BUNNYKEY'] ?? ''); if ($k ==
   $ctx = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'timeout' => 20, 'header' => "AccessKey: $k\r\nAccept: application/json\r\nUser-Agent: jjpo.us cms\r\n"]]);
   $r = @file_get_contents('https://video.bunnycdn.com/library/644842/' . $path, false, $ctx); $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);
   $c = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0; return [$c, $c === 200 ? json_decode((string)$r, true) : null]; }
+/* the names of the films on Bunny, by id: from the library's list, one by one for the films not in it yet (cms.php?bname=) */
+function bunny_names() { global $CACHE; $n = json_decode((string)@file_get_contents("$CACHE/bunny-names.json"), true) ?: []; foreach ((array)((json_decode((string)@file_get_contents("$CACHE/bunny-stats.json"), true) ?: [])['films'] ?? []) as $x) if (!empty($x[2]) && ($x[0] ?? '') !== '') $n[$x[2]] = preg_replace('/\.(mp4|mov|mkv|webm|m4v)$/i', '', (string)$x[0]); return $n; }
+function bunny_name($g) { global $CACHE; $n = bunny_names(); if (!empty($n[$g])) return $n[$g]; [$c, $j] = bunny_get('videos/' . $g); $t = $c === 200 ? (string)($j['title'] ?? '') : '';
+  if ($t === '' && preg_match('#<title>([^<]+)</title>#i', (string)@file_get_contents("https://player.mediadelivery.net/embed/644842/$g", false, stream_context_create(['http' => ['timeout' => 8]])), $m)) $t = html_entity_decode($m[1]);
+  $t = trim(preg_replace('/\.(mp4|mov|mkv|webm|m4v)$/i', '', $t)); if ($t !== '') { $f = "$CACHE/bunny-names.json"; $o = json_decode((string)@file_get_contents($f), true) ?: []; $o[$g] = $t; @file_put_contents($f, json_encode($o, JSON_UNESCAPED_UNICODE), LOCK_EX); } return $t; }
 function bunny_stats($force = false) { global $CACHE; $f = "$CACHE/bunny-stats.json"; $o = json_decode((string)@file_get_contents($f), true);
   if (!$force && is_array($o) && time() - (int)($o['t'] ?? 0) < 6 * 3600) return $o;
   if (empty($GLOBALS['BUNNYKEY'])) return is_array($o) ? $o : null;
@@ -909,17 +922,37 @@ if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? 
   foreach ($TS_ as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); if ($wq_ === '' || $w === $wq_) $LSTAR[$o] = 1; } }
 /* the page shown: index (the works), work, sub (one file alone), settings, stats */
 define('PG', $slug ? (isset($_GET['raw']) ? 'sub' : 'work') : ($site ? 'sub' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : 'index'))));
+/* on a computer the list and the work are one page: Works opens the last work seen (cookie cw, set there only) */
+if (PG === 'index' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !array_diff_key($_GET, ['lang' => 1, 'y' => 1]) && signed_in() && $READY && $TOKEN !== '' && preg_match('/^[a-z0-9-]{1,80}$/', (string)($_COOKIE['cw'] ?? '')) && is_file("$CACHE/content/" . $_COOKIE['cw'] . '/work.txt')) { header('Cache-Control: no-store'); header('Location: cms.php?w=' . $_COOKIE['cw'], true, 302); exit; }
 /* the works, the most recent first, then by title: only the order of this list (the site keeps the order of the settings) */
 function works_list() { global $CACHE; $all = []; $YR = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $wt = (string)file_get_contents($f); $all[$s] = title_of($wt) ?: $s;
     $YR[$s] = preg_match('/^YEAR\s*\R\s*(\d{4})/m', $wt, $mm) ? (int)$mm[1] : 0; }
   $list = array_keys($all); usort($list, fn($a_, $b_) => [$YR[$b_], mb_strtolower($all[$a_])] <=> [$YR[$a_], mb_strtolower($all[$b_])]); return [$list, $all, $YR]; }
-/* one picture of a work for the list: the first one shown, in a size made for screens when there is one */
-function work_pic($s) { global $CACHE, $IMG; $t = (string)@file_get_contents("$CACHE/content/$s/work.txt"); $n = preg_replace('/[^a-z0-9\-]/', '', field($t, 'IMAGES')[0] ?? $s); $h = array_map('intval', preg_split('/[\s,]+/', implode(',', field($t, 'HIDE'))));
-  foreach (pics($n) as $p) { if ($p['ext'] === 'mp4' || in_array($p['n'], $h)) continue; $b = preg_replace('/\.\w+$/', '', $p['file']); $best = [];
-    foreach (glob("$IMG/_t/*/$n/$b.{jpg,png,webp}", GLOB_BRACE) ?: [] as $f) $best[(int)basename(dirname($f, 2))] = $f; ksort($best);
-    foreach ($best as $w => $f) if ($w >= 1100) return 'img/' . substr($f, strlen($IMG) + 1); return "img/$n/" . $p['file']; }
-  return ''; }
-?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'ko' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+/* ---------- the list of the works, on the left of an open work, or alone on a phone ---------- */
+function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
+  /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
+  $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
+  $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = $t === 'INDEX'; continue; } if ($in && $t !== '') $order[] = $t; } }
+  [$list, $all, $YR] = works_list();
+  if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
+  if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
+  $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
+  if ($TD) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
+    . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
+  $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
+  echo '<div class="list works">';
+  $RO = field((string)$site_txt, 'REEL ONLY'); $RX = field((string)$site_txt, 'REEL OFF');
+  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !in_array($s, $RX, true) && ($on || in_array($s, $RO, true));
+    $sw = fn($a, $v, $l, $tt) => '<form method="post" class="sw"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '"><input type="hidden" name="w" value="' . e($s) . '"><button aria-pressed="' . ($v ? 'true' : 'false') . '" title="' . e($tt) . '">' . $l . '</button></form>';
+    echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . ($s === $cur ? ' at' : '') . '" id="s-' . e($s) . '" data-i="1"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
+    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . '</div>'; }
+  echo '</div>';
+  ?>
+  <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
+  <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
+<?php }
+?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'en' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
 <style>
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -932,7 +965,8 @@ h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-
 header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;line-height:0;color:#999;position:relative}header button.ic:hover{color:#fff}header .upd.new::after{content:'';position:absolute;top:-1px;right:-3px;width:5px;height:5px;border-radius:50%;background:#fff}header .upd.busy svg{animation:updspin 1s linear infinite}@keyframes updspin{to{transform:rotate(360deg)}}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
 .row.off>a{color:#666}.works .sw button{all:unset;cursor:pointer;font-size:13px;padding:7px 0;color:#555}.works .sw button:hover{color:#aaa}.works .sw button[aria-pressed=true]{color:#fff}
 .works .row{display:grid;grid-template-columns:1fr 40px 38px 60px 38px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
-.row.noreel .stars{visibility:hidden}.works .stars{justify-content:center}.works .sw{justify-self:end}
+.row.noreel .stars{visibility:hidden}.xt{display:flex;flex-wrap:wrap;gap:6px}.xt img,.xt video{height:150px;width:auto;max-width:100%;background:#111;display:block}
+.film .fu{display:flex;flex:1;gap:14px;align-items:baseline;min-width:0}.film .fu a{flex:0 1 auto;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.film .fu a::after{content:' ↗';color:#777}.film .fu input{flex:1;min-width:0;max-width:none}.film .fu .hv{font-size:13px}.film .fu .hv.off{color:#555}.works .stars{justify-content:center}.works .sw{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
 .grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
@@ -992,14 +1026,13 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 #pm .no{opacity:0;pointer-events:none}#pm button:focus-visible{outline:1px solid #888}@media (hover:hover){#pm button:hover svg{width:40px;height:40px}}
 #secs button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;font-family:var(--se);font-size:19px;line-height:1.25;padding:6px 0;color:#fff;opacity:.55;transition:opacity .25s}#secs button:hover,#secs button.on{opacity:1}#secs button:focus-visible{outline:1px solid #888;outline-offset:2px}
 #secs button.on span{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}#secs button.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;margin-left:.5em;vertical-align:middle}
-@media (min-width:900px){#secs{position:sticky;top:-14px;margin-top:-14px;padding:14px 0 1px;background:#000;z-index:1}}#secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}#others{margin-top:16px;padding-top:12px;border-top:1px solid #222}#others a{display:block;font-size:13px;line-height:1.3;padding:3px 0;color:#777}#others a.on,#others a:hover{color:#fff;text-decoration:none}
+@media (min-width:900px){#secs{position:sticky;top:-14px;margin-top:-14px;padding:14px 0 1px;background:#000;z-index:1}}#secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}
 .works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row{scroll-margin:36px 0 8px}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}
 .works form.wait{opacity:.35;pointer-events:none}.works .row.at>a{background:linear-gradient(#fff,#fff) 0 calc(100% - 3px)/0 1px no-repeat}
 #order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
 .kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-family:var(--se);font-size:30px;line-height:1.2}.note{margin-top:1em}
 .tbl td{padding:2px 8px 2px 0}.app .tbl input{padding:6px 8px}.sec h3:first-child{margin-top:0}
 #updmsg{position:fixed;top:48px;right:var(--m);z-index:9;background:#000;margin:0;padding:6px 0 6px 12px}
-#prev{display:none}
 .app header{gap:1.5em;font-size:17px}.app header .hs{opacity:.55;transition:opacity .25s}.app header .hs:hover,.app header .hs.on{opacity:1;text-decoration:none}.app header .hs.on{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}.app header .lang{margin-left:.6em;font-size:14px}.app header .lang a{color:#999}.app header .lang a:hover{color:#fff;text-decoration:none}.app header .upd svg{width:18px;height:18px}
 .pg-settings h1,.pg-stats h1{display:none}#secs .gr{display:block;color:#666;font-size:12px;margin:18px 0 3px}#secs .gr:first-child{margin-top:0}
 .app input,.app textarea,.app select{accent-color:#fff}.app input[type=text],.app input[type=password],.app input[type=number]{background:none;border:0;border-bottom:1px solid #333;padding:5px 0;border-radius:0;color:#fff;font-family:inherit}.app textarea{background:none;border:1px solid #222;color:#ddd}.app input:focus,.app textarea:focus{outline:0;border-color:#999}.app .tbl input{padding:4px 0}
@@ -1012,14 +1045,19 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #rail{flex:1;min-height:0;display:flex}#side{flex:none;width:clamp(230px,20vw,360px);overflow-y:auto;padding:14px 20px 40px var(--m);scrollbar-width:none}
   #cont{flex:1;min-width:0;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#333 transparent;padding:14px var(--m) 40px}#side+#cont{padding-left:28px}
   #side~#cont .sec>h2,#side~#cont .sec>form>h2{display:none}
-  .pg-index #cont{flex:0 0 42vw;padding-right:20px}.pg-index #prev{display:block;flex:1;min-width:0;position:relative;margin:14px var(--m) var(--m) 28px}
-  #prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:0 0;opacity:0;transition:opacity .45s}#prev img.on{opacity:1}
+  /* the works on the left, the one open on the right, its parts above it */
+  .pg-index #cont{flex:0 0 clamp(380px,34vw,600px);padding-right:20px}.pg-work #rail{display:grid;grid-template:auto minmax(0,1fr)/clamp(380px,34vw,600px) minmax(0,1fr)}.pg-work #side{display:contents}
+  #list{grid-area:1/1/3/2;overflow-y:auto;padding:14px 20px 40px var(--m);scrollbar-width:thin;scrollbar-color:#222 transparent}.pg-work #cont{grid-area:2/2;padding-top:4px}
+  .pg-work #secs{grid-area:1/2;position:static;margin:0;padding:12px var(--m) 14px 28px;display:flex;gap:26px;align-items:baseline}.pg-work #secs h1{display:none}.pg-work #secs button{width:auto;padding:0}.pg-work #secs .see{order:9;margin:0 0 0 auto}
+  #list .row>a{font-size:17px}#list .row.at>a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;color:#fff}
+  @media (max-width:1320px){#list .yr{display:none}#list .row{grid-template-columns:1fr 38px 60px 38px}}
+  .still .app #rail{opacity:1;transition:none}.still .pg-work #cont{animation:fi .3s}.sw #cont,.sw #secs{opacity:.25;transition:opacity .2s}@keyframes fi{from{opacity:.2}}
   
   .setw .fields,.setw .tr-forms form{max-width:760px}.setw #about .fields{max-width:1000px}.setw #passages .fields,.setw #site .fields{max-width:620px}
   #texts form.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:0 18px;align-items:start}#texts .fld{grid-column:span 6;min-width:0}#texts .bar{grid-column:1/-1}
   #texts [data-h="TITLE"],#texts [data-h="CATEGORY"],#texts [data-h="PLACE"],#texts [data-h="TYPE"]{grid-column:span 4}#texts [data-h="DURATION"],#texts [data-h="FORMAT"],#texts [data-h="OLD URL"]{grid-column:span 3}#texts [data-h="YEAR"],#texts [data-h="PLAYER"]{grid-column:span 2}#texts [data-h="TEXT"],#texts [data-h="BUNNY ID"]{grid-column:span 7}#texts [data-h="CREDITS"]{grid-column:span 5}
   #names .tbl tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#names .tbl tr{display:flex;align-items:center}#names .tbl td{flex:1}
-  #ed video{height:calc(100dvh - 346px);max-height:none;object-fit:contain;object-position:0 50%;background:#000}
+  #ed video{height:calc(100dvh - 392px);max-height:none;object-fit:contain;object-position:0 50%;background:#000}
   .pg-stats #cont{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 48px;align-content:start}.pg-stats #cont>*{grid-column:1/-1}.pg-stats #cont>.per-b:has(.nums){grid-column:1}.pg-stats #cont>#map{grid-column:2;grid-row:2/span 8;align-self:start}
   .pg-stats .nums{grid-template-columns:repeat(4,1fr)}.pg-stats #cont>.per-b:not([hidden]):not(:has(.nums)){display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 40px;align-items:start;margin-top:20px}.pg-stats #cont>section:not(#map){max-width:620px;margin-top:20px}
   .app .bar{bottom:-40px}.setw .fields input[type=password]{max-width:none}.setw .fields .fld>label{display:block}.setw .fields label.chk,.setw .fields .chk{display:inline-block}
@@ -1028,11 +1066,11 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 }
 @media (max-width:899px){
   .app{padding-bottom:110px}.app header{height:auto;min-height:56px;gap:.2em .85em;flex-wrap:wrap;padding-top:12px;font-size:15.5px}.app header .lang{margin-left:0;font-size:13px}.app header .lang a{padding:8px 3px}#side,#cont{padding:6px var(--m) 30px}.pg-index #side{display:none}
-  .app[data-in="0"] #cont,.app[data-in="1"] #side{display:none}#others{display:none}#secs button{font-size:22px;padding:9px 0}
+  .app[data-in="0"] #cont,.app[data-in="1"] #side{display:none}#list{display:none}#secs button{font-size:22px;padding:9px 0}
   #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
   .works .row>a{padding:9px 0}.works .stars button{padding:10px 3px}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
 }
-</style></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
+</style><script>try{ if(sessionStorage.getItem('cms:still')){ sessionStorage.removeItem('cms:still'); document.documentElement.className='still'; } }catch(e){}</script></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
@@ -1056,7 +1094,7 @@ if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token t
 $BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : 'cms.php?settings#' . (in_array($site, ['portfolio', 'cv'], true) ? 'pdfs' : ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
 echo '<div id="pm"><button type="button" class="mi" aria-label="' . tr('Back', 'Revenir', '뒤로') . '"' . ($BACKTO !== '' ? ' data-to="' . e($BACKTO) . '"' : '') . '><svg viewBox="-1 -1 2 2"><path d="M-1 0H1"/></svg></button><button type="button" class="pl" aria-label="' . tr('Open', 'Ouvrir', '열기') . '"><svg viewBox="-1 -1 2 2"><path d="M-1 0H1M0 -1V1"/></svg></button></div><i id="wait"></i><noscript><style>body.app #rail{opacity:1!important}</style></noscript><main id="rail">';
 if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="secs"></div>';
-  if (PG === 'work') { [$wl_, $wa_] = works_list(); echo '<div id="others">'; foreach ($wl_ as $s_) echo '<a href="cms.php?w=' . e($s_) . '"' . ($s_ === $slug ? ' class="on"' : '') . '>' . e($wa_[$s_]) . '</a>'; echo '</div>'; }
+  if (PG === 'work') { echo '<div id="list">'; works_html($slug); echo '</div>'; }
   echo '</nav>'; }
 echo '<div id="cont">';
 if (isset($_GET['saved'])) echo '<p class="msg ok">' . tr('Password and token saved.', 'Mot de passe et jeton enregistrés.', '비밀번호와 토큰을 저장했습니다.') . '</p>';
@@ -1133,6 +1171,7 @@ if ($slug || $site) {
         <div class="pic off" id="p<?= $it['n'] ?>"><?= $it['clip'] ? '<video src="' . e($it['u']) . '" muted playsinline preload="metadata"></video>' : '<img loading="lazy" src="' . e($it['u']) . '" alt="">' ?>
         <button type="button" class="hd" data-f="<?= e($it['file']) ?>"><?= tr('Show', 'Montrer', '보이기') ?></button></div>
       <?php } ?></div><?php } ?>
+      <?php foreach (extras($name) as $xk => $xl) if ($xl) { echo '<h3>' . ($xk === 'making' ? 'Making of' : tr('Installation views', 'Vues de l’installation', '설치 전경')) . '</h3><div class="xt">'; foreach ($xl as $xf) echo preg_match('/\.mp4$/i', $xf) ? '<video src="img/' . e($name . '/' . $xf) . '" muted loop playsinline autoplay preload="metadata" title="' . e($xf) . '"></video>' : '<img loading="lazy" src="' . e(thumb($name, $xf)) . '" alt="" title="' . e($xf) . '">'; echo '</div>'; } ?>
       <script>
       /* the planche as the site lays it out on this screen (index.html, planche): the same shapes and the same two rules
          (never larger than its pixels, never a standing picture in a lying square), then scaled to fit here */
@@ -1265,13 +1304,23 @@ let prev='';
           echo $one ? '<input type="text" name="' . $name . '" value="' . e($v) . '">' : '<textarea name="' . $name . '" rows="' . max(2, min(14, substr_count($v, "\n") + 2)) . '">' . e($v) . '</textarea>'; }
         echo '</div>'; } ?>
     <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><a href="cms.php?w=<?= e($slug) ?>&amp;raw=1"><?= tr('Raw text (advanced)', 'Texte brut (avancé)', '원본 텍스트 (고급)') ?></a></small></div></form>
-    <script>/* the films: - takes one away, + adds one after the last; nothing is written before Save */
-      (()=>{ const B=document.getElementById('films'), P=document.getElementById('filmadd'); if(!B) return; const ch=()=>B.dispatchEvent(new Event('input',{bubbles:true}));
+    <script>/* the films: each is shown by its name on Bunny, a link to look at it there, and its caption on the site; its id stays out of sight. Any Bunny link pasted becomes the film.
+      - takes one away, + adds one after the last; nothing is written before Save */
+      (()=>{ const B=document.getElementById('films'), P=document.getElementById('filmadd'); if(!B) return; const T=<?= json_encode(['paste' => tr('Paste a Bunny link', 'Colle un lien Bunny', 'Bunny 링크 붙여넣기'), 'cap' => tr('Name on the site', 'Nom sur le site', '사이트에 표시할 이름'), 'hid' => tr('hidden', 'caché', '숨김'), 'shown' => tr('shown', 'visible', '보임'), 'no' => tr('No film in this link.', 'Pas de film dans ce lien.', '이 링크에 영상이 없습니다.'), 'wait' => '…'], JSON_UNESCAPED_UNICODE) ?>, N=<?= json_encode((object)bunny_names(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+        const ID=/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i, idOf=t=>{ const m=t.match(new RegExp('vid(?:eo)?(?:Id)?=('+ID.source+')','i')); if(m) return m[1].toLowerCase(); const a=t.match(new RegExp(ID.source,'gi')); return a? a[a.length-1].toLowerCase() : ''; };
+        const ch=()=>B.dispatchEvent(new Event('input',{bubbles:true})), raw=r=>r.querySelector('[name="fb[]"]');
+        const parse=v=>{ const h=/^\(hidden\)\s*/i.test(v), w=v.replace(/^\(hidden\)\s*/i,''), i=w.indexOf('|'); return {h,id:idOf(i<0?w:w.slice(0,i)),l:i<0?'':w.slice(i+1).trim()}; };
+        const name=async(id,a)=>{ a.textContent=N[id]||T.wait; if(N[id]) return; try{ const j=await (await fetch('cms.php?bname='+id,{credentials:'same-origin'})).json(); N[id]=j.name||''; }catch(e){} a.textContent=N[id]||id.slice(0,8)+'…'; };
+        function dress(r){ const f=raw(r), o=parse(f.value); r.querySelector('.fu')?.remove(); if(f.value.trim()&&!o.id){ f.type='text'; return; } f.type='hidden'; const u=document.createElement('span'); u.className='fu'; f.after(u);
+          if(!o.id){ const i=document.createElement('input'); i.type='text'; i.placeholder=T.paste; i.spellcheck=false; const s=document.createElement('small'); u.append(i,s); const take=()=>{ const id=idOf(i.value); s.textContent=i.value.trim()&&!id? T.no : ''; if(id){ f.value=id; dress(r); ch(); r.querySelector('.cap').focus(); } }; i.addEventListener('input',take); return; }
+          const a=document.createElement('a'); a.target='_blank'; a.rel='noopener noreferrer'; a.href='https://dash.bunny.net/stream/644842/library/videos?vid='+o.id; name(o.id,a); const c=document.createElement('input'); c.type='text'; c.className='cap'; c.placeholder=T.cap; c.value=o.l;
+          const b=document.createElement('button'); b.type='button'; b.className='hv'; const put=()=>{ f.value=(o.h?'(hidden) ':'')+o.id+(c.value.trim()?' | '+c.value.trim():''); b.textContent=o.h? T.hid : T.shown; b.classList.toggle('off',o.h); }; put();
+          c.addEventListener('input',()=>{ const id=/https?:|^[0-9a-f-]{36}$/i.test(c.value.trim())&&idOf(c.value); if(id){ f.value=(o.h?'(hidden) ':'')+id+(o.l?' | '+o.l:''); dress(r); ch(); return; } put(); }); b.addEventListener('click',()=>{ o.h=!o.h; put(); ch(); }); u.append(a,c,b); }
         const place=()=>{ const r=B.querySelectorAll('.film'); r[r.length-1].append(P); };
-        const blank=r=>{ r.querySelector('[name="fbo[]"]').value=''; r.querySelector('[name="fb[]"]').value=''; return r; };
-        P.addEventListener('click',()=>{ const l=B.querySelector('.film:last-child')||B.querySelector('.film'), n=l.cloneNode(true); n.querySelector('.fp')?.remove(); l.after(blank(n)); place(); n.querySelector('[name="fb[]"]').focus(); ch(); });
+        const blank=r=>{ r.querySelector('[name="fbo[]"]').value=''; raw(r).value=''; dress(r); return r; };
+        P.addEventListener('click',()=>{ const l=B.querySelector('.film:last-child')||B.querySelector('.film'), n=l.cloneNode(true); n.querySelector('.fp')?.remove(); l.after(blank(n)); place(); n.querySelector('.fu input').focus(); ch(); });
         B.addEventListener('click',e=>{ const m=e.target.closest('.fm'); if(!m) return; const r=m.closest('.film'); if(B.querySelectorAll('.film').length>1){ if(r.contains(P)) B.append(P); r.remove(); place(); } else blank(r); ch(); });
-        place(); })();
+        B.querySelectorAll('.film').forEach(dress); place(); })();
     </script>
     <script>/* the translation line shows once the field is changed */
       document.querySelectorAll('.fields .fld').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
@@ -1487,30 +1536,10 @@ let prev='';
   const h=(location.hash.match(/^#p-(.+)$/)||[])[1]; pick(h&&MD[h]!==undefined? h : (()=>{ try{ const s=localStorage.getItem("cmsper"); return s&&MD[s]!==undefined? s : cur; }catch(e){ return cur; } })()); }</script>';
   /* one line of notes */
   echo '<p class="note"><small>' . tr('New site counted since ', 'Nouveau site compté depuis le ', '새 사이트 집계 시작: ') . ($first ? $dd($first) : '–') . (!empty($N['months']) ? tr('; old site by month since ', ' ; ancien site par mois depuis ', '; 이전 사이트 월별 집계 ') . e(array_key_first($N['months'])) . tr(', robots included', ', robots compris', ', 로봇 포함') : '') . ($B ? tr('; films: Bunny, a year at most', ' ; films : Bunny, un an au plus', '; 영상: Bunny, 최대 1년') . (!empty($B['error']) ? ' (' . tr('last reading failed: ', 'dernière lecture échouée : ', '마지막 읽기 실패: ') . (int)$B['error'] . ')' : '') : tr('; films: Bunny key not given yet (Settings)', ' ; films : clé Bunny pas encore donnée (Réglages)', '; 영상: Bunny 키 없음 (설정)')) . '.</small></p>';
-} else {
-  /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
-  $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
-  $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = $t === 'INDEX'; continue; } if ($in && $t !== '') $order[] = $t; } }
-  [$list, $all, $YR] = works_list();
-  if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
-  if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
-  $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
-  if ($TD) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
-    . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
-  $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
-  echo '<div class="list works">';
-  $RO = field((string)$site_txt, 'REEL ONLY'); $RX = field((string)$site_txt, 'REEL OFF');
-  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !in_array($s, $RX, true) && ($on || in_array($s, $RO, true));
-    $sw = fn($a, $v, $l, $tt) => '<form method="post" class="sw"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '"><input type="hidden" name="w" value="' . e($s) . '"><button aria-pressed="' . ($v ? 'true' : 'false') . '" title="' . e($tt) . '">' . $l . '</button></form>';
-    echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . '" id="s-' . e($s) . '" data-i="' . e(work_pic($s)) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
-    for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . '</div>'; }
-  echo '</div>';
-  ?>
-  <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
-  <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
-<?php } ?>
-</div><?php if (PG === 'index') echo '<a id="prev" href="cms.php" tabindex="-1" aria-hidden="true"></a>'; ?></main>
+} else works_html();
+?>
+
+</div></main>
 <script>/* the navigation, as on the site: the + goes deeper (to the right), the - comes back (to the left).
    Settings - Works - a work. On a computer the parts of a work or of the settings are listed on the left, where they never move, and the one chosen opens on the right;
    on a phone they are one more level. Also: a sideways slide of the trackpad or the finger, the keys + and - and Escape, the up and down arrows in the list. */
@@ -1524,9 +1553,10 @@ const CMS={leave:0};
   addEventListener('beforeunload',e=>{ if(!CMS.leave&&dirty()){ e.preventDefault(); e.returnValue=''; } });
   addEventListener('submit',e=>{ if(!e.defaultPrevented) CMS.leave=1; });
   /* to another page: the rail slides away at once, the next page slides in from the other side */
-  const go=(url,d)=>{ if(dirty()&&!CMS.leave&&!confirm(<?= json_encode(tr('What you typed is not saved. Leave anyway?', 'Ce que tu as écrit n’est pas enregistré. Partir quand même ?', '입력한 내용이 저장되지 않았습니다. 그래도 나갈까요?'), JSON_UNESCAPED_UNICODE) ?>)) return; CMS.leave=1;
+  const go=(url,d)=>{ if(dirty()&&!CMS.leave&&!confirm(ASK)) return; CMS.leave=1;
     put('dir',d); if(PG==='index') put('top',cont.scrollTop); B.classList.remove('fr-l','fr-r'); B.classList.add(d>0?'to-r':'to-l'); location.href=url; };
-  addEventListener('pageshow',e=>{ if(e.persisted){ B.classList.remove('to-r','to-l'); CMS.leave=0; } });
+  const ASK=(<?= json_encode(tr('What you typed is not saved. Leave anyway?', 'Ce que tu as écrit n’est pas enregistré. Partir quand même ?', '입력한 내용이 저장되지 않았습니다. 그래도 나갈까요?'), JSON_UNESCAPED_UNICODE) ?>);
+  addEventListener('pageshow',e=>{ if(e.persisted){ B.classList.remove('to-r','to-l','sw'); CMS.leave=0; } });
   /* the parts of the page */
   const secs=$$('#cont .sec, .setw>*').filter(x=>$('h2',x)).map((x,i)=>({x,o:+getComputedStyle(x).order||0,i})).sort((a,b)=>a.o-b.o||a.i-b.i).map(a=>a.x), side=$('#secs'); let cur=null;
   secs.forEach(x=>x.classList.add('sec'));
@@ -1544,12 +1574,18 @@ const CMS={leave:0};
     part(h0||m0||secs.find(x=>x.id===last)||secs[0]); const back=get('in')===location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,'');
     level(h0||m0||back?1:0); flag(); const toH=()=>{ const x=at(); if(!x) return; part(x); level(1); const t=document.getElementById(location.hash.slice(1)); if(t!==x) t.scrollIntoView({block:'center'}); }; if(h0) addEventListener('load',toH); addEventListener('hashchange',toH); }
   else B.dataset.in=1;
-  const on=$('#others .on'); if(on) on.scrollIntoView({block:'nearest'});
+  /* on a computer, the works stay on the left: a click changes only what is on the right */
+  const list=$('#list'); if(list){ const t=get('ltop'); if(t!=null) list.scrollTop=+t; const a=$('.at',list); if(a) a.scrollIntoView({block:'nearest'}); addEventListener('pagehide',()=>put('ltop',list.scrollTop)); }
+  const mode=()=>{ const dir=location.pathname.replace(/[^/]*$/,''), w=wide(); if(PG==='work'){ document.cookie='cw='+(w?W:'')+';path='+dir+';samesite=lax;max-age='+(w?31536000:0); mi.dataset.to=w? 'cms.php?settings' : 'cms.php#s-'+W; } else if(PG==='index'&&!w) document.cookie='cw=;path='+dir+';max-age=0'; };
+  mode(); matchMedia('(min-width:900px)').addEventListener('change',mode);
+  const swap=url=>{ if(dirty()&&!CMS.leave&&!confirm(ASK)) return; CMS.leave=1; put('still',1); B.classList.add('sw'); location.href=url; };
   /* the list of the works: one line is current; its picture on the right, which the + opens */
   let row=null; const prev=$('#prev'), rows=()=>$$('.works .row[data-i]');
   const show=(r,sc)=>{ if(!r||r===row&&r.isConnected) return; $$('.works .at').forEach(x=>x.classList.remove('at')); row=r; r.classList.add('at'); put('row',r.id); if(sc) r.scrollIntoView({block:'nearest'});
     if(!prev||!wide()) return; prev.href=$('a',r).href; const u=r.dataset.i, old=$$('img',prev); if(!u){ old.forEach(i=>i.remove()); return; }
     const i=new Image(); i.alt=''; i.onload=()=>{ if(row!==r&&row.id!==r.id) return; prev.append(i); void i.offsetWidth; i.classList.add('on'); old.forEach(o=>{ o.classList.remove('on'); setTimeout(()=>o.remove(),450); }); }; i.src=u; };
+  if(PG==='work') row=$('.works .at');
+  if(PG==='index'&&wide()&&rows().length){ location.replace($('a',rows()[0]).href); return; }
   if(PG==='index'){ const id=location.hash.slice(1)||get('row'); const top=get('top'); show((id&&document.getElementById(id))||rows()[0]); const keep=()=>{ if(top!=null) cont.scrollTop=+top; else cont.scrollTop=0; row&&row.scrollIntoView({block:'nearest'}); }; keep(); addEventListener('load',keep);
     cont.addEventListener('mouseover',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); cont.addEventListener('focusin',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); }
   /* stars, eye, order: sent in the background, the list alone changes */
@@ -1563,7 +1599,7 @@ const CMS={leave:0};
   const deep=()=>{ if(PG==='index'){ row&&go($('a',row).href,1); } else if(side&&!wide()&&B.dataset.in==='0'){ part(cur,1); level(1); cur.classList.add('si'); } else if(PG==='settings'||PG==='stats') go('cms.php',1); };
   mi.onclick=back; pl.onclick=deep;
   document.addEventListener('click',e=>{ const a=e.target.closest('a'); if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||a.target||a.classList.contains('lsw')) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/\/cms\.php$/.test(u.pathname)||u.searchParams.has('out')||u.searchParams.has('maj')) return;
-    if(u.search===location.search&&u.hash) return; e.preventDefault(); const lv=q=>q.has('settings')||q.has('stats')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
+    if(u.search===location.search&&u.hash) return; e.preventDefault(); if(PG==='work'&&wide()&&u.searchParams.has('w')&&!u.searchParams.has('raw')){ if(u.searchParams.get('w')!==W) swap(a.href); return; } const lv=q=>q.has('settings')||q.has('stats')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
   document.addEventListener('keydown',e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey) return; if(t.matches('input:not([type=range]),textarea,select')){ if(e.key==='Escape') t.blur(); return; }
     if(e.key==='Escape'||e.key==='-') back(); else if(e.key==='+'||e.key==='=') deep();
     else if(PG==='index'&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ const l=rows(), i=l.indexOf(row); e.preventDefault(); show(l[Math.max(0,Math.min(l.length-1,i+(e.key==='ArrowDown'?1:-1)))],1); }
