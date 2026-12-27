@@ -18,7 +18,7 @@ FR Un écran
 KR 싱글채널
 
 DURATION
-6mn08
+6mn33
 
 FORMAT
 2K
@@ -37,7 +37,8 @@ KR 유령 같은, 거의 잠재의식에 닿는 이미지들로, 일제 강점�
 범어사는 1945년 광복까지 일제 강점에 맞선 저항에서 중요한 역할을 했다.
 
 BUNNY ID
-51b05a5d-3056-4983-b3aa-01b73ca8fe87
+d0ebf605-34d4-4d28-a7c7-6a2e4229cc0d | Original cut · Color, 6mn33
+51b05a5d-3056-4983-b3aa-01b73ca8fe87 | Busan Museum · Black and white, 6mn08
 
 CREDITS
 FR
