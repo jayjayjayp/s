@@ -717,11 +717,11 @@ function clipSlug($str) {
   return trim(preg_replace('/-+/', '-', $str), '-');
 }
 /* the reel's order (JJ, 27/12): a 3-star work opens it and another is fourth, 2-star works second and third, then 2, 1 and 0 stars mixed freely
-   (two 2, two 1, one 0), and a 2 closes it. Which works take these places changes at each visit. $first: the work that must open it, if already chosen */
+   (four 1, one 0), and a 2 closes it. Which works take these places changes at each visit. $first: the work that must open it, if already chosen */
 function arrange($works, $star, $first = null) {
   $q = [[], [], [], []]; shuffle($works);
   foreach ($works as $s) if ($s !== $first) $q[max(0, min(3, (int)$star($s)))][] = $s;
-  $mix = [2, 2, 1, 1, 0]; shuffle($mix);
+  $mix = [1, 1, 1, 1, 0]; shuffle($mix);
   $slots = array_merge([3, 2, 2, 3], $mix, [2]);
   $near = [[0, 1, 2], [1, 0, 2], [2, 1, 0], [3, 2, 1, 0]]; $out = [];
   if ($first !== null) { $out[] = $first; array_shift($slots); }
@@ -761,21 +761,20 @@ function reel() {
     foreach (array_merge([$slug], array_map(fn($o) => basename(trim($o, '/')), $w['old'] ?? []), array_filter([$w['title'] ?? '', $w['title-en'] ?? '', $w['title-fr'] ?? ''])) as $k) $slugOf[$norm($k)] = $slug; }
   $by = [];
   foreach ($clips as $c) { $s = $slugOf[$norm(basename($c['link']))] ?? $slugOf[$norm($c['projectName'])] ?? null; if ($s) $by[$s][] = $c; }
+  $GLOBALS['CLIPBY'] = $by;   /* the clips only, for reelp() */
+  $passonly = [];
+  foreach ($inreel as $s) if (!isset($by[$s]) && !empty($data['site']['passages'][$s]) && !empty($data['works'][$s]))   /* no clip, but passages of its film: drawn by its stars like the others */
+    { $by[$s] = [['base_filename' => '', 'importance' => 1, 'projectName' => (string)($data['works'][$s]['title'] ?? $s), 'subtitle' => '', 'link' => 'https://jjpo.us/installations/' . $s, 'passonly' => 1]]; $passonly[$s] = 1; }
   $stars = [];
   foreach ($by as $s => $list) $stars[$s] = $data['site']['importance'][$s] ?? [0 => 2, 1 => 1, 2 => 0, 3 => 0][min(array_map(fn($c) => $c['importance'], $list))] ?? 1;
   $order = arrange(array_keys($by), fn($s) => $stars[$s]);
   $out = []; foreach ($order as $s) $out[] = $by[$s][array_rand($by[$s])];   /* one of its clips */
-  $GLOBALS['CLIPBY'] = $by; $GLOBALS['CLIPSTARS'] = $stars;
+  foreach ($out as $i => $c) if (!empty($c['passonly'])) {   /* and, for a browser that plays no passage (iPhone), a clip of a work with as many stars that is not in the reel */
+    $me = $order[$i]; $free = array_values(array_filter(array_keys($by), fn($s) => !isset($passonly[$s]) && !in_array($s, $order, true) && $stars[$s] === $stars[$me]));
+    if ($free) { $s = $free[array_rand($free)]; $order[] = $s; $out[$i]['alt'] = $by[$s][array_rand($by[$s])]; }
+  }
+  $GLOBALS['CLIPSTARS'] = $stars;
   return $out;
-}
-$data['reel'] = reel();
-/* every clip's subtitle (not only the drawn ones), so that every work page can show it */
-$data['clips'] = []; $seen = [];
-foreach ($GLOBALS['ALLCLIPS'] ?? [] as $c) if (!isset($seen[$c['link']])) { $seen[$c['link']] = 1; $data['clips'][] = ['link' => $c['link'], 'projectName' => $c['projectName'], 'subtitle' => $c['subtitle']]; }
-/* the translations of these subtitles: content/_site/subtitles.txt, "English | français | 한국어" */
-$data['site']['subtitles'] = [];
-foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
-  $p = array_map('trim', explode('|', $l)); if (count($p) === 3 && $p[0] !== '') $data['site']['subtitles'][] = $p;
 }
 /* the passages of the films shown in the reel: content/_site/passages.txt, "work | start in seconds | length in seconds | film | noir" (film: its Bunny id,
    or empty for the work's first film), a line each, as many as wanted for a work; the reel plays them right in the film, no clip file */
@@ -794,6 +793,15 @@ foreach ($PL as $l) {
     preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : '', strpos($p[5] ?? '', '~') === 0 ? 1 : 0];   /* ~clip: it takes that clip's place, but its picture is not the same (no still taken from it) */   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
 }
 
+$data['reel'] = reel();
+/* every clip's subtitle (not only the drawn ones), so that every work page can show it */
+$data['clips'] = []; $seen = [];
+foreach ($GLOBALS['ALLCLIPS'] ?? [] as $c) if (!isset($seen[$c['link']])) { $seen[$c['link']] = 1; $data['clips'][] = ['link' => $c['link'], 'projectName' => $c['projectName'], 'subtitle' => $c['subtitle']]; }
+/* the translations of these subtitles: content/_site/subtitles.txt, "English | français | 한국어" */
+$data['site']['subtitles'] = [];
+foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+  $p = array_map('trim', explode('|', $l)); if (count($p) === 3 && $p[0] !== '') $data['site']['subtitles'][] = $p;
+}
 /* the reel drawn from the films (no clip file): 10 works, in the order of arrange(), as the clips are drawn;
    each plays one of its passages, drawn at random. A clip never found in its film stays in the draw as it is, until it is found; the first one is always
    a passage with its first picture, which the page announces at once (index.php) */

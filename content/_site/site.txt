@@ -38,7 +38,7 @@ song-of-the-stones 1
 sous-l-eau 0
 switch 0
 une-nuit-a-akamagaseki 2
-vessels-of-light 1
+vessels-of-light 0
 voyage-et-rencontre-de-la-delegation-diplomatique 2
 winter-time 1
 

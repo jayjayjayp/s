@@ -1574,8 +1574,8 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
 /* the stars of a work (0 to 3, set in the CMS list); without, the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
 const starsOf=(s,clips)=>{ const v=(SITE.importance||{})[s]; return v!=null? +v : [2,1,0,0][Math.min(...clips.map(c=>+c.importance||0))]??1; };
 /* the reel's order, as content.php makes it (JJ, 27/12): a 3-star work opens it and another is fourth, 2-star works second and third, then 2, 1 and 0
-   stars mixed freely (two 2, two 1, one 0), and a 2 closes it. Which works take these places changes at each visit */
-const SLOTS=()=>[3,2,2,3].concat(shuffle([2,2,1,1,0]),[2]);
+   stars mixed freely (four 1, one 0), and a 2 closes it. Which works take these places changes at each visit */
+const SLOTS=()=>[3,2,2,3].concat(shuffle([1,1,1,1,0]),[2]);
 function arrange(works,star){ const q=[[],[],[],[]]; shuffle(works.slice()).forEach(s=>q[star(s)].push(s));
   const near=[[0,1,2],[1,0,2],[2,1,0],[3,2,1,0]], out=[];
   SLOTS().forEach(want=>{ const k=near[want].find(k=>q[k].length); if(k!=null) out.push(q[k].shift()); });
@@ -1587,7 +1587,9 @@ function drawWorks(list){ const by=new Map(); list.forEach(it=>{ const s=matchWo
 function makeReel(videos){ REEL.length=0; const seen=new Set();
   /* the server's draw comes as it is (10 works); a longer list (the clips kept in this browser) is drawn here */
   let list=videos||[]; if(new Set(list.map(matchWork).filter(s=>s&&INREEL.includes(s))).size>10) list=drawWorks(list);
-  list.forEach(it=>{ const s=matchWork(it); if(s&&INREEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works and those in the reel only: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
+  const noPass=NOPASS||CLIPTEST||(IOS&&!IOSTRY);
+  list.forEach(it=>{ if(it.passonly&&!noPass){ const s=matchWork(it); if(s&&INREEL.includes(s)&&!seen.has(s)&&(SITE.passages||{})[s]){ seen.add(s); REEL.push({slug:s,sub:''}); return; } }   /* a work with passages and no clip */
+    if(it.passonly) it=it.alt||{}; const s=matchWork(it); if(s&&INREEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works and those in the reel only: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(REEL.length>10) REEL.length=10;
   if(CLIPTEST){ const fam=CLIPTEST.replace(/-\d+$/,''), m=CLIPTEST.match(/^\d-([^-]+)-(.+?)-[^-]*-\d+$/),
       it=(videos||[]).find(x=>x.base_filename&&x.base_filename.replace(/-\d+$/,'')===fam) || (m&&{projectName:m[2],link:'https://jjpo.us/'+m[1]+'/'+m[2]}), s=it&&matchWork(it);
@@ -1608,10 +1610,6 @@ function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!IOS
   const PT=(location.search.match(/[?&]pass=([^&]+)/)||[])[1];   /* ?pass=<work>:<start>:<length>,…: these passages first, to try them before they are written down */
   if(PT){ P={}; decodeURIComponent(PT).split(',').forEach(x=>{ const [s,t,d,k]=x.split(':'), f=films(WK[s])[0]; if(f) (P[s]=P[s]||[]).push([+t,+d||10,f.g,k==='noir'?1:0]); });
     Object.keys(P).reverse().forEach(s=>{ const j=REEL.findIndex(r=>r.slug===s); const r=j>=0? REEL.splice(j,1)[0] : {slug:s,sub:''}; REEL.unshift(r); }); }
-  /* a work with passages and no clip takes, one visit in two, the place of a work with as many stars: the order of the reel stays */
-  const star=s=>(SITE.importance||{})[s]??1;
-  INREEL.filter(s=>P[s]&&P[s].length&&!REEL.some(r=>r.slug===s)&&Math.random()<.5).forEach(s=>{ const at=REEL.map((r,i)=>i).filter(i=>i>0&&star(REEL[i].slug)===star(s)&&REEL[i].base);
-    if(at.length) REEL[at[Math.floor(Math.random()*at.length)]]={slug:s,sub:''}; else if(REEL.length<10) REEL.push({slug:s,sub:''}); });
   if(REEL.length>10) REEL.length=10;
   REEL.forEach((r,i)=>{ const l=P[r.slug]; if(!l||!l.length||(i===0&&r.base&&!PT)) return; const own=r.base&&l.find(x=>x[5]===r.base);   /* the first one stays its clip: the site opens as fast as before */
     if(own) r.p=own; else if(!r.base||PT) r.p=l[Math.floor(Math.random()*l.length)]; }); }   /* the clip drawn gives way to its own passage, the same moment lengthened; a clip never found in its film stays as it is */
