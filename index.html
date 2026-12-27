@@ -333,6 +333,8 @@ body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale
 </style>
 </head>
 <body data-level="reel" class="loading op">
+<script>/* before the first picture: the same margins and the same phone layout as measure() will set, so that the name appears at its place and never moves (JJ, 27/12) */
+(function(){ var W=innerWidth,H=innerHeight,P=W<H*0.95,M=Math.round(Math.min(88,Math.max(18,(P?0.075:0.045)*W))); document.body.classList.toggle('portrait',P); var r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--hh',(P?110:Math.round(M*1.6))+'px'); })();</script>
 <header id="hd"><a class="nm" href="#" data-go="reel">Jean-Julien Pous</a><a class="ln" href="#" data-go="about"></a><a class="ln" href="#" data-go="strip"></a>
 <div id="lang"><button data-l="en" lang="en" aria-label="English">EN</button><button data-l="fr" lang="fr" aria-label="Français">FR</button><button data-l="kr" lang="ko" aria-label="한국어">한</button></div></header>
 <div id="strip" class="layer"><div id="rail"></div></div>
