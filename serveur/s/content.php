@@ -153,7 +153,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -542,7 +542,7 @@ foreach (@file($src . '/_site/names.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
 }
 if (file_exists($src . '/_site/site.txt')) {
   $t = readtxt($src . '/_site/site.txt');
-  $data['site'] = ['index' => plain($t, 'INDEX'), 'reelonly' => plain($t, 'REEL ONLY'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
+  $data['site'] = ['index' => plain($t, 'INDEX'), 'reelonly' => plain($t, 'REEL ONLY'), 'reeloff' => plain($t, 'REEL OFF'),   /* in the reel without the index; in the index without the reel */ 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
     fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 && strpos($c, 'mail:') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
     plain($t, 'CONTACT'))];
   /* the address leaves mixed with a key drawn at each answer, so it is never twice the same and no usual decoder finds it (unmail in index.html) */
@@ -732,7 +732,7 @@ function reel() {
   global $data;
   $norm = fn($x) => preg_replace('/[^a-z0-9]/', '', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', (string)$x)));
   $known = [];
-  $inreel = array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? []));   /* the hidden works in the reel only are drawn too */
+  $inreel = array_diff(array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? [])), $data['site']['reeloff'] ?? []);   /* the hidden works in the reel only are drawn too */
   foreach ($inreel as $slug) {
     $w = $data['works'][$slug] ?? null; if (!$w) continue;
     $known[$norm($slug)] = 1;
@@ -792,7 +792,7 @@ function reelp() {
   $P = $data['site']['passages'] ?? []; if (!$P) return [];
   $by = $GLOBALS['CLIPBY'] ?? []; $stars = $GLOBALS['CLIPSTARS'] ?? []; $W = [0 => .5, 1 => .85, 2 => 1, 3 => 4];
   $items = [];
-  foreach (array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? [])) as $s) {   /* the works chosen, and the hidden ones put in the reel only */
+  foreach (array_diff(array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? [])), $data['site']['reeloff'] ?? []) as $s) {   /* the works chosen, and the hidden ones put in the reel only */
     if (empty($data['works'][$s])) continue; $it = [];
     foreach ($P[$s] ?? [] as $i => $p) $it[] = ['s' => $s, 'p' => $i];
     $used = []; foreach ($P[$s] ?? [] as $p) if (($p[5] ?? '') !== '') $used[ltrim($p[5], '~')] = 1;

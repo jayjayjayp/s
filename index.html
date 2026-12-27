@@ -1731,7 +1731,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(!content||!content.works) return;
   WK=content.works; SITE=content.site||{}; Object.entries(WK).forEach(([k,w])=>w.slug=w.slug||k);
   (SITE.subtitles||[]).forEach(([en,fr,kr])=>SUBD[subKey(en)]={en,fr,kr});
-  const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[]; INREEL=SEL.concat((SITE.reelonly||[]).filter(s=>ok(s)&&!SEL.includes(s)));
+  const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[]; INREEL=SEL.concat((SITE.reelonly||[]).filter(s=>ok(s)&&!SEL.includes(s))).filter(s=>!(SITE.reeloff||[]).includes(s));
   /* the reel: the clips the server drew, in the order it drew them */
   if(!reelFromFilms(content)){ makeReel(videos); addPassages(); }
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+(p.file||('jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'))}); });

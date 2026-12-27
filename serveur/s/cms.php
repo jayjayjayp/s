@@ -208,7 +208,7 @@ function write_file($path, $text, $sha, $msg) {
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY'];   /* the last ones: in site.txt */
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -704,16 +704,21 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
         $msg = tr("GitHub refused the PDF (code $c2).", "GitHub a refusé le PDF (code $c2).", "GitHub에서 PDF를 거부했습니다 (코드 $c2)."); } }
   }
-  if ($a === 'eye' || $a === 'order') {          /* shown on the site or not (in the list of the works, INDEX), and the place in that list */
+  if (in_array($a, ['index', 'reel', 'order'], true)) {   /* the two words of the list: Index (in the list of the works, INDEX) and Reel, each on its own; and the place in the index.
+     The reel plays the index, and REEL ONLY (in the reel without the index), but not REEL OFF (in the index without the reel) */
     $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
     if ($txt === null || $w === '') $msg = $NOSITE;
-    else { $ix = field($txt, 'INDEX'); $i = array_search($w, $ix, true);
+    else { $ix = field($txt, 'INDEX'); $i = array_search($w, $ix, true); $ro = array_diff(field($txt, 'REEL ONLY'), [$w]); $rx = array_diff(field($txt, 'REEL OFF'), [$w]);
+      $reel = in_array($w, field($txt, 'REEL OFF'), true) ? false : $i !== false || in_array($w, field($txt, 'REEL ONLY'), true);
       if ($a === 'order') { $j = $i === false ? false : $i + (($_POST['d'] ?? '') === 'up' ? -1 : 1);
         if ($j !== false && $j >= 0 && $j < count($ix)) { [$ix[$i], $ix[$j]] = [$ix[$j], $ix[$i]]; } }
-      elseif ($i !== false) { array_splice($ix, $i, 1); $txt = set_field($txt, 'REEL ONLY', implode("\n", array_diff(field($txt, 'REEL ONLY'), [$w]))); }   /* out of the selected works: out of the reel too */
+      elseif ($a === 'reel') $reel = !$reel;
+      elseif ($i !== false) array_splice($ix, $i, 1);
       else { $yr = fn($x) => preg_match('/^YEAR\s*\R\s*(\d{4})/m', (string)@file_get_contents("$CACHE/content/$x/work.txt"), $mm) ? (int)$mm[1] : 0;   /* back in the list at the place of its year */
         $y = $yr($w); $pos = count($ix); foreach ($ix as $n => $x) if ($yr($x) < $y) { $pos = $n; break; } array_splice($ix, $pos, 0, [$w]); }
-      $msg = write_file('content/_site/site.txt', set_field($txt, 'INDEX', implode("\n", $ix)), $sha, "CMS: $w " . ($a === 'order' ? 'moved' : (in_array($w, $ix, true) ? 'shown' : 'hidden')));
+      $in = in_array($w, $ix, true); if ($reel && !$in) $ro[] = $w; if (!$reel && $in) $rx[] = $w;
+      $new = set_field(set_field(set_field($txt, 'INDEX', implode("\n", $ix)), 'REEL ONLY', implode("\n", $ro)), 'REEL OFF', implode("\n", $rx));
+      $msg = write_file('content/_site/site.txt', $new, $sha, "CMS: $w " . ($a === 'order' ? 'moved' : ($a === 'reel' ? ($reel ? 'in the reel' : 'out of the reel') : ($in ? 'in the index' : 'out of the index'))));
       if (!$msg) { header('Location: cms.php' . ($a === 'order' ? '?settings#order' : '#s-' . $w)); exit; } }
   }
   if ($a === 'about') {                           /* the Video artist page: its text, the collaborators, the contact */
@@ -841,8 +846,6 @@ const ICON_GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_UPD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v3.5H16"/></svg>';
 const ICON_STATS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>';
 const ICON_STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>';
-const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
-const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg>';
 
 /* Bunny Stream, read only: the library's statistics (views and watch time by day and by country, a year at most) and the views of each film.
    The key is the library's API key (or a key allowed to read its statistics); kept six hours in cache/bunny-stats.json, never the key */
@@ -918,11 +921,11 @@ a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
 header{display:flex;gap:1.2em;align-items:center;padding:6vw 0 4vw;flex-wrap:wrap;font-size:15px}header .hs{color:#fff;text-decoration:none;font-weight:normal}header .sp{flex:1}
 h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-.01em}h2{font-weight:600;color:#fff;font-size:19px;margin:2.4em 0 .8em}
 .list a{display:block;padding:.75em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
-.stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
+.stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;overflow:visible;fill:none;stroke:#4a4a4a;stroke-width:1px;stroke-linejoin:round}.stars svg path{vector-effect:non-scaling-stroke}.stars button.on svg{stroke:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;line-height:0;color:#999;position:relative}header button.ic:hover{color:#fff}header .upd.new::after{content:'';position:absolute;top:-1px;right:-3px;width:5px;height:5px;border-radius:50%;background:#fff}header .upd.busy svg{animation:updspin 1s linear infinite}@keyframes updspin{to{transform:rotate(360deg)}}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
-.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
-.works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
-.works .hd span{margin-left:0;font-size:13px;color:#888}.row.noreel .stars{visibility:hidden}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(3){text-align:center}.works .stars{justify-content:center}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
+.row.off>a{color:#666}.works .sw button{all:unset;cursor:pointer;font-size:13px;padding:7px 0;color:#555}.works .sw button:hover{color:#aaa}.works .sw button[aria-pressed=true]{color:#fff}
+.works .row{display:grid;grid-template-columns:1fr 40px 38px 60px 38px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
+.row.noreel .stars{visibility:hidden}.works .stars{justify-content:center}.works .sw{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
 .grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
@@ -982,7 +985,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 #secs button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;font-family:var(--se);font-size:19px;line-height:1.25;padding:6px 0;color:#fff;opacity:.55;transition:opacity .25s}#secs button:hover,#secs button.on{opacity:1}#secs button:focus-visible{outline:1px solid #888;outline-offset:2px}
 #secs button.on span{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}#secs button.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;margin-left:.5em;vertical-align:middle}
 @media (min-width:900px){#secs{position:sticky;top:-14px;margin-top:-14px;padding:14px 0 1px;background:#000;z-index:1}}#secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}#others{margin-top:16px;padding-top:12px;border-top:1px solid #222}#others a{display:block;font-size:13px;line-height:1.3;padding:3px 0;color:#777}#others a.on,#others a:hover{color:#fff;text-decoration:none}
-.works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row{scroll-margin:36px 0 8px}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .eye button,.works .ro button{padding:5px 0 5px 8px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}.works .eye svg{width:20px;height:20px}
+.works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row{scroll-margin:36px 0 8px}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}
 .works form.wait{opacity:.35;pointer-events:none}.works .row.at>a{background:linear-gradient(#fff,#fff) 0 calc(100% - 3px)/0 1px no-repeat}
 #order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
 .kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-family:var(--se);font-size:30px;line-height:1.2}.note{margin-top:1em}
@@ -1003,7 +1006,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #side~#cont .sec>h2,#side~#cont .sec>form>h2{display:none}
   .pg-index #cont{flex:0 0 42vw;padding-right:20px}.pg-index #prev{display:block;flex:1;min-width:0;position:relative;margin:14px var(--m) var(--m) 28px}
   #prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:0 0;opacity:0;transition:opacity .45s}#prev img.on{opacity:1}
-  .works .hd{position:sticky;top:-14px;background:#000;z-index:2}
+  
   .setw .fields,.setw .tr-forms form{max-width:760px}.setw #about .fields{max-width:1000px}.setw #passages .fields,.setw #site .fields{max-width:620px}
   #texts form.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:0 18px;align-items:start}#texts .fld{grid-column:span 6;min-width:0}#texts .bar{grid-column:1/-1}
   #texts [data-h="TITLE"],#texts [data-h="CATEGORY"],#texts [data-h="PLACE"],#texts [data-h="TYPE"]{grid-column:span 4}#texts [data-h="DURATION"],#texts [data-h="FORMAT"],#texts [data-h="OLD URL"]{grid-column:span 3}#texts [data-h="YEAR"],#texts [data-h="PLAYER"]{grid-column:span 2}#texts [data-h="TEXT"],#texts [data-h="BUNNY ID"]{grid-column:span 7}#texts [data-h="CREDITS"]{grid-column:span 5}
@@ -1487,12 +1490,13 @@ let prev='';
   if ($TD) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
     . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
-  echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Selected', 'Choisie', '선정') . '</span></div>';
-  $RO = field((string)$site_txt, 'REEL ONLY');
-  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !$on && in_array($s, $RO, true);
-    echo '<div class="row' . ($on ? '' : ' off') . ($on || $ro ? '' : ' noreel') . '" id="s-' . e($s) . '" data-i="' . e(work_pic($s)) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+  echo '<div class="list works">';
+  $RO = field((string)$site_txt, 'REEL ONLY'); $RX = field((string)$site_txt, 'REEL OFF');
+  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !in_array($s, $RX, true) && ($on || in_array($s, $RO, true));
+    $sw = fn($a, $v, $l, $tt) => '<form method="post" class="sw"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '"><input type="hidden" name="w" value="' . e($s) . '"><button aria-pressed="' . ($v ? 'true' : 'false') . '" title="' . e($tt) . '">' . $l . '</button></form>';
+    echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . '" id="s-' . e($s) . '" data-i="' . e(work_pic($s)) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('In Selected works: take out', 'Dans Œuvres choisies : retirer', '선정 작품에 있음: 빼기') : tr('Put in Selected works', 'Mettre dans Œuvres choisies', '선정 작품에 넣기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form>' . '</div>'; }
+    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . '</div>'; }
   echo '</div>';
   ?>
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
@@ -1541,7 +1545,7 @@ const CMS={leave:0};
   if(PG==='index'){ const id=location.hash.slice(1)||get('row'); const top=get('top'); show((id&&document.getElementById(id))||rows()[0]); const keep=()=>{ if(top!=null) cont.scrollTop=+top; else cont.scrollTop=0; row&&row.scrollIntoView({block:'nearest'}); }; keep(); addEventListener('load',keep);
     cont.addEventListener('mouseover',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); cont.addEventListener('focusin',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); }
   /* stars, eye, order: sent in the background, the list alone changes */
-  document.addEventListener('submit',e=>{ const f=e.target; if(!f.matches('.stars,.eye,.ro,.ord')) return; e.preventDefault(); const fd=new FormData(f), b=e.submitter; if(b&&b.name) fd.set(b.name,b.value); f.classList.add('wait');
+  document.addEventListener('submit',e=>{ const f=e.target; if(!f.matches('.stars,.sw,.ord')) return; e.preventDefault(); const fd=new FormData(f), b=e.submitter; if(b&&b.name) fd.set(b.name,b.value); f.classList.add('wait');
     const sel=f.closest('.works')? '.works' : '#order .list';
     fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin'}).then(r=>{ if(!r.ok) throw 0; return r.text(); }).then(t=>{ const d=new DOMParser().parseFromString(t,'text/html'), n=$(sel,d), m=$('#cont>.msg',d), o=$('#cont>.msg'); if(!n){ CMS.leave=1; location.reload(); return; }
       $(sel).innerHTML=n.innerHTML; if(o) o.remove(); if(m) cont.prepend(document.importNode(m,true)); if(row){ const r=document.getElementById(row.id); if(r){ row=r; r.classList.add('at'); } } })
