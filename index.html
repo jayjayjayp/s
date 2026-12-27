@@ -1574,8 +1574,8 @@ function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
 /* the stars of a work (0 to 3, set in the CMS list); without, the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
 const starsOf=(s,clips)=>{ const v=(SITE.importance||{})[s]; return v!=null? +v : [2,1,0,0][Math.min(...clips.map(c=>+c.importance||0))]??1; };
 /* the reel's order, as content.php makes it (JJ, 27/12): a 3-star work opens it and another is fourth, 2-star works second and third, then 2, 1 and 0
-   stars mixed, one 0 among them, in the middle. Which works take these places changes at each visit */
-const SLOTS=()=>[3,2,2,3].concat([[1,2,1,0,2,2],[1,2,0,1,2,2],[2,1,1,0,2,2],[1,2,2,0,1,2]][Math.floor(Math.random()*4)]);
+   stars mixed freely (two 2, two 1, one 0), and a 2 closes it. Which works take these places changes at each visit */
+const SLOTS=()=>[3,2,2,3].concat(shuffle([2,2,1,1,0]),[2]);
 function arrange(works,star){ const q=[[],[],[],[]]; shuffle(works.slice()).forEach(s=>q[star(s)].push(s));
   const near=[[0,1,2],[1,0,2],[2,1,0],[3,2,1,0]], out=[];
   SLOTS().forEach(want=>{ const k=near[want].find(k=>q[k].length); if(k!=null) out.push(q[k].shift()); });

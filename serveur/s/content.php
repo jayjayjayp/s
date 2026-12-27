@@ -716,13 +716,13 @@ function clipSlug($str) {
   $str = preg_replace('/[^a-z0-9-]/', '', preg_replace('/[\s_]+/', '-', $str)) ?? $str;
   return trim(preg_replace('/-+/', '-', $str), '-');
 }
-/* the reel's order (JJ, 27/12): a 3-star work opens it and another is fourth, 2-star works second and third, then 2, 1 and 0 stars mixed, one 0
-   among them, in the middle. Which works take these places changes at each visit. $first: the work that must open it, if already chosen */
+/* the reel's order (JJ, 27/12): a 3-star work opens it and another is fourth, 2-star works second and third, then 2, 1 and 0 stars mixed freely
+   (two 2, two 1, one 0), and a 2 closes it. Which works take these places changes at each visit. $first: the work that must open it, if already chosen */
 function arrange($works, $star, $first = null) {
   $q = [[], [], [], []]; shuffle($works);
   foreach ($works as $s) if ($s !== $first) $q[max(0, min(3, (int)$star($s)))][] = $s;
-  $tails = [[1, 2, 1, 0, 2, 2], [1, 2, 0, 1, 2, 2], [2, 1, 1, 0, 2, 2], [1, 2, 2, 0, 1, 2]];
-  $slots = array_merge([3, 2, 2, 3], $tails[array_rand($tails)]);
+  $mix = [2, 2, 1, 1, 0]; shuffle($mix);
+  $slots = array_merge([3, 2, 2, 3], $mix, [2]);
   $near = [[0, 1, 2], [1, 0, 2], [2, 1, 0], [3, 2, 1, 0]]; $out = [];
   if ($first !== null) { $out[] = $first; array_shift($slots); }
   foreach ($slots as $want) foreach ($near[$want] as $k) if ($q[$k]) { $out[] = array_shift($q[$k]); break; }
