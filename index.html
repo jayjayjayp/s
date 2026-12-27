@@ -1281,16 +1281,18 @@ function penMarks(){ if(!page||!pen._j||editing) return;
       if(F.top){ if(getComputedStyle(x).position==='static') x.style.position='relative'; const p0=els[0]; b.style.left=(p0.offsetLeft+p0.offsetWidth+2)+'px'; b.style.top=(p0.offsetTop-4)+'px'; }   /* just right of the first line */
       b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); });
   /* the film: a pencil over the player opens it for correction right there, with its timeline (the passages of the reel, the pictures taken for the grid) */
-  if(pageSlug!=='about') $$('.film',page).forEach(s=>{ if(!s._g||s.querySelector('.pfilm,.jjed')) return; const b=el('button','pn pfilm',PENSVG); b.setAttribute('aria-label','Edit the film'); b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); filmEdit(s); },true); $('.fbox',s).appendChild(b); });
+  if(pageSlug!=='about') $$('.film',page).forEach(s=>{ if(!s._g||s.dataset.ed||s.querySelector('.pfilm,.jjed')) return; if(FRAMED){ s.dataset.ed=1; const o=new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)){ o.disconnect(); filmEdit(s,true); } },{root:page,rootMargin:'600px 0px'}); o.observe(s); return; }   /* inside the CMS the timeline is there under each player, without a pencil */
+    const b=el('button','pn pfilm',PENSVG); b.setAttribute('aria-label','Edit the film'); b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); filmEdit(s); },true); $('.fbox',s).appendChild(b); });
   /* the pictures: a pencil on the first one opens the work's grid in the CMS (add, remove, move) */
   const c0=$$('.plan .cell',page).find(c=>!c.dataset.reel&&!c.querySelector('.pn')); if(c0&&pageSlug&&pageSlug!=='about'){ const a=el('a','pn pimg',PENSVG); a.href=AB+'cms.php?w='+encodeURIComponent(pageSlug)+'#grid'; if(FRAMED) a.target='_top'; a.setAttribute('aria-label','Edit the pictures'); a.addEventListener('click',e=>e.stopPropagation(),true); if(getComputedStyle(c0).position==='static') c0.style.position='relative'; c0.appendChild(a); } }
-let JJLOAD=null;
-async function filmEdit(s){ if(s.querySelector('.jjed')) return; const slug=pageSlug, g=s._g(), t=s._t(); if(SPACE&&SPACE.close&&SPACE.host&&s.contains(SPACE.host)) SPACE.close(); s._stop(); s.classList.remove('idle');
+let JJLOAD=null; const EDSHARE={};   /* a page with several players: their timelines share the same passages and pictures */
+async function filmEdit(s,open){ if(s.querySelector('.jjed')) return; const slug=pageSlug, g=s._g(), t=s._t(); if(SPACE&&SPACE.close&&SPACE.host&&s.contains(SPACE.host)) SPACE.close(); s._stop(); s.classList.remove('idle');
   const kids=[...s.children].filter(x=>x.tagName!=='H2'), was=kids.map(x=>x.style.display), h=s.offsetHeight; kids.forEach(x=>x.style.display='none'); const box=el('div'); box.style.minHeight=h+'px'; box.textContent='…'; s.appendChild(box);
   const end=ch=>{ box.remove(); kids.forEach((x,i)=>x.style.display=was[i]); if(ch) location.reload(); };
   try{ JJLOAD=JJLOAD||new Promise((ok,no)=>{ const c=document.createElement('script'); c.src=AB+'cms.php?js=editor&t='+Math.floor(Date.now()/3e5); c.onload=ok; c.onerror=no; document.head.appendChild(c); });
     const [c]=await Promise.all([fetch(AB+'cms.php?ed='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.json()),JJLOAD]); if(!c.ok) throw 0; box.style.minHeight=''; box.textContent='';
-    JJED(box,Object.assign(c,{base:AB+'cms.php',film:g,t,onclose:end})); }catch(e){ JJLOAD=null; end(false); } }
+    const nf=c.films.filter(f=>f.g).length; if(open&&nf>1&&$$('.film',s.parentNode).filter(x=>x._g).length===nf&&c.films.some(f=>f.g===g)) box.classList.add('solo');   /* one player per film: each timeline is its own film's */
+    JJED(box,Object.assign(c,{base:AB+'cms.php',film:g,t,onclose:open? null : end},open? {quiet:true,share:EDSHARE[slug]||(EDSHARE[slug]={all:new Set(),last:null})} : {})); }catch(e){ JJLOAD=null; end(false); } }
 /* for JJ only (the CMS open in this browser): a star (important, always in the grid) and an eye (hidden) on each picture of the grid, one tap each.
    The hidden pictures wait at the very bottom of the page, after the making of, with their eye crossed out: a tap shows them again. Visitors see none of this */
 const STARSVG='<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>';

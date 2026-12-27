@@ -584,6 +584,10 @@ window.JJED=function(box,C){
     +'<div class="ed-bar"><button type="button" data-a="play">'+T.play+'</button><span class="ed-t"></span><small>'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
     +(C.onclose? '<button type="button" data-a="close" class="ed-x">'+T.close+'</button>' : '')+'</div>';
   const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), plus=$('.ed-add'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg');
+  /* several timelines on one page (inside the CMS): what one changes, the others take, so that a Save never writes over it */
+  const S=C.share, take=s=>{ if(!box.isConnected){ S.all.delete(take); return; } rows=s.rows; pics=s.pics; del=s.del; pd=s.pd; id=s.id; if(!rows.includes(sel)&&!pics.includes(sel)) sel=null; $('.ed-save').hidden=!dirty(); draw(); };
+  const tell=()=>{ if(!S) return; S.last={rows,pics,del,pd,id}; S.all.forEach(f=>{ if(f!==take) f(S.last); }); };
+  let armed=!C.quiet; const arm=e=>{ if(C.quiet) armed=box.contains(e.target); }; document.addEventListener('pointerdown',arm,true);   /* several on a page: the keys are for the last one touched */
   const say=t=>{ msg.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
   function load(i,t){ fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
@@ -606,7 +610,7 @@ window.JJED=function(box,C){
   function draw(){ const d=D(); bs.innerHTML=''; const x='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>';
     if(d) rows.concat(pics).forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className=(r.img? 'ed-i' : 'ed-b')+(r===sel?' on':''); e._r=r; e.title=fmt(r.t)+(r.img&&r.n? ' · '+r.n : ''); e.style.left=r.t/d*100+'%'; if(!r.img) e.style.width=Math.min(L,d-r.t)/d*100+'%'; e.innerHTML=x; bs.appendChild(e); });
     box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=l=>l.filter(r=>r.f-1===i).length||'', s=b.querySelectorAll('sup'); b.classList.toggle('on',i===fi); s[0].textContent=n(rows); s[1].textContent=n(pics); }); place(); }
-  const changed=()=>{ $('.ed-save').hidden=!dirty(); if(dirty()) say(''); };
+  const changed=()=>{ $('.ed-save').hidden=!dirty(); if(dirty()) say(''); tell(); };
   const pick=r=>{ sel=r; loopS=r.img? null : r.t; draw(); if(r.img){ v.pause(); scrub(r.t); } else { want=null; v.currentTime=r.t; play(); } };
   const drop=r=>{ if(r.img){ pics=pics.filter(x=>x!==r); if(r.n) del.push(r.n); id=true; } else { rows=rows.filter(x=>x!==r); pd=true; } if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
   const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); pd=true; changed(); pick(r); };
@@ -619,7 +623,7 @@ window.JJED=function(box,C){
     const r=G.r; if(!r){ scrub(t); return; } r.t=r.img? Math.max(0,Math.min(D()-.05,t-G.off)) : r2(Math.max(0,Math.min(last(),t-G.off))); draw(); scrub(r.t); });
   tl.addEventListener('pointerup',()=>{ const g=G; G=null; if(!g||!g.r) return; if(g.mv){ if(g.r.img){ g.r.t=Math.round(g.r.t*1000)/1000; g.r.mv=true; id=true; } else pd=true; changed(); } pick(g.r); });
   tl.addEventListener('pointercancel',()=>{ G=null; });
-  const key=e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey||t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)||!box.isConnected||!box.offsetParent||busy) return;   /* another part of the page is shown */
+  const key=e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey||t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)||!box.isConnected||!box.offsetParent||busy||!armed) return;   /* another part of the page is shown */
     if(e.key==='ArrowLeft'||e.key==='ArrowRight') step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); else if(e.key===' ') toggle(); else if((e.key==='Delete'||e.key==='Backspace')&&sel) drop(sel); else if(e.key==='Escape'&&sel){ sel=null; loopS=null; draw(); } else return;
     e.preventDefault(); e.stopImmediatePropagation(); };
   const leave=e=>{ if(dirty()&&box.isConnected){ e.preventDefault(); e.returnValue=''; } }, part=()=>{ if(!box.offsetParent) v.pause(); };
@@ -650,9 +654,10 @@ window.JJED=function(box,C){
         say(T.saving); await post('stills',{rows:JSON.stringify(pics.map(p=>({n:p.n,g:C.films[p.f-1].g,t:p.t}))),del:JSON.stringify(del)}); if(del.length) again=true; del=[]; id=false;
         if(again) for(let n=0;n<40;n++){ say(T.prep); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; } } }
     catch(e){ bad=(e&&e.message)||T.err; }
-    busy=false; box.classList.remove('busy'); $('.ed-save').hidden=!dirty(); draw(); say(bad||T.saved); }
+    busy=false; box.classList.remove('busy'); $('.ed-save').hidden=!dirty(); draw(); say(bad||T.saved); tell(); }
   /* ?take=1:50,2:8.5 (film:seconds) in the address: these moments put in red by themselves, to look at before Save */
   (new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).forEach(([f,t])=>{ if(C.films[f-1]&&C.films[f-1].g&&t>=0) addPic(t,f); });
+  if(S){ S.all.add(take); if(S.last) take(S.last); }
   load(fi,C.t||0); return {close}; };
 const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
 .jjed button{font:14px/1.2 inherit;font-family:inherit;background:none;border:1px solid #555;border-radius:0;color:#fff;padding:7px 14px;margin:0;cursor:pointer}.jjed button:hover{border-color:#fff}.jjed.busy .ed-tl,.jjed.busy button{opacity:.45;pointer-events:none}
@@ -662,7 +667,7 @@ const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Rob
 .jjed .ed-i{position:absolute;top:-6px;bottom:-6px;width:11px;margin-left:-5px;cursor:grab;z-index:2;background:linear-gradient(#ff3b30,#ff3b30) 50% 0/1px 100% no-repeat}.jjed .ed-i:hover,.jjed .ed-i.on{background-size:3px 100%}
 .jjed .ed-b button,.jjed .ed-i button{all:unset;display:none;position:absolute;left:-13px;top:100%;width:26px;height:26px;line-height:26px;text-align:center;font-size:19px;color:#ffc400;cursor:pointer}.jjed .ed-i button{left:-8px;color:#ff3b30}.jjed .on>button{display:block}@media(hover:hover){.jjed .ed-b:hover button,.jjed .ed-i:hover button{display:block}}
 .jjed .ed-add{position:absolute;top:100%;margin-top:6px;transform:translateX(-50%);display:flex;gap:16px;white-space:nowrap}.jjed .ed-add button{all:unset;cursor:pointer;color:#ffc400;font-size:14px;line-height:26px}.jjed .ed-add .r{color:#ff5a50}.jjed .ed-add button:hover{color:#fff}
-.jjed .ed-fs{display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:8px}.jjed .ed-fs button{all:unset;cursor:pointer;color:#888;font-size:15px;padding:4px 0}.jjed .ed-fs button:hover{color:#fff}.jjed .ed-fs button.on{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.jjed .ed-fs sup{font-size:10px;color:#ffc400;margin-left:3px;display:inline-block}.jjed .ed-fs .r{color:#ff5a50}
+.jjed.solo .ed-fs{display:none}.jjed .ed-fs{display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:8px}.jjed .ed-fs button{all:unset;cursor:pointer;color:#888;font-size:15px;padding:4px 0}.jjed .ed-fs button:hover{color:#fff}.jjed .ed-fs button.on{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.jjed .ed-fs sup{font-size:10px;color:#ffc400;margin-left:3px;display:inline-block}.jjed .ed-fs .r{color:#ff5a50}
 .jjed .ed-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:42px 0 8px}.jjed .ed-t{font-variant-numeric:tabular-nums}.jjed .ed-save{border-color:#fff}.jjed .ed-x{margin-left:auto}`;
 /* in the CMS: the film starts when its part is shown */
 if(window.ED&&document.getElementById('ed')){ const b=document.getElementById('ed'); let on=0; const go=()=>{ if(!on&&b.offsetParent&&window.ED.films.some(f=>f.g)){ on=1; JJED(b,window.ED); } }; document.addEventListener('cmspart',go); }
@@ -1359,7 +1364,7 @@ if ($slug || $site) {
           echo '<input type="hidden" name="fbx" value="1"><div class="films" id="films">';
           foreach ($fl as $i => $v) echo '<div class="film"><button type="button" class="fm" title="' . e($dl) . '" aria-label="' . e($dl) . '">−</button><input type="hidden" name="fbo[]" value="' . ($v === '' ? '' : $i + 1) . '"><input type="text" name="fb[]" value="' . e($v) . '" placeholder="' . e($ph) . '" spellcheck="false"></div>';
           $al = tr('Add a film', 'Ajouter un film', '영상 추가'); echo '<button type="button" class="fp" id="filmadd" title="' . e($al) . '" aria-label="' . e($al) . '">+</button></div></div>'; continue; }
-        if ($isl) { $mine = $b['parts'][$TL]['text'] ?? null; $ph = $mine === null ? ($b['parts']['EN']['text'] ?? (($b['parts'][$langs[0] ?? '']['text'] ?? ''))) : '';
+        if ($isl) { foreach (['FR', 'EN', 'KR'] as $TL) { echo '<div' . lp($TL) . '>'; $mine = $b['parts'][$TL]['text'] ?? null; $ph = $mine === null ? ($b['parts']['EN']['text'] ?? (($b['parts'][$langs[0] ?? '']['text'] ?? ''))) : '';
           $st = $S["$slug|$h|$TL"] ?? []; $others = array_values(array_diff($langs, [$TL]));
           if (!empty($st['todo'])) echo ' <span class="todo">' . tr('to translate from ', 'à traduire depuis ', '번역 대기: ') . e($st['todo']) . '</span>';
           elseif (!empty($st['auto'])) echo ' <span class="auto">' . tr('translated by DeepL', 'traduit par DeepL', 'DeepL 번역') . '</span>';
@@ -1372,6 +1377,7 @@ if ($slug || $site) {
               $on = ($txo === '' || !empty($so['auto']) || !empty($so['todo'])) && empty($st['auto']) && empty($st['hand']);
               echo '<label><input type="checkbox" name="t[' . e($h) . '][' . $TL . '][]" value="' . $o . '"' . ($on ? ' checked' : '') . '> ' . $o . (!$on && $txo !== '' ? ' <small>' . tr('(written by hand)', '(écrit à la main)', '(직접 작성)') . '</small>' : '') . '</label> '; }
             echo '</div>'; }
+          echo '</div>'; } $TL = strtoupper($LANG);
           if (isset($b['parts']['']) && $b['parts']['']['text'] !== '') echo '<textarea name="f[' . e($h) . '][-]" rows="3">' . e($b['parts']['']['text']) . '</textarea><small>' . tr('in every language', 'dans toutes les langues', '모든 언어 공통') . '</small>';
         } else { $v = $b['parts']['']['text'] ?? ''; $name = 'f[' . e($h) . '][-]';
           echo $one ? '<input type="text" name="' . $name . '" value="' . e($v) . '">' : '<textarea name="' . $name . '" rows="' . max(2, min(14, substr_count($v, "\n") + 2)) . '">' . e($v) . '</textarea>'; }
@@ -1396,7 +1402,7 @@ if ($slug || $site) {
         B.querySelectorAll('.film').forEach(dress); place(); })();
     </script>
     <script>/* the translation line shows once the field is changed */
-      document.querySelectorAll('.fields .fld').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
+      document.querySelectorAll('.fields .fld [data-lp], .fields .fld:not(:has([data-lp]))').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
     <?php /* the names of this work's credits, in Korean (names.txt, shared by all the works): next to the credits they are for */
       $nm = []; foreach (explode("\n", (string)(part_of($txt, 'CREDITS', 'EN') ?? '')) as $l) if (strpos($l, ' - ') !== false)
         foreach (preg_split('/\s*(?:,|&)\s*/u', trim(explode(' - ', $l)[0])) as $x) { $x = trim($x); if ($x !== '' && mb_strlen($x) < 60 && preg_match('/^\p{Lu}/u', $x)) $nm[$x] = 1; }
@@ -1636,6 +1642,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
   /* the parts of the page */
   const secs=$$('#cont .sec, .setw>*').filter(x=>$('h2',x)).map((x,i)=>({x,o:+getComputedStyle(x).order||0,i})).sort((a,b)=>a.o-b.o||a.i-b.i).map(a=>a.x), side=$('#secs'); let cur=null;
   secs.forEach(x=>x.classList.add('sec'));
+  if(wide()&&!/[?&]take=/.test(location.search)&&secs.some(x=>x.id==='page')){ const i=secs.findIndex(x=>x.id==='film'); if(i>=0) secs.splice(i,1)[0].remove(); }   /* the timelines are in the page, under each player */
   const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
   const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); };
   const part=(x,anim)=>{ if(!x) return; const same=cur===x; cur=x; secs.forEach(s=>{ s.hidden=s!==x; s._b&&s._b.classList.toggle('on',s===x); }); put('sec:'+PG,x.id);
@@ -1696,6 +1703,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
   if(F){ F.dataset.auto=1; F.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); }); F.querySelector('.bar button').hidden=true;
     const vals=()=>{ const m={}; new FormData(F).forEach((v,k)=>{ if(/^f\[/.test(k)) m[k]=String(v); }); return m; }, films=()=>[...F.querySelectorAll('#films .film')].map(r=>[r.querySelector('[name="fbo[]"]'),r.querySelector('[name="fb[]"]')]), fkey=()=>films().map(([a,b])=>a.value+'='+b.value.trim()).filter(x=>x!=='=').join('\n');
     let was=vals(), fk=fkey(), wb=films().map(x=>x[1].value).join(' '), force={};
+    CMS.reseed=(k,v)=>{ was[k]=v; };
     F.addEventListener('change',e=>{ const m=e.target.type==='checkbox'&&e.target.checked&&e.target.name.match(/^t(\[[^\]]+\]\[[^\]]+\])/); if(m) force[m[1]]=1; });
     jobs.push(async()=>{ for(let n=0;n<4;n++){ const now=vals(), fc=force, fk1=fkey(), all=new FormData(F), fd=new FormData(); let c=0; fd.set('k',all.get('k')); fd.set('a','fields'); fd.set('ajax','1'); fd.set('auto','1');
         for(const k in now){ const p=k.slice(1); if(now[k]===was[k]&&!fc[p]) continue; c++; fd.set(k,now[k]); fd.set('w'+p,was[k]??''); if(fc[p]) fd.set('force'+p,'1'); all.getAll('t'+p+'[]').forEach(v=>fd.append('t'+p+'[]',v)); }
@@ -1748,9 +1756,27 @@ document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld'
     box.querySelectorAll('[data-lp]').forEach(x=>x.hidden=x.dataset.lp!==b.dataset.lt); }); });
 /* changing the language never loses what is being typed: the forms changed are saved first, and the page comes back at the same place */
 document.querySelectorAll('form').forEach(f=>f.addEventListener('input',()=>{ f.dataset.dirty=1; }));
-document.querySelectorAll('a.lsw').forEach(a=>a.addEventListener('click',async e=>{ e.preventDefault();
-  await CMS.flush(); for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.dataset.auto||f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); }catch(x){} }
-  CMS.leave=1; location.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'y='+Math.round(CMS.sc().scrollTop); }));
+/* FR / EN / 한 without a reload: the fields of the three languages are already in the page; the words of the CMS are read in the page as the server writes it in each
+   language; the site's page inside changes with its own switch. Where this cannot be done (no answer), the page is loaded again as before */
+let lbusy=false;
+document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.closest('a.lsw'); if(!a) return; e.preventDefault(); if(lbusy) return; lbusy=true;
+  const to=new URL(a.href,location.href), L=to.searchParams.get('lang');
+  try{ await CMS.flush(); for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.dataset.auto||f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); delete f.dataset.dirty; }catch(x){} }
+    const read=async u=>{ const r=await fetch(u,{credentials:'same-origin',cache:'no-store'}); if(!r.ok) throw 0; return new DOMParser().parseFromString(await r.text(),'text/html'); };
+    const A=await read(location.href.split('#')[0]), B=await read(to.href), words=new Map(), ATT=['placeholder','title','aria-label'], SKIP=/^(SCRIPT|STYLE|TEXTAREA|IFRAME)$/;
+    const pair=(x,y)=>{ if(x.nodeName!==y.nodeName) return; if(x.nodeType===3){ const p=x.nodeValue.trim(), q=y.nodeValue.trim(); if(p&&q&&p!==q) words.set(p,q); return; } if(x.nodeType!==1) return;
+      ATT.forEach(n=>{ const p=x.getAttribute(n), q=y.getAttribute(n); if(p&&q&&p!==q) words.set(p,q); }); if(SKIP.test(x.nodeName)) return; const k=x.childNodes, m=y.childNodes; if(k.length===m.length) k.forEach((c,i)=>pair(c,m[i])); else [...x.children].forEach((c,i)=>y.children[i]&&pair(c,y.children[i])); };
+    pair(A.body,B.body);
+    const walk=n=>{ if(n.nodeType===3){ const t=n.nodeValue.trim(); if(words.has(t)) n.nodeValue=n.nodeValue.replace(t,()=>words.get(t)); return; } if(n.nodeType!==1) return; ATT.forEach(k=>{ const v=n.getAttribute(k); if(v&&words.has(v)) n.setAttribute(k,words.get(v)); }); if(!SKIP.test(n.nodeName)) n.childNodes.forEach(walk); };
+    walk(document.body);
+    document.querySelectorAll('[data-lp]').forEach(x=>x.hidden=x.dataset.lp!==L.toUpperCase());
+    /* the words just translated by the server for the other languages */
+    document.querySelectorAll('form.fields [name^="f["]').forEach(x=>{ if(x.type==='hidden'||x.closest('#films')) return; const y=B.querySelector('form.fields [name="'+x.name+'"]'); if(y&&y.value!==x.value){ x.value=y.value; CMS.reseed&&CMS.reseed(x.name,x.value); } });
+    const nb=B.querySelector('header .lang'), ob=document.querySelector('header .lang'); if(nb&&ob) ob.innerHTML=nb.innerHTML;
+    const see=document.querySelector('.see a'), ns=B.querySelector('.see a'); if(see&&ns) see.setAttribute('href',ns.getAttribute('href'));
+    document.querySelectorAll('#page iframe').forEach(f=>{ const nf=B.querySelector('#page iframe'); let done=0; try{ if(f.getAttribute('src')&&f.contentWindow.switchLang){ f.contentWindow.switchLang(L); done=1; } }catch(x){} if(!done&&nf){ if(f.getAttribute('src')) f.src=nf.getAttribute('data-src'); else f.dataset.src=nf.getAttribute('data-src'); } });
+    document.documentElement.lang=B.documentElement.lang; lbusy=false; }
+  catch(x){ CMS.leave=1; location.href=to.href; } });
 { const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>{ CMS.sc().scrollTop=y; }); }
 <?php if (!empty($FIRE)) { $fd_ = fire_due(); ?>{ let tm=null; const go=()=>{ const fd=new FormData(); fd.set('a','fire_go'); fd.set('k',<?= json_encode(csrf()) ?>); fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ clearTimeout(tm); tm=setTimeout(go,j.wait>0?j.wait*1000+1000:60000); }).catch(()=>{ tm=setTimeout(go,60000); }); };
   tm=setTimeout(go,<?= $fd_ >= 0 ? (int)$fd_ * 1000 + 500 : 60000 ?>); }   /* the translation routine: one call, two minutes after the last change */<?php } ?></script>
