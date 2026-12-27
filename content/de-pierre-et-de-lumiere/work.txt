@@ -1,0 +1,30 @@
+TITLE
+EN Of Stone and Light
+FR De pierre et de lumière
+
+CATEGORY
+EN Installation
+FR Installation
+KR 설치
+
+PLACE
+EN Gyeongju National Museum
+FR Musée national de Gyeongju
+KR 국립경주박물관
+
+TYPE
+EN Installation
+FR Installation
+KR 설치
+
+YEAR
+2022
+
+BUNNY ID
+3ca0a6db-6947-463e-a808-751827ffb8c3
+
+IMAGES
+de-pierre-et-de-lumiere
+
+OLD URL
+installations/de-pierre-et-de-lumiere

@@ -671,6 +671,11 @@ JS;
 
 if (isset($_GET['ed'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['ed']); $ec_ = null;
   if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); if ($et_ !== null) $ec_ = ed_config($sl_, $et_); } echo json_encode($ec_ ? ['ok' => true] + $ec_ : ['ok' => false], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+/* the old text of a work, read (never written) in Indexhibit: cms.php?oldtext=<part of its address>, for JJ only, to bring a work over to the new site */
+if (isset($_GET['oldtext'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex'); if (!signed_in()) { http_response_code(403); exit; }
+  $w_ = preg_replace('/[^a-z0-9-]/', '', strtolower((string)$_GET['oldtext'])); if (strlen($w_) < 4 || !function_exists('ndx_db')) exit('-');
+  try { [$db_, $pre_] = ndx_db(); if (!$db_) exit('no database'); $r_ = $db_->query('SELECT * FROM `' . $db_->real_escape_string($pre_ . 'objects') . "` WHERE url LIKE '%" . $db_->real_escape_string($w_) . "%' LIMIT 5"); if (!$r_) exit('no table');
+    while ($x_ = $r_->fetch_assoc()) foreach (['url', 'title', 'year', 'status', 'content'] as $f_) if (isset($x_[$f_])) echo strtoupper($f_) . ': ' . $x_[$f_] . "\n\n"; } catch (\Throwable $e) { echo 'error'; } exit; }
 if (isset($_GET['bname'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $g_ = strtolower((string)$_GET['bname']); $ok_ = signed_in() && preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/', $g_); if (!$ok_) http_response_code(403); echo json_encode(['name' => $ok_ ? bunny_name($g_) : ''], JSON_UNESCAPED_UNICODE); exit; }
 
 /* ---------- the pencil on the site: a page of the site asks, in the same browser, whether the CMS is open, and gets the words of the work to correct ---------- */
