@@ -910,7 +910,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   if(cr.children.length) inn.appendChild(cr);
   /* 6. installation views, full width: at the bottom, after the credits, like the making of */
   if(w.installation&&w.installation.length){ const v=section('views'); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
-    if(x.r) im.style.aspectRatio=x.r; const t1=performance.now(); im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+(w.dir||'')+x.file; v.appendChild(im); }); inn.appendChild(v); }
+    if(x.r) im.style.aspectRatio=x.r; if(x.w) im.style.maxWidth=x.w+'px'; const t1=performance.now();   /* never larger than the picture itself */ im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; im.src=IMG+(w.dir||'')+x.file; v.appendChild(im); }); inn.appendChild(v); }
   /* 7. making of: the last thing of the page, after the credits, never right after the film. A single picture takes the whole width */
   if(w.making&&w.making.length){ const s=section('making',T('making')), b=el('div'); b.style.position='relative'; s.appendChild(b);
     const Cm=Math.max(2,C), Um=(Wd-(Cm-1)*G)/Cm; let x=0,y=0,rowH=0; const X=c=>c*(Um+G);
