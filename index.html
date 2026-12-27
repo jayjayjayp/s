@@ -1484,7 +1484,8 @@ function rebuildPage(){ if(level!=='page'||!page) return; const st=page.scrollTo
 const slugOfLink=l=>{ try{ return new URL(l,'https://jjpo.us/').pathname.replace(/^\/|\/$/g,'').split('/').pop().toLowerCase(); }catch(e){ return ''; } };
 const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 function matchWork(it){ const ls=slugOfLink(it.link), nn=norm(it.projectName);
-  return SEL.find(s=>s===ls) || SEL.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || SEL.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || SEL.find(s=>ls&&norm(s)===norm(ls)); }
+  const L=INREEL.length? INREEL : SEL;   /* the works chosen and those in the reel only */
+  return L.find(s=>s===ls) || L.find(s=>(WK[s].old||[]).some(o=>slugOfLink(o)===ls&&ls)) || L.find(s=>nn&&(norm(WK[s].title)===nn||norm(WK[s]['title-fr'])===nn)) || L.find(s=>ls&&norm(s)===norm(ls)); }
 /* the stars of a work (0 to 3, set in the CMS list); without, the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
 const starsOf=(s,clips)=>{ const v=(SITE.importance||{})[s]; return v!=null? +v : [2,1,0,0][Math.min(...clips.map(c=>+c.importance||0))]??1; };
 /* the draw, as content.php makes it: 10 different works among the selection; one of the 3-star works opens it about 9 visits in 10,
@@ -1617,7 +1618,7 @@ async function clipMatch(){ const q=new URLSearchParams(location.search), want=q
   const out=document.createElement('pre'); out.id='clipmatch'; out.style.cssText='white-space:pre-wrap;margin:0 0 8px'; box.appendChild(out);
   const by={}; pool().forEach(c=>{ const s=matchWork(c); if(s&&films(WK[s]).length) (by[s]=by[s]||[]).push(c); });
   const works=(want==='all'? SEL : want.split(',')).filter(s=>by[s]);
-  const missing=SEL.filter(s=>!by[s]).map(s=>s+(films(WK[s]).length?' (pas de clip)':' (pas de film)'));
+  const missing=INREEL.filter(s=>!by[s]).map(s=>s+(films(WK[s]).length?' (pas de clip)':' (pas de film)'));
   out.textContent='# œuvres sans clip : '+missing.join(', ')+'\n';
   /* a film read once, fast, one grey picture per frame shown */
   const readFilm=g=>new Promise(done=>{ const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.crossOrigin='anonymous'; const h=new Hls({startLevel:0,maxBufferLength:60,maxMaxBufferLength:120}); const sm=[]; let to;
