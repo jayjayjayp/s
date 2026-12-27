@@ -96,7 +96,7 @@ if ($CFG['repo']) {
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
@@ -178,6 +178,7 @@ function work($file) {
     $w["category-$l"] = implode(' ', $s['CATEGORY'][$L] ?? []); $w["place-$l"] = implode(' ', $s['PLACE'][$L] ?? []);   /* the two lines under the title: what it is, where (written in each language, else the clip's name) */
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);
+    $w["viewsby-$l"] = implode(' ', $s['VIEWS PHOTO'][$L] ?? []);   /* who took the installation views, written under them */
     /* for the portfolio: a few lines under the title (where, when), and a short text; else the site's own */
   }
   /* in Korean, the names of the credits are written in Korean, from content/_site/names.txt */
