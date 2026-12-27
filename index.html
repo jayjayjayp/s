@@ -675,18 +675,18 @@ function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===s
 let GRIDDPR=0, GRIDOLD=false, GRIDEST=false, GRIDCHK=false;   /* ?gridcheck only */
 /* the rule "never larger than its pixels": the limit is the picture's width in CSS pixels, whatever the screen's density.
    To compare (test only): ?grid=dpr counts the screen's density (&dpr=3 imitates a phone) */
-const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'css', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
-const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.max(1,devicePixelRatio||1));
+const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'dpr', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
+const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.min(3,Math.max(1,devicePixelRatio||1)));   /* the screen's density counts: never larger than the file's own pixels on this screen (JJ, 27/12) */
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
 function cols(){ return VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2; }
 /* the shapes a picture can take on the square grid, [width, height, weight], by the shape of the picture */
 const SHAPES={
   wide: [[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]],
-  land: [[2,1,.30],[1,1,.24],[3,2,.16],[2,2,.16],[3,1,.07],[1,2,.07]],
+  land: [[2,1,.32],[1,1,.26],[3,2,.17],[2,2,.17],[3,1,.08]],
   sq:   [[1,1,.5],[2,2,.4],[2,1,.1]],
-  tall: [[1,2,.55],[1,1,.35],[2,3,.10]] };
-const SHAPESPH={land:[[2,1,.22],[1,1,.22],[2,2,.32],[3,2,.17],[1,2,.07]]};   /* an upright phone (3 columns at most): a large lying picture is often nearly square, taller (JJ, December 26) */
+  tall: [[1,1,.7],[2,2,.3]] };   /* square at the most: no cell stands up (JJ, 27/12) */
+const SHAPESPH={land:[[2,1,.24],[1,1,.24],[2,2,.34],[3,2,.18]]};   /* an upright phone (3 columns at most): a large lying picture is often nearly square, taller (JJ, December 26) */
 const shapesOf=(r,C)=>(portrait&&C<=3&&SHAPESPH[kindOf(r)])||SHAPES[kindOf(r)];
 const TIGHT=.3;   /* a picture whose subject covers more than this share of the frame is "tight" */
 const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
@@ -723,7 +723,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
-  const sense=(it,w,h)=> it.clip||w===h&&w===1 || (it.r<.95? w<=h : it.r>1.05? w>=h : w===h);
+  const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9);   /* never a cell taller than wide, nor taller than the screen */
   const sharp=(it,w,h)=>{ const pw=pxOf(it); return !!it.clip||!pw|| dpr*Math.max(S1(w)/pw,S1(h)/(pw/it.r))<=1.05; };
   const fine=(it,w,h)=> GRIDOLD || sense(it,w,h)&&sharp(it,w,h);
   const bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
@@ -821,22 +821,22 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   (function tick(now){ const want= loaded?1 : 0.85*(1-Math.exp(-(now-t0)/2200)); shown+=Math.max(0,want-shown)*0.07; if(loaded&&want-shown<0.004) shown=1;
     draw(shown);
     if(shown>=1){ fin(); return; } requestAnimationFrame(tick); })(t0);
-  let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; draw(1); m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); };
+  let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; draw(1); m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); later(()=>{ const sv=$('svg',c); if(sv) sv.remove(); if(!clip) m.decoding='sync'; },800); };   /* once there, nothing of the loading stays: no line to draw again */
   if(clip){ m=document.createElement('video'); if(c.dataset.poster){ m.poster=c.dataset.poster; m.classList.add('ok'); } m.muted=true; m.loop=true; m.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>m.setAttribute(x,'')); m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
     m.addEventListener(IOS? 'loadedmetadata' : 'loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.poster){ const im=new Image(); im.className='ok'; im.alt=c.dataset.alt; im.src=c.dataset.poster; m.replaceWith(im); c.classList.add('done'); } else if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
   else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   if(c.dataset.crop&&!clip){ const [x0,x1,R]=c.dataset.crop.split(',').map(Number), pw=x1-x0;   /* show one screen of the picture, covering the square */
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; }
-    Object.assign(m.style,{inset:'auto',left:L+'px',top:T+'px',width:W+'px',height:H+'px',maxWidth:'none',objectFit:'fill'}); }
+    Object.assign(m.style,{inset:'auto',left:Math.round(L)+'px',top:Math.round(T)+'px',width:Math.round(W)+'px',height:Math.round(H)+'px',maxWidth:'none',objectFit:'fill'}); }
   else if(c.dataset.f&&!clip) m.style.objectPosition=aim(c.dataset.f.split(',').map(Number),+c.dataset.r,w,h);
   if(c.dataset.px&&!clip&&!c.dataset.crop){ const d=gridDpr(), pw=+c.dataset.px/d, ph=pw/(+c.dataset.r||1.6);
-    if(Math.max(w/pw,h/ph)>1.05) Object.assign(m.style,{inset:'auto',left:((w-pw)/2)+'px',top:((h-ph)/2)+'px',width:pw+'px',height:ph+'px',maxWidth:'none',objectFit:'fill'}); }   /* one square is the least a picture takes: a smaller picture stays at its own size, in the middle of it */
+    if(Math.max(w/pw,h/ph)>1.05) Object.assign(m.style,{inset:'auto',left:Math.round((w-pw)/2)+'px',top:Math.round((h-ph)/2)+'px',width:Math.round(pw)+'px',height:Math.round(ph)+'px',maxWidth:'none',objectFit:'fill'}); }   /* one square is the least a picture takes: a smaller picture stays at its own size, in the middle of it */
   if(portrait&&c.dataset.sm&&c.dataset.px&&!clip&&!c.dataset.reel){   /* an upright phone: a small square shows a detail at almost the picture's own size (JJ, December 26), around its subject */
     const d=Math.max(1,devicePixelRatio||1), R=+c.dataset.ir||+c.dataset.r||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
     const full=(cr? +c.dataset.px/(cr[1]-cr[0]) : +c.dataset.px)/d*.9, H=full/R, x0=cr?cr[0]:0, x1=cr?cr[1]:1, seg=(x1-x0)*full;
     if(seg>w*1.15&&H>h*1.15){ let fx=(x0+x1)/2, fy=.5; if(c.dataset.f&&!cr){ const f=c.dataset.f.split(',').map(Number); fx=(f[0]+f[2])/2; fy=(f[1]+f[3])/2; }
       const L=Math.min(-x0*full,Math.max(w-x1*full,w/2-fx*full)), T=Math.min(0,Math.max(h-H,h/2-fy*H));
-      Object.assign(m.style,{inset:'auto',left:L+'px',top:T+'px',width:full+'px',height:H+'px',maxWidth:'none',objectFit:'fill',objectPosition:''}); c.dataset.zw=Math.round(full); } }
+      Object.assign(m.style,{inset:'auto',left:Math.round(L)+'px',top:Math.round(T)+'px',width:Math.round(full)+'px',height:Math.round(H)+'px',maxWidth:'none',objectFit:'fill',objectPosition:''}); c.dataset.zw=Math.round(full); } }
   const src=clip? u : cellSrc(c);
   if(src!==u){ const err=m.onerror; m.onerror=()=>{ m.onerror=err; m.src=u; }; }   /* a size not made yet: the picture itself */
   c.appendChild(m); m.src=src; }
@@ -1672,10 +1672,11 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(HTTP&&/^#\/./.test(location.hash)) try{ history.replaceState(null,'',at(location.hash.replace(/^#\/?|\/$/g,'').replace(/^(fr|kr|en)(\/|$)/,''))); }catch(e){}   /* an old link of the test site (/s/#/breath), now at the root: /breath/ */
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')){ route(path,true); if(level==='page') ldSet(1); } }
 let rz=null, fsT=0; addEventListener('fullscreenchange',()=>fsT=Date.now()); addEventListener('webkitfullscreenchange',()=>fsT=Date.now());
-addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFullscreenElement||Date.now()-fsT<2500) return; clearTimeout(rz); rz=later(()=>{ if(document.fullscreenElement||Date.now()-fsT<2500) return; const was=portrait; measure(); if(was!==portrait) texts(); fitCaps(); placeTitle(); layReel(false); bar();
+let rzW=innerWidth; addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFullscreenElement||Date.now()-fsT<2500) return; clearTimeout(rz); rz=later(()=>{ if(document.fullscreenElement||Date.now()-fsT<2500) return; const wide=innerWidth!==rzW; rzW=innerWidth; const was=portrait; measure(); if(was!==portrait) texts(); fitCaps(); placeTitle(); layReel(false); bar();
   /* a film playing or a room open on the page: the page is not built again, or the film would stop (a phone turning back after full screen) */
   const filmOn= page&&(SPACE||$$('video',page).some(x=>x._film&&!x.paused));
-  if(level==='page'&&page&&!busy&&!filmOn){ const st=page.scrollTop/(page.scrollHeight||1), old=page; stopPage(old); const p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p); p.scrollTop=st*p.scrollHeight; old.remove(); page=p; }
+  /* only a change of width builds the page again: Chrome on a phone changes the height each time its address bar slides away during a scroll, and the whole grid loaded again (JJ, 27/12) */
+  if(wide&&level==='page'&&page&&!busy&&!filmOn){ const st=page.scrollTop/(page.scrollHeight||1), old=page; stopPage(old); const p=buildPage(pageSlug); p.style.transform='none'; document.body.appendChild(p); placePage(p); p.scrollTop=st*p.scrollHeight; old.remove(); page=p; }
   if(level==='strip') centreStrip((REEL[cur]||{}).slug); },200); });
 measure(); texts();
 /* index.php puts the texts in the page itself (CONTENT_DATA); otherwise they are asked of content.php */
