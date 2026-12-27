@@ -186,7 +186,7 @@ function localposter($g, $u) {
   $base = $CFG['img'] . '/_t/posters/' . preg_replace('/[^\w\-]/', '', $g) . '-' . substr(md5($u), 0, 6);
   if (is_file($base . '.jpg') && (!$WEBP || is_file($base . '.webp'))) return basename($base);
   if (!budget() || !function_exists('imagecreatefromstring')) return '';
-  $bin = get($u); if (!$bin || !($src = @imagecreatefromstring($bin))) return '';
+  $bin = get($u); $zz = $bin ? @getimagesizefromstring($bin) : false; if (!$zz || !img_fits($zz[0], $zz[1], strlen($bin)) || !($src = @imagecreatefromstring($bin))) return '';
   $W = min(1920, imagesx($src)); $H = (int)round(imagesy($src) * $W / imagesx($src)); $im = imagecreatetruecolor($W, $H);
   imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
   @mkdir(dirname($base), 0755, true); imageinterlace($im, true); imagejpeg($im, $base . '.jpg', 82); if ($WEBP) imagewebp($im, $base . '.webp', 80);
@@ -272,7 +272,19 @@ function alpha_of($f) {
     if (substr($h, 12, 4) === 'VP8L') return ((unpack('V', substr($h, 21, 4))[1] >> 28) & 1) > 0; }
   return false;
 }
-function img_open($f) { $b = @file_get_contents($f); return $b ? @imagecreatefromstring($b) : false; }
+/* opening a picture never brings PHP down: its size is read first; one too large for the memory left is read reduced by Imagick
+   (2400 wide), or set aside (cache/toobig.json) and shown nowhere until it can be prepared; the page and the other pictures go on */
+function mem_left() { static $tried = false; if (!$tried) { $tried = true; @ini_set('memory_limit', '1024M'); }
+  $l = trim((string)ini_get('memory_limit')); if ($l === '' || $l === '-1') return 4 << 30; $n = (int)$l; $u = strtolower(substr($l, -1));
+  $n *= $u === 'g' ? 1 << 30 : ($u === 'm' ? 1 << 20 : ($u === 'k' ? 1 << 10 : 1)); return $n - memory_get_usage(true); }
+function img_fits($w, $h, $bytes = 0) { return $w * $h * 5.2 + $bytes * 2 + (24 << 20) < mem_left(); }
+function toobig($f, $why) { global $CACHE; $j = @json_decode(@file_get_contents($CACHE . '/toobig.json'), true) ?: []; $k = basename($f); if (($j[$k]['why'] ?? '') !== $why) { $j[$k] = ['why' => $why, 't' => date('c')]; @file_put_contents($CACHE . '/toobig.json', json_encode($j)); } }
+function img_open($f) {
+  $z = @getimagesize($f); if (!$z) return false;
+  if (img_fits($z[0], $z[1], (int)@filesize($f))) { $b = @file_get_contents($f); return $b ? @imagecreatefromstring($b) : false; }
+  if (class_exists('Imagick')) { try { $m = new Imagick(); $m->setOption('jpeg:size', '2400x2400'); $m->readImage($f); $m->thumbnailImage(min(2400, $z[0]), 0); $m->setImageFormat('png'); $b = $m->getImageBlob(); $m->clear();
+      $z2 = @getimagesizefromstring($b); if ($z2 && img_fits($z2[0], $z2[1], strlen($b))) return @imagecreatefromstring($b); } catch (\Throwable $e) {} }
+  toobig($f, $z[0] . 'x' . $z[1]); return false; }
 /* a picture made smaller, its transparency kept */
 function img_scaled($src, $w, $h, $alpha) {
   $im = imagecreatetruecolor($w, $h);
@@ -437,6 +449,7 @@ function pictures($name, $exclude, $ext) {
       if ($ratios['px:' . $key]) $item['px'] = $ratios['px:' . $key];   /* its width in pixels: the site never shows it larger */
       if ($ratios['a:' . $key]) $item['a'] = 1;                          /* it has transparency: its sizes are PNG, not JPG */
       $item['sizes'] = sizes($f, $dir . $b, !empty($item['a']));
+      if (($item['px'] ?? 0) > 2600) { if (!$item['sizes']) continue; $item['px'] = max($item['sizes']); $item['nb'] = 1; }   /* a very large original is never sent to a visitor: its largest size stands for it, and until its sizes are made it is not shown */
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
