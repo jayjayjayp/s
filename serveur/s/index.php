@@ -334,6 +334,7 @@ function ndx_db() {
    by day, page, country and origin for the detailed visits it still holds. No address, no visitor: only counts. Robots apart, both figures kept */
 function ndx_import() { try { return ndx_import_(); } catch (\Throwable $e) { @file_put_contents(__DIR__ . '/cache/ndx-error.txt', date('c') . ' ' . get_class($e) . ' line ' . $e->getLine() . ': ' . substr(preg_replace('/\s+/', ' ', $e->getMessage()), 0, 300)); return null; } }   /* a failure never stops the page */
 function ndx_import_() {
+  @set_time_limit(120); register_shutdown_function(function () { $e = error_get_last(); if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) @file_put_contents(__DIR__ . '/cache/ndx-error.txt', date('c') . ' fatal line ' . $e['line'] . ': ' . substr($e['message'], 0, 300)); });
   [$db, $pre] = ndx_db(); if (!$db) return null;
   $T = fn($n) => '`' . $db->real_escape_string($pre . $n) . '`'; $q = fn($sql) => $db->query($sql);
   $BOT = "(hit_agent = '' OR hit_agent REGEXP 'bot|crawl|spider|slurp|yeti|daumoa|facebookexternalhit|meta-externalagent|bingpreview|headless|python|curl|wget|java/|go-http|scrapy|ahrefs|semrush|mj12|dotbot|petal|bytespider|gptbot|claude|perplexity|amazonbot|applebot')";
@@ -373,6 +374,7 @@ if (isset($_GET['imgls']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['im
 /* the statistics of the old site (Indexhibit), read only: where they are kept, how many rows, from when to when.
    The database access is read by the server from Indexhibit's own configuration and never shown; no address, no single visit, only counts */
 if (isset($_GET['ndximport'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+  if (isset($_GET['why'])) { echo json_encode(['error' => (string)@file_get_contents(__DIR__ . '/cache/ndx-error.txt')]); exit; }
   $f = __DIR__ . '/cache/ndx-stats.json'; $o = (is_file($f) && time() - filemtime($f) < 600) ? json_decode((string)file_get_contents($f), true) : ndx_import();   /* at most once in ten minutes */
   if (!$o) { $er = (string)@file_get_contents(__DIR__ . '/cache/ndx-error.txt'); echo json_encode(['found' => false, 'error' => preg_replace('/\b\w+@[\w.]+|\bpass\w*\b.*$/i', '…', $er)]); exit; }
   echo json_encode($o ? ['check' => $o['check'], 'first_month' => array_key_first($o['months']), 'last_month' => array_key_last($o['months']), 'days' => count($o['days'])] : ['found' => false]); exit; }

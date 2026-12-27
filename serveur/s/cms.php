@@ -1117,7 +1117,7 @@ let prev='';
   $kv(tr('PDF downloaded', 'PDF téléchargés', 'PDF 다운로드'), array_map(fn($k_, $n) => [(strpos($k_, 'cv') === 0 ? 'CV' : 'Portfolio') . ' ' . strtoupper(substr($k_, -2)), $n], array_keys($S['dl']), $S['dl']));
   /* the old site (Indexhibit): its own monthly summary since 2018 and the detailed visits it still holds; totals only, read once a day */
   $nf = $CACHE . '/ndx-stats.json'; $N = is_file($nf) ? json_decode((string)file_get_contents($nf), true) : null;
-  if ((!$N || time() - filemtime($nf) > 86400 || isset($_GET['ndx'])) && function_exists('ndx_import')) $N = ndx_import() ?: $N;
+  if (isset($_GET['ndx']) && function_exists('ndx_import')) $N = ndx_import() ?: $N;   /* read again only on demand (cms.php?stats&ndx) */
   if ($N && !empty($N['months'])) {
     echo '<section id="ndx"><h2>' . tr('The old site (Indexhibit)', 'L’ancien site (Indexhibit)', '이전 사이트 (Indexhibit)') . '</h2>';
     $ms = $N['months']; $f0 = array_key_first($ms); $f1 = array_key_last($ms); $all_m = []; for ($d = new DateTime($f0 . '-01'); $d->format('Y-m') <= $f1; $d->modify('+1 month')) $all_m[] = $d->format('Y-m');
