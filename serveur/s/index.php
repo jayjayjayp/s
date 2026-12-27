@@ -342,6 +342,8 @@ function ndx_import_() {
   $T = fn($n) => '`' . $db->real_escape_string($pre . $n) . '`'; $q = fn($sql) => $db->query($sql);
   $BOT = "(hit_agent = '' OR hit_agent REGEXP 'bot|crawl|spider|slurp|yeti|daumoa|facebookexternalhit|meta-externalagent|bingpreview|headless|python|curl|wget|java/|go-http|scrapy|ahrefs|semrush|mj12|dotbot|petal|bytespider|gptbot|claude|perplexity|amazonbot|applebot')";
   $o = ['at' => date('c'), 'months' => [], 'days' => [], 'pages' => [], 'countries' => [], 'refs' => [], 'exhibits' => [], 'check' => []];
+  /* this Indexhibit keeps no browser, system or country for its visits: robots cannot be told from people, so none is set apart */
+  if (($r = $q("SELECT SUM(hit_agent <> '') FROM " . $T('stats'))) && (int)($r->fetch_row()[0] ?? 0) === 0) { $BOT = '(0)'; $o['noagent'] = 1; }
   if ($r = $q("SELECT stor_date, stor_hits, stor_unique FROM " . $T('stats_storage') . " ORDER BY stor_date")) while ($x = $r->fetch_row()) if (preg_match('/^\d{4}-\d{2}$/', (string)$x[0])) $o['months'][$x[0]] = [(int)$x[1], (int)$x[2]];
   if ($r = $q("SELECT DATE(hit_time) d, COUNT(*), COUNT(DISTINCT hit_addr), SUM($BOT) FROM " . $T('stats') . " GROUP BY d ORDER BY d")) while ($x = $r->fetch_row()) $o['days'][$x[0]] = [(int)$x[1], (int)$x[2], (int)$x[3]];   /* hits, distinct visitors that day, robots */
   if ($r = $q("SELECT hit_page, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT GROUP BY hit_page ORDER BY n DESC LIMIT 60")) while ($x = $r->fetch_row()) $o['pages'][(string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'] = ($o['pages'][(string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'] ?? 0) + (int)$x[1];
