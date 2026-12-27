@@ -96,7 +96,7 @@ if ($CFG['repo']) {
       A line that starts with FR, EN or KR belongs to that language; the lines under it, until the next
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-              'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
+              'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
@@ -178,6 +178,7 @@ function work($file) {
     $w["category-$l"] = implode(' ', $s['CATEGORY'][$L] ?? []); $w["place-$l"] = implode(' ', $s['PLACE'][$L] ?? []);   /* the two lines under the title: what it is, where (written in each language, else the clip's name) */
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);
+    $w["viewsby-$l"] = implode(' ', $s['VIEWS PHOTO'][$L] ?? []);   /* who took the installation views, written under them */
     /* for the portfolio: a few lines under the title (where, when), and a short text; else the site's own */
   }
   /* in Korean, the names of the credits are written in Korean, from content/_site/names.txt */
@@ -438,13 +439,15 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
-    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . "*{$w['images']}*$tag*.$ext", GLOB_BRACE) ?: [] as $f) { if (!is_file($f)) continue;   /* never a folder */
-      if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))) continue;
+    $own = imgdir($w['images']) !== '';   /* in the work's own folder, any name that ends in -space-1.jpg (or .png, .webp) counts, whatever comes before */
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f)) continue;   /* never a folder */
+      if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))
+        && !($own && preg_match('/^[\w.\-]{0,120}(?:--|-|_)(space|view|making)(?:--|-|_)?[ABCabc]?\d+[abcABC]?\.(jpe?g|png|webp|mp4)$/i', basename($f)))) continue;
       $e = ['file' => basename($f)];
-      if (substr($f, -4) === '.jpg') {
+      if (preg_match('/\.(jpe?g|png|webp)$/i', $f)) {
         $key = basename($f) . '@' . filemtime($f);
         if (!isset($ratios[$key])) { $z = @getimagesize($f); $ratios[$key] = $z ? round($z[0] / $z[1], 3) : 1.5; }
-        $e['r'] = $ratios[$key];
+        $e['r'] = $ratios[$key]; if ($z_ = @getimagesize($f)) $e['w'] = $z_[0];   /* its own width: never shown larger */
       }
       $w[$k][] = $e;
     }
