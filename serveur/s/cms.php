@@ -191,7 +191,7 @@ function write_file($path, $text, $sha, $msg) {
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];   /* the last ones: in site.txt */
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -620,6 +620,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
         $msg = tr("GitHub refused the PDF (code $c2).", "GitHub a refusé le PDF (code $c2).", "GitHub에서 PDF를 거부했습니다 (코드 $c2)."); } }
   }
+  if ($a === 'reelonly') {                       /* a hidden work that still plays in the reel (REEL ONLY in site.txt), without being among the works chosen */
+    $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
+    if ($txt === null || $w === '') $msg = $NOSITE;
+    else { $ro = field($txt, 'REEL ONLY'); $i = array_search($w, $ro, true); if ($i !== false) array_splice($ro, $i, 1); else $ro[] = $w;
+      $msg = write_file('content/_site/site.txt', set_field($txt, 'REEL ONLY', implode("\n", $ro)), $sha, "CMS: $w " . ($i === false ? 'in the reel only' : 'out of the reel'));
+      if (!$msg) { header('Location: cms.php#s-' . $w); exit; } }
+  }
   if ($a === 'eye' || $a === 'order') {          /* shown on the site or not (in the list of the works, INDEX), and the place in that list */
     $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
     if ($txt === null || $w === '') $msg = $NOSITE;
@@ -777,7 +784,7 @@ h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-
 .list a{display:block;padding:.75em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
-.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
+.ro{flex:none}.ro button{all:unset;cursor:pointer;font-size:12px;padding:10px 0 10px 8px;color:#555}.ro button.on{color:#fff}.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
 .works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
 .works .hd span{margin-left:0;font-size:13px;color:#888}.row.off .stars svg{opacity:.35}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(3){text-align:center}.works .stars{justify-content:center}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
@@ -1236,10 +1243,11 @@ let prev='';
     . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
   echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Site', 'Site', '사이트') . '</span></div>';
-  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true);
+  $RO = field((string)$site_txt, 'REEL ONLY');
+  foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !$on && in_array($s, $RO, true);
     echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form></div>'; }
+    echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form>' . ($on ? '' : '<form method="post" class="ro"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="reelonly"><input type="hidden" name="w" value="' . e($s) . '"><button' . ($ro ? ' class="on"' : '') . ' title="' . ($ro ? tr('Hidden, but in the reel: take out of the reel', 'Cachée, mais dans la reel : la retirer de la reel', '숨김, 릴에는 나옴: 릴에서 빼기') : tr('Hidden: also out of the reel. Put in the reel only', 'Cachée : hors de la reel aussi. La mettre dans la reel seulement', '숨김: 릴에도 없음. 릴에만 넣기')) . '">' . tr('reel', 'reel', '릴') . '</button></form>') . '</div>'; }
   echo '</div>';
   ?>
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>

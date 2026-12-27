@@ -136,7 +136,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -524,7 +524,7 @@ foreach (@file($src . '/_site/names.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
 }
 if (file_exists($src . '/_site/site.txt')) {
   $t = readtxt($src . '/_site/site.txt');
-  $data['site'] = ['index' => plain($t, 'INDEX'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
+  $data['site'] = ['index' => plain($t, 'INDEX'), 'reelonly' => plain($t, 'REEL ONLY'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
     fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 && strpos($c, 'mail:') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
     plain($t, 'CONTACT'))];
   /* IMPORTANCE: one line per work, "slug stars", 0 to 3 stars (3: the works of this year, which open the reel; 0: rare in the reel, not hidden); set in the CMS list */
@@ -711,7 +711,8 @@ function reel() {
   global $data;
   $norm = fn($x) => preg_replace('/[^a-z0-9]/', '', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', (string)$x)));
   $known = [];
-  foreach ($data['site']['index'] ?? [] as $slug) {
+  $inreel = array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? []));   /* the hidden works in the reel only are drawn too */
+  foreach ($inreel as $slug) {
     $w = $data['works'][$slug] ?? null; if (!$w) continue;
     $known[$norm($slug)] = 1;
     foreach ($w['old'] ?? [] as $o) $known[$norm(basename(trim($o, '/')))] = 1;
@@ -721,7 +722,7 @@ function reel() {
   /* the draw: 10 different works. One of the 3-star works opens it, about 9 visits in 10; then the others by weight, more stars, more often.
      The stars come from the CMS (IMPORTANCE in site.txt); a work not set there takes the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
   $slugOf = [];
-  foreach ($data['site']['index'] ?? [] as $slug) { $w = $data['works'][$slug] ?? null; if (!$w) continue;
+  foreach ($inreel as $slug) { $w = $data['works'][$slug] ?? null; if (!$w) continue;
     foreach (array_merge([$slug], array_map(fn($o) => basename(trim($o, '/')), $w['old'] ?? []), array_filter([$w['title'] ?? '', $w['title-en'] ?? '', $w['title-fr'] ?? ''])) as $k) $slugOf[$norm($k)] = $slug; }
   $by = [];
   foreach ($clips as $c) { $s = $slugOf[$norm(basename($c['link']))] ?? $slugOf[$norm($c['projectName'])] ?? null; if ($s) $by[$s][] = $c; }
@@ -770,7 +771,7 @@ function reelp() {
   $P = $data['site']['passages'] ?? []; if (!$P) return [];
   $by = $GLOBALS['CLIPBY'] ?? []; $stars = $GLOBALS['CLIPSTARS'] ?? []; $W = [0 => .5, 1 => .85, 2 => 1, 3 => 4];
   $items = [];
-  foreach ($data['site']['index'] ?? [] as $s) {
+  foreach (array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? [])) as $s) {   /* the works chosen, and the hidden ones put in the reel only */
     if (empty($data['works'][$s])) continue; $it = [];
     foreach ($P[$s] ?? [] as $i => $p) $it[] = ['s' => $s, 'p' => $i];
     $used = []; foreach ($P[$s] ?? [] as $p) if (($p[5] ?? '') !== '') $used[ltrim($p[5], '~')] = 1;
