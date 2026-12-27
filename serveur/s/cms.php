@@ -34,7 +34,8 @@ function langbar() { global $LANG; $q = $_GET; $o = []; $star = $GLOBALS['LSTAR'
    The first time, the page asks for a code written in code-installation.php on the server (readable only by FTP), so that nobody
    else can choose the password first; that file goes away once the password is chosen.
    An older config.php with 'cms_password' and 'github_token' keeps working as long as there is no secrets.php. */
-$SECF = "$HERE/secrets.php"; $SEC = is_file($SECF) ? (include $SECF) : null; if (!is_array($SEC)) $SEC = null;
+$SECF = "$HERE/secrets.php"; if (function_exists('opcache_invalidate') && is_file($SECF)) @opcache_invalidate($SECF, true);   /* rewritten by the settings: never an old copy kept by the server */
+$SEC = is_file($SECF) ? (include $SECF) : null; if (!is_array($SEC)) $SEC = null;
 $OLDPASS = $SEC ? '' : (string)($CONF['cms_password'] ?? '');
 $READY = $SEC !== null || $OLDPASS !== '';
 $KEY = $SEC ? hex2bin($SEC['key']) : hash('sha256', $OLDPASS . '|jjpo.us cms');
@@ -79,13 +80,14 @@ if (isset($_POST['password']) && $READY) {
 if (isset($_GET['out'])) { cookie('', 1); header('Location: cms.php'); exit; }
 
 /* ---------- cms.php?setup: the password and the token, the first time (with the code) or later (signed in) ---------- */
-$SETUP = isset($_GET['setup']) || !$READY; $CODEF = "$HERE/code-installation.php";
+$SETUP = isset($_GET['setup']) || !$READY;
+if ($READY && isset($_GET['setup']) && $_SERVER['REQUEST_METHOD'] !== 'POST') { $q_ = $_GET; unset($q_['setup']); header('Location: cms.php?settings' . ($q_ ? '&' . http_build_query($q_) : '')); exit; }   /* the keys are in the settings now */ $CODEF = "$HERE/code-installation.php";
 function the_code() { global $CODEF; return preg_match('/:\s*([A-Z0-9-]{14})/', (string)@file_get_contents($CODEF), $m) ? $m[1] : ''; }
 if (!$READY && the_code() === '') {
   $a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $c = ''; for ($i = 0; $i < 12; $i++) $c .= $a[random_int(0, 31)];
   file_put_contents($CODEF, "<?php /* Code d'installation du CMS : " . implode('-', str_split($c, 4)) . "\n   Ce fichier s'efface tout seul une fois le mot de passe choisi. */\n"); @chmod($CODEF, 0600);
 }
-if ($SETUP && isset($_POST['pw1']) && (!$READY || signed_in())) {
+if (isset($_POST['pw1']) && (!$READY || signed_in())) {
   $pw = (string)$_POST['pw1']; $tok = trim((string)($_POST['token'] ?? ''));
   if ($READY) check_form();
   if (!$READY && too_many('code')) $err = $SLOW;
@@ -100,11 +102,20 @@ if ($SETUP && isset($_POST['pw1']) && (!$READY || signed_in())) {
     $ok_ = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only) and the GitHub token (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
     @chmod($tmp, 0600);
     if ($ok_ && rename($tmp, $SECF)) {
-      @unlink($CODEF); $SEC = $new; $KEY = hex2bin($new['key']); open_session($tk); header('Location: cms.php?saved=1'); exit;
+      @unlink($CODEF); $SEC = $new; $KEY = hex2bin($new['key']); open_session($tk); header('Location: ' . ($READY ? 'cms.php?settings&acc=pw#acces' : 'cms.php?saved=1')); exit;
     }
     @unlink($tmp); $err = tr('The server could not write secrets.php next to cms.php: check that the folder s/ can be written to.', "Le serveur n'a pas pu écrire secrets.php à côté de cms.php : vérifie que le dossier s/ accepte l'écriture.", '서버가 cms.php 옆에 secrets.php를 만들지 못했습니다. s/ 폴더에 쓰기 권한이 있는지 확인해 주세요.');
   }
 }
+
+/* the GitHub token alone, in the settings: sealed with the key of this session, the password unchanged */
+if ($READY && signed_in() && ($_POST['a'] ?? '') === 'token') { check_form(); $tok = trim((string)($_POST['token'] ?? '')); $tk = session_key();
+  if ($tok === '') { header('Location: cms.php?settings#acces'); exit; }
+  if ($tk === null) $err = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
+  else { $new = $SEC; $new['token'] = seal($tok, $tk); $tmp = "$SECF." . bin2hex(random_bytes(4));
+    $okw = file_put_contents($tmp, "<?php /* Written by cms.php: the CMS password (hash only) and its keys (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX); @chmod($tmp, 0600);
+    if ($okw && rename($tmp, $SECF)) { $SEC = $new; $TOKEN = $tok; header('Location: cms.php?settings&acc=token#acces'); exit; }
+    @unlink($tmp); $err = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); } }
 
 /* ---------- the PDFs of the portfolio and the CV, sent by the Google script in pieces of 2 MB:
    cms.php?pdf=portfolio-fr&part=0&of=5, the key in the header X-Key, the piece as the body ---------- */
@@ -505,7 +516,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   if ($a === 'fire_set') {                       /* the translation routine: its Fire address and token, encrypted in secrets.php, never shown again */
     $fu = trim((string)($_POST['fire_url'] ?? '')); $ft = trim((string)($_POST['fire_token'] ?? '')); $tk = session_key(); $del = ($_POST['del'] ?? '') === '1';
     if (preg_match('#^(trig_[A-Za-z0-9_-]+)$#', $fu, $mm)) $fu = 'https://api.anthropic.com/v1/claude_code/routines/' . $mm[1] . '/fire';   /* the routine's id alone is enough */
-    if (!$del && $fu === '' && $ft === '') { header('Location: cms.php?setup#fire'); exit; }   /* nothing typed: nothing changes */
+    if (!$del && $fu === '' && $ft === '') { header('Location: cms.php?settings#fire'); exit; }   /* nothing typed: nothing changes */
     if (!$del && $fu === '' && !empty($FIRE['url'])) $fu = $FIRE['url'];   /* a new token for the routine already there */
     if (!$SEC || $tk === null) $msg = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
     elseif (!$del && $fu === '') $msg = tr('The address is missing: paste the Fire address of the routine too. Nothing was changed.', 'Il manque l’adresse : colle aussi l’adresse Fire de la routine. Rien n’a été changé.', '주소가 없습니다. 루틴의 Fire 주소도 붙여 넣어 주세요. 아무것도 바뀌지 않았습니다.');
@@ -513,19 +524,19 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
     elseif (!$del && $ft === '' && empty($FIRE['token'])) $msg = tr('Paste the routine’s token too.', 'Colle aussi le jeton de la routine.', '루틴 토큰도 붙여 넣어 주세요.');
     else { $v = $del ? null : ['url' => $fu, 'token' => $ft !== '' ? $ft : $FIRE['token']]; $new = $SEC; $new['fire'] = $v ? seal(json_encode($v), $tk) : ''; $tmp = "$SECF." . bin2hex(random_bytes(4));
       $okw = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only), the GitHub token, the DeepL key and the translation routine (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n"); @chmod($tmp, 0600);
-      if ($okw && rename($tmp, $SECF)) { $SEC = $new; $FIRE = $v; header('Location: cms.php?setup&fire=' . ($v ? 1 : 0) . '#fire'); exit; }
+      if ($okw && rename($tmp, $SECF)) { $SEC = $new; $FIRE = $v; header('Location: cms.php?settings&fire=' . ($v ? 1 : 0) . '#fire'); exit; }
       @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
   }
-  if ($a === 'fire_test') { $c = fire_now('essai'); header('Location: cms.php?setup&fire=' . ($c === 200 ? 'yes' : 'no' . (int)$c) . '#fire'); exit; }
+  if ($a === 'fire_test') { $c = fire_now('essai'); header('Location: cms.php?settings&fire=' . ($c === 200 ? 'yes' : 'no' . (int)$c) . '#fire'); exit; }
   if ($a === 'fire_go') { header('Content-Type: application/json'); $d = fire_due(); if ($d === 0) { $f = fire_state(); $retry = (int)($f['change'] ?? 0) <= (int)($f['last'] ?? 0); $c = fire_now(); $f = fire_state(); if ($retry) $f['retry'] = 1; fire_keep($f); echo json_encode(['fired' => $c]); } else echo json_encode(['wait' => $d]); exit; }
   if ($a === 'deepl') {                          /* the DeepL key, encrypted in secrets.php like the GitHub token */
     $dk = trim((string)($_POST['deepl'] ?? '')); $tk = session_key(); $ddel = ($_POST['del'] ?? '') === '1';
-    if ($dk === '' && !$ddel) { header('Location: cms.php?setup#deepl'); exit; }   /* nothing typed: nothing changes */
+    if ($dk === '' && !$ddel) { header('Location: cms.php?settings#deepl'); exit; }   /* nothing typed: nothing changes */
     if (!$SEC || $tk === null) $msg = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
     else { $new = $SEC; $new['deepl'] = $dk === '' ? '' : seal($dk, $tk); $tmp = "$SECF." . bin2hex(random_bytes(4));
       $okw = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only), the GitHub token and the DeepL key (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n"); @chmod($tmp, 0600);
       if ($okw && rename($tmp, $SECF)) {
-        $SEC = $new; $DEEPL = $dk; header('Location: cms.php?setup&deepl=' . ($dk === '' ? 0 : (deepl(['Bonjour'], 'FR', 'EN') ? 1 : 2))); exit; }
+        $SEC = $new; $DEEPL = $dk; header('Location: cms.php?settings&deepl=' . ($dk === '' ? 0 : (deepl(['Bonjour'], 'FR', 'EN') ? 1 : 2))); exit; }
       @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
   }
   if ($a === 'fields' && !$slug && $site === 'site' && !empty($_POST['ajax'])) {   /* the pencil on the Video artist page: its text (ABOUT) and its collaborators, saved as written, nothing translated */
@@ -773,6 +784,24 @@ const ICON_STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg>';
 
+/* the translation routine (and the DeepL key while one is saved): shown in the settings */
+function keys_forms() { global $DEEPL, $FIRE, $SEC, $msg; ?>
+  <?php if ($SEC) { $dg = $_GET['deepl'] ?? null; ?>
+  <?php if ($DEEPL !== '') { ?><form method="post" autocomplete="off" id="deepl"><h2><?= tr('DeepL key', 'Clé DeepL', 'DeepL 키') ?></h2><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="deepl">
+  <?php if ($dg !== null) echo '<p class="' . ($dg === '2' ? 'msg' : 'ok') . '">' . ($dg === '0' ? tr('Key removed.', 'Clé retirée.', '키를 지웠습니다.') : ($dg === '1' ? tr('Key saved, DeepL answers.', 'Clé enregistrée, DeepL répond.', '키를 저장했고 DeepL이 응답합니다.') : tr('Key saved, but DeepL refused it: check it.', "Clé enregistrée, mais DeepL l'a refusée : vérifie-la.", '키를 저장했지만 DeepL이 거부했습니다. 확인해 주세요.'))) . '</p>'; ?>
+  <p><?= $DEEPL !== '' ? tr('A key is saved. Paste a new one to replace it.', 'Une clé est enregistrée. Colle une nouvelle clé pour la remplacer.', '키가 저장되어 있습니다. 바꾸려면 새 키를 붙여 넣으세요.') : tr('It translates a field changed in one language into the others. The free DeepL API is enough (500,000 characters a month).', "Elle traduit un champ modifié dans une langue vers les autres. L'API DeepL gratuite suffit (500 000 caractères par mois).", '한 언어에서 바꾼 항목을 다른 언어로 번역합니다. 무료 DeepL API로 충분합니다 (월 50만 자).') ?><br>
+  <input type="password" name="deepl" autocomplete="off" spellcheck="false"><br><small><a href="https://www.deepl.com/your-account/keys" target="_blank" rel="noopener"><?= tr('Your keys on DeepL', 'Tes clés sur DeepL', 'DeepL의 내 키') ?></a></small></p>
+  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
+  <form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="deepl"><input type="hidden" name="del" value="1"><button class="lnk"><?= tr('Remove the DeepL key', 'Retirer la clé DeepL', 'DeepL 키 지우기') ?></button></form><?php } ?>
+  <form method="post" autocomplete="off" id="fire"><h2><?= tr('Translation', 'Traduction', '번역') ?></h2><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_set">
+  <?php if (!empty($msg) && in_array($_POST['a'] ?? '', ['fire_set', 'deepl'], true)) echo '<p class="msg">' . e($msg) . '</p>'; ?>
+  <?php $fg = $_GET['fire'] ?? null; if ($fg !== null) echo '<p class="' . (strpos($fg, 'no') === 0 ? 'msg' : 'ok') . '">' . ($fg === 'yes' ? tr('Yes, the routine answers.', 'Oui, la routine répond.', '네, 루틴이 응답합니다.') : (strpos($fg, 'no') === 0 ? tr('No, the routine does not answer (', 'Non, la routine ne répond pas (', '아니요, 루틴이 응답하지 않습니다 (') . e(substr($fg, 2)) . ').' : ($fg === '1' ? tr('Saved.', 'Enregistré.', '저장했습니다.') : tr('Removed.', 'Retiré.', '지웠습니다.')))) . '</p>'; ?>
+  <p><?= !empty($FIRE) ? tr('A routine is saved. Paste a new token, or a new address and token, to replace it.', 'Une routine est enregistrée. Colle un nouveau jeton, ou une nouvelle adresse et un nouveau jeton, pour la remplacer.', '루틴이 저장되어 있습니다. 바꾸려면 새 토큰, 또는 새 주소와 토큰을 붙여 넣으세요.') : tr('After each change, the translations are asked of Claude: paste here the Fire address of the routine and its token.', 'Après chaque modification, les traductions sont demandées à Claude : colle ici l’adresse Fire de la routine et son jeton.', '수정할 때마다 Claude에게 번역을 요청합니다. 루틴의 Fire 주소와 토큰을 붙여 넣으세요.') ?></p>
+  <input type="text" name="fire_url" autocomplete="off" spellcheck="false" value="<?= e((string)($_POST['fire_url'] ?? ($FIRE['url'] ?? ''))) ?>" placeholder="https://api.anthropic.com/v1/claude_code/routines/trig_…/fire"><br><input type="password" name="fire_token" autocomplete="off" spellcheck="false" placeholder="<?= tr('Token', 'Jeton', '토큰') ?>"><br>
+  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
+  <?php if (!empty($FIRE)) { ?><form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_test"><button><?= tr('Try', 'Essayer', '시험') ?></button></form>
+  <form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_set"><input type="hidden" name="del" value="1"><button class="lnk"><?= tr('Remove', 'Retirer', '지우기') ?></button></form><?php } ?><?php } ?>
+<?php }
 /* a translation waiting (todo) is done once the site's own copy of the file shows another text in that language: the asterisk goes then, not before */
 function tr_sync() { global $CACHE; $s = tr_state(); $ch = false;
   foreach ($s as $k => $v) { if (empty($v['todo']) || empty($v['th'])) continue; [$w, $h, $o] = explode('|', $k); $t = @file_get_contents($CACHE . '/' . (in_array($w, ['about', '_site', 'site'], true) ? 'content/_site/site.txt' : "content/$w/work.txt")); if ($t === false) continue;
@@ -786,7 +815,7 @@ if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? 
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#000;color:#ddd;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:0 5vw 20vh;max-width:920px;letter-spacing:.005em}
 a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
-header{display:flex;gap:1.2em;align-items:baseline;padding:6vw 0 4vw;flex-wrap:wrap}header b{color:#fff;font-weight:600;font-size:18px;margin-right:auto}
+header{display:flex;gap:1.2em;align-items:center;padding:6vw 0 4vw;flex-wrap:wrap;font-size:15px}header .hs{color:#fff;text-decoration:none;font-weight:normal}header .sp{flex:1}
 h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-.01em}h2{font-weight:600;color:#fff;font-size:19px;margin:2.4em 0 .8em}
 .list a{display:block;padding:.75em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
@@ -829,11 +858,11 @@ small{color:#999;font-size:14px;line-height:1.5}
 #ed .ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#ed .ed-t{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #222}#ed .ed-row button:first-child{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
-h2.fold{cursor:pointer;user-select:none}h2.fold::before{content:'';display:inline-block;width:.38em;height:.38em;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:0 .7em .22em .1em;vertical-align:middle;opacity:.75}h2.fold.shut::before{transform:rotate(-45deg);margin-bottom:.08em}h2.fold.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:.5em;vertical-align:middle;opacity:.8}.fold-hid{display:none!important}h2.fold:focus-visible{outline:1px solid #888;outline-offset:4px}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
+h2.fold{cursor:pointer;user-select:none}h2.fold::before{content:'';display:inline-block;width:.38em;height:.38em;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:0 .7em .22em .1em;vertical-align:middle;opacity:.75}h2.fold.shut::before{transform:rotate(-45deg);margin-bottom:.08em}h2.fold.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:.5em;vertical-align:middle;opacity:.8}.fold-hid{display:none!important}h2.fold:focus-visible{outline:1px solid #888;outline-offset:4px}.setw{display:flex;flex-direction:column}.setw>#pdfs{order:1}.setw>#about{order:2}.setw>#order{order:3}.setw>#passages{order:4}.setw>#subtitles{order:5}.setw>#names{order:6}.setw>#report{order:7}.setw>#verif{order:8}.setw>#traduction{order:9}.setw>#site{order:10}.setw>#version{order:11}.setw>#acces{order:12}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 </style></head><body>
-<header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="' . (rt_now() === 'new' ? '/' : './') . '" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
+<header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a><a class="hs" href="cms.php">CMS</a><span class="sp"></span>'; if (signed_in() && $READY) { echo langbar() . '<a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; } ?></header>
 <?php
-if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
+if ($SETUP && !$READY) { $first = true; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? tr('Install the CMS', 'Installer le CMS', 'CMS 설치') : tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰'); ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
   <?php if ($first) { ?><p><?= tr('The installation code is in the file <b>code-installation.php</b>, next to cms.php on the server. Open it by FTP (in FileZilla: right click, View/Edit).', "Le code d'installation est dans le fichier <b>code-installation.php</b>, à côté de cms.php sur le serveur. Ouvre-le par FTP (dans FileZilla : clic droit, Afficher/Éditer).", '설치 코드는 서버에서 cms.php 옆에 있는 <b>code-installation.php</b> 파일에 있습니다. FTP로 열어 주세요 (FileZilla에서 오른쪽 클릭, 보기/편집).') ?></p>
   <p><input type="text" name="code" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false"></p><?php } else { ?><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><?php } ?>
@@ -842,21 +871,6 @@ if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <p><?= tr('GitHub token', 'Jeton GitHub', 'GitHub 토큰') ?><?php if (!$first) echo ' <small>' . tr('(leave empty to keep the current token)', '(laisse vide pour garder le jeton actuel)', '(비워 두면 지금 토큰을 그대로 씁니다)') . '</small>'; ?><br><input type="password" name="token" autocomplete="off" spellcheck="false"><br>
   <small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><?= tr('Make a token on GitHub', 'Faire un jeton sur GitHub', 'GitHub에서 토큰 만들기') ?></a> · <?= tr('Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write. Then Generate token, and paste it here.', 'Repository access : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write. Puis Generate token, et colle-le ici.', 'Repository access는 Only select repositories, jayjayjayp/s, Permissions는 Contents, Read and write로 고른 뒤 Generate token을 누르고 여기에 붙여 넣어 주세요.') ?></small></p>
   <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
-  <?php if (!$first && $SEC) { $dg = $_GET['deepl'] ?? null; ?>
-  <form method="post" autocomplete="off" id="deepl"><h2><?= tr('DeepL key', 'Clé DeepL', 'DeepL 키') ?></h2><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="deepl">
-  <?php if ($dg !== null) echo '<p class="' . ($dg === '2' ? 'msg' : 'ok') . '">' . ($dg === '0' ? tr('Key removed.', 'Clé retirée.', '키를 지웠습니다.') : ($dg === '1' ? tr('Key saved, DeepL answers.', 'Clé enregistrée, DeepL répond.', '키를 저장했고 DeepL이 응답합니다.') : tr('Key saved, but DeepL refused it: check it.', "Clé enregistrée, mais DeepL l'a refusée : vérifie-la.", '키를 저장했지만 DeepL이 거부했습니다. 확인해 주세요.'))) . '</p>'; ?>
-  <p><?= $DEEPL !== '' ? tr('A key is saved. Paste a new one to replace it.', 'Une clé est enregistrée. Colle une nouvelle clé pour la remplacer.', '키가 저장되어 있습니다. 바꾸려면 새 키를 붙여 넣으세요.') : tr('It translates a field changed in one language into the others. The free DeepL API is enough (500,000 characters a month).', "Elle traduit un champ modifié dans une langue vers les autres. L'API DeepL gratuite suffit (500 000 caractères par mois).", '한 언어에서 바꾼 항목을 다른 언어로 번역합니다. 무료 DeepL API로 충분합니다 (월 50만 자).') ?><br>
-  <input type="password" name="deepl" autocomplete="off" spellcheck="false"><br><small><a href="https://www.deepl.com/your-account/keys" target="_blank" rel="noopener"><?= tr('Your keys on DeepL', 'Tes clés sur DeepL', 'DeepL의 내 키') ?></a></small></p>
-  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
-  <?php if ($DEEPL !== '') { ?><form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="deepl"><input type="hidden" name="del" value="1"><button class="lnk"><?= tr('Remove the DeepL key', 'Retirer la clé DeepL', 'DeepL 키 지우기') ?></button></form><?php } ?>
-  <form method="post" autocomplete="off" id="fire"><h2><?= tr('Translation', 'Traduction', '번역') ?></h2><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_set">
-  <?php if (!empty($msg) && in_array($_POST['a'] ?? '', ['fire_set', 'deepl'], true)) echo '<p class="msg">' . e($msg) . '</p>'; ?>
-  <?php $fg = $_GET['fire'] ?? null; if ($fg !== null) echo '<p class="' . (strpos($fg, 'no') === 0 ? 'msg' : 'ok') . '">' . ($fg === 'yes' ? tr('Yes, the routine answers.', 'Oui, la routine répond.', '네, 루틴이 응답합니다.') : (strpos($fg, 'no') === 0 ? tr('No, the routine does not answer (', 'Non, la routine ne répond pas (', '아니요, 루틴이 응답하지 않습니다 (') . e(substr($fg, 2)) . ').' : ($fg === '1' ? tr('Saved.', 'Enregistré.', '저장했습니다.') : tr('Removed.', 'Retiré.', '지웠습니다.')))) . '</p>'; ?>
-  <p><?= !empty($FIRE) ? tr('A routine is saved. Paste a new token, or a new address and token, to replace it.', 'Une routine est enregistrée. Colle un nouveau jeton, ou une nouvelle adresse et un nouveau jeton, pour la remplacer.', '루틴이 저장되어 있습니다. 바꾸려면 새 토큰, 또는 새 주소와 토큰을 붙여 넣으세요.') : tr('After each change, the translations are asked of Claude: paste here the Fire address of the routine and its token.', 'Après chaque modification, les traductions sont demandées à Claude : colle ici l’adresse Fire de la routine et son jeton.', '수정할 때마다 Claude에게 번역을 요청합니다. 루틴의 Fire 주소와 토큰을 붙여 넣으세요.') ?></p>
-  <input type="text" name="fire_url" autocomplete="off" spellcheck="false" value="<?= e((string)($_POST['fire_url'] ?? ($FIRE['url'] ?? ''))) ?>" placeholder="https://api.anthropic.com/v1/claude_code/routines/trig_…/fire"><br><input type="password" name="fire_token" autocomplete="off" spellcheck="false" placeholder="<?= tr('Token', 'Jeton', '토큰') ?>"><br>
-  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
-  <?php if (!empty($FIRE)) { ?><form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_test"><button><?= tr('Try', 'Essayer', '시험') ?></button></form>
-  <form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_set"><input type="hidden" name="del" value="1"><button class="lnk"><?= tr('Remove', 'Retirer', '지우기') ?></button></form><?php } ?><?php } ?>
   <script>/* sections that fold: a thin > before each heading (v when open); the whole line opens and closes it, the keyboard too. Kept per page and per device.
    Folding only hides: nothing typed is lost. A folded section with a message, a missing field or something not saved shows a dot; a link to a section opens it */
 (()=>{ const page=<?= json_encode(isset($_GET['setup']) ? 'setup' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : (isset($_GET['w']) ? 'work' : 'index')))) ?>;
@@ -882,7 +896,7 @@ if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
   <input type="password" name="password" autocomplete="current-password" autofocus><br><button><?= tr('Sign in', 'Entrer', '로그인') ?></button></form></body></html><?php exit; }
-if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token to save: <a href="cms.php?setup">add it here</a>.', 'Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?setup">ajoute-le ici</a>.', 'CMS에서 저장하려면 GitHub 토큰이 필요합니다. <a href="cms.php?setup">여기에서 추가해 주세요</a>.') . '</p></body></html>'; exit; }
+if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token to save: <a href="cms.php?settings#acces">add it here</a>.', 'Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?settings#acces">ajoute-le ici</a>.', 'CMS에서 저장하려면 GitHub 토큰이 필요합니다. <a href="cms.php?setup">여기에서 추가해 주세요</a>.') . '</p></body></html>'; exit; }
 if (isset($_GET['saved'])) echo '<p class="msg ok">' . tr('Password and token saved.', 'Mot de passe et jeton enregistrés.', '비밀번호와 토큰을 저장했습니다.') . '</p>';
 if ($msg) echo '<p class="msg">' . e($msg) . '</p>';
 $k = e(csrf());
@@ -1109,6 +1123,7 @@ let prev='';
   echo '<h1>' . tr('Settings', 'Réglages', '설정') . '</h1>';
   if ($okv !== null) echo '<p class="' . (in_array($okv, ['notsent', 'nomail', 'siteerr', 'sitebusy'], true) ? 'msg' : 'ok') . '">' . ['0' => tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.'), 'site' => (rt_now() === 'new' ? tr('jjpo.us now shows the new site.', 'jjpo.us montre maintenant le nouveau site.', 'jjpo.us에 이제 새 사이트가 보입니다.') : tr('jjpo.us now shows the old site (Indexhibit).', 'jjpo.us montre maintenant l’ancien site (Indexhibit).', 'jjpo.us에 이제 예전 사이트(Indexhibit)가 보입니다.')), 'siteerr' => tr('Nothing changed, the site stays as it was: ', 'Rien n’a changé, le site reste comme il était : ', '아무것도 바뀌지 않았습니다. 사이트는 그대로입니다: ') . e((string)(st_settings()['site_error'] ?? '')), 'sitebusy' => tr('Another change is under way: try again in a minute.', 'Un autre changement est en cours : réessaie dans une minute.', '다른 변경이 진행 중입니다. 1분 뒤에 다시 시도해 주세요.'), 'sent' => tr('A test report has left for your address.', 'Un rapport d’essai est parti vers ton adresse.', '시험 보고서를 주소로 보냈습니다.'), 'notsent' => tr('The server could not send the mail.', "Le serveur n'a pas pu envoyer le mail.", '서버가 메일을 보내지 못했습니다.'), 'nomail' => tr('Write the address first.', "Écris d'abord l'adresse.", '먼저 주소를 적어 주세요.')][$okv] ?? tr('Saved.', 'Enregistré.', '저장했습니다.') . '</p>';
   if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
+  echo '<div class="setw">';
   $save = '<button>' . tr('Save', 'Enregistrer', '저장') . '</button>'; $hid = fn($a) => '<input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '">';
 
   /* which site jjpo.us shows */
@@ -1161,7 +1176,7 @@ let prev='';
           . '<button>' . tr('Save', 'Enregistrer', '저장') . '</button></form></section>'; })();
 
   /* the portfolio and the CV */
-  echo '<section><h2>' . tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') . '</h2>' . pdf_rows()
+  echo '<section id="pdfs"><h2>' . tr('Portfolio and CV', 'Portfolio et CV', '포트폴리오와 이력서') . '</h2>' . pdf_rows()
     . '<p><small>' . tr('The PDFs the site gives, with the day each was last changed. The Google script remakes them within ten minutes of a change of their texts:', 'Les PDF que donne le site, avec le jour de leur dernier changement. Le script Google les refait dans les dix minutes qui suivent un changement de leurs textes :', '사이트에서 내려받는 PDF와 마지막으로 바뀐 날짜입니다. 글을 바꾸면 10분 안에 Google 스크립트가 다시 만듭니다:') . '</small> <a class="lnk" href="cms.php?site=portfolio">' . tr('texts of the portfolio', 'textes du portfolio', '포트폴리오 글') . '</a> · <a class="lnk" href="cms.php?site=cv">' . tr('texts of the CV', 'textes du CV', '이력서 글') . '</a></p></section>';
 
   /* the statistics and their report by mail */
@@ -1181,10 +1196,24 @@ let prev='';
 
   /* translation, version, account */
   $V = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/version.json'), true); $AU = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/auto.json'), true);
-  echo '<section><h2>' . tr('Automatic translation', 'Traduction automatique', '자동 번역') . '</h2><p>' . ($DEEPL !== '' ? tr('A DeepL key is saved.', 'Une clé DeepL est enregistrée.', 'DeepL 키가 저장되어 있습니다.') : tr('No DeepL key: the other languages wait for a translation.', 'Pas de clé DeepL : les autres langues attendent une traduction.', 'DeepL 키 없음: 다른 언어는 번역을 기다립니다.')) . ' <a class="lnk" href="cms.php?setup#deepl">' . tr('DeepL key', 'Clé DeepL', 'DeepL 키') . '</a></p><p>' . (!empty($FIRE) ? tr('After each change, Claude is asked for the translations.', 'Après chaque modification, les traductions sont demandées à Claude.', '수정할 때마다 Claude에게 번역을 요청합니다.') . (($ff_ = fire_state()) && !empty($ff_['last']) ? ' ' . tr('Last call: ', 'Dernier appel : ', '마지막 요청: ') . date('d/m H:i', (int)$ff_['last']) . (($ff_['code'] ?? 0) == 200 ? '' : ' (' . (int)($ff_['code'] ?? 0) . ')') : '') : tr('The translations are made by Claude when it passes.', 'Les traductions sont faites par Claude à son passage.', '번역은 Claude가 들를 때 합니다.')) . ' <a class="lnk" href="cms.php?setup#fire">' . tr('Translation routine', 'Routine de traduction', '번역 루틴') . '</a></p></section>'
+  echo '<div id="traduction" class="tr-forms">'; keys_forms(); echo '</div>'
     . '<section id="version"><h2>' . tr('The site and the CMS', 'Le site et le CMS', '사이트와 CMS') . '</h2><p>' . (!empty($AU['paused']) ? tr('Automatic updates paused', 'Mises à jour automatiques en pause', '자동 업데이트 일시 정지') : tr('The site updates itself', 'Le site se met à jour tout seul', '사이트가 스스로 업데이트됩니다'))
     . (!empty($V['sha']) ? ' · ' . tr('version ', 'version ', '버전 ') . e(substr($V['sha'], 0, 7)) . (!empty($V['at']) ? ' (' . e(substr($V['at'], 0, 10)) . ')' : '') : '') . '</p><div class="fx">'
-    . '<a class="lnk" href="cms.php?maj&amp;k=' . $k . '">' . tr('Updates and going back', 'Mises à jour et retour arrière', '업데이트와 되돌리기') . '</a><a class="lnk" href="cms.php?setup">' . tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰') . '</a><a class="lnk" href="cms.php?out=1">' . tr('Sign out', 'Sortir', '로그아웃') . '</a></div></section>';
+    . '<a class="lnk" href="cms.php?maj&amp;k=' . $k . '">' . tr('Updates and going back', 'Mises à jour et retour arrière', '업데이트와 되돌리기') . '</a><a class="lnk" href="cms.php?out=1">' . tr('Sign out', 'Sortir', '로그아웃') . '</a></div></section>';
+  /* Access, at the bottom: the password, the GitHub token, the Bunny key; each its own button */
+  $acc = $_GET['acc'] ?? '';
+  echo '<section id="acces"><h2>' . tr('Access', 'Accès', '접근') . '</h2>'
+    . ($acc === 'pw' ? '<p class="ok">' . tr('Password changed.', 'Mot de passe changé.', '비밀번호를 바꿨습니다.') . '</p>' : ($acc === 'token' ? '<p class="ok">' . tr('Token saved.', 'Jeton enregistré.', '토큰을 저장했습니다.') . '</p>' : ($acc === 'bunny' ? '<p class="ok">' . tr('Bunny key saved.', 'Clé Bunny enregistrée.', 'Bunny 키를 저장했습니다.') . '</p>' : '')))
+    . (!empty($err) ? '<p class="msg">' . e($err) . '</p>' : '')
+    . '<form method="post" autocomplete="off" class="fields"><input type="hidden" name="k" value="' . $k . '"><h3>' . tr('Password', 'Mot de passe', '비밀번호') . '</h3>'
+    . '<div class="fld"><label>' . tr('New password (10 characters at least)', 'Nouveau mot de passe (10 caractères au moins)', '새 비밀번호 (10자 이상)') . '</label><input type="password" name="pw1" autocomplete="new-password"></div>'
+    . '<div class="fld"><label>' . tr('Once again', 'Encore une fois', '한 번 더') . '</label><input type="password" name="pw2" autocomplete="new-password"></div>' . $save . '</form>'
+    . '<form method="post" autocomplete="off" class="fields"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="token"><h3>' . tr('GitHub token', 'Jeton GitHub', 'GitHub 토큰') . '</h3>'
+    . '<div class="fld"><label>' . ($TOKEN !== '' ? tr('A token is saved. Paste a new one to replace it.', 'Un jeton est enregistré. Colle un nouveau jeton pour le remplacer.', '토큰이 저장되어 있습니다. 바꾸려면 새 토큰을 붙여 넣으세요.') : tr('No token yet: the CMS cannot save.', 'Pas encore de jeton : le CMS ne peut pas enregistrer.', '토큰이 없어 CMS가 저장할 수 없습니다.')) . '</label><input type="password" name="token" autocomplete="off" spellcheck="false"></div>'
+    . '<small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">' . tr('Make a token on GitHub', 'Faire un jeton sur GitHub', 'GitHub에서 토큰 만들기') . '</a> · ' . tr('Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write.', 'Accès au dépôt : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write.', '저장소 접근: Only select repositories, jayjayjayp/s. 권한: Contents, Read and write.') . '</small><br>' . $save . '</form>'
+    . (function_exists('bunny_form') ? bunny_form($k) : '')
+    . '</section>';
+  echo '</div>';
 } elseif (isset($_GET['stats'])) {
   /* ---------- the statistics ---------- */
   $per = [7 => tr('7 days', '7 jours', '7일'), 30 => tr('30 days', '30 jours', '30일'), 90 => tr('3 months', '3 mois', '3개월'), 365 => tr('12 months', '12 mois', '12개월')];
