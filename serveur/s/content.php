@@ -786,6 +786,21 @@ if (isset($_GET['symdbg']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['s
     if ($a_ > 0) { $lx = $ox + (int)($a_ * $dw); imageline($out_, $lx, $oy, $lx, $oy + $dh, $kept ? $rd : $gr); }
     imagestring($out_, 3, $ox + 2, $oy + $TH + 6, $p_['n'] . ($multi ? '.' . ($i + 1) : '') . '  a ' . $r_[0] . '  s ' . $r_[1] . '  r ' . $r_[2] . ($kept ? '  KEPT' : ''), $kept ? $wh : $gr); }
   header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
+/* content.php?coverhunt[=<film id>]: for each film's cover, the closest pictures among those of the site (the works' folders, never the folders inside them)
+   and of the old site (files/gimgs): to find a cover's own picture without its title. Read only; text out */
+if (isset($_GET['coverhunt']) && function_exists('imagecreatetruecolor')) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); @set_time_limit(300);
+  $want = preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['coverhunt']) ? $_GET['coverhunt'] : '';
+  $cand = []; foreach (glob($CFG['img'] . '/*', GLOB_ONLYDIR) ?: [] as $d_) { if (basename($d_)[0] === '_') continue; foreach (glob($d_ . '/*.{jpg,jpeg,png,JPG}', GLOB_BRACE) ?: [] as $f_) $cand[] = $f_; }
+  foreach (glob($CFG['img'] . '/*.{jpg,jpeg,png,JPG}', GLOB_BRACE) ?: [] as $f_) $cand[] = $f_;
+  foreach (glob(dirname(__DIR__) . '/files/gimgs/*.{jpg,jpeg,png,JPG}', GLOB_BRACE) ?: [] as $f_) $cand[] = $f_;
+  $t0_ = microtime(true); $zs = [];
+  foreach ($cand as $f_) { $k_ = 'zf:' . $f_ . '@' . filemtime($f_); if (!isset($LOOKS[$k_]) && microtime(true) - $t0_ < 240) { $LOOKS[$k_] = zvec($f_); $NEWLOOKS++; } if (!empty($LOOKS[$k_])) $zs[$f_] = $LOOKS[$k_]; }
+  echo count($zs) . ' / ' . count($cand) . " pictures compared\n";
+  foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['posters'] ?? []) as $g_ => $u_) { if ($want && $g_ !== $want) continue;
+    $pf_ = $CFG['img'] . '/_t/posters/' . preg_replace('/[^\w\-]/', '', $g_) . '-' . substr(md5($u_), 0, 6) . '.jpg'; if (!is_file($pf_)) continue; $pz = zvec($pf_); $best = [];
+    foreach ($zs as $f_ => $z_) { $dd_ = zdist($z_, $pz); if ($dd_ < .6) $best[$f_] = $dd_; } asort($best);
+    echo "$sl_ $g_: " . ($best ? implode('  ', array_map(fn($f_, $dd_) => str_replace([$CFG['img'] . '/', dirname(__DIR__) . '/'], ['img/', ''], $f_) . ' ' . round($dd_, 2), array_keys(array_slice($best, 0, 3, true)), array_slice($best, 0, 3, true))) : '-') . "\n"; }
+  exit; }
 /* content.php?posterboard: every film's cover as the site shows it, with its work and film id (to find the ones with a title written over) */
 if (isset($_GET['posterboard']) && function_exists('imagecreatetruecolor')) {
   $cells = []; foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['plocal'] ?? []) as $g_ => $st_) $cells[] = [$sl_, $g_, $st_];
