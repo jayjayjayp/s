@@ -354,7 +354,7 @@ function ndx_db() {
 }
 if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
-  if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || strpos($t, $pre) !== 0) continue;
+  if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || (strpos($t, $pre) !== 0 && !preg_match('/^ndxz\w*_stats/', $t))) continue;
       $cols = []; $cr = $db->query("SHOW COLUMNS FROM `" . $db->real_escape_string($t) . "`"); while ($cr && ($cc = $cr->fetch_assoc())) $cols[$cc['Field']] = $cc['Type'];
       $n = (int)($db->query("SELECT COUNT(*) FROM `$t`")->fetch_row()[0] ?? 0); $span = null;
       foreach ($cols as $k => $ty) if (preg_match('/date|time/i', $k . ' ' . $ty)) { $q = $db->query("SELECT MIN(`$k`), MAX(`$k`) FROM `$t`"); if ($q) $span = array_merge([$k], (array)$q->fetch_row()); break; }
