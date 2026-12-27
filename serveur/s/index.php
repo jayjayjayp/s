@@ -328,7 +328,10 @@ function ndx_db() {
   if (empty($v['db'])) return [null, ''];
   mysqli_report(MYSQLI_REPORT_OFF); $db = @new mysqli($v['host'] ?? 'localhost', $v['user'] ?? '', $v['pass'] ?? '', $v['db']);
   if (!$db || $db->connect_errno) return [null, ''];
-  $db->set_charset('utf8mb4'); return [$db, preg_replace('/[^a-z0-9_]/i', '', (string)($v['pre'] ?? 'ndxz_'))];
+  $db->set_charset('utf8mb4'); $pre = preg_replace('/[^a-z0-9_]/i', '', (string)($v['pre'] ?? 'ndxz_'));
+  /* the prefix as the tables really have it (the config may not say it): the one in front of stats_storage */
+  if ($r = $db->query("SHOW TABLES LIKE '%stats_storage'")) while ($t = $r->fetch_row()) if (preg_match('/^(ndxz\w*_)stats_storage$/', $t[0], $m)) { $pre = $m[1]; break; }
+  return [$db, $pre];
 }
 /* the old site's figures (Indexhibit), read only, kept as totals in cache/ndx-stats.json: by month since 2018 (its own summary),
    by day, page, country and origin for the detailed visits it still holds. No address, no visitor: only counts. Robots apart, both figures kept */
