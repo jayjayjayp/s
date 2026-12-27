@@ -381,6 +381,12 @@ if (isset($_GET['ndximport'])) { header('Content-Type: application/json; charset
   $f = __DIR__ . '/cache/ndx-stats.json'; $o = (is_file($f) && time() - filemtime($f) < 600) ? json_decode((string)file_get_contents($f), true) : ndx_import();   /* at most once in ten minutes */
   if (!$o) { $er = (string)@file_get_contents(__DIR__ . '/cache/ndx-error.txt'); echo json_encode(['found' => false, 'error' => preg_replace('/\b\w+@[\w.]+|\bpass\w*\b.*$/i', '…', $er)]); exit; }
   echo json_encode($o ? ['check' => $o['check'], 'first_month' => array_key_first($o['months']), 'last_month' => array_key_last($o['months']), 'days' => count($o['days'])] : ['found' => false]); exit; }
+/* the text of one page of the old site (its own content, read only, from the objects table of Indexhibit): ?ndxpage=<part of its address> */
+if (isset($_GET['ndxpage'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+  $k = preg_replace('/[^a-z0-9-]/', '', strtolower((string)$_GET['ndxpage'])); [$db, $pre] = ndx_db(); $o = [];
+  if ($db && $k !== '' && ($r = $db->query("SELECT * FROM `" . $db->real_escape_string($pre . 'objects') . "` WHERE url LIKE '%" . $db->real_escape_string($k) . "%' LIMIT 5")))
+    while ($x = $r->fetch_assoc()) { $y = []; foreach ($x as $c => $v) if (preg_match('/^(id|title|url|content|year|section_id|status|hidden|ord|udate|pdate|tags|media_source)$/i', $c)) $y[$c] = $v; $o[] = $y; }
+  echo json_encode(['found' => (bool)$db, 'pages' => $o], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit; }
 if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
   if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || (strpos($t, $pre) !== 0 && !preg_match('/^ndxz\w*_stats/', $t))) continue;
