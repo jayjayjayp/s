@@ -340,6 +340,26 @@ if (!isset($PAGE_BASE) && !$ATROOT && $BASE !== '/' && $PAGE === '') { $r_ = tri
 if (isset($_GET['imgls']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['imgls'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* the names of the pictures of one work, in s/img/<work>/ and in the img/<work>/ of the root (names only, to find a picture put in the wrong place) */
   $o_ = []; foreach (['s/img' => "$HERE/img/" . $_GET['imgls'], 'img' => dirname($HERE) . '/img/' . $_GET['imgls']] as $k_ => $d_) $o_[$k_] = is_dir($d_) ? array_values(array_filter((array)@scandir($d_), fn($n) => $n[0] !== '.' && is_file("$d_/$n"))) : null;
   echo json_encode($o_, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
+/* the statistics of the old site (Indexhibit), read only: where they are kept, how many rows, from when to when.
+   The database access is read by the server from Indexhibit's own configuration and never shown; no address, no single visit, only counts */
+function ndx_db() {
+  $root = dirname(__DIR__); $c = '';
+  foreach (['/ndxzsite/config/config.php', '/ndxz-studio/config.php', '/ndxzstudio/config.php', '/ndxzsite/config.php'] as $f) if (is_file($root . $f)) { $c = (string)file_get_contents($root . $f); break; }
+  if ($c === '') return [null, ''];
+  $v = []; if (preg_match_all('/\$indx\[\s*[\'"](\w+)[\'"]\s*\]\s*=\s*[\'"]([^\'"]*)[\'"]/', $c, $m, PREG_SET_ORDER)) foreach ($m as $x) $v[$x[1]] = $x[2];
+  if (empty($v['db'])) return [null, ''];
+  mysqli_report(MYSQLI_REPORT_OFF); $db = @new mysqli($v['host'] ?? 'localhost', $v['user'] ?? '', $v['pass'] ?? '', $v['db']);
+  if (!$db || $db->connect_errno) return [null, ''];
+  $db->set_charset('utf8mb4'); return [$db, preg_replace('/[^a-z0-9_]/i', '', (string)($v['pre'] ?? 'ndxz_'))];
+}
+if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+  [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
+  if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t)) continue;
+      $cols = []; $cr = $db->query("SHOW COLUMNS FROM `" . $db->real_escape_string($t) . "`"); while ($cr && ($cc = $cr->fetch_assoc())) $cols[$cc['Field']] = $cc['Type'];
+      $n = (int)($db->query("SELECT COUNT(*) FROM `$t`")->fetch_row()[0] ?? 0); $span = null;
+      foreach ($cols as $k => $ty) if (preg_match('/date|time/i', $k . ' ' . $ty)) { $q = $db->query("SELECT MIN(`$k`), MAX(`$k`) FROM `$t`"); if ($q) $span = array_merge([$k], (array)$q->fetch_row()); break; }
+      $o['tables'][] = ['name' => preg_replace('/^' . preg_quote($pre, '/') . '/', '…', $t), 'rows' => $n, 'columns' => array_keys($cols), 'span' => $span]; } }
+  echo json_encode($o, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 if (isset($_GET['seoclean'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo (string)@file_get_contents("$HERE/cache/seo-clean.log") ?: '{}'; exit; }
 /* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
 if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj', 'refresh'])) {
