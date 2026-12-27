@@ -19,6 +19,15 @@ import * as THREE from 'three';
    niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: who = a body of people.bin ('bob', 'slim', 'long', 'jacket', 'coat'), the same body with another motion ('long~floor': sitting on the floor), or a young teenager ('kid1', 'kid2'; those two in people2.bin); x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
+/* Vessels of Light (Gwangju National Museum), from the plan (화면1 1000 x 1000 mm, 화면2 3940 mm, films 1200 x 1200 and 3254 x 1200 px) and the drawing:
+   an alcove, a curved screen around it, taken to wrap 234 degrees so that its opening is 3.94 m wide and its pixels stay square (radius 2.27 m, 3.42 m high);
+   the round screen (1 m) in the middle on a thin pole, its centre at 1.6 m; mirrors on the floor and the ceiling of the alcove; seen from outside through a round hole
+   in the wall (2.75 m across, centre 1.6 m). The curve is made of flat strips. vessel = R, H, z of the wall, the hole */
+function vessel(){ const R=2.27, H=3.42, A=234, N=12, d=Math.PI/180, st=A/N, rc=R*Math.cos(st/2*d), zf=-R*Math.cos(A/2*d), s=[{ cut:[0,1,0,1], h:1, at:[0,1.6,0], turn:0, round:true, film:1 }];
+  for(let i=0;i<N;i++){ const f=-A/2+(i+.5)*st; s.push({ cut:[i/N,(i+1)/N,0,1], h:H, at:[rc*Math.sin(f*d),H/2,-rc*Math.cos(f*d)], turn:-f }); }
+  return { top:'none', ceiling:4, glow:.5, matte:.3, shade:.4, reach:24, vessel:{ R, H, z:zf, hole:[0,1.6,1.375], echo:3 }, screens:s,
+    camera:{ mid:[0,0], out:[4.7,5.3], look:1.6, start:0, turn:[-.28,.28], inside:[.15,2.75,0] },
+    people:[ { who:'*', x:-.45, z:zf+.9, a:180, thin:.95, t:0 } ] }; }   /* one visitor, a different one each time (*), in front of the hole, seen from behind */
 export const ROOMS = {
   'barren-garden': { hinge:true, height:3.2, ceiling:4.4 },   /* three screens at right angles, each a third of the film; its people are in PEOPLE */
   'winter-time': { top:'panels', carpet:1, ceiling:4.55, glow:.36, matte:.05, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
@@ -71,6 +80,7 @@ export const ROOMS = {
     seams:[ {a:[3.3,-1.6],b:[6.0,-1.6],wide:.28,color:[.95,.56,.2]} ], sign:{ w:.2, h:.8, at:[2.95,1.75,.02], turn:0, words:'사유의 방' },
     camera:{ mid:[-.6,.8], out:[8.8,7.6], look:1.6, start:.32, turn:[-.6,.75], inside:[-1.0,3.6,-.1] },
     people:[ { who:'coat', x:.8, z:2.1, a:188, thin:.96, t:12 }, { who:'long', x:-4.2, z:1.7, a:160, thin:.97, t:4 }, { who:'slim', x:4.4, z:1.5, a:184, thin:.86, t:9 } ] },
+  'vessels-of-light': vessel(),
   'from-the-hands': { flat:3.4, top:'panels', ceiling:5.75, glow:.8, matte:.16, shade:.4, reach:44, day:.004, dayFloor:.1, lampFloor:.02,   /* dimmed: the three round screens are the light of the room, the colours of the museum only a trace */
    
     ceil:{ a:[.0026,.0015,.0011], b:[.00035,.0007,.0008] }, spots:[[-3.1,2.2],[-3.0,2.45],[-.9,1.3],[1.2,2.9],[1.9,.9],[2.0,1.15],[3.4,1.6],[4.3,3.4],[-4.6,5.0],[.4,5.6]],       /* its ceiling: panels, brown-pink on the left, blue-green on the right, a few small lamps on */           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
@@ -122,7 +132,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const H=hinge?room.height:room.screens[0].h, W=hinge?H*(strip?ratio/3:ratio):6;
   const PN=hinge? (strip?[[0,1/3],[1/3,2/3],[2/3,1]]:[[0,1],[0,1],[0,1]]).map(p=>({cut:[...p,0,1],w:W,h:H})) : room.screens.map(q=>({...q,w:q.h*rat(q.film||0)*(q.cut[1]-q.cut[0])/(q.cut[3]-q.cut[2])}));
   const FH=hinge?H:H/(PN[0].cut[3]-PN[0].cut[2]), FW=hinge?(strip?W*3:W):FH*ratio, FY=hinge?H/2:room.flat||Math.max(FH/2,1.6);    /* the film flat, as one picture */
-  const LIGHT=LIGHT_.replace(/NS/g,PN.length), folk=hinge?PEOPLE.map(p=>({...p,x:p.x*W/2,z:p.z*W})):room.people;
+  const VS=room.vessel, f4=x=>(+x).toFixed(4), LIGHT=(VS?LIGHT_.slice(0,LIGHT_.indexOf('float open_(')).replace(/NS/g,PN.length)+`float open_(vec3 a, vec3 b, int i){ float da=a.z-(${f4(VS.z)}), db=b.z-(${f4(VS.z)}); if(da*db>=0.) return 1.; vec3 p=mix(a,b,da/(da-db)); return 1.-smoothstep(${f4(VS.hole[2]-.06)},${f4(VS.hole[2]+.06)},length(p.xy-vec2(${f4(VS.hole[0])},${f4(VS.hole[1])}))); }`:LIGHT_.replace(/NS/g,PN.length)), folk=hinge?PEOPLE.map(p=>({...p,x:p.x*W/2,z:p.z*W})):(room.people||[]).map(p=>p.who==='*'?{...p,who:['bob','slim','long','jacket','coat','kid1','kid2'][Math.floor(Math.random()*7)]}:p);
 
   const phone=matchMedia('(pointer:coarse)').matches;
   /* the quality follows the device: when frames come too slowly (under 30 a second), the picture is drawn smaller, down to half;
@@ -172,7 +182,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     float seg(vec2 p, vec2 a, vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
     float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
     void main(){ vec3 V0=normalize(w-cameraPosition), R=vec3(V0.x,-V0.y,V0.z); float rough=.75+.5*ns(w.xz*1.7)+.25*ns(w.xz*9.);
-      float wall=1e6; for(int k=0;k<${PN.length};k++){ float dn=dot(R,N[k]); if(dn>.001){ float t=dot(O[k]-w,N[k])/dn; if(t>0.){ vec2 q=on(k,w+R*t); if(disc[k]>.5?length(q-.5)<.5:q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) wall=min(wall,t); } } }
+      float wall=1e6; for(int k=0;k<${PN.length};k++){ float dn=dot(R,N[k]); if(dn>.001){ float t=dot(O[k]-w,N[k])/dn; if(t>0.){ vec2 q=on(k,w+R*t); if(disc[k]>.5?length(q-.5)<.5:q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) wall=min(wall,t); } } }${VS?` if(w.z<${f4(VS.z)}) discard; if(R.z<-.0001){ float t_=(${f4(VS.z)}-w.z)/R.z; vec3 p_=w+R*t_; if(length(p_.xy-vec2(${f4(VS.hole[0])},${f4(VS.hole[1])}))>${f4(VS.hole[2])}) wall=min(wall,t_); }`:''}
       vec3 mir=vec3(0), dif=vec3(0); float jit=h2(gl_FragCoord.xy);
       for(int i=0;i<${PN.length};i++){
         float dn=dot(R,N[i]); if(dn<-.001){ float t=dot(O[i]-w,N[i])/dn; if(t>0.&&t<wall){
@@ -238,7 +248,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     for(const q of walls){ const t=q.turn*Math.PI/180, nx=Math.sin(t), nz=Math.cos(t), ux=Math.cos(t), uz=-Math.sin(t), side=(x,z)=>(x-q.at[0])*nx+(z-q.at[2])*nz, al=(x,z)=>(x-q.at[0])*ux+(z-q.at[2])*uz;
       if(Math.abs(al(tx,tz))<q.w/2+.3&&(Math.abs(side(tx,tz))<.8||side(tx,tz)*side(P.x,P.z)<0)) return false; }
     return Math.hypot(tx,tz-ZC)<(room.reach||26)*.4; };
-  const wander=dt=>{ if(room.site||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=15+Math.random()*15;
+  const wander=dt=>{ if(room.site||room.vessel||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=15+Math.random()*15;
     const can=men.filter(m=>m.walk&&!m.p.y&&m.fade.value>0).sort(()=>Math.random()-.5);
     for(const m of can){ for(let k=0;k<6;k++){ const a1=m.a0+(Math.random()-.5)*.7;   /* it may turn a little first, no more, or its feet would slide */ if(fits(m,a1)){ m.go={t:0,a0:m.hold.rotation.y,a1,moved:false}; m.a0=m.hold.rotation.y; return; } } }
     next=6; };
@@ -349,6 +359,15 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       void main(){ float y=p.y/${q.h.toFixed(2)}+.5; vec3 c=${g3(q.color)}*(.42+.5*exp(-y*3.2)+.22*y)*(.8+.28*ns(p*1.3+4.)+.14*ns(p*vec2(9.,5.)))*warm; c*=1.-.35*smoothstep(.2,.0,.5-abs(p.x/${q.w.toFixed(2)})); gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h2(gl_FragCoord.xy)-.5)/255.,1.); }`}),...q.at); m.rotation.y=q.turn*D2R; }
     for(const q of room.props||[]){ if(!opt.asset) break; const t=new THREE.TextureLoader().load(opt.asset(q.img)); t.colorSpace=THREE.NoColorSpace; t.anisotropy=8; const m=add(new THREE.PlaneGeometry(q.w,q.h),new THREE.ShaderMaterial({transparent:/png$/.test(q.img),uniforms:{t:{value:t},warm:S.warm},vertexShader:'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',fragmentShader:`uniform sampler2D t; uniform float warm; varying vec2 u; void main(){ vec4 c=texture2D(t,u); gl_FragColor=vec4(c.rgb*${q.light.toFixed(2)}*warm,c.a); }`}),...q.at); m.rotation.set((q.tilt||0)*D2R,q.turn*D2R,0,'YXZ'); if(q.face) facing.push(m); }
     if(room.site) site(add);
+    if(VS){ const sh=new THREE.Shape(); sh.moveTo(-20,-12); sh.lineTo(20,-12); sh.lineTo(20,24); sh.lineTo(-20,24); sh.lineTo(-20,-12); const ho=new THREE.Path(); ho.absarc(VS.hole[0],VS.hole[1],VS.hole[2],0,Math.PI*2,true); sh.holes.push(ho);
+      const wm=new THREE.ShaderMaterial({uniforms:{film:S.film,gain:S.gain},vertexShader:'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
+        fragmentShader:`uniform sampler2D film; uniform float gain; varying vec3 w; float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+        void main(){ vec3 f=pow(textureLod(film,vec2(.25,.5),9.).rgb,vec3(2.2)); float r=length(w.xy-vec2(${f4(VS.hole[0])},${f4(VS.hole[1])}))-${f4(VS.hole[2])}; vec3 c=f*(.010+.05*exp(-w.y*1.1)*exp(-max(r,0.)*.6))*gain; gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h2(gl_FragCoord.xy)-.5)/255.,1.); }`});
+      const wall=new THREE.Mesh(new THREE.ShapeGeometry(sh,64),wm); wall.position.z=VS.z; roof.add(wall);   /* the wall of the room, seen by the light that the floor gives back near the hole */
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.1,10),new THREE.MeshBasicMaterial({color:0x060607})); pole.position.set(0,.55,0); roof.add(pole);
+      const src=[...screens,pole]; screens.forEach(m=>m.updateMatrixWorld()); pole.updateMatrixWorld();
+      for(let k=-VS.echo;k<=VS.echo;k++){ if(!k) continue; const M=new THREE.Matrix4(); if(k%2) M.makeScale(1,-1,1).setPosition(0,(k+1)*VS.H,0); else M.makeTranslation(0,k*VS.H,0); const dim=Math.pow(.8,Math.abs(k));
+        for(const o of src){ const c=new THREE.Mesh(o.geometry,o===pole?o.material:new THREE.MeshBasicMaterial({map:o.material.map,toneMapped:false,side:THREE.DoubleSide,color:new THREE.Color(dim,dim,dim)})); c.matrixAutoUpdate=false; c.matrix.multiplyMatrices(M,o.matrixWorld); roof.add(c); } } }   /* the mirrors face each other: each bounce a copy, a little darker */
     if(room.columns&&!room.site){ const m=paint(.3); room.columns.forEach(([x,z])=>add(new THREE.BoxGeometry(.95,Y,.95),m,x,Y/2,z)); }
     if(room.rails){ const bar_=paint(.7), post=paint(.35); room.rails.forEach(([x0,z0,x1,z1,y])=>{ const L=Math.hypot(x1-x0,z1-z0), a=Math.atan2(x1-x0,z1-z0), top=add(new THREE.BoxGeometry(.035,.03,L),bar_,(x0+x1)/2,y+1.05,(z0+z1)/2); top.rotation.y=a; const n=Math.round(L/1.6); for(let i=0;i<=n;i++) add(new THREE.BoxGeometry(.018,1.05,.018),post,x0+(x1-x0)*i/n,y+.52,z0+(z1-z0)*i/n); }); }
     if(room.stones){ let sd=11; const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647, L=[]; for(const [x0,x1,z0,z1,n] of room.stones) for(let i=0;i<n;i++){ const s=.09+rnd()*rnd()*.36; L.push([x0+(x1-x0)*rnd(),s*.3,z0+(z1-z0)*rnd(),s,rnd()]); }
