@@ -686,13 +686,14 @@ function cols(){ return VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2; }
 /* the shapes a picture can take on the square grid, [width, height, weight], by the shape of the picture */
 const SHAPES={
   wide: [[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]],
-  land: [[2,1,.32],[1,1,.26],[3,2,.17],[2,2,.17],[3,1,.08]],
+  land: [[2,1,.32],[1,1,.28],[3,2,.2],[2,2,.2]],   /* a 16:9 is never cut into a band: from square to 2:1 at the most (JJ, 27/12) */
   sq:   [[1,1,.5],[2,2,.4],[2,1,.1]],
   tall: [[1,1,.7],[2,2,.3]] };   /* square at the most: no cell stands up (JJ, 27/12) */
 const SHAPESPH={land:[[2,1,.24],[1,1,.24],[2,2,.34],[3,2,.18]]};   /* an upright phone (3 columns at most): a large lying picture is often nearly square, taller (JJ, December 26) */
 const shapesOf=(r,C)=>(portrait&&C<=3&&SHAPESPH[kindOf(r)])||SHAPES[kindOf(r)];
 const TIGHT=.3;   /* a picture whose subject covers more than this share of the frame is "tight" */
-const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
+let WIDE=2.05, BANDOK=false;   /* ?gridcheck: the earlier rules for comparison */
+const kindOf=r=> r>WIDE?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
 const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 /* the planche: pictures and clips on a square grid, filled from the top left without holes;
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
@@ -701,7 +702,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a};
       if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R],ax:p.axs&&p.axs[i]>0?p.axs[i]:undefined}); }   /* ax: the axis of that screen, as a share of it */   /* a split screen: each screen is its own picture, never cropped across the line */
-      else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s,ax:p.ax}); });
+      else items.push({u,...sz,r:R,n:p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s,ax:p.ax,poster:p.poster,aff:p.aff}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
     /* a clip and a picture with the same number: the clip is the moving version of the picture.
        The picture is its poster, shown until the clip plays, and kept if the clip cannot play */
@@ -709,9 +710,9 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     /* a draw, then the order of the film. Few pictures (8 at most): all of them, in order.
        More: about half of them (MAXPIC at most), taken at even steps from a random start, so that two neighbours in the film
        never follow each other (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike); the first picture, and those marked a or b, always */
-    const film=items.slice().sort((a,b)=>a.n-b.n);
+    const film=items.slice().sort((a,b)=>(b.aff|0)-(a.aff|0)||(b.poster|0)-(a.poster|0)||a.n-b.n);   /* the poster first (the film's or the exhibition's, then the player's own picture), never last beside the player (JJ, 27/12); then the order of the film */
     let pick=film; if(film.length>8){ const room=Math.min(MAXPIC,Math.floor(film.length/2)), step=film.length/room, u=Math.random();
-      const keep=new Set(film.filter(x=>x.p===1||x.p===2||x.s));   /* and the pictures marked with a star */ if(!keep.size) keep.add(film.find(x=>!x.clip)||film[0]);
+      const keep=new Set(film.filter(x=>x.p===1||x.p===2||x.s||x.poster||x.aff));   /* and the pictures marked with a star */ if(!keep.size) keep.add(film.find(x=>!x.clip)||film[0]);
       for(let i=0;i<room;i++){ const x=film[Math.floor((i+u)*step)]; const k=film.indexOf(x);
         if(!keep.has(film[k-1])&&!keep.has(film[k+1])) keep.add(x); }   /* a step next to a picture already there is left out */
       pick=film.filter(x=>keep.has(x)); }
@@ -726,7 +727,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
-  const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9);   /* never a cell taller than wide, nor taller than the screen */
+  const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9) && (BANDOK || S1(w)/S1(h)<=Math.max(2.08,(it.r||1.78)*1.12));   /* never a cell taller than wide, nor taller than the screen, nor a band cut out of a picture: wider than 2:1 only for a panorama */   /* never a cell taller than wide, nor taller than the screen */
   const sharp=(it,w,h)=>{ const pw=pxOf(it); return !!it.clip||!pw|| dpr*Math.max(S1(w)/pw,S1(h)/(pw/it.r))<=1.05; };
   const fine=(it,w,h)=> GRIDOLD || sense(it,w,h)&&sharp(it,w,h);
   const bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
@@ -1671,15 +1672,17 @@ function gridCheck(){ const out=document.body.appendChild(Object.assign(document
   lines.push('IMAGES DE GRILLE PAR ŒUVRE (* = œuvres choisies) : '+Object.keys(WK).map(s=>[s,(WK[s].pictures||[]).length]).sort((a,b)=>a[1]-b[1]).map(([s,n])=>(SEL.includes(s)?'*':'')+s+' '+n).join(' ; '),'');
   const known=slugs.every(s=>WK[s].pictures.every(p=>p.px)); GRIDEST=!known; lines.push(known? 'largeurs réelles des images' : 'largeurs estimées (content.php sans largeurs)');
   const sizes=[[390,3],[820,2],[1280,1],[1440,2],[1920,1],[2576,1],[2576,2]];
-  [true,false].forEach(old=>{ GRIDOLD=old; let up=0, against=0, small=0, cells=0;
+  const LAND=SHAPES.land; let bandsOld=0, bandsNew=0;
+  [true,false].forEach(old=>{ GRIDOLD=old; WIDE=old?2.4:2.05; BANDOK=old; SHAPES.land=old? [[2,1,.32],[1,1,.26],[3,2,.17],[2,2,.17],[3,1,.08]] : LAND; let up=0, against=0, small=0, cells=0;
     sizes.forEach(([vw,d])=>{ VW=vw; GRIDDPR=GRIDMODE==='dpr'? d : 1; let u1=0,a1=0;
       slugs.forEach(sl=>{ const C=cols(), NW=C<4, Wd=NW?VW:VW-2*M, U=(Wd-(C-1)*G)/C, res=planche(WK[sl],document.createElement('div'),C,U,C>=4?2:1);
         res.placed.forEach(p=>{ const it=p.it; if(it.clip) return; cells++; const pw=res.pxOf(it), w=p.w, h=p.h;
           const k=pw? res.dpr*Math.max(res.S1(w)/pw,res.S1(h)/(pw/it.r)) : 0, one=w===1&&h===1;
           if(k>1.05){ if(one) small++; else { up++; u1++; if(!old) worst.push(sl+' '+w+'x'+h+' x'+k.toFixed(1)+' @'+vw+'/'+d); } }
+          if(res.S1(w)/res.S1(h)>Math.max(2.08,it.r*1.12)){ if(old) bandsOld++; else { bandsNew++; worst.push(sl+' BANDE '+w+'x'+h+' r'+it.r+' @'+vw); } }
           if(!one&&(it.r<.95? w>h : it.r>1.05? w<h : w!==h)){ against++; a1++; if(!old) worst.push(sl+' '+w+'x'+h+' r'+it.r+' @'+vw+'/'+d); } }); });
       lines.push((old?'avant':'après')+' '+vw+'px ×'+d+' : '+u1+' agrandies, '+a1+' à contresens'); });
-    lines.push((old?'AVANT':'APRÈS')+' : '+up+' cases plus grandes que leur image, '+against+' cases à contresens'+', '+small+' images plus petites qu\'une seule case'+', sur '+cells+' cases'); });
+    lines.push((old?'AVANT':'APRÈS')+' : '+up+' cases plus grandes que leur image, '+against+' cases à contresens'+', '+small+' images plus petites qu\'une seule case'+', sur '+cells+' cases'+', '+(old?bandsOld:bandsNew)+' bandes coupées dans une image'); }); WIDE=2.05; BANDOK=false; SHAPES.land=LAND;
   /* the squares where a picture is smaller than its square (it floats in black), by screen and by work: the limit on the density, then in CSS pixels */
   const phones=[[360,3,'S23'],[390,3,'iPhone'],[820,2,'iPad'],[1280,1,'portable'],[1440,2,'Mac'],[1920,1,'écran HD']];
   [['densité de l\'écran',0],['pixels CSS (densité 1)',1]].forEach(([name,css])=>{ lines.push('','IMAGES PLUS PETITES QUE LEUR CASE, limite : '+name); const byW={};
