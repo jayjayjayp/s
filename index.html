@@ -1534,6 +1534,26 @@ function scanFilm(){ const q=new URLSearchParams(location.search), w=WK[q.get('s
         const d=el('div',''); d.style.cssText='width:160px'; d.appendChild(c); d.appendChild(document.createTextNode(Math.floor(t/60)+':'+pad(Math.floor(t%60))+yl)); box.appendChild(d); }
       if(q.has('y')){ const o=document.createElement('pre'); o.id='subs'; o.style.cssText='width:100%;color:#ff0'; o.textContent='sous-titres à : '+d0.join(' '); box.prepend(o); }
       box.dataset.done=1; },{once:true}); }); }
+/* ?postermatch=<work>[&g=<film id>]: the film played fast in its smallest quality, each frame compared with the film's cover; the closest
+   moments, written over the cover or not (a title over a part of the picture is not counted: the middle of the differences decides). A tool */
+async function posterMatch(){ const q=new URLSearchParams(location.search), w=WK[q.get('postermatch')]; if(!w) return; pauseReel(); await needHls();
+  const F=films(w), g=/^[0-9a-f-]{36}$/.test(q.get('g')||'')? q.get('g') : (F[0]||{}).g; if(!g) return;
+  const box=el('div',''); box.style.cssText='position:fixed;inset:0;z-index:999;background:#000;overflow:auto;padding:8px;font:12px monospace;color:#fff'; document.body.appendChild(box);
+  const out=document.createElement('pre'); out.id='pm'; box.appendChild(out); out.textContent='loading '+g+'\n';
+  const W=64,H=36, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const cx=cv.getContext('2d',{willReadFrequently:true});
+  const norm=src=>{ cx.drawImage(src,0,0,W,H); const d=cx.getImageData(0,0,W,H).data, a=new Float32Array(W*H); let s=0; for(let i=0;i<a.length;i++){ a[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; s+=a[i]; } const mu=s/a.length; let v=0; for(const x of a) v+=(x-mu)**2; const sd=Math.sqrt(v/a.length)||1; for(let i=0;i<a.length;i++) a[i]=(a[i]-mu)/sd; return a; };
+  const im=new Image(); im.src=(w.plocal&&w.plocal[g])? IMG+'_t/posters/'+w.plocal[g]+'.jpg' : ''; await new Promise(r=>{ im.onload=r; im.onerror=r; }); if(!im.naturalWidth){ out.textContent+='no local cover\n'; return; }
+  const P=norm(im); const pc=document.createElement('canvas'); pc.width=320; pc.height=180; pc.getContext('2d').drawImage(im,0,0,320,180); box.appendChild(pc);
+  const best=[]; const keep=(t,sc,k)=>{ const near=best.find(b=>Math.abs(b.t-t)<1.5); if(near){ if(sc<near.sc){ near.t=t; near.sc=sc; near.k=k(); } return; } if(best.length<8||sc<best[best.length-1].sc){ best.push({t,sc,k:k()}); best.sort((x,y)=>x.sc-y.sc); best.length=Math.min(best.length,8); } };
+  await new Promise(done=>{ const v=document.createElement('video'); v.muted=true; v.playsInline=true; const h=new Hls({startLevel:0,maxBufferLength:60,maxMaxBufferLength:120}); let to;
+    const fin=()=>{ clearTimeout(to); try{ h.destroy(); }catch(e){} done(); };
+    h.on(Hls.Events.MANIFEST_PARSED,()=>{ h.currentLevel=0; v.playbackRate=+(q.get('rate')||8); v.play().catch(()=>{}); }); h.on(Hls.Events.ERROR,(e,x)=>{ if(x.fatal) fin(); });
+    const grab=(now,m)=>{ try{ const A=norm(v), d=new Float32Array(A.length); for(let i=0;i<A.length;i++) d[i]=Math.abs(A[i]-P[i]); d.sort(); const sc=d[Math.floor(d.length*.5)]+d[Math.floor(d.length*.75)];
+        keep(m.mediaTime,sc,()=>{ const k=document.createElement('canvas'); k.width=320; k.height=180; k.getContext('2d').drawImage(v,0,0,320,180); return k; }); document.title='PM '+m.mediaTime.toFixed(0)+'/'+(v.duration||0).toFixed(0); }catch(e){}
+      if(!v.ended) v.requestVideoFrameCallback(grab); };
+    v.requestVideoFrameCallback(grab); v.addEventListener('ended',fin); to=setTimeout(fin,+(q.get('max')||300)*1000); h.loadSource(STREAM+g+'/playlist.m3u8'); h.attachMedia(v); });
+  out.textContent='postermatch '+q.get('postermatch')+' '+g+'\n'+best.map(b=>b.t.toFixed(2)+'  '+b.sc.toFixed(3)).join('\n');
+  best.forEach(b=>{ const d=el('div',''); d.style.cssText='display:inline-block;margin:4px'; d.appendChild(b.k); d.appendChild(document.createTextNode(' '+b.t.toFixed(2)+' · '+b.sc.toFixed(2))); box.appendChild(d); }); box.dataset.done=1; document.title='PM done'; }
 /* ?autoscan=<work>,<work>… or ?autoscan=all: each film played fast, one small grey picture per frame shown, to find its cuts and propose
    10-second passages inside one shot, away from the title and the credits (a tool: nothing of it shows otherwise; the choice stays a person's) */
 async function autoScan(){ const q=new URLSearchParams(location.search), want=q.get('autoscan'); pauseReel(); await needHls();
@@ -1684,6 +1704,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(/[?&]gridcheck/.test(location.search)) gridCheck();
   if(/[?&]scan=/.test(location.search)) scanFilm();
   if(/[?&]autoscan=/.test(location.search)) autoScan();
+  if(/[?&]postermatch=/.test(location.search)) posterMatch();
   if(/[?&]clipmatch=/.test(location.search)) clipMatch();
   const v0=slides[0]&&$('video',slides[0]), st0=slides[0]&&$('img.st',slides[0]); ldSet(0.3); mark('reel built');
   if(st0) st0.addEventListener('load',()=>{ ldSet(0.5); mark('still'); window.ST0=Math.round(performance.now()); },{once:true});
