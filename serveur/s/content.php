@@ -434,8 +434,9 @@ function pictures($name, $exclude, $ext) {
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
   foreach ($files as $f) {
     $b = basename($f);
-    if ($img && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--(?:affiche|poster)-?\d*\.' . $re . '$/i', $b)) $b_ = $b; else $b_ = '';   /* JJ's own poster of the film (…--poster-1.jpg): a picture of the grid, number 0, before all the others */
-    if ($b_ !== '') $m = [0, '', '', '0', '']; elseif (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) continue;   /* installation views and making-of are apart */
+    if ($img && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--(?:affiche|poster)-?\d*[abc]?\.' . $re . '$/i', $b)) $b_ = $b; else $b_ = '';
+    if ($img && $b_ === '' && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--photo-?(\d+)([abc])?\.' . $re . '$/i', $b, $mp)) { $m = [0, '', '', (string)(100 + (int)$mp[1]), $mp[2] ?? '']; $b_ = '+'; }   /* JJ's photographs of the work (…--photo-1a.jpg): in the grid after the pictures of the film */   /* JJ's own poster of the film (…--poster-1.jpg): a picture of the grid, number 0, before all the others */
+    if ($b_ === '+') {} elseif ($b_ !== '') $m = [0, '', '', '0', '']; elseif (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) continue;   /* installation views and making-of are apart */
     $n = (int)$m[3];
     $l = ($m[4] ?? '') !== '' ? $m[4] : $m[2];                                   /* 1a, and the earlier A1 */
     $m[1] = $l !== '' ? (string)(stripos('abc', $l) + 1) : $m[1];
