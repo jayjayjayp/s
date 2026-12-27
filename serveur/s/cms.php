@@ -1157,6 +1157,24 @@ let prev='';
   echo '<h1>' . tr('Statistics', 'Statistiques', '통계') . '</h1><p class="per">';
   foreach ($per as $n => $t) echo $n === $p ? '<b>' . $t . '</b>' : '<a href="cms.php?stats&amp;p=' . $n . '">' . $t . '</a>';
   echo '</p>';
+  /* the world map: the outlines of the countries (Natural Earth, public domain, in the repository), 1 px, grey to white with the visits of the new site
+     over the period and of the old site (Indexhibit) since it counts; the country and its number on hover or tap */
+  $mapf = $CACHE . '/carte.svg'; if (!is_file($mapf) || filemtime($mapf) < time() - 7 * 86400) { [$mt] = read_file('serveur/s/carte.svg'); if ($mt) @file_put_contents($mapf, $mt); }
+  $msvg = (string)@file_get_contents($mapf);
+  if ($msvg !== '') {
+    $nfm = $CACHE . '/ndx-stats.json'; $Nm = is_file($nfm) ? (json_decode((string)file_get_contents($nfm), true) ?: []) : [];
+    $cv = []; foreach (st_countries($S) as $c => $n) if ($c[0] !== '~') $cv[$c] = ($cv[$c] ?? 0) + $n;
+    $old = []; foreach ($Nm['countries'] ?? [] as $c => $n) { $c = strtoupper((string)$c); if (preg_match('/^[A-Z]{2}$/', $c)) { $old[$c] = $n; $cv[$c] = ($cv[$c] ?? 0) + $n; } }
+    $mxc = max(1, max($cv ?: [0])); $css = '';
+    foreach ($cv as $c => $n) { $g = (int)round(70 + 185 * log(1 + $n) / log(1 + $mxc)); $css .= '#map #c-' . $c . '{stroke:rgb(' . "$g,$g,$g" . ')}'; }
+    $names = []; foreach ($cv as $c => $n) $names[$c] = [st_cname($c, $LANG), $n, $old[$c] ?? 0];
+    echo '<section id="map"><style>#map svg{width:100%;height:auto;display:block}#map path,#map circle{fill:none;pointer-events:all;stroke:#333;stroke-width:1;vector-effect:non-scaling-stroke}' . $css . '#map path:hover,#map circle:hover,#map .on{stroke:#fff}#map p{min-height:1.4em;margin:.4em 0 0}</style>'
+      . preg_replace('/^.*?(<svg)/s', '$1', $msvg)
+      . '<p><small id="mapw">' . tr('New site over the period, old site since ', 'Nouveau site sur la période, ancien site depuis ', '새 사이트는 이 기간, 이전 사이트는 ') . e((string)(array_key_first($Nm['days'] ?? []) ?? '')) . '</small></p></section>';
+    echo '<script>{ const N=' . json_encode($names, JSON_UNESCAPED_UNICODE) . ', w=document.getElementById("mapw"), t0=w.textContent; let on=null;
+  document.querySelectorAll("#map path,#map circle").forEach(el=>{ const c=el.id.slice(2), show=()=>{ if(on) on.classList.remove("on"); on=el; el.classList.add("on"); const x=N[c]; w.textContent=(x?x[0]:el.dataset.n)+" : "+(x?x[1]:0); };
+    el.addEventListener("mouseenter",show); el.addEventListener("click",show); el.addEventListener("mouseleave",()=>{ el.classList.remove("on"); on=null; w.textContent=t0; }); }); }</script>';
+  }
   if (!$first) echo '<p class="msg">' . tr('The counting starts with this version of the site: the first figures appear after the first visits.', 'Le comptage commence avec cette version du site : les premiers chiffres apparaissent après les premières visites.', '이번 버전부터 집계를 시작합니다. 첫 방문이 있으면 숫자가 나타납니다.') . '</p>';
   $films = array_sum($S['p']); $pw = array_sum($S['w']);
   echo '<div class="nums"><div><b>' . $S['v'] . '</b>' . tr('visits', 'visites', '방문') . $delta($S['v'], $P['v']) . '</div><div><b>' . $S['vis'] . '</b>' . tr('visitors', 'visiteurs', '방문자') . $delta($S['vis'], $P['vis']) . '</div><div><b>' . $films . '</b>' . tr('films started', 'films lancés', '영상 재생') . $delta($films, array_sum($P['p'])) . '</div></div>';
