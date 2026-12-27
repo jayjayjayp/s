@@ -394,8 +394,8 @@ function new_maj() {
 }
 /* the last version on GitHub and the one installed: a dot on the update sign when they differ (GitHub read at most every ten minutes) */
 function maj_state() { global $HERE, $CACHE; $f = "$CACHE/latest.json"; $j = json_decode((string)@file_get_contents($f), true);
-  if (!is_array($j) || time() - (int)($j['t'] ?? 0) > 600) { $g = json_decode((string)raw_get('https://api.github.com/repos/' . REPO . '/commits?path=serveur/s&per_page=1'), true);
-    $j = ['t' => time(), 'sha' => is_array($g) && !empty($g[0]['sha']) ? $g[0]['sha'] : ($j['sha'] ?? '')]; @file_put_contents($f, json_encode($j)); }
+  if (!is_array($j) || time() - (int)($j['t'] ?? 0) > 600) { $g = json_decode((string)raw_get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
+    $j = ['t' => time(), 'sha' => is_array($g) && !empty($g['sha']) ? $g['sha'] : ($j['sha'] ?? '')]; @file_put_contents($f, json_encode($j)); }
   $v = json_decode((string)@file_get_contents("$HERE/maj-sauvegarde/version.json"), true); $have = is_array($v) ? (string)($v['sha'] ?? '') : '';
   return ['latest' => $j['sha'], 'have' => $have]; }
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */
