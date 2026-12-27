@@ -11,6 +11,7 @@ mouvement
 a-collectors-mind
 barren-garden
 a-room-of-quiet-contemplation
+instant-karma
 winter-time
 resonances
 seeking-you
@@ -27,8 +28,9 @@ breath 3
 chollo-chollo 0
 drift-away 0
 from-the-hands 1
+instant-karma 0
 mouvement 1
-resonances 0
+resonances 1
 retablir-la-communication-par-la-confiance 2
 seeking-you 1
 soil-water-hand 1
