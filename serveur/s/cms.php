@@ -723,7 +723,7 @@ section{border-top:1px solid #333;padding:.6em 0 2.6em;margin-top:1.4em}section 
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
 select{background:#0b0b0b;color:#eee;border:1px solid #333;padding:10px;font:16px inherit}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1em;margin:1em 0}.nums b{display:block;color:#fff;font-weight:normal;font-size:28px}.nums small{display:block}
-.bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin:1em 0 .3em}.bars i{flex:1;background:#fff;min-height:1px;position:relative}.bars i.z{background:#333}
+.bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin:1em 0 .3em}.bars i{flex:1;background:#fff;min-height:1px;position:relative}.bars i.z{background:#333}.bars i.g{background:none;border-bottom:1px dotted #444}
 .kv{width:100%;border-collapse:collapse;font-size:16px}.kv td{padding:6px 0;border-top:1px solid #1a1a1a}.kv td:last-child{text-align:right;color:#fff;white-space:nowrap;padding-left:1em}.kv td small{display:block}
 .per a{color:#777;margin-right:.8em}.per b{color:#fff;font-weight:normal;margin-right:.8em}
 @media (max-width:600px){.nums{grid-template-columns:1fr 1fr}.nums div:last-child{grid-column:1/-1}}
@@ -1115,6 +1115,25 @@ let prev='';
   $kv(tr('Language of the browser', 'Langue du navigateur', '브라우저 언어'), array_map(fn($l, $n) => [strtoupper($l), $n], array_keys($S['bl']), $S['bl']));
   $kv(tr('Phone or computer', 'Téléphone ou ordinateur', '휴대폰 또는 컴퓨터'), array_map(fn($d, $n) => [$d === 'm' ? tr('Phone, tablet', 'Téléphone, tablette', '휴대폰, 태블릿') : tr('Computer', 'Ordinateur', '컴퓨터'), $n], array_keys($S['d']), $S['d']));
   $kv(tr('PDF downloaded', 'PDF téléchargés', 'PDF 다운로드'), array_map(fn($k_, $n) => [(strpos($k_, 'cv') === 0 ? 'CV' : 'Portfolio') . ' ' . strtoupper(substr($k_, -2)), $n], array_keys($S['dl']), $S['dl']));
+  /* the old site (Indexhibit): its own monthly summary since 2018 and the detailed visits it still holds; totals only, read once a day */
+  $nf = $CACHE . '/ndx-stats.json'; $N = is_file($nf) ? json_decode((string)file_get_contents($nf), true) : null;
+  if ((!$N || time() - filemtime($nf) > 86400 || isset($_GET['ndx'])) && function_exists('ndx_import')) $N = ndx_import() ?: $N;
+  if ($N && !empty($N['months'])) {
+    echo '<section id="ndx"><h2>' . tr('The old site (Indexhibit)', 'L’ancien site (Indexhibit)', '이전 사이트 (Indexhibit)') . '</h2>';
+    $ms = $N['months']; $f0 = array_key_first($ms); $f1 = array_key_last($ms); $all_m = []; for ($d = new DateTime($f0 . '-01'); $d->format('Y-m') <= $f1; $d->modify('+1 month')) $all_m[] = $d->format('Y-m');
+    $hits = array_sum(array_column($ms, 0)); $uniq = array_sum(array_column($ms, 1)); $gap = count($all_m) - count($ms);
+    echo '<div class="nums"><div><b>' . number_format($hits, 0, ',', ' ') . '</b>' . tr('pages seen', 'pages vues', '페이지 조회') . '</div><div><b>' . number_format($uniq, 0, ',', ' ') . '</b>' . tr('visitors, month by month', 'visiteurs, mois par mois', '방문자 (월별 합계)') . '</div><div><b>' . count($ms) . '</b>' . tr('months counted', 'mois relevés', '집계된 달') . '</div></div>';
+    $mx = max(1, max(array_column($ms, 0))); echo '<div class="bars">';
+    foreach ($all_m as $m) echo isset($ms[$m]) ? '<i style="height:' . max(1, round($ms[$m][0] / $mx * 100)) . '%" title="' . e($m . ' : ' . $ms[$m][0] . ' / ' . $ms[$m][1]) . '"></i>' : '<i class="g" title="' . e($m . ' : ' . tr('not counted', 'pas de relevé', '집계 없음')) . '"></i>';
+    echo '</div><p><small>' . e($f0 . ' – ' . $f1) . ($gap ? ' · ' . $gap . ' ' . tr('months without figures, left empty', 'mois sans relevé, laissés vides', '집계 없는 달 (빈칸)') : '') . '</small></p>';
+    if (!empty($N['days'])) { $dy = $N['days']; $all = array_sum(array_column($dy, 0)); $rb = array_sum(array_column($dy, 2)); $mxd = max(1, max(array_map(fn($x) => $x[0] - $x[2], $dy)));
+      echo '<h2>' . tr('Its detailed visits', 'Ses visites détaillées', '상세 방문 기록') . '</h2><div class="bars">'; foreach ($dy as $d => $x) echo '<i style="height:' . max(1, round(($x[0] - $x[2]) / $mxd * 100)) . '%" title="' . e($dd($d) . ' : ' . ($x[0] - $x[2]) . ' · ' . $x[1] . ' ' . tr('visitors', 'visiteurs', '방문자')) . '"></i>'; echo '</div>';
+      echo '<p><small>' . $dd(array_key_first($dy)) . ' – ' . $dd(array_key_last($dy)) . ' · ' . ($all - $rb) . ' ' . tr('pages seen by people', 'pages vues par des personnes', '사람이 본 페이지') . ', ' . $rb . ' ' . tr('more by robots, set apart', 'de plus par des robots, écartées', '로봇 조회 (제외)') . ' (' . $all . ')</small></p>'; }
+    $kv(tr('Its pages most seen', 'Ses pages les plus vues', '가장 많이 본 페이지'), array_map(fn($u, $n) => [e(urldecode($u)), $n], array_keys(array_slice($N['pages'] ?? [], 0, 15, true)), array_slice($N['pages'] ?? [], 0, 15, true)));
+    $kv(tr('Its countries', 'Ses pays', '국가'), array_map(fn($c, $n) => [e(st_cname($c, $LANG)), $n], array_keys(array_slice($N['countries'] ?? [], 0, 15, true)), array_slice($N['countries'] ?? [], 0, 15, true)));
+    $kv(tr('Where its visitors came from', 'D’où venaient ses visiteurs', '방문자는 어디에서 왔나'), array_map(fn($k_, $n) => [e(explode('|', $k_, 2)[1] ?? $k_), $n], array_keys(array_slice($N['refs'] ?? [], 0, 15, true)), array_slice($N['refs'] ?? [], 0, 15, true)));
+    echo '<p><small>' . tr('Read only from the old site’s database, once a day; only totals are kept here, no address or visitor.', 'Lues seulement dans la base de l’ancien site, une fois par jour ; seuls des totaux sont gardés ici, aucune adresse ni visiteur.', '이전 사이트 데이터베이스에서 하루 한 번 읽기만 합니다. 합계만 보관하며 주소나 방문자 정보는 보관하지 않습니다.') . '</small></p></section>';
+  }
   echo '<section><p><small>' . ($first ? tr('Counted since ', 'Comptées depuis le ', '집계 시작일: ') . $dd($first) . '. ' : '') . tr('A visit is one opening of the site; a visitor, one browser on one day (someone who comes back another day counts again). No cookie, no address kept, no outside service; robots and your own visits signed in to this CMS are not counted. The old site (Indexhibit) keeps its own statistics in its database, in its own admin; they are not read here.', 'Une visite, c’est une ouverture du site ; un visiteur, un navigateur sur une journée (quelqu’un qui revient un autre jour compte à nouveau). Sans cookie, aucune adresse gardée, aucun service extérieur ; les robots et tes propres visites connectées à ce CMS ne sont pas comptés. L’ancien site (Indexhibit) garde ses propres statistiques dans sa base, dans son admin ; elles ne sont pas lues ici.', '방문은 사이트를 한 번 연 것, 방문자는 하루 동안의 브라우저 하나입니다 (다른 날 다시 오면 다시 셉니다). 쿠키 없음, 주소 저장 없음, 외부 서비스 없음. 로봇과 이 CMS에 로그인한 본인의 방문은 세지 않습니다. 예전 사이트(Indexhibit)의 통계는 그 데이터베이스와 관리 화면에 따로 있으며 여기서 읽지 않습니다.') . '</small></p></section>';
 } else {
   /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */

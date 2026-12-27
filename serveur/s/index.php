@@ -320,6 +320,35 @@ function rt_auto($json = '') {
   $r = rt_set($w); if ($r === 'busy') return;
   $s = st_settings(); $s['site_done'] = $t; $s['site_error'] = $r; @file_put_contents(__DIR__ . '/cache/settings.json', json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
 }
+function ndx_db() {
+  $root = dirname(__DIR__); $c = '';
+  foreach (['/ndxzsite/config/config.php', '/ndxz-studio/config.php', '/ndxzstudio/config.php', '/ndxzsite/config.php'] as $f) if (is_file($root . $f)) { $c = (string)file_get_contents($root . $f); break; }
+  if ($c === '') return [null, ''];
+  $v = []; if (preg_match_all('/\$indx\[\s*[\'"](\w+)[\'"]\s*\]\s*=\s*[\'"]([^\'"]*)[\'"]/', $c, $m, PREG_SET_ORDER)) foreach ($m as $x) $v[$x[1]] = $x[2];
+  if (empty($v['db'])) return [null, ''];
+  mysqli_report(MYSQLI_REPORT_OFF); $db = @new mysqli($v['host'] ?? 'localhost', $v['user'] ?? '', $v['pass'] ?? '', $v['db']);
+  if (!$db || $db->connect_errno) return [null, ''];
+  $db->set_charset('utf8mb4'); return [$db, preg_replace('/[^a-z0-9_]/i', '', (string)($v['pre'] ?? 'ndxz_'))];
+}
+/* the old site's figures (Indexhibit), read only, kept as totals in cache/ndx-stats.json: by month since 2018 (its own summary),
+   by day, page, country and origin for the detailed visits it still holds. No address, no visitor: only counts. Robots apart, both figures kept */
+function ndx_import() {
+  [$db, $pre] = ndx_db(); if (!$db) return null;
+  $T = fn($n) => '`' . $db->real_escape_string($pre . $n) . '`'; $q = fn($sql) => $db->query($sql);
+  $BOT = "(hit_agent = '' OR hit_agent REGEXP 'bot|crawl|spider|slurp|yeti|daumoa|facebookexternalhit|meta-externalagent|bingpreview|headless|python|curl|wget|java/|go-http|scrapy|ahrefs|semrush|mj12|dotbot|petal|bytespider|gptbot|claude|perplexity|amazonbot|applebot')";
+  $o = ['at' => date('c'), 'months' => [], 'days' => [], 'pages' => [], 'countries' => [], 'refs' => [], 'exhibits' => [], 'check' => []];
+  if ($r = $q("SELECT stor_date, stor_hits, stor_unique FROM " . $T('stats_storage') . " ORDER BY stor_date")) while ($x = $r->fetch_row()) if (preg_match('/^\d{4}-\d{2}$/', (string)$x[0])) $o['months'][$x[0]] = [(int)$x[1], (int)$x[2]];
+  if ($r = $q("SELECT DATE(hit_time) d, COUNT(*), COUNT(DISTINCT hit_addr), SUM($BOT) FROM " . $T('stats') . " GROUP BY d ORDER BY d")) while ($x = $r->fetch_row()) $o['days'][$x[0]] = [(int)$x[1], (int)$x[2], (int)$x[3]];   /* hits, distinct visitors that day, robots */
+  if ($r = $q("SELECT hit_page, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT GROUP BY hit_page ORDER BY n DESC LIMIT 60")) while ($x = $r->fetch_row()) $o['pages'][(string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'] = ($o['pages'][(string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'] ?? 0) + (int)$x[1];
+  if ($r = $q("SELECT hit_country, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT GROUP BY hit_country ORDER BY n DESC")) while ($x = $r->fetch_row()) $o['countries'][strtoupper(trim((string)$x[0])) ?: '?'] = (int)$x[1];
+  if ($r = $q("SELECT hit_referrer, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT AND hit_referrer <> '' GROUP BY hit_referrer")) while ($x = $r->fetch_row()) { $f = st_ref((string)$x[0]); if ($f) { $k = $f[0] . '|' . $f[1]; $o['refs'][$k] = ($o['refs'][$k] ?? 0) + (int)$x[1]; } }   /* only the kind and the site: never the address it came from */
+  arsort($o['refs']); $o['refs'] = array_slice($o['refs'], 0, 40, true);
+  if ($r = $q("SELECT stor_url, stor_count FROM " . $T('stats_exhibits') . " ORDER BY stor_count DESC LIMIT 80")) while ($x = $r->fetch_row()) { $u = (string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'; $o['exhibits'][$u] = ($o['exhibits'][$u] ?? 0) + (int)$x[1]; }
+  $rows = (int)($q("SELECT COUNT(*) FROM " . $T('stats'))->fetch_row()[0] ?? 0); $bots = (int)($q("SELECT SUM($BOT) FROM " . $T('stats'))->fetch_row()[0] ?? 0);
+  $o['check'] = ['rows' => $rows, 'rows_summed' => array_sum(array_column($o['days'], 0)), 'robots' => $bots, 'months' => count($o['months']), 'months_hits' => array_sum(array_column($o['months'], 0))];
+  @file_put_contents(__DIR__ . '/cache/ndx-stats.json', json_encode($o, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+  return $o;
+}
 if (defined('STATS_LIB')) return;          /* cms.php takes the functions above, and nothing else of this page */
 $REPO = 'jayjayjayp/s'; $TTL = 60;
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
@@ -342,16 +371,9 @@ if (isset($_GET['imgls']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['im
   echo json_encode($o_, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 /* the statistics of the old site (Indexhibit), read only: where they are kept, how many rows, from when to when.
    The database access is read by the server from Indexhibit's own configuration and never shown; no address, no single visit, only counts */
-function ndx_db() {
-  $root = dirname(__DIR__); $c = '';
-  foreach (['/ndxzsite/config/config.php', '/ndxz-studio/config.php', '/ndxzstudio/config.php', '/ndxzsite/config.php'] as $f) if (is_file($root . $f)) { $c = (string)file_get_contents($root . $f); break; }
-  if ($c === '') return [null, ''];
-  $v = []; if (preg_match_all('/\$indx\[\s*[\'"](\w+)[\'"]\s*\]\s*=\s*[\'"]([^\'"]*)[\'"]/', $c, $m, PREG_SET_ORDER)) foreach ($m as $x) $v[$x[1]] = $x[2];
-  if (empty($v['db'])) return [null, ''];
-  mysqli_report(MYSQLI_REPORT_OFF); $db = @new mysqli($v['host'] ?? 'localhost', $v['user'] ?? '', $v['pass'] ?? '', $v['db']);
-  if (!$db || $db->connect_errno) return [null, ''];
-  $db->set_charset('utf8mb4'); return [$db, preg_replace('/[^a-z0-9_]/i', '', (string)($v['pre'] ?? 'ndxz_'))];
-}
+if (isset($_GET['ndximport'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+  $f = __DIR__ . '/cache/ndx-stats.json'; $o = (is_file($f) && time() - filemtime($f) < 600) ? json_decode((string)file_get_contents($f), true) : ndx_import();   /* at most once in ten minutes */
+  echo json_encode($o ? ['check' => $o['check'], 'first_month' => array_key_first($o['months']), 'last_month' => array_key_last($o['months']), 'days' => count($o['days'])] : ['found' => false]); exit; }
 if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
   if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || (strpos($t, $pre) !== 0 && !preg_match('/^ndxz\w*_stats/', $t))) continue;
