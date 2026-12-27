@@ -19,6 +19,15 @@ import * as THREE from 'three';
    niche: a small lit case in a wall, with a brush [w, h, at, turn].
    camera: mid = the point it turns around [x, z], out = its distance (computer, phone), look = height it looks at, start = angle at the opening, turn = how far one can turn [min, max], inside = where one stands in "Look around" [x, z, angle].
    people: who = a body of people.bin ('bob', 'slim', 'long', 'jacket', 'coat'), the same body with another motion ('long~floor': sitting on the floor), or a young teenager ('kid1', 'kid2'; those two in people2.bin); x, z, a = facing (180 looks at the back, 270 to the left), thin = narrower body, t = where the motion starts */
+/* Vessels of Light (Gwangju National Museum), from the plan (화면1 1000 x 1000 mm, 화면2 3940 mm, films 1200 x 1200 and 3254 x 1200 px) and the drawing:
+   an alcove, a curved screen around it, taken to wrap 234 degrees so that its opening is 3.94 m wide and its pixels stay square (radius 2.27 m, 3.42 m high);
+   the round screen (1 m) in the middle on a thin pole, its centre at 1.6 m; mirrors on the floor and the ceiling of the alcove; seen from outside through a round hole
+   in the wall (3.2 m across, centre 1.9 m, from the film shot in the room). The curve is made of flat strips. vessel = R, H, z of the wall, the hole */
+function vessel(){ const R=2.27, H=3.42, A=234, N=12, d=Math.PI/180, st=A/N, rc=R*Math.cos(st/2*d), zf=-R*Math.cos(A/2*d), s=[{ cut:[0,1,0,1], h:1, at:[0,1.6,0], turn:0, round:true, film:1 }];
+  for(let i=0;i<N;i++){ const f=-A/2+(i+.5)*st; s.push({ cut:[i/N,(i+1)/N,0,1], h:H, at:[rc*Math.sin(f*d),H/2,-rc*Math.cos(f*d)], turn:-f }); }
+  return { top:'none', ceiling:4, glow:.5, matte:.3, shade:.4, reach:24, vessel:{ R, H, z:zf, hole:[0,1.9,1.6], echo:3 }, screens:s,
+    camera:{ mid:[0,0], out:[4.7,5.3], look:1.6, start:0, turn:[-.28,.28], inside:[.15,2.75,0] },
+    people:[ { who:'*', x:-.45, z:zf+.9, a:180, thin:.95, t:0 } ] }; }   /* one visitor, a different one each time (*), in front of the hole, seen from behind */
 export const ROOMS = {
   'barren-garden': { hinge:true, height:3.2, ceiling:4.4 },   /* three screens at right angles, each a third of the film; its people are in PEOPLE */
   'winter-time': { top:'panels', carpet:1, ceiling:4.55, glow:.36, matte:.05, shade:.35, reach:32,            /* from the plan of the National Museum of Korea (file 0910): screens of 8.1 x 3.6 and 5.3 x 3.6 m, each turned a little towards the other, the right one 2.84 m closer */
@@ -26,7 +35,7 @@ export const ROOMS = {
     walls:[ [9.6,3.6,[-6.92,1.8,6],90], [7.2,3.6,[6.93,1.8,7.2],-90] ],
     camera:{ mid:[.2,1.9], out:[12.4,11.6], look:1.95, start:.1, turn:[-.5,.5], inside:[.3,6.4,.15] },
     people:[ { who:'coat', x:-3.7, z:4.2, a:188, thin:.96, t:12 }, { who:'jacket', x:.75, z:6.7, a:172, thin:.84, t:17 }, { who:'long', x:1.5, z:6.2, a:166, thin:.97, t:4 }, { who:'kid1', x:2.15, z:6.0, a:172, thin:.95, t:3 }, { who:'slim', x:-5.3, z:6.3, a:168, thin:.86, t:9 }, { who:'bob', x:5.2, z:6.1, a:190, thin:.97, t:0 } ] },
-  'afterimage': { ceiling:4.4, glow:.3, matte:.5, shade:.4, reach:26,                /* from the plan of the Busan Museum (0526), on its 1 m grid: three squares of 3 x 3 m, parallel; the left one stands 3 m in front of the middle one, the right one 1.7 m. Seen from the entrance their edges meet */
+  'afterimage': { walk:1, ceiling:4.4, glow:.3, matte:.5, shade:.4, reach:26,                /* from the plan of the Busan Museum (0526), on its 1 m grid: three squares of 3 x 3 m, parallel; the left one stands 3 m in front of the middle one, the right one 1.7 m. Seen from the entrance their edges meet */
     screens:[ { cut:[0,1/3,0,1], h:3, at:[-2.91,1.5,2.99], turn:0 }, { cut:[1/3,2/3,0,1], h:3, at:[0,1.5,0], turn:0 }, { cut:[2/3,1,0,1], h:3, at:[3.03,1.5,1.7], turn:0 } ],
     walls:[ [9.9,3.6,[-.35,1.8,-.05],0], [3,3,[-2.91,1.5,2.98],0], [3,3,[3.03,1.5,1.69],0], [1.7,3,[1.53,1.5,.84],-90], [9.6,3.6,[-5.26,1.8,4.8],90], [3.8,3.6,[4.56,1.8,3.55],-90] ],
     camera:{ mid:[0,1.7], out:[9.9,9.6], look:1.65, start:.16, turn:[-.5,.5], inside:[.1,6.3,.1] },
@@ -71,6 +80,7 @@ export const ROOMS = {
     seams:[ {a:[3.3,-1.6],b:[6.0,-1.6],wide:.28,color:[.95,.56,.2]} ], sign:{ w:.2, h:.8, at:[2.95,1.75,.02], turn:0, words:'사유의 방' },
     camera:{ mid:[-.6,.8], out:[8.8,7.6], look:1.6, start:.32, turn:[-.6,.75], inside:[-1.0,3.6,-.1] },
     people:[ { who:'coat', x:.8, z:2.1, a:188, thin:.96, t:12 }, { who:'long', x:-4.2, z:1.7, a:160, thin:.97, t:4 }, { who:'slim', x:4.4, z:1.5, a:184, thin:.86, t:9 } ] },
+  'vessels-of-light': vessel(),
   'from-the-hands': { flat:3.4, top:'panels', ceiling:5.75, glow:.8, matte:.16, shade:.4, reach:44, day:.004, dayFloor:.1, lampFloor:.02,   /* dimmed: the three round screens are the light of the room, the colours of the museum only a trace */
    
     ceil:{ a:[.0026,.0015,.0011], b:[.00035,.0007,.0008] }, spots:[[-3.1,2.2],[-3.0,2.45],[-.9,1.3],[1.2,2.9],[1.9,.9],[2.0,1.15],[3.4,1.6],[4.3,3.4],[-4.6,5.0],[.4,5.6]],       /* its ceiling: panels, brown-pink on the left, blue-green on the right, a few small lamps on */           /* measured on the museum's film (National Museum of Korea): a big round screen on the wall, one half its size almost lying on the floor in front of it, one on the right wall at the height of the big one's centre */
@@ -122,7 +132,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const H=hinge?room.height:room.screens[0].h, W=hinge?H*(strip?ratio/3:ratio):6;
   const PN=hinge? (strip?[[0,1/3],[1/3,2/3],[2/3,1]]:[[0,1],[0,1],[0,1]]).map(p=>({cut:[...p,0,1],w:W,h:H})) : room.screens.map(q=>({...q,w:q.h*rat(q.film||0)*(q.cut[1]-q.cut[0])/(q.cut[3]-q.cut[2])}));
   const FH=hinge?H:H/(PN[0].cut[3]-PN[0].cut[2]), FW=hinge?(strip?W*3:W):FH*ratio, FY=hinge?H/2:room.flat||Math.max(FH/2,1.6);    /* the film flat, as one picture */
-  const LIGHT=LIGHT_.replace(/NS/g,PN.length), folk=hinge?PEOPLE.map(p=>({...p,x:p.x*W/2,z:p.z*W})):room.people;
+  const VS=room.vessel, f4=x=>(+x).toFixed(4), LIGHT=(VS?LIGHT_.slice(0,LIGHT_.indexOf('float open_(')).replace(/NS/g,PN.length)+`float open_(vec3 a, vec3 b, int i){ float da=a.z-(${f4(VS.z)}), db=b.z-(${f4(VS.z)}); if(da*db>=0.) return 1.; vec3 p=mix(a,b,da/(da-db)); return 1.-smoothstep(${f4(VS.hole[2]-.06)},${f4(VS.hole[2]+.06)},length(p.xy-vec2(${f4(VS.hole[0])},${f4(VS.hole[1])}))); }`:LIGHT_.replace(/NS/g,PN.length)), folk=hinge?PEOPLE.map(p=>({...p,x:p.x*W/2,z:p.z*W})):(room.people||[]).map(p=>p.who==='*'?{...p,who:['bob','slim','long','jacket','coat','kid1','kid2'][Math.floor(Math.random()*7)]}:p);
 
   const phone=matchMedia('(pointer:coarse)').matches;
   /* the quality follows the device: when frames come too slowly (under 30 a second), the picture is drawn smaller, down to half;
@@ -172,7 +182,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     float seg(vec2 p, vec2 a, vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
     float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
     void main(){ vec3 V0=normalize(w-cameraPosition), R=vec3(V0.x,-V0.y,V0.z); float rough=.75+.5*ns(w.xz*1.7)+.25*ns(w.xz*9.);
-      float wall=1e6; for(int k=0;k<${PN.length};k++){ float dn=dot(R,N[k]); if(dn>.001){ float t=dot(O[k]-w,N[k])/dn; if(t>0.){ vec2 q=on(k,w+R*t); if(disc[k]>.5?length(q-.5)<.5:q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) wall=min(wall,t); } } }
+      float wall=1e6; for(int k=0;k<${PN.length};k++){ float dn=dot(R,N[k]); if(dn>.001){ float t=dot(O[k]-w,N[k])/dn; if(t>0.){ vec2 q=on(k,w+R*t); if(disc[k]>.5?length(q-.5)<.5:q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) wall=min(wall,t); } } }${VS?` if(w.z<${f4(VS.z)}) discard; if(R.z<-.0001){ float t_=(${f4(VS.z)}-w.z)/R.z; vec3 p_=w+R*t_; if(length(p_.xy-vec2(${f4(VS.hole[0])},${f4(VS.hole[1])}))>${f4(VS.hole[2])}) wall=min(wall,t_); }`:''}
       vec3 mir=vec3(0), dif=vec3(0); float jit=h2(gl_FragCoord.xy);
       for(int i=0;i<${PN.length};i++){
         float dn=dot(R,N[i]); if(dn<-.001){ float t=dot(O[i]-w,N[i])/dn; if(t>0.&&t<wall){
@@ -238,7 +248,7 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     for(const q of walls){ const t=q.turn*Math.PI/180, nx=Math.sin(t), nz=Math.cos(t), ux=Math.cos(t), uz=-Math.sin(t), side=(x,z)=>(x-q.at[0])*nx+(z-q.at[2])*nz, al=(x,z)=>(x-q.at[0])*ux+(z-q.at[2])*uz;
       if(Math.abs(al(tx,tz))<q.w/2+.3&&(Math.abs(side(tx,tz))<.8||side(tx,tz)*side(P.x,P.z)<0)) return false; }
     return Math.hypot(tx,tz-ZC)<(room.reach||26)*.4; };
-  const wander=dt=>{ if(room.site||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=15+Math.random()*15;
+  const wander=dt=>{ if(room.site||room.vessel||men.some(m=>m.go)) return; stroll+=dt; if(stroll<next) return; stroll=0; next=15+Math.random()*15;
     const can=men.filter(m=>m.walk&&!m.p.y&&m.fade.value>0).sort(()=>Math.random()-.5);
     for(const m of can){ for(let k=0;k<6;k++){ const a1=m.a0+(Math.random()-.5)*.7;   /* it may turn a little first, no more, or its feet would slide */ if(fits(m,a1)){ m.go={t:0,a0:m.hold.rotation.y,a1,moved:false}; m.a0=m.hold.rotation.y; return; } } }
     next=6; };
@@ -349,6 +359,15 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       void main(){ float y=p.y/${q.h.toFixed(2)}+.5; vec3 c=${g3(q.color)}*(.42+.5*exp(-y*3.2)+.22*y)*(.8+.28*ns(p*1.3+4.)+.14*ns(p*vec2(9.,5.)))*warm; c*=1.-.35*smoothstep(.2,.0,.5-abs(p.x/${q.w.toFixed(2)})); gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h2(gl_FragCoord.xy)-.5)/255.,1.); }`}),...q.at); m.rotation.y=q.turn*D2R; }
     for(const q of room.props||[]){ if(!opt.asset) break; const t=new THREE.TextureLoader().load(opt.asset(q.img)); t.colorSpace=THREE.NoColorSpace; t.anisotropy=8; const m=add(new THREE.PlaneGeometry(q.w,q.h),new THREE.ShaderMaterial({transparent:/png$/.test(q.img),uniforms:{t:{value:t},warm:S.warm},vertexShader:'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',fragmentShader:`uniform sampler2D t; uniform float warm; varying vec2 u; void main(){ vec4 c=texture2D(t,u); gl_FragColor=vec4(c.rgb*${q.light.toFixed(2)}*warm,c.a); }`}),...q.at); m.rotation.set((q.tilt||0)*D2R,q.turn*D2R,0,'YXZ'); if(q.face) facing.push(m); }
     if(room.site) site(add);
+    if(VS){ const sh=new THREE.Shape(); sh.moveTo(-20,-12); sh.lineTo(20,-12); sh.lineTo(20,24); sh.lineTo(-20,24); sh.lineTo(-20,-12); const ho=new THREE.Path(); ho.absarc(VS.hole[0],VS.hole[1],VS.hole[2],0,Math.PI*2,true); sh.holes.push(ho);
+      const wm=new THREE.ShaderMaterial({uniforms:{film:S.film,gain:S.gain},vertexShader:'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
+        fragmentShader:`uniform sampler2D film; uniform float gain; varying vec3 w; float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+        void main(){ vec3 f=pow(textureLod(film,vec2(.25,.5),9.).rgb,vec3(2.2)); float r=length(w.xy-vec2(${f4(VS.hole[0])},${f4(VS.hole[1])}))-${f4(VS.hole[2])}; vec3 c=f*(.010+.05*exp(-w.y*1.1)*exp(-max(r,0.)*.6))*gain; gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h2(gl_FragCoord.xy)-.5)/255.,1.); }`});
+      const wall=new THREE.Mesh(new THREE.ShapeGeometry(sh,64),wm); wall.position.z=VS.z; roof.add(wall);   /* the wall of the room, seen by the light that the floor gives back near the hole */
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.1,10),new THREE.MeshBasicMaterial({color:0x060607})); pole.position.set(0,.55,0); roof.add(pole);
+      const src=[...screens,pole]; screens.forEach(m=>m.updateMatrixWorld()); pole.updateMatrixWorld();
+      for(let k=-VS.echo;k<=VS.echo;k++){ if(!k) continue; const M=new THREE.Matrix4(); if(k%2) M.makeScale(1,-1,1).setPosition(0,(k+1)*VS.H,0); else M.makeTranslation(0,k*VS.H,0); const dim=Math.pow(.8,Math.abs(k));
+        for(const o of src){ const c=new THREE.Mesh(o.geometry,o===pole?o.material:new THREE.MeshBasicMaterial({map:o.material.map,toneMapped:false,side:THREE.DoubleSide,color:new THREE.Color(dim,dim,dim)})); c.matrixAutoUpdate=false; c.matrix.multiplyMatrices(M,o.matrixWorld); roof.add(c); } } }   /* the mirrors face each other: each bounce a copy, a little darker */
     if(room.columns&&!room.site){ const m=paint(.3); room.columns.forEach(([x,z])=>add(new THREE.BoxGeometry(.95,Y,.95),m,x,Y/2,z)); }
     if(room.rails){ const bar_=paint(.7), post=paint(.35); room.rails.forEach(([x0,z0,x1,z1,y])=>{ const L=Math.hypot(x1-x0,z1-z0), a=Math.atan2(x1-x0,z1-z0), top=add(new THREE.BoxGeometry(.035,.03,L),bar_,(x0+x1)/2,y+1.05,(z0+z1)/2); top.rotation.y=a; const n=Math.round(L/1.6); for(let i=0;i<=n;i++) add(new THREE.BoxGeometry(.018,1.05,.018),post,x0+(x1-x0)*i/n,y+.52,z0+(z1-z0)*i/n); }); }
     if(room.stones){ let sd=11; const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647, L=[]; for(const [x0,x1,z0,z1,n] of room.stones) for(let i=0;i<n;i++){ const s=.09+rnd()*rnd()*.36; L.push([x0+(x1-x0)*rnd(),s*.3,z0+(z1-z0)*rnd(),s,rnd()]); }
@@ -450,6 +469,25 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   /* a phone, full screen: the room stays upright (the browser would turn it sideways); flat, the screen follows the hand */
   function orient(){ if(phone&&full_()&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }   /* full screen: the phone may turn, the room and its controls turn with it */
   const inn=()=>{ go(2); gz=null; Promise.resolve(opt.gyro&&opt.gyro()).then(r=>{ if(r!=='denied'&&wantIn) addEventListener('deviceorientation',turn); }); };
+
+  /* walking for real, the phone in the hand (WebXR: Chrome on Android with ARCore). The room covers the camera, one step in the room is one step;
+     the view follows the phone. One word, only where the device can do it (room.walk: the rooms where it is tried first). Leaving the zone (2.4 m from
+     where one started) darkens the view, black at 3 m; Exit or the phone's back gesture leave. A touch elsewhere pauses, as before */
+  let xrOn=false, xrS=null, xrF=0, xrT=0, canWalk=false; const xr0=[0,0], walkB=document.createElement('button'), xrBox=document.createElement('div'), xrFps=document.createElement('span'), xrX=document.createElement('button');
+  const veil=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false})); veil.renderOrder=999; veil.frustumCulled=false;
+  walkB.textContent=T.walk||'Walk'; walkB.style.cssText='all:unset;position:absolute;top:max(14px,3.5vh);right:max(22px,min(5vw,40px));z-index:4;cursor:pointer;color:#fff;mix-blend-mode:difference;padding:10px 0;opacity:.6;display:none;transition:opacity .6s'; box.appendChild(walkB);
+  if(room.walk&&navigator.xr&&navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ canWalk=!!ok; }).catch(()=>{});
+  xrBox.style.cssText='position:fixed;inset:0;pointer-events:none;color:#fff;font:16px Georgia,serif'; xrX.textContent=T.exit||'Exit'; xrX.style.cssText='all:unset;position:absolute;top:22px;right:22px;padding:14px;pointer-events:auto;opacity:.75'; xrFps.style.cssText='position:absolute;left:24px;top:36px;opacity:.4;font-size:12px'; xrBox.append(xrX,xrFps);
+  async function xrStart(){ if(xrS||dead) return; let s; try{ s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','dom-overlay'],domOverlay:{root:xrBox}}); }catch(e){ console.warn('walk',e); return; }
+    document.body.appendChild(xrBox); xrS=s; const floorOk=!s.enabledFeatures||s.enabledFeatures.indexOf('local-floor')>=0; gl.xr.enabled=true; gl.xr.setReferenceSpaceType(floorOk?'local-floor':'local');
+    try{ await gl.xr.setSession(s); }catch(e){ console.warn('walk',e); gl.xr.enabled=false; xrS=null; xrBox.remove(); try{ s.end(); }catch(_){} return; }
+    const K=room.camera, ix=K?K.inside[0]:W*.12, iz=K?K.inside[1]:W*.5, a=K?K.inside[2]||0:0, dy=floorOk?0:EYE, q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-a), o=new THREE.Vector3(-ix,-dy,-iz).applyQuaternion(q);
+    try{ gl.xr.setReferenceSpace(gl.xr.getReferenceSpace().getOffsetReferenceSpace(new XRRigidTransform({x:o.x,y:o.y,z:o.z,w:1},{x:q.x,y:q.y,z:q.z,w:q.w}))); }catch(e){ console.warn('walk',e); }   /* where one stands at the start: the place of "inside", facing the screens */
+    xr0[0]=ix; xr0[1]=iz; want=1; k=1; wantIn=0; inside=0; removeEventListener('deviceorientation',turn); scene.add(veil); xrOn=true; walkB.style.display='none';
+    s.addEventListener('select',()=>toggle()); s.addEventListener('end',xrEnd); xrX.onclick=e=>{ e.stopPropagation(); s.end(); };
+    xrF=0; xrT=performance.now(); last=performance.now(); gl.setAnimationLoop(()=>{ if(dead) return; const now=performance.now(); frame(now); xrF++; if(now-xrT>1000){ xrFps.textContent=Math.round(xrF*1000/(now-xrT))+' fps'; xrF=0; xrT=now; } }); }   /* the number of frames a second, for the trial */
+  function xrEnd(){ if(!xrS) return; xrS=null; xrOn=false; gl.setAnimationLoop(null); gl.xr.enabled=false; scene.remove(veil); xrBox.remove(); if(!dead){ last=performance.now(); size(); requestAnimationFrame(loop); } }
+  walkB.onclick=e=>{ e.stopPropagation(); xrStart(); };
   bNote=document.createElement('span'); bNote.textContent=T.note||''; bNote.style.cssText='margin-left:auto;opacity:.4'; bar.appendChild(bNote);
   /* the − : in the page it is the page's own; full screen it stands in the middle, above the pause, and leaves the full screen */
   const x=btn('',()=>full_()?document.exitFullscreen():close()); x.setAttribute('aria-label','Back'); x.style.cssText+=';position:absolute;left:50%;top:calc(50% - 84px);transform:translate(-50%,-50%);padding:22px;transition:opacity .6s;z-index:2'; x.innerHTML='<i style="display:block;width:28px;height:var(--px,1px);background:#fff"></i>'; box.appendChild(x);
@@ -489,24 +527,26 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
     else { cam.position.copy(pos); cam.lookAt(look); } base.copy(cam.quaternion);
     if(inside>.001){ room.camera?pI.set(room.camera.inside[0],room.camera.eye||EYE,room.camera.inside[1]):pI.set(W*.12,EYE,W*.5); cam.position.lerp(pI,smooth(Math.min(1,inside))); if(gyro) qa.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-gz).multiply(gyro); else qa.setFromEuler(e.set(lkv+=(lookUp-lkv)*(1-Math.exp(-dt*8)),yaw,0,'YXZ'));   /* with the hand the view only turns around the vertical; with the phone held up (gyroscope) one looks freely, up and down too */ cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    if(xrOn){ gl.xr.updateCamera(cam); const d=Math.hypot(cam.position.x-xr0[0],cam.position.z-xr0[1]), f=Math.min(1,Math.max(0,(d-2.4)/.6)); veil.material.opacity=f; veil.visible=f>0; veil.position.copy(cam.position); veil.quaternion.copy(cam.quaternion); veil.translateZ(-.1); veil.updateMatrixWorld(); }
+    { const sh=canWalk&&!xrOn&&want===1&&k>.9; if(walkB._on!==sh){ walkB._on=sh; walkB.style.display=sh?'':'none'; } if(sh) walkB.style.opacity=x.style.opacity==='0'?0:.6; }
     screens.forEach((m,i)=>m.material.color.setScalar((multi?Math.max(seenF[i],smooth(Math.min(1,k*1.6))):1)*(!at1||i===panel?1:smooth(Math.min(1,k*1.15)))*(i===panel?1:lit))); black.color.setScalar(S.vis.value);   /* the other two screens go out */
     sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=low.visible=k>.5; { const h=THREE.MathUtils.clamp((4.7-cam.position.y)/1.2,0,1); skyC.value=sky.value*h; above.visible=h>0; } facing.forEach(m=>m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z)); S.warm.value=lit*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
     if(!opt.still&&S.vis.value>0) wander(dt*run); men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
       const near=Math.hypot(m.hold.position.x-cam.position.x,m.hold.position.z-cam.position.z); m.fade.value=near>.7?1:0; m.skin.forEach(c=>{ const t=S.vis.value<1; if(c.transparent!==t){ c.transparent=t; c.needsUpdate=true; } }); m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible&&!m.p.y?S.vis.value:0); });
     S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow*DIM;
-    gl.setRenderTarget(small); gl.render(flat,fcam);
+    if(xrOn) gl.xr.enabled=false; gl.setRenderTarget(small); gl.render(flat,fcam);
     /* the visitors seen in the floor */
-    floor.visible=false; const up=roof.visible; roof.visible=false; screens.forEach(s=>s.visible=false); scene.overrideMaterial=black; mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
-    crowd.scale.y=-1; black.side=THREE.BackSide; gl.setClearColor(0,1); gl.setRenderTarget(maskRT); gl.clear(); gl.render(scene,cam); crowd.scale.y=1; crowd.updateMatrixWorld(true); scene.overrideMaterial=null; floor.visible=true; roof.visible=up; screens.forEach(s=>s.visible=true);
+    if(!xrOn){ floor.visible=false; const up=roof.visible; roof.visible=false; screens.forEach(s=>s.visible=false); scene.overrideMaterial=black; mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+    crowd.scale.y=-1; black.side=THREE.BackSide; gl.setClearColor(0,1); gl.setRenderTarget(maskRT); gl.clear(); gl.render(scene,cam); crowd.scale.y=1; crowd.updateMatrixWorld(true); scene.overrideMaterial=null; floor.visible=true; roof.visible=up; screens.forEach(s=>s.visible=true); }   /* walking: no visitors in the floor (their mask would need the picture of the phone) */
     const q=smooth(Math.max(0,Math.min(1,(k-.1)/.8)))*lit; grainT+=dt*run; S.soft.value+=((S.vis.value===1?1:0)-S.soft.value)*(1-Math.exp(-dt*3)); { let f=0; screens.forEach(m=>f+=m.position.distanceTo(cam.position)/screens.length); S.focus.value=f; }
-    if(q<.002){ gl.setRenderTarget(null); gl.render(scene,cam); } else { gl.setRenderTarget(shot); gl.render(scene,cam); develop(q); } }
-  const loop=now=>{ if(dead) return; if(rest||!seen) last=now; else { const raw=now-last; frame(now);
+    if(xrOn){ gl.xr.enabled=true; gl.setRenderTarget(null); gl.render(scene,cam); } else if(q<.002){ gl.setRenderTarget(null); gl.render(scene,cam); } else { gl.setRenderTarget(shot); gl.render(scene,cam); develop(q); } }
+  const loop=now=>{ if(dead||xrOn) return; if(rest||!seen) last=now; else { const raw=now-last; frame(now);
       if(raw>0&&raw<250){ fpsN++; fpsT+=raw; } if(fpsT>1500){ const ms=fpsT/fpsN, was=aq; fpsN=fpsT=0;
         if(ms>34){ if(aq>.5) aq=Math.max(.5,aq*.8); else if(hls&&hls.levels&&hls.levels.length>1){ const cur=hls.autoLevelCapping<0?hls.levels.length-1:hls.autoLevelCapping; if(cur>0) hls.autoLevelCapping=cur-1; } }
         else if(ms<20&&aq<1) aq=Math.min(1,aq*1.1);
         if(aq!==was) size(); } }
     requestAnimationFrame(loop); };
-  function close(){ if(dead) return; const at=film().currentTime; dead=true; clearTimeout(idle); clearInterval(reelT); v.srcObject=null; if(full_()) document.exitFullscreen(); removeEventListener('resize',size); document.removeEventListener('fullscreenchange',fsc); if(eye) eye.disconnect(); removeEventListener('deviceorientation',turn); removeEventListener('keydown',key,true); v.pause(); if(one) one.pause(); if(oneH) oneH.destroy(); if(hls) hls.destroy(); more.forEach(w=>{ w.pause(); if(w._h) w._h.destroy(); w.removeAttribute('src'); w.load(); }); v.removeAttribute('src'); v.load(); box.style.opacity=0; setTimeout(()=>{ gl.dispose(); small.dispose(); maskRT.dispose(); [shot,hA,hB,wA,wB].forEach(q=>q.dispose()); box.remove(); },800); opt.closed&&opt.closed(at,!hush); }
+  function close(){ if(dead) return; if(xrS) try{ xrS.end(); }catch(e){} const at=film().currentTime; dead=true; clearTimeout(idle); clearInterval(reelT); v.srcObject=null; if(full_()) document.exitFullscreen(); removeEventListener('resize',size); document.removeEventListener('fullscreenchange',fsc); if(eye) eye.disconnect(); removeEventListener('deviceorientation',turn); removeEventListener('keydown',key,true); v.pause(); if(one) one.pause(); if(oneH) oneH.destroy(); if(hls) hls.destroy(); more.forEach(w=>{ w.pause(); if(w._h) w._h.destroy(); w.removeAttribute('src'); w.load(); }); v.removeAttribute('src'); v.load(); box.style.opacity=0; setTimeout(()=>{ gl.dispose(); small.dispose(); maskRT.dispose(); [shot,hA,hB,wA,wB].forEach(q=>q.dispose()); box.remove(); },800); opt.closed&&opt.closed(at,!hush); }
   const key=ev=>{ if(ev.key===' '&&seen){ ev.stopPropagation(); ev.preventDefault(); toggle(); } else if(full_()){ ev.stopPropagation(); if(ev.key==='-') document.exitFullscreen(); } else if(!host&&(ev.key==='Escape'||ev.key==='-')){ ev.stopPropagation(); close(); } }; addEventListener('keydown',key,true);
   if(solo) panel=cut(opt.from||0);
   if(opt.start===0){ go(0); k=0; } else go(1); elT=elv=room.camera&&room.camera.up||0; wake(); show(); opt.played&&opt.played(); if(opt.sound){ hush=false; v.muted=false; $1('.snd',ct).classList.remove('muted'); } if(opt.manual) want=0; requestAnimationFrame(()=>{ box.style.opacity=1; });
