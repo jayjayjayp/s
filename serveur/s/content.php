@@ -359,17 +359,26 @@ function dhash($f) { $src = img_open($f); if (!$src) return '';
   for ($y = 0; $y < 8; $y++) for ($x = 0; $x < 8; $x++) { $a = imagecolorat($im, $x, $y); $b = imagecolorat($im, $x + 1, $y);
     $la = ($a >> 16 & 255) + ($a >> 8 & 255) + ($a & 255); $lb = ($b >> 16 & 255) + ($b >> 8 & 255) + ($b & 255); $bits .= $la > $lb ? '1' : '0'; }
   imagedestroy($im); $h = ''; foreach (str_split($bits, 4) as $q) $h .= dechex(bindec($q)); return $h; }
+/* a picture's look in 32x18 grey, brought to the same brightness and contrast: two pictures of the same shot are close even with a title written over one */
+function zvec($f) { $src = img_open($f); if (!$src) return '';
+  $im = imagecreatetruecolor(32, 18); imagecopyresampled($im, $src, 0, 0, 0, 0, 32, 18, imagesx($src), imagesy($src)); imagedestroy($src); $v = [];
+  for ($y = 0; $y < 18; $y++) for ($x = 0; $x < 32; $x++) { $c = imagecolorat($im, $x, $y); $v[] = (($c >> 16 & 255) * 3 + ($c >> 8 & 255) * 6 + ($c & 255)) / 10; }
+  imagedestroy($im); $o = $v; sort($o); $med = $o[288]; $dev = array_map(fn($x) => abs($x - $med), $v); sort($dev); $mad = max(2, $dev[288] * 1.48);   /* the middle and the usual spread: a title written over a part does not move them */
+  return base64_encode(pack('c*', ...array_map(fn($x) => max(-127, min(127, (int)round(($x - $med) / $mad * 16))), $v))); }
+function zdist($a, $b) { $A = unpack('c*', (string)base64_decode($a)); $B = unpack('c*', (string)base64_decode($b)); if (count($A) !== 576 || count($B) !== 576) return 9;
+  $d = []; for ($i = 1; $i <= 576; $i++) if (max(abs($A[$i]), abs($B[$i])) > 16) $d[] = min(abs($A[$i] - $B[$i]) / 16, 4);   /* only where one of the two has something to see */
+  if (count($d) < 80) return 9; sort($d); $d = array_slice($d, 0, (int)(count($d) * .75)); return array_sum($d) / count($d); }   /* the closest three quarters: a title over a part does not count */   /* the middle of the differences: a title over a part of the picture does not count */
 function dham($a, $b) { if (strlen($a) !== 16 || strlen($b) !== 16) return 64; $n = 0; for ($i = 0; $i < 16; $i++) { $x = hexdec($a[$i]) ^ hexdec($b[$i]); $n += substr_count(decbin($x), '1'); } return $n; }
 /* the poster first (JJ, December 27): the film's own poster on Bunny, or a picture of the same shot, opens the grid, never last beside the player;
    a picture named ...--affiche-... or ...--poster-... (the poster of the film or of the exhibition) comes before it */
 function poster_marks(&$w) {
   global $CFG, $LOOKS, $NEWLOOKS, $SYM_ALL;
   $dir = $CFG['img'] . '/' . ($w['dir'] ?? ''); $g = trim(explode('|', (string)($w['films'][0] ?? ''))[0]); $pl = $w['plocal'][$g] ?? ''; $ph = '';
-  if ($pl && is_file($pf = $CFG['img'] . '/_t/posters/' . $pl . '.jpg')) { $k = 'ph:' . $pl; if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = dhash($pf); $NEWLOOKS++; } $ph = $LOOKS[$k] ?? ''; }
+  if ($pl && is_file($pf = $CFG['img'] . '/_t/posters/' . $pl . '.jpg')) { $k = 'pz:' . $pl; if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = zvec($pf); $NEWLOOKS++; } $ph = $LOOKS[$k] ?? ''; }
   foreach ($w['pictures'] as &$p) { if (preg_match('/--(affiche|poster)\b/i', $p['file'] ?? '')) { $p['aff'] = 1; continue; }
-    if ($ph === '' || isset($p['cuts'])) continue; $f = $dir . $p['file']; if (!is_file($f)) continue; $k = 'dh:' . $p['file'] . '@' . filemtime($f);
-    if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = dhash($f); $NEWLOOKS++; }
-    if (isset($LOOKS[$k]) && dham($LOOKS[$k], $ph) <= 10) $p['poster'] = 1; }
+    if ($ph === '' || isset($p['cuts'])) continue; $f = $dir . $p['file']; if (!is_file($f)) continue; $k = 'zv:' . $p['file'] . '@' . filemtime($f);
+    if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = zvec($f); $NEWLOOKS++; }
+    if (isset($LOOKS[$k]) && $LOOKS[$k] !== '' && zdist($LOOKS[$k], $ph) < .5) $p['poster'] = 1; }
   unset($p);
 }
 function looks($f) {
