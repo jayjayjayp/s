@@ -16,7 +16,7 @@ Accord de JJ le 26 décembre 2026 (« remplace le site dès maintenant », avec 
 - Anciennes adresses d'Indexhibit (`/installations/…`, `/commissions/…`, champ OLD URL, `index.php?/…`) : redirection temporaire (302) vers la nouvelle. Une case du CMS les passe en permanentes (301), quand le retour à l'ancien site n'est plus envisagé.
 - `/s/`, `/s/<œuvre>/`, `/s/fr/<œuvre>/`, `/s/#/<œuvre>` mènent à la même page à la racine (302).
 - Images, textes, statistiques et CMS restent dans `/s/` (`/s/cms.php`). `/portfolio/` et `/cv/` (et `/fr/`, `/kr/`) donnent les PDF.
-- L'administration d'Indexhibit : `/ndxzstudio/`, dans les deux positions.
+- L'administration d'Indexhibit : `/ndxzstudio/`, dans les deux positions. Elle ne s'ouvre qu'à un navigateur connecté au CMS (quelques lignes en haut de `ndxzstudio/.htaccess`, écrites par `cms.php`). Pour la rouvrir sans le CMS : enlever par FTP les lignes de `# BEGIN Indexhibit` à `# END Indexhibit`.
 
 ## Retour en arrière sans le CMS
 

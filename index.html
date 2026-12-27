@@ -715,7 +715,10 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
       const keep=new Set(film.filter(x=>x.p===1||x.p===2||x.s||x.poster||x.aff));   /* and the pictures marked with a star */ if(!keep.size) keep.add(film.find(x=>!x.clip)||film[0]);
       for(let i=0;i<room;i++){ const x=film[Math.floor((i+u)*step)]; const k=film.indexOf(x);
         if(!keep.has(film[k-1])&&!keep.has(film[k+1])) keep.add(x); }   /* a step next to a picture already there is left out */
-      pick=film.filter(x=>keep.has(x)); }
+      pick=film.filter(x=>keep.has(x));
+      /* 8 pictures at most, but more once the split screens are apart: every picture is there, by one of its screens (drawn; the first screen of the first picture) */
+      const by=new Map(); film.forEach(x=>by.set(x.u,[...(by.get(x.u)||[]),x]));
+      if(by.size<=8){ const all=new Set(); let k=0; by.forEach(g=>{ const m=g.filter(x=>x.p===1||x.p===2||x.s||x.poster||x.aff); (m.length? m : [k? g[Math.floor(Math.random()*g.length)] : g[0]]).forEach(x=>all.add(x)); k++; }); pick=film.filter(x=>all.has(x)); } }
     /* with marks (a, b, c after the number), the sizes follow them; without, the first picture is large */
     const ranked=pick.some(x=>x.p), first=ranked? null : pick.find(x=>!x.clip);
     if(first) first.lead=1;

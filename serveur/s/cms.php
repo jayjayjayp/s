@@ -78,7 +78,7 @@ if (isset($_POST['password']) && $READY) {
   elseif ($SEC ? password_verify($pw, $SEC['hash']) : hash_equals($OLDPASS, $pw)) { open_session($SEC ? token_key($pw, $SEC['salt']) : null); header('Location: cms.php'); exit; }
   else { failed('password'); $err = tr('Wrong password.', 'Mot de passe incorrect.', '비밀번호가 맞지 않습니다.'); }
 }
-if (isset($_GET['out'])) { cookie('', 1); header('Location: cms.php'); exit; }
+if (isset($_GET['out'])) { cookie('', 1); ndx_cookie('', 1); header('Location: cms.php'); exit; }
 
 /* ---------- cms.php?setup: the password and the token, the first time (with the code) or later (signed in) ---------- */
 $SETUP = isset($_GET['setup']) || !$READY;
@@ -251,6 +251,16 @@ function blocks($text) {
   return $b;
 }
 function part_of($text, $head, $lang) { $b = blocks($text); return isset($b[$head]['parts'][$lang]) ? $b[$head]['parts'][$lang]['text'] : null; }
+/* passages.txt once the films of a work have moved: $map, old number => new number (a number of the $n old films that is not there: taken away, its passages too) */
+function films_moved($text, $slug, $map, $n) {
+  $out = [];
+  foreach (explode("\n", $text) as $l) { $p = explode('|', $l); $f = trim($p[3] ?? '');
+    if (count($p) < 2 || trim($p[0]) !== $slug || ($f !== '' && !ctype_digit($f))) { $out[] = $l; continue; }   /* another work, a note, or a film named by its id */
+    $o = $f === '' ? 1 : (int)$f; if ($o > $n || ($map[$o] ?? 0) === $o) { $out[] = $l; continue; }
+    if (empty($map[$o])) continue;
+    while (count($p) < 4) $p[] = ' '; $p[3] = $map[$o] > 1 ? ' ' . $map[$o] . ' ' : ' '; $out[] = rtrim(implode('|', $p), ' |'); }
+  return implode("\n", $out);
+}
 /* writes one language of one heading (or the lines in no language, $lang ''), and nothing else */
 function set_part($text, $head, $lang, $value) {
   $value = trim(preg_replace('/\n{2,}/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$value)));
@@ -388,6 +398,37 @@ function maj_state() { global $HERE, $CACHE; $f = "$CACHE/latest.json"; $j = jso
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */
 if (($_GET['maj'] ?? '') === 'json' && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Content-Type: application/json'); echo json_encode(['ok' => true]); exit; }
 if (isset($_GET['maj']) && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Location: maj.php'); exit; }
+
+/* ---------- the administration of Indexhibit (/ndxzstudio/) opens only to someone signed in to the CMS ----------
+   The CMS gives the browser a second cookie, ndx, sent to /ndxzstudio/ only, whose value comes from the key of secrets.php; a few lines at the
+   top of ndxzstudio/.htaccess refuse (403) every page asked without it. A new password changes it. Written once, checked by the server, and put back
+   as it was if the check fails (tried again a day later). No other file of Indexhibit is touched; its pictures, styles and scripts for the browser stay
+   readable. Taken away by hand over FTP (the lines from BEGIN to END), it is not written again. */
+const NDX_BEGIN = '# BEGIN Indexhibit : seulement pour qui est connecte au CMS. Pour rouvrir : enlever ces lignes jusqu\'a END.';
+const NDX_END = '# END Indexhibit';
+function ndx_key() { return sign('indexhibit'); }
+function ndx_block() { return NDX_BEGIN . "\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %{HTTP_COOKIE} !(^|;\\s*)ndx=" . ndx_key() . "(;|$)\nRewriteRule \\.(php\\d?|phtml|phar) - [NC,F,L]\n"
+  . "RewriteCond %{HTTP_COOKIE} !(^|;\\s*)ndx=" . ndx_key() . "(;|$)\nRewriteRule !\\.(css|js|gif|png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$ - [NC,F,L]\n</IfModule>\n" . NDX_END . "\n"; }
+function ndx_cookie($v, $t) { setcookie('ndx', $v, ['expires' => $t, 'path' => '/ndxzstudio/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']); }
+function ndx_look($path, $cookie = '') {
+  $ctx = stream_context_create(['http' => ['timeout' => 12, 'ignore_errors' => true, 'follow_location' => 0, 'header' => "User-Agent: jjpo.us self-check\r\nCache-Control: no-cache\r\n" . ($cookie !== '' ? "Cookie: ndx=$cookie\r\n" : '')]]);
+  $b = @file_get_contents('https://jjpo.us' . $path, false, $ctx); $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);
+  $c = 0; foreach ($hd as $h) if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $c = (int)$m[1]; return $c; }
+function ndx_state() { global $CACHE; $j = json_decode((string)@file_get_contents("$CACHE/indexhibit.json"), true); return is_array($j) ? $j : []; }
+function ndx_close() {
+  global $HERE, $CACHE; $dir = dirname($HERE) . '/ndxzstudio'; if (!is_dir($dir)) return;
+  $id = md5(ndx_block()); $st = ndx_state(); if (($st['id'] ?? '') === $id && (!empty($st['ok']) || time() - (int)($st['t'] ?? 0) < 86400)) return;
+  $lk = @fopen("$CACHE/indexhibit.lock", 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return;
+  $f = "$dir/.htaccess"; $was = is_file($f) ? @file_get_contents($f) : ''; $bad = '';
+  if ($was === false) $bad = 'cannot read ndxzstudio/.htaccess';
+  else { $rest = preg_replace('/^' . preg_quote(NDX_BEGIN, '/') . '.*?' . preg_quote(NDX_END, '/') . '\R*/s', '', $was);
+    if ($was !== '' && $rest === $was) @file_put_contents("$CACHE/indexhibit-htaccess-avant-" . date('Ymd-His') . '.txt', $was);
+    $put = function ($c) use ($f) { $tmp = "$f.tmp-" . bin2hex(random_bytes(4)); if (@file_put_contents($tmp, $c) !== strlen($c) || !@chmod($tmp, 0644) || !@rename($tmp, $f)) { @unlink($tmp); return false; } return true; };
+    if (!$put(ndx_block() . ($rest !== '' ? "\n" . $rest : ''))) $bad = 'cannot write ndxzstudio/.htaccess';
+    else { $a = ndx_look('/ndxzstudio/'); $b = ndx_look('/ndxzstudio/', ndx_key()); $h = ndx_look('/');
+      if ($a !== 403 || $b < 200 || $b >= 400 || $h !== 200) { $bad = "check: without the key $a, with it $b, home $h"; if ($was === '') @unlink($f); else $put($was); } } }
+  @file_put_contents("$CACHE/indexhibit.json", json_encode(['id' => $id, 'ok' => $bad === '', 't' => time(), 'why' => $bad]), LOCK_EX); }
+if ($SEC && $_SERVER['REQUEST_METHOD'] === 'GET' && signed_in()) { ndx_cookie(ndx_key(), (int)explode('.', $_COOKIE['cms'])[0]); ndx_close(); }
 
 /* ---------- the reel's clips on Bunny: is the storage key in config.php, and did Bunny answer? (the key itself is never shown) ---------- */
 function bunny_state() {
@@ -579,6 +620,11 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
     else {
       $s = tr_state(); tr_seen($s, $slug, $txt); $new = $txt; $changed = []; $done = []; $todo = [];
       $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v))));
+      /* the films: one field each (fb), with the number each had in the file (fbo, empty for a new one). The passages of the reel name a film by its number, so they follow it, and go with a film taken away */
+      $films = null; if (!empty($_POST['fbx'])) { $films = []; $fbl = []; $fbo = (array)($_POST['fbo'] ?? []);
+        foreach ((array)($_POST['fb'] ?? []) as $i => $v) { $v = trim(preg_replace('/\s+/u', ' ', (string)$v)); if ($v === '') continue; $fbl[] = $v; $o = (int)($fbo[$i] ?? 0); if ($o > 0) $films[$o] = count($fbl); }
+        $_POST['f']['BUNNY ID'] = ['-' => implode("\n", $fbl)]; }
+      elseif (isset($_POST['f']['BUNNY ID']['-'])) $_POST['f']['BUNNY ID']['-'] = preg_replace('/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?=[0-9a-f]{8}-)/i', "$1\n", (string)$_POST['f']['BUNNY ID']['-']);   /* a page opened before this version put two films on one line: apart again */
       foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, HEADS, true) || !is_array($byl)) continue;
         foreach ($byl as $lg => $v) { $lg = $lg === '-' ? '' : (string)$lg;   /* '-': the lines in no language */ if (!in_array($lg, ['', 'FR', 'EN', 'KR'], true)) continue;
           $cur = part_of($new, $h, $lg); if ($norm($cur ?? '') === $norm($v)) continue;
@@ -595,7 +641,10 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         $new = set_part($new, $h, $o, implode("\n", $out)); $s["$slug|$h|$o"] = ['h' => md5((string)part_of($new, $h, $o)), 'auto' => 1]; $done[$o] = 1; }
       $ajax = !empty($_POST['ajax']); $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
       if ($new === $txt) { if ($ajax) $json(['ok' => true, 'same' => true]); header("Location: cms.php?w=$slug&ok=0"); exit; }
-      $msg = write_files([$path => $new, 'content/_site/a-traduire.json' => tr_queue($s)], "CMS: $slug", [$path => $sha]);   /* the text and the list of what waits for a translation, in one commit */
+      $files = [$path => $new, 'content/_site/a-traduire.json' => tr_queue($s)]; $fsha = [$path => $sha];
+      if ($films !== null) { [$pt, $psha] = read_file('content/_site/passages.txt'); $pn = $pt === null ? null : films_moved($pt, $slug, $films, count(field($txt, 'BUNNY ID')));
+        if ($pn !== null && $pn !== $pt) { $files['content/_site/passages.txt'] = $pn; $fsha['content/_site/passages.txt'] = $psha; } }
+      $msg = write_files($files, "CMS: $slug", $fsha);   /* the text and the list of what waits for a translation, in one commit */
       if (!$msg && $todo) { $ff = fire_state(); $ff['change'] = time(); $ff['retry'] = 0; fire_keep($ff); }
       if ($ajax) { if (!$msg) tr_keep($s); $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => array_keys($done), 'todo' => array_keys($todo)]); }
       if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
@@ -869,7 +918,7 @@ h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;line-height:0;color:#999;position:relative}header button.ic:hover{color:#fff}header .upd.new::after{content:'';position:absolute;top:-1px;right:-3px;width:5px;height:5px;border-radius:50%;background:#fff}header .upd.busy svg{animation:updspin 1s linear infinite}@keyframes updspin{to{transform:rotate(360deg)}}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
 .ro{flex:none}.ro button{all:unset;cursor:pointer;font-size:12px;padding:10px 0 10px 8px;color:#555}.ro button.on{color:#fff}.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
-.works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
+.works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .ro{grid-column:1;grid-row:1;justify-self:end}.works .row.off a{padding-right:44px}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
 .works .hd span{margin-left:0;font-size:13px;color:#888}.row.off .stars svg{opacity:.35}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(3){text-align:center}.works .stars{justify-content:center}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
 section{border-top:1px solid #333;padding:.6em 0 2.6em;margin-top:1.4em}section h2{margin-top:1.1em}.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
@@ -896,6 +945,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .lt{display:flex;gap:1.1em;margin:.3em 0 .7em;font-size:15px}.lt button{all:unset;cursor:pointer;color:#777;padding:2px 0}.lt button.on{color:#fff;border-bottom:1px solid #fff}.lt i{font-style:normal;color:#666;font-size:12px;margin-left:.35em}
 .fields label.chk{display:inline-block;color:inherit;font-size:inherit;margin-right:1.4em}
 .fields input[type=text]{max-width:none}.fields textarea{min-height:0}.fields .also{font-size:14px;color:#888;margin-top:4px}.fields .also label{display:inline;margin-right:10px}
+.film{display:flex;align-items:center;gap:8px;margin:0 0 8px}.film input[type=text]{flex:1;min-width:0;margin:0}.film button{flex:none;width:36px;height:36px;padding:0;margin:0;line-height:1;font-size:18px}.fm{border-color:#555;color:#aaa}@media (pointer:coarse){.film button{width:44px;height:44px}}
 .fields .todo{color:#ffc400;font-size:13px}.fields .auto{color:#666;font-size:13px}
 .hid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.pic{position:relative}
 .pic img,.pic video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#111;opacity:.35}
@@ -1129,9 +1179,14 @@ let prev='';
       if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('The other languages will follow: ', 'Les autres langues suivront : ', '다른 언어는 곧 이어집니다: ') . e($_GET['todo']) . '.' : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ') . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.')) . '</p>'; ?>
     <form method="post" class="fields"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="fields"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <?php foreach (SHOWN as $h) { $b = $B[$h] ?? null; $langs = $b ? array_values(array_filter(array_keys($b['parts']), 'strlen')) : [];
-        if (!$b && !in_array($h, ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'TEXT', 'DURATION', 'YEAR'], true)) continue;
+        if (!$b && !in_array($h, ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'TEXT', 'DURATION', 'YEAR', 'BUNNY ID'], true)) continue;
         $isl = $langs || in_array($h, LANGF, true); $one = in_array($h, ONELINE, true);
         echo '<div class="fld"><label>' . e($NAMES[$h] ?? $h) . '</label>';
+        if ($h === 'BUNNY ID') {   /* one field for each film: - before it takes it away, + after the last one adds one */
+          $fl = field($txt, 'BUNNY ID') ?: ['']; $ph = tr('Bunny id | caption', 'identifiant Bunny | légende', 'Bunny ID | 설명'); $dl = tr('Remove this film', 'Retirer ce film', '이 영상 빼기');
+          echo '<input type="hidden" name="fbx" value="1"><div class="films" id="films">';
+          foreach ($fl as $i => $v) echo '<div class="film"><button type="button" class="fm" title="' . e($dl) . '" aria-label="' . e($dl) . '">−</button><input type="hidden" name="fbo[]" value="' . ($v === '' ? '' : $i + 1) . '"><input type="text" name="fb[]" value="' . e($v) . '" placeholder="' . e($ph) . '" spellcheck="false"></div>';
+          $al = tr('Add a film', 'Ajouter un film', '영상 추가'); echo '<button type="button" class="fp" id="filmadd" title="' . e($al) . '" aria-label="' . e($al) . '">+</button></div></div>'; continue; }
         if ($isl) { $mine = $b['parts'][$TL]['text'] ?? null; $ph = $mine === null ? ($b['parts']['EN']['text'] ?? (($b['parts'][$langs[0] ?? '']['text'] ?? ''))) : '';
           $st = $S["$slug|$h|$TL"] ?? []; $others = array_values(array_diff($langs, [$TL]));
           if (!empty($st['todo'])) echo ' <span class="todo">' . tr('to translate from ', 'à traduire depuis ', '번역 대기: ') . e($st['todo']) . '</span>';
@@ -1150,6 +1205,14 @@ let prev='';
           echo $one ? '<input type="text" name="' . $name . '" value="' . e($v) . '">' : '<textarea name="' . $name . '" rows="' . max(2, min(14, substr_count($v, "\n") + 2)) . '">' . e($v) . '</textarea>'; }
         echo '</div>'; } ?>
     <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><a href="cms.php?w=<?= e($slug) ?>&amp;raw=1"><?= tr('Raw text (advanced)', 'Texte brut (avancé)', '원본 텍스트 (고급)') ?></a></small></div></form>
+    <script>/* the films: - takes one away, + adds one after the last; nothing is written before Save */
+      (()=>{ const B=document.getElementById('films'), P=document.getElementById('filmadd'); if(!B) return; const ch=()=>B.dispatchEvent(new Event('input',{bubbles:true}));
+        const place=()=>{ const r=B.querySelectorAll('.film'); r[r.length-1].append(P); };
+        const blank=r=>{ r.querySelector('[name="fbo[]"]').value=''; r.querySelector('[name="fb[]"]').value=''; return r; };
+        P.addEventListener('click',()=>{ const l=B.querySelector('.film:last-child')||B.querySelector('.film'), n=l.cloneNode(true); n.querySelector('.fp')?.remove(); l.after(blank(n)); place(); n.querySelector('[name="fb[]"]').focus(); ch(); });
+        B.addEventListener('click',e=>{ const m=e.target.closest('.fm'); if(!m) return; const r=m.closest('.film'); if(B.querySelectorAll('.film').length>1){ if(r.contains(P)) B.append(P); r.remove(); place(); } else blank(r); ch(); });
+        place(); })();
+    </script>
     <script>/* the translation line shows once the field is changed */
       document.querySelectorAll('.fields .fld').forEach(f=>{ const a=f.querySelector('.also'), i=f.querySelector('input[type=text],textarea'); if(!a||!i) return; a.hidden=true; i.addEventListener('input',()=>{ a.hidden=false; },{once:true}); });</script>
     <?php /* the names of this work's credits, in Korean (names.txt, shared by all the works): next to the credits they are for */
@@ -1182,7 +1245,7 @@ let prev='';
     . '<button>' . tr('Apply now', 'Appliquer maintenant', '지금 적용') . '</button>'
     . '<p><small>' . tr('The change is immediate, and checked by the server, which undoes it if a page stops answering. The old site stays whole: only a few lines at the top of the file .htaccess of the root come and go. Keep the old addresses temporary (unticked) for a few weeks, as long as a return to the old site is possible; then tick it, for the search engines.', 'Le changement est immédiat, et vérifié par le serveur, qui l’annule si une page ne répond plus. L’ancien site reste entier : seules quelques lignes en haut du fichier .htaccess de la racine vont et viennent. Garde les anciennes adresses en provisoire (non coché) quelques semaines, tant qu’un retour à l’ancien site est possible ; coche ensuite, pour les moteurs de recherche.', '변경은 즉시 적용되며, 서버가 확인하고 페이지가 응답하지 않으면 되돌립니다. 예전 사이트는 그대로 남고, 루트의 .htaccess 맨 위 몇 줄만 바뀝니다. 예전 사이트로 돌아갈 수 있는 몇 주 동안은 예전 주소를 임시(체크 안 함)로 두고, 그 뒤 검색 엔진을 위해 체크하세요.') . '<br>'
     . tr('Without the CMS (a breakdown): over FTP, remove the lines from “# BEGIN nouveau site” to “# END nouveau site” at the top of the file .htaccess of the root, or put back the copy .htaccess-avant-nouveau-site-… under the name .htaccess.', 'Sans le CMS (une panne) : par FTP, enlève les lignes de « # BEGIN nouveau site » à « # END nouveau site » en haut du fichier .htaccess de la racine, ou remets la copie .htaccess-avant-nouveau-site-… sous le nom .htaccess.', 'CMS 없이(고장 시): FTP로 루트 .htaccess 맨 위의 “# BEGIN nouveau site”부터 “# END nouveau site”까지 지우거나, 사본 .htaccess-avant-nouveau-site-…를 .htaccess 이름으로 되돌려 놓으세요.') . '</small></p>'
-    . '<p><a class="lnk" href="/ndxzstudio/" target="_blank" rel="noopener">' . tr('The administration of Indexhibit', 'L’administration d’Indexhibit', 'Indexhibit 관리') . '</a></p></form></section>';
+    . '<p><a class="lnk" href="/ndxzstudio/" target="_blank" rel="noopener">' . tr('The administration of Indexhibit', 'L’administration d’Indexhibit', 'Indexhibit 관리') . '</a> <small>' . (!empty(ndx_state()['ok']) ? tr('open only to someone signed in to the CMS', 'ouverte seulement à qui est connecté au CMS', 'CMS에 로그인한 사람에게만 열림') : tr('still open to everyone: ', 'encore ouverte à tous : ', '아직 모두에게 열림: ') . e(ndx_state()['why'] ?? '?')) . '</small></p></form></section>';
 
   /* the Video artist page */
   $mail = ''; $ig = ''; foreach (field($stxt, 'CONTACT') as $l) { if (strpos($l, 'mail:') === 0) $mail = strrev((string)base64_decode(substr($l, 5))); elseif (strpos($l, '@') !== false && strpos($l, 'http') !== 0) $mail = $l; elseif (stripos($l, 'instagram.com') !== false) $ig = $l; }
