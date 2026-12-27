@@ -4,7 +4,7 @@ Ce dépôt contient le site (`index.html`) et ses textes (`content/`). Le site l
 
 ## Modifier un texte
 
-Chaque œuvre a son dossier dans `content/`, avec un fichier `work.txt`. Sur github.com ou dans l'application GitHub : ouvrir le fichier, toucher le crayon, modifier, enregistrer (« Commit changes »). Le site est à jour dans la minute. Dans le Bloc-notes : Format > Retour automatique à la ligne.
+Chaque œuvre a son dossier dans `content/`, avec un fichier `work.txt`. Sur github.com ou dans l'application GitHub : ouvrir le fichier, toucher le crayon, modifier, enregistrer (« Commit changes »). GitHub prévient le site, qui prend la nouvelle version aussitôt (`.github/workflows/site.yml`). Dans le Bloc-notes : Format > Retour automatique à la ligne.
 
 Une ligne en CAPITALES est une rubrique. Une ligne qui commence par `FR`, `EN` ou `KR` est dans cette langue. Les lignes vides ne comptent pas.
 
