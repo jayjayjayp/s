@@ -679,17 +679,18 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
             $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, $H, implode(', ', $l)), $sha, "CMS: $slug " . $k);
             if (!$msg) $txt = $txt2;   /* what was written, not a read again: GitHub can still answer with the old file for a moment */
           }
-          if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
-            $ints = fn($H) => array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
-            echo json_encode($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'hide' => $ints('HIDE'), 'star' => $ints('STAR')], JSON_UNESCAPED_UNICODE); exit; }
           if (isset($_POST['size'])) {
             $l = in_array($_POST['size'], ['a', 'b', 'c'], true) ? $_POST['size'] : '';
             $to = 'jean-julien-pous--' . $name . '--' . $p['n'] . $l . '.' . $p['ext'];
             if ($to !== $f && rename("$dir/$f", "$dir/$to")) {
               $a0 = preg_replace('/\.\w+$/', '', $f); $b0 = preg_replace('/\.\w+$/', '', $to);   /* the sizes already made follow the picture */
               foreach (glob("$IMG/_t/*/$name/" . $a0 . '.*') ?: [] as $t) @rename($t, dirname($t) . '/' . $b0 . substr($t, strrpos($t, '.')));
+              $f = $to;
             }
           }
+          if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+            $ints = fn($H) => array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
+            echo json_encode($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'hide' => $ints('HIDE'), 'star' => $ints('STAR'), 'file' => $f], JSON_UNESCAPED_UNICODE); exit; }
           if (!$msg) { header("Location: cms.php?w=$slug#p" . $p['n']); exit; }
         }
       }
@@ -861,7 +862,14 @@ if ($slug || $site) {
       (function(){ const ITEMS=<?= json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>, TITLE=<?= json_encode(title_of($txt) ?: $slug, JSON_UNESCAPED_UNICODE) ?>;
         const L=<?= json_encode(['hide' => tr('Hide', 'Cacher', '숨기기'), 'big' => tr('Large', 'Grande', '크게'), 'full' => tr('Full width', 'Pleine largeur', '전체 폭'), 'small' => tr('Small', 'Petite', '작게')], JSON_UNESCAPED_UNICODE) ?>;
         const box=document.getElementById('grid'), form=document.getElementById('pf');
-        const send=(file,size,hide)=>{ form.file.value=file; form.size.disabled=hide; form.hide.disabled=!hide; if(!hide) form.size.value=size; form.submit(); };
+        /* saved in the background (JJ, December 27): the picture changes at once, the page stays where it is; back as it was, with a word, if it fails */
+        const say=t=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=.7; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,1800); };
+        const send=(file,size,hide)=>{ const it=ITEMS.find(x=>x.file===file); if(!it){ form.file.value=file; form.size.disabled=hide; form.hide.disabled=!hide; if(!hide) form.size.value=size; form.submit(); return; }
+          const was={p:it.p,file:it.file,u:it.u}, k=ITEMS.indexOf(it); if(hide) ITEMS.splice(k,1); else it.p=size; draw();
+          const fd=new FormData(form); fd.set('file',file); fd.set('ajax','1'); if(hide){ fd.delete('size'); fd.set('hide','1'); } else { fd.delete('hide'); fd.set('size',size); }
+          fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{ if(!a.ok) throw new Error(a.msg||'');
+            if(!hide&&a.file&&a.file!==was.file){ it.file=a.file; it.u=String(it.u||'').split(was.file).join(a.file); draw(); } say(<?= json_encode(tr('Saved', 'Enregistré', '저장됨')) ?>); })
+          .catch(e=>{ if(hide) ITEMS.splice(k,0,it); else Object.assign(it,was); draw(); say((e&&e.message)||<?= json_encode(tr('Not saved', 'Non enregistré', '저장되지 않음')) ?>); }); };
         document.querySelectorAll('.hd').forEach(b=>b.onclick=()=>send(b.dataset.f,'',true));
         const SHAPES={ wide:[[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]], land:[[2,1,.30],[1,1,.24],[3,2,.16],[2,2,.16],[3,1,.07],[1,2,.07]],
           sq:[[1,1,.5],[2,2,.4],[2,1,.1]], tall:[[1,2,.55],[1,1,.35],[2,3,.10]] }, TIGHT=.3;

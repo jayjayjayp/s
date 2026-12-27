@@ -159,9 +159,9 @@ body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 .lb.on{opacity:1;pointer-events:auto} .lb img{position:absolute;opacity:0;transition:opacity .35s} .lb img.in{opacity:1} .lb img.out{opacity:0}   /* a picture seen large, on black */
 .cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .9s ease}   /* a light fade in, always */
 .cell .ok{opacity:1}
-.cell svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}
+.cell>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:opacity .6s;pointer-events:none}   /* the loading line only: never the star and the eye */
 .cell polyline{fill:none;stroke:rgba(255,255,255,.5);stroke-width:1;vector-effect:non-scaling-stroke}
-.cell.done svg{opacity:0}
+.cell.done>svg{opacity:0}
 .quote p{margin:0 0 1em;font-size:var(--fx);line-height:1.55;font-style:italic;font-synthesis:none} .quote p em{font-style:normal}
 .quote.ko p{font-style:normal;opacity:.78} .quote.ko p.by{opacity:1}   /* Korean has no true italic: upright, a little lighter */
 .quote p.by{font-style:normal;font-size:var(--fx);color:var(--dim);margin-top:1.2em}
@@ -216,7 +216,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top,.pk.top{margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn{pointer-events:auto} .pn::after{content:'';position:absolute;inset:-11px} .pn.pimg{top:8px;right:8px;margin:0;opacity:.8;color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.35))}   /* 48 px to touch, the drawing as it was */
 /* JJ only: the star and the eye on each picture, the hidden pictures at the bottom */
-.pk2{position:absolute;right:4px;bottom:4px;display:flex;z-index:3;mix-blend-mode:difference;pointer-events:auto}
+.pk2{position:absolute;right:4px;bottom:4px;display:flex;gap:2px;z-index:5;mix-blend-mode:difference;pointer-events:auto;transition:opacity .9s ease} .cell:not(.done)>.pk2{opacity:0;pointer-events:none}   /* the star and the eye side by side, over the picture, coming with it */
 .pk2 button,.hidpics .pey{width:44px;height:44px;padding:11px;line-height:0;color:#fff;opacity:.8;background:none;border:0;cursor:pointer}
 .pk2 svg,.hidpics .pey svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}
 .pk2 .pst.on svg{fill:currentColor} .pey .x{display:none} .pey.off .x{display:inline} .pk2 button.wait,.hidpics .pey.wait{opacity:.3}
