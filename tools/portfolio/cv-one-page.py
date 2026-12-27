@@ -9,11 +9,12 @@ from docx.oxml import OxmlElement
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 SRC = '/home/claude/s/content/_site/cv.txt'
-OUT = '/home/claude/work/cvout/'
+OUT = os.environ.get('CV_OUT', '/home/claude/work/cvout/')
 SITE = 'https://jjpo.us/s/#/'
-LATIN, HANGUL = 'Georgia', 'Noto Serif KR'
+LATIN, HANGUL = os.environ.get('CV_LATIN', 'Georgia'), os.environ.get('CV_HANGUL', 'Noto Serif KR')
 NAME, BODY = 15, 8.5
 M = 48
+SPACE = {'fr': 1.22, 'en': 1.3, 'kr': 1.22}   # the page filled, never a second one
 _C = '\u1100-\u11FF\u3000-\u303F\u3130-\u318F\u4E00-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF'
 CJK = re.compile('[' + _C + ']+(?:[\\s.,·:;!?\'"‘’“”()\\-]+[' + _C + ']+)*')
 NAMES = {'fr': 'Jean-Julien Pous', 'en': 'Jean-Julien Pous', 'kr': '장줄리앙 푸스'}
@@ -105,18 +106,20 @@ def build(c, l):
         if i: rows.append(None)
         for j, r in enumerate(pt['rows']): rows.append(['' if j else pt['title'], r[0] if r else '', r[1] if len(r) > 1 else '', ' '.join(r[2:])])
     t = doc.add_table(rows=len(rows), cols=4); t.autofit = False; nogrid(t)
-    widths = [88, 44, 170, 197]
+    ind = OxmlElement('w:tblInd'); ind.set(qn('w:w'), '0'); ind.set(qn('w:type'), 'dxa'); t._tbl.tblPr.append(ind)
+    mar = OxmlElement('w:tblCellMar'); lm = OxmlElement('w:left'); lm.set(qn('w:w'), '0'); lm.set(qn('w:type'), 'dxa'); mar.append(lm); t._tbl.tblPr.append(mar)
+    widths = [94, 44, 165, 196]
     lay = OxmlElement('w:tblLayout'); lay.set(qn('w:type'), 'fixed'); t._tbl.tblPr.append(lay)
     for g, w in zip(t._tbl.tblGrid.findall(qn('w:gridCol')), widths): g.set(qn('w:w'), str(int(w * 20)))
     for i, r in enumerate(rows):
         for ci in range(4):
             cell = t.cell(i, ci); cell.width = Pt(widths[ci]); pad0(cell)
-            par = cell.paragraphs[0]; pf = par.paragraph_format; pf.space_after = Pt(0); pf.space_before = Pt(0); pf.line_spacing = 1.18
+            par = cell.paragraphs[0]; pf = par.paragraph_format; pf.space_after = Pt(0); pf.space_before = Pt(0); pf.line_spacing = SPACE[l]
             if r is None:
                 if ci == 0: run(par, ' ', 5)
                 continue
             if ci == 2: works(par, r[2], BODY, l)
-            else: run(par, r[ci], BODY)
+            else: run(par, r[ci] or ' ', BODY)   # an empty cell keeps the size of the text: the lines stay even
     path = OUT + f'cv-{l}.docx'; doc.save(path); return path
 
 if __name__ == '__main__':
