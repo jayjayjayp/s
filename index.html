@@ -907,7 +907,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
      Not for a film with its own direction credit, nor when only the museum is credited */
   const isInst=/installation|immersive/i.test(w['category-en']||''), prodRe=/^(Production|Commissioned|Soutien à la production|Production support|Présenté|Presented|Avec le soutien|Supported by|Dans le cadre|Part of|제작 지원|Merci|Special thanks|감사|Tourné|Shot in|Filmed in)|(제공|지원|상영|촬영)$/;   /* thanks and where it was shot go there too */
   cols2.forEach(([k,list])=>{ if(!list.length) return; const d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T(k); h.dataset.k=k;
-    let cut=list.length; if(k==='credits'){ const i=list.findIndex(x=>prodRe.test(String(x).trim())); if(i>=0) cut=i; if(isInst&&cut>0&&!list.some(x=>/ - (Réalisation|Director|Co-?direct|연출|감독)/i.test(String(x)))) h.textContent=T('with'); }
+    let cut=list.length; if(k==='credits'&&isInst){ const i=list.findIndex(x=>prodRe.test(String(x).trim())); if(i>=0) cut=i; if(cut>0&&!list.some(x=>/ - (Réalisation|Director|Co-?direct|연출|감독)/i.test(String(x)))) h.textContent=T('with'); }
     const after=cut<list.length&&cut>0?el('ul','after'):null;
     list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*[|:\-–]?\s*(https?:\/\/\S+)\s*$/);   /* "label | url": the bar is only a separator */
       if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else li.textContent=x; (after&&list.indexOf(x)>=cut?after:ul).appendChild(li); });
