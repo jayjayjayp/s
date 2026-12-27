@@ -375,10 +375,11 @@ function raw_get($url) {
   $code = 0; $len = null; foreach ($hd as $h) { if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $code = (int)$m[1]; if (preg_match('/^Content-Length:\s*(\d+)/i', $h, $m)) $len = (int)$m[1]; }
   return $code === 200 && $body !== false && ($len === null || strlen($body) === $len) ? $body : null;
 }
+/* the last version, as git itself reads it: the API of GitHub keeps its answers for a minute */
+function git_head() { return preg_match('#([0-9a-f]{40}) refs/heads/' . preg_quote(BRANCH, '#') . '\n#', (string)raw_get('https://github.com/' . REPO . '/info/refs?service=git-upload-pack'), $m) ? $m[1] : ''; }
 function new_maj() {
   global $HERE; $f = "$HERE/maj.php"; $bak = "$HERE/maj-sauvegarde";
-  $j = json_decode((string)raw_get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
-  if (!is_array($j) || !preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '')) return;
+  $j = ['sha' => git_head()]; if (!$j['sha']) return;
   $code = raw_get('https://raw.githubusercontent.com/' . REPO . '/' . $j['sha'] . '/serveur/s/maj.php');
   if ($code === null || strlen($code) < 200 || strlen($code) > 2000000 || strncmp($code, '<?php', 5) !== 0 || strpos($code, 'MAJ-PAGE-OK') === false) return;
   if (is_file($f) && hash_file('sha256', $f) === hash('sha256', $code)) return;
@@ -394,8 +395,7 @@ function new_maj() {
 }
 /* the last version on GitHub and the one installed: a dot on the update sign when they differ (GitHub read at most every ten minutes) */
 function maj_state() { global $HERE, $CACHE; $f = "$CACHE/latest.json"; $j = json_decode((string)@file_get_contents($f), true);
-  if (!is_array($j) || time() - (int)($j['t'] ?? 0) > 600) { $g = json_decode((string)raw_get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
-    $j = ['t' => time(), 'sha' => is_array($g) && !empty($g['sha']) ? $g['sha'] : ($j['sha'] ?? '')]; @file_put_contents($f, json_encode($j)); }
+  if (!is_array($j) || time() - (int)($j['t'] ?? 0) > 600) { $j = ['t' => time(), 'sha' => git_head() ?: ($j['sha'] ?? '')]; @file_put_contents($f, json_encode($j)); }
   $v = json_decode((string)@file_get_contents("$HERE/maj-sauvegarde/version.json"), true); $have = is_array($v) ? (string)($v['sha'] ?? '') : '';
   return ['latest' => $j['sha'], 'have' => $have]; }
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */

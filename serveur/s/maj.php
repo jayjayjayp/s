@@ -55,10 +55,10 @@ function get($url, &$len = null) {
 }
 /* the last version as git itself reads it: true to the second, and without the limit of the API */
 function head_sha() { return preg_match('#([0-9a-f]{40}) refs/heads/' . preg_quote(BRANCH, '#') . '\n#', (string)get('https://github.com/' . REPO . '/info/refs?service=git-upload-pack'), $m) ? $m[1] : null; }
-function latest() { $j = json_decode((string)get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
-  if (is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '')) return [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")];
-  /* the API answers 60 questions an hour at most: past that, the list of branches that git itself reads, which has no such limit (without the message) */
-  return [head_sha(), '', '']; }
+/* [version, date, message]. The API keeps its answers for a minute, and answers 60 questions an hour at most: it only gives the date and the message, when it speaks of the same version */
+function latest() { $h = head_sha(); $j = json_decode((string)get('https://api.github.com/repos/' . REPO . '/commits/' . ($h ?: BRANCH)), true);
+  if (is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '') && (!$h || $h === $j['sha'])) return [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")];
+  return [$h, '', '']; }
 /* the files of one version, all checked; an error message instead if one of them is not right */
 function fetch_all($sha) {
   $out = [];
@@ -147,8 +147,7 @@ if (isset($_GET['auto'])) {
   set_state('checked', time());
   if ($push !== '' && !empty($s['paused'])) { $sha = head_sha() ?: latest()[0]; if (!$sha) exit('github'); refresh_copies($sha); set_state('push', $push); exit('paused, texts done'); }
   if (!empty($s['paused'])) exit('paused');
-  [$sha, $when, $m] = latest(); if ($push !== '' && ($h = head_sha()) && $h !== $sha) { $sha = $h; $m = ''; }   /* the API can be a few seconds late just after a push */
-  if (!$sha) exit('github');
+  [$sha, $when, $m] = latest(); if (!$sha) exit('github');
   $have = installed(); if (($have['sha'] ?? '') === $sha) { if ($push !== '' && $push !== $sha) exit('older'); if ($push !== '') { refresh_copies($sha); set_state('push', $push); } exit('same'); }
   $new = fetch_all($sha); if (is_string($new)) { logit('auto', $sha, $m, $new); exit('bad'); }
   $ch = false; foreach ($new as $f => $code) if (!is_file("$HERE/$f") || hash_file('sha256', "$HERE/$f") !== hash('sha256', $code)) $ch = true;
