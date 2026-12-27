@@ -337,7 +337,7 @@ function sym_ok($r) { $t1 = isset($_GET['t1']) ? (float)$_GET['t1'] : .42; $t2 =
   return $r[0] >= .35 && $r[0] <= .65 && $r[1] < $t1 && $r[2] < $t2; }
 /* the axes written by hand (content/_site/axes.txt): "afterimage 2.1 0.5" (picture 2, its first screen), "afterimage 4 none" */
 function sym_hand() { static $A = null; global $src; if ($A !== null) return $A; $A = [];
-  foreach (@file($src . '/_site/axes.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l_) if (preg_match('/^\s*([a-z0-9-]+)\s+(\d+(?:\.\d)?)\s+(none|0?\.\d+|1)\s*$/', $l_, $m_)) $A[$m_[1] . ' ' . $m_[2]] = $m_[3] === 'none' ? -1 : (float)$m_[3];
+  foreach (@file($src . '/_site/axes.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l_) if (preg_match('/^\s*([a-z0-9-]+)\s+(\d+(?:\.\d)?)\s+(none|hide|0?\.\d+|1)\s*$/', $l_, $m_)) $A[$m_[1] . ' ' . $m_[2]] = $m_[3] === 'none' ? -1 : ($m_[3] === 'hide' ? -2 : (float)$m_[3]);   /* hide: that screen of a split picture is never shown alone */
   return $A; }
 /* each picture, each of its screens: its axis (or -1). All of them at once with ?symall or ?symdbg, a few at a time otherwise */
 function sym_pass(&$items, $dir, $name) {
@@ -350,7 +350,7 @@ function sym_pass(&$items, $dir, $name) {
       $hand = count($b) > 2 ? ($AXES["$name {$it['n']}." . ($i + 1)] ?? null) : ($AXES["$name {$it['n']}"] ?? null); if ($hand !== null) $a = $hand;
       $axs[] = $a; $it['symr'][] = $r; }
     if ($src) imagedestroy($src);
-    if (count($b) > 2) { if (max($axs) > 0) $it['axs'] = $axs; } elseif ($axs[0] > 0) $it['ax'] = $axs[0]; }
+    if (count($b) > 2) { if (max($axs) > 0 || in_array(-2, $axs, true)) $it['axs'] = $axs; } elseif ($axs[0] > 0) $it['ax'] = $axs[0]; }
   unset($it);
 }
 /* a fingerprint of a picture (64 bits, as 16 hex digits): two pictures of the same shot have close fingerprints */

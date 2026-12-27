@@ -9,3 +9,4 @@ afterimage 6.2 0.41
 afterimage 8.1 0.49
 afterimage 8.2 0.31
 breath 5.2 0.27
+afterimage 6.1 hide
