@@ -780,7 +780,18 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     const spare=(ORDER[key].spare||[]).filter(x=>!placed.some(p=>p.it===x)).slice();
     for(let y=0;y<rows&&spare.length;y++) for(let x=0;x<C&&spare.length;x++){ if(occ2[y]&&occ2[y][x]) continue; let wd=1; while(x+wd<C&&!(occ2[y]&&occ2[y][x+wd])&&wd<2) wd++;
       const k=spare.findIndex(it=>fine(it,wd,1))>=0? spare.findIndex(it=>fine(it,wd,1)) : spare.findIndex(it=>fine(it,1,1)); if(k<0) continue; const it=spare.splice(k,1)[0], w2=fine(it,wd,1)? wd : 1;
-      placed.push({it,r:y,c:x,w:w2,h:1}); occ2[y]=occ2[y]||[]; for(let i=0;i<w2;i++) occ2[y][x+i]=1; } }
+      placed.push({it,r:y,c:x,w:w2,h:1}); occ2[y]=occ2[y]||[]; for(let i=0;i<w2;i++) occ2[y][x+i]=1; }
+    /* still a hole on a line (no picture left to put there): one picture of that line takes the room, if it has the pixels for it; the ones after it move along */
+    for(let y=0;y<rows;y++){ const holes=[]; for(let x=0;x<C;x++) if(!(occ2[y]&&occ2[y][x])) holes.push(x); if(!holes.length) continue;
+      const line=placed.filter(p=>p.r===y&&p.h===1&&!p.band).sort((a,b)=>a.c-b.c); if(!line.length) continue;
+      const x0=line[0].c; holes.splice(0,holes.length,...holes.filter(x=>x>x0)); if(!holes.length) continue;
+      const span=line.map(p=>p.w).reduce((a,b)=>a+b,0)+holes.length;
+      if(placed.some(p=>p.r<=y&&p.r+p.h>y&&p.h>1&&p.c>=x0)) continue;   /* a tall picture in the way: left as it is */
+      if(x0+span>C) continue;
+      let k=holes.length, grow=line.map(()=>0);
+      for(let pass=0;pass<C&&k>0;pass++){ let moved=false; for(let j=line.length-1;j>=0&&k>0;j--){ const p=line[j]; if(fine(p.it,p.w+grow[j]+1,1)){ grow[j]++; k--; moved=true; } } if(!moved) break; }
+      if(k>0) continue;
+      let cx=x0; line.forEach((p,j)=>{ p.c=cx; p.w+=grow[j]; cx+=p.w; }); occ2[y]=occ2[y]||[]; for(let x=x0;x<cx;x++) occ2[y][x]=1; } }
   /* the pictures of priority 1: full width, on the grid, slipped in where no picture crosses from one line to the next */
   let rowsAll=rows;
   const rest=bands.filter(b=>!leads.includes(b));
