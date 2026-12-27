@@ -112,27 +112,29 @@ body[data-level="reel"] #pm .pale line{stroke:var(--black)}
 .tile .cap i{opacity:.72;transition:opacity .45s}
 .tile:hover .cap i{opacity:1}
 /* PC: a film strip, frames one under the other in the middle of the screen, the captions hanging to their right */
-body:not(.portrait) .tile{width:var(--tw);position:relative}
-body:not(.portrait) .tile .fr{width:100%}
-body:not(.portrait) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%);transform-origin:0 50%;transition:transform .9s cubic-bezier(.3,.7,.2,1)}
+body:not(.stack) .tile{width:var(--tw);position:relative}
+body:not(.stack) .tile .fr{width:100%}
+body:not(.stack) .tile .cap{position:absolute;left:calc(100% + 1.6em);top:50%;transform:translateY(-50%);transform-origin:0 50%;transition:transform .9s cubic-bezier(.3,.7,.2,1)}
 /* under the hand a frame grows for real: the others step aside, the gaps stay the same; the caption keeps its size, it only lights up */
-body:not(.portrait) .tile:hover{width:calc(var(--tw)*1.06)}
-body:not(.portrait) #rail{gap:calc(var(--g)*.6)}
+body:not(.stack) .tile:hover{width:calc(var(--tw)*1.06)}
+body:not(.stack) #rail{gap:calc(var(--g)*.6)}
+body.portrait:not(.stack) #rail{padding-top:calc(var(--hh) + 48px)}   /* an upright window: the header takes two lines */
+body.slim:not(.stack) #rail{align-items:flex-start}   /* a narrow window: the column goes to the left, the titles keep their place beside it */
 /* the die above the strip */
 #rail .tile{transition:width .9s cubic-bezier(.3,.7,.2,1)}
 #rail .tile:hover{transition:width .45s cubic-bezier(.3,.7,.2,1)}
 /* PC: every title stays readable, dimmed; type and place show only for the frame under the hand, or the one we come from (they keep their room, so the title does not move) */
 @media (hover:hover){
-body:not(.portrait) .tile .cap .ct{opacity:.55;transition:opacity .45s}
-body:not(.portrait) .tile .cap i{opacity:.72}
-body:not(.portrait) .tile .cap i span{opacity:0;transition:opacity .5s ease}
-body:not(.portrait) .tile:hover .cap .ct,body:not(.portrait) .tile.here .cap .ct{opacity:1}
-body:not(.portrait) .tile:hover .cap i span,body:not(.portrait) .tile.here .cap i span{opacity:1}
+body:not(.stack) .tile .cap .ct{opacity:.55;transition:opacity .45s}
+body:not(.stack) .tile .cap i{opacity:.72}
+body:not(.stack) .tile .cap i span{opacity:0;transition:opacity .5s ease}
+body:not(.stack) .tile:hover .cap .ct,body:not(.stack) .tile.here .cap .ct{opacity:1}
+body:not(.stack) .tile:hover .cap i span,body:not(.stack) .tile.here .cap i span{opacity:1}
 /* type, then place: one line after the other, slowly, once the title has lit */
-body:not(.portrait) .tile:hover .cap i span:nth-child(1){transition:opacity 1s ease .15s}
-body:not(.portrait) .tile:hover .cap i span:nth-child(2){transition:opacity 1s ease .55s}
-body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
-body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
+body:not(.stack) .tile:hover .cap i span:nth-child(1){transition:opacity 1s ease .15s}
+body:not(.stack) .tile:hover .cap i span:nth-child(2){transition:opacity 1s ease .55s}
+body:not(.stack) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
+body:not(.stack) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 }
 .tile:hover .cap{opacity:1}
 .tile.here .cap{opacity:1}
@@ -323,15 +325,15 @@ body.portrait #pm svg{width:46px;height:46px}
 body.portrait #pm button{padding:14px}
 body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 72px),-50%)}
 /* phone: no hand to hover with, so the frame at mid-height of the screen is the one that lights up; the room at the end lets the last one reach the middle, no more */
-body.portrait .tile{display:block;width:var(--tw)} body.portrait .tile .fr{width:100%;opacity:.8;transition:opacity .9s ease}
-body.portrait .tile .fr video,body.portrait .tile:hover .fr video{filter:grayscale(1)}
-body.portrait .tile.foc .fr{opacity:1;transition:opacity .45s ease} body.portrait .tile.foc .fr video{filter:none;transition:opacity .6s,filter .45s ease}
+body.stack .tile{display:block;width:var(--tw)} body.stack .tile .fr{width:100%;opacity:.8;transition:opacity .9s ease}
+body.stack .tile .fr video,body.stack .tile:hover .fr video{filter:grayscale(1)}
+body.stack .tile.foc .fr{opacity:1;transition:opacity .45s ease} body.stack .tile.foc .fr video{filter:none;transition:opacity .6s,filter .45s ease}
 /* the whole picture (16:9) from edge to edge, where the reel only shows an upright cut of it; the caption under them on one line: the title, then as much of the type and the place as fits (fitCaps) */
-body.portrait .tile .cap{box-sizing:border-box;width:100%;padding:8px var(--m) 0;display:flex;align-items:baseline;gap:.8em;white-space:nowrap;overflow:hidden;opacity:.6;transition:opacity .45s ease} body.portrait .tile.foc .cap{opacity:1}
-body.portrait .tile .cap i{margin:0;opacity:0;transition:opacity .5s ease} body.portrait .tile.foc .cap i{opacity:.72;transition:opacity 1s ease .2s}
-body.portrait .tile .cap i span{display:inline!important} body.portrait .tile .cap i.both span+span:before{content:", "}
-body.portrait .tile .cap i.last span:not(:last-child),body.portrait .tile .cap i.first span:not(:first-child),body.portrait .tile .cap i.none{display:none!important}
-body.portrait #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)}
+body.stack .tile .cap{box-sizing:border-box;width:100%;padding:8px var(--m) 0;display:flex;align-items:baseline;gap:.8em;white-space:nowrap;overflow:hidden;opacity:.6;transition:opacity .45s ease} body.stack .tile.foc .cap{opacity:1}
+body.stack .tile .cap i{margin:0;opacity:0;transition:opacity .5s ease} body.stack .tile.foc .cap i{opacity:.72;transition:opacity 1s ease .2s}
+body.stack .tile .cap i span{display:inline!important} body.stack .tile .cap i.both span+span:before{content:", "}
+body.stack .tile .cap i.last span:not(:last-child),body.stack .tile .cap i.first span:not(:first-child),body.stack .tile .cap i.none{display:none!important}
+body.stack #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 </style>
@@ -398,13 +400,18 @@ const DUR=matchMedia('(prefers-reduced-motion: reduce)').matches?1:900*(/[?&]slo
   EZ='cubic-bezier(.65,0,.35,1)';
 const later=(f,t)=>setTimeout(f,t);
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
-let VW, VH, portrait=false, M=40, G=12, HH=64;   /* HH: the height the header takes */
+let VW, VH, portrait=false, stack=false, M=40, G=12, HH=64;   /* HH: the height the header takes */
 function measure(){ VW=innerWidth; VH=innerHeight; portrait=VW<VH*0.95; document.body.classList.toggle('portrait',portrait);
   M=Math.round(clamp((portrait?0.075:0.045)*VW,18,88)); G=Math.round(clamp(0.0045*VW,4,10));
   const r=document.documentElement.style; r.setProperty('--m',M+'px'); r.setProperty('--g',G+'px'); HH=portrait?110:Math.round(M*1.6); r.setProperty('--hh',HH+'px'); r.setProperty('--vh',VH+'px');
   const C=cols(), U=(VW-2*M-(C-1)*G)/C, z=C>=5?3:C===4?2:C; r.setProperty('--zw',Math.round(portrait? z*U+(z-1)*G : Math.min(z*U+(z-1)*G, VW/2-M-70))+'px');   /* the title never reaches the − + at the centre */
   r.setProperty('--air',Math.round(clamp(VH*0.16,80,220))+'px');
-  const TW=portrait? Math.round(Math.min(VW,VH*1.1)) : Math.round(clamp(VW*0.24,240,460)); r.setProperty('--tw',TW+'px'); r.setProperty('--cw',(portrait? TW : Math.round(clamp(VW*0.22,220,380)))+'px');   /* phone: from edge to edge */ r.setProperty('--ta','16/9'); }
+  /* Selected works: the titles go under the clips only on a really small screen (a phone held upright), whatever its shape otherwise;
+     beside, the clips keep about the same size from a narrow window to a laptop (JJ, 27/12) */
+  stack=VW<560; const TW=stack? Math.min(VW,440) : Math.round(clamp(VW*0.24,320,460)), slim=!stack&&(VW-TW)/2<220+M;
+  document.body.classList.toggle('stack',stack); document.body.classList.toggle('slim',slim);
+  const CW=stack? TW : Math.min(380,Math.max(220,Math.round(VW*0.22)),Math.floor(slim? VW-TW-2*M-28 : (VW-TW)/2-36));
+  r.setProperty('--tw',TW+'px'); r.setProperty('--cw',CW+'px'); r.setProperty('--ta','16/9'); }
 /* the two directions: the reel runs along AX, the pages are along DP (the depth) */
 /* the scroll is always vertical: the reel runs up and down, a work's page is to its right (computer and phone alike) */
 const AX=()=>'Y', DP=()=>'X';
@@ -599,7 +606,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
     else if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
       const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
-      a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!portrait) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!portrait) v.pause(); }); }
+      a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!stack) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!stack) v.pause(); }); }
     else { const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p=(w.pictures||[]).slice().sort((x,y)=>x.n-y.n)[0], f=films(w)[0];
       st.src= p? IMG+(w.dir||'')+(p.file||'') : f? posterOf(w,f.g) : ''; fr.appendChild(st); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
@@ -616,27 +623,28 @@ function stripPlay(on){ $$('.tile video',rail).forEach(v=>{ if(on) stripObs.obse
    the line of focus starts on the first frame and joins the middle as the strip scrolls: every frame gets its turn */
 let focT=null;
 const tileMid=t=>t.offsetTop+t.offsetHeight/2;
-function focusStrip(){ if(!portrait||level!=='strip') return; const ts=$$('.tile',rail); if(!ts.length) return;
-  const y=stripEl.scrollTop; $('#hd').style.transform= y>0? 'translateY('+(-Math.min(y,400))+'px)' : '';   /* the header leaves with the strip, as on a page: no title slides under it */
+function focusStrip(){ if(level!=='strip') return; const ts=$$('.tile',rail); if(!ts.length) return;
+  const y=stripEl.scrollTop; $('#hd').style.transform= y>0&&(portrait||document.body.classList.contains('slim'))? 'translateY('+(-Math.min(y,400))+'px)' : '';   /* the header leaves with the strip, as on a page: no title slides under it */
+  if(!stack) return;
   const at=Math.min(y+VH/2,tileMid(ts[0])+2*y); let best=ts[0];
   ts.forEach(t=>{ if(Math.abs(tileMid(t)-at)<Math.abs(tileMid(best)-at)) best=t; });
   if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>{ if(!v._go) v.pause(); }); }
   clearTimeout(focT); focT=later(()=>{ if(level!=='strip') return; const v=$('video',best); if(!v) return; if(v._go){ v._want=1; v._go(); } else if(!v.src){ v.preload='auto'; v.src=v.dataset.src; } if(v.paused) v.play().catch(()=>{}); },140); }   /* its clip plays once the strip rests on it, not on the way */
 stripEl.addEventListener('scroll',focusStrip,{passive:true});
 /* the strip: the + stands on the frame in focus (on a phone the one at mid-height, on a computer the one nearest the middle of the screen) and opens it */
-const stripFocus=()=>{ const ts=$$('.tile',rail); if(!ts.length) return null; if(portrait) return $('.tile.foc',rail)||ts[0];
+const stripFocus=()=>{ const ts=$$('.tile',rail); if(!ts.length) return null; if(stack) return $('.tile.foc',rail)||ts[0];
   let best=null, bd=1e9; ts.forEach(t=>{ const r=$('.fr',t).getBoundingClientRect(), d=Math.hypot(r.left+r.width/2-VW/2,r.top+r.height/2-VH/2); if(d<bd){ bd=d; best=t; } }); return best; };
 let pmRaf=0;
 function stripPm(){ cancelAnimationFrame(pmRaf); if(level!=='strip'){ pm.style.left=pm.style.top=''; return; } pmRaf=requestAnimationFrame(()=>{ const t=stripFocus(); if(!t) return; const r=$('.fr',t).getBoundingClientRect(); pm.style.left=(r.left+r.width/2)+'px'; pm.style.top=(r.top+r.height/2)+'px'; }); }
 stripEl.addEventListener('scroll',stripPm,{passive:true}); addEventListener('resize',stripPm);
 function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug)||(tx(w,'subtitle')||'').split(' · ')[0];   /* a work without a clip: its type */ $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); if(sub){ const i=el('i'); putSub(i,sub); $('.cap',a).appendChild(i); } }); fitCaps(); }
 /* phone: the caption holds on one line without being cut: type and place, or the place alone, or the type alone, or only the title */
-function fitCaps(){ if(!portrait) return; $$('.tile .cap',rail).forEach(c=>{ const ct=$('.ct',c), i=$('i',c), fits=()=>c.scrollWidth<=c.clientWidth;
+function fitCaps(){ if(!stack) return; $$('.tile .cap',rail).forEach(c=>{ const ct=$('.ct',c), i=$('i',c), fits=()=>c.scrollWidth<=c.clientWidth;
   if(i) for(const k of ['both','last','first','none']){ i.className=k; if(fits()) break; } }); }
 const tileOf=slug=>$(`.tile[data-slug="${CSS.escape(slug)}"]`,rail);
 function frameRect(slug){ const t=tileOf(slug); return t? $('.fr',t).getBoundingClientRect() : {left:VW/2,top:VH/2,width:1,height:1}; }
 function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr',t);
-  if(portrait){ const c=tileMid(t); stripEl.scrollTop=Math.max(c-VH/2,(c-tileMid($('.tile',rail)))/2); focusStrip(); }
+  if(stack){ const c=tileMid(t); stripEl.scrollTop=Math.max(c-VH/2,(c-tileMid($('.tile',rail)))/2); focusStrip(); }
   else stripEl.scrollTop=t.offsetTop+f.offsetHeight/2-VH/2;
   $$('.tile',rail).forEach(x=>x.classList.toggle('here',x===t)); }
 /* phone: between the tall reel and a frame of the index, the window on the clip changes shape, never the picture (it stays "cover") */
