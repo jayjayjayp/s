@@ -85,6 +85,20 @@ function couverture_import($tree) {
   @file_put_contents($CACHE . '/couvertures.json', json_encode($own));
 }
 
+/* the cover of a film made from one of the pictures already on the server (img/<folder>/<file>), 1920 wide at the most, never touching the picture itself */
+function cover_from_img($g, $file) {
+  global $CFG; if (empty($CFG['img']) || !function_exists('imagecreatefromstring')) return '';
+  $f = ''; foreach (array_merge(glob($CFG['img'] . '/' . $file) ?: [], glob($CFG['img'] . '/*/' . $file) ?: []) as $x) if (is_file($x)) { $f = $x; break; }
+  if ($f === '') return '';
+  $stem = $g . '-img' . substr(md5($file . '@' . filemtime($f)), 0, 8); $base = $CFG['img'] . '/_t/posters/' . $stem;
+  if (is_file($base . '.jpg')) return $stem;
+  if (!budget() || !($src = img_open($f))) return '';
+  $W = min(1920, imagesx($src)); $H = (int)round(imagesy($src) * $W / imagesx($src)); $im = imagecreatetruecolor($W, $H);
+  imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
+  @mkdir(dirname($base), 0755, true); imageinterlace($im, true); if (!imagejpeg($im, $base . '.jpg', 88)) return ''; if (function_exists('imagewebp')) imagewebp($im, $base . '.webp', 86);
+  return $stem;
+}
+
 /* grid pictures taken from the films (grille/<images name>/<second>.jpg on GitHub): each one is copied once into the work's own
    folder of pictures, under the next free number (jean-julien-pous--<name>--N.jpg). Nothing there is ever replaced or deleted,
    and a picture already copied is never copied again (cache/grille.json). A few per check, so that no visit waits long. */
@@ -218,6 +232,8 @@ function work($file) {
   $w['films'] = plain($s, 'BUNNY ID');
   $w['player'] = strtolower(trim(implode(' ', plain($s, 'PLAYER'))));   /* 'tabs': all the films of the work in one player, one tab each */
   $w['posters'] = []; $w['plocal'] = []; static $OWN = null; if ($OWN === null) $OWN = @json_decode(@file_get_contents($GLOBALS['CACHE'] . '/couvertures.json'), true) ?: [];
+  static $HANDC = null; if ($HANDC === null) { $HANDC = []; foreach (preg_split('/\R/', (string)@file_get_contents($GLOBALS['CACHE'] . '/content/_site/couvertures.txt')) as $l) if (preg_match('/^([0-9a-f-]{36})\s+([\w.-]+\.(?:jpe?g|png))\s*$/i', trim($l), $m)) $HANDC[$m[1]] = $m[2]; }
+  foreach ($HANDC as $g_ => $file_) if (!isset($OWN[$g_]) && ($st_ = cover_from_img($g_, $file_))) $OWN[$g_] = $st_;   /* a film's cover taken from one of JJ's own pictures on the server (content/_site/couvertures.txt: <film id> <file>) */
   foreach ($w['films'] as $f) { $g = trim(explode('|', $f)[0]); if (preg_match('/^[0-9a-f-]{30,}$/i', $g) && ($u = poster($g))) { $w['posters'][$g] = $u; if (isset($OWN[$g]) && is_file($GLOBALS['CFG']['img'] . '/_t/posters/' . $OWN[$g] . '.jpg')) $w['plocal'][$g] = $OWN[$g]; elseif ($n = localposter($g, $u)) $w['plocal'][$g] = $n; } }   /* JJ's own cover first */
   foreach (['awards' => 'AWARDS', 'screenings' => 'SCREENINGS', 'broadcasting' => 'BROADCASTING', 'links' => 'LINKS',
             'views' => 'INSTALLATION VIEWS', 'quote' => 'QUOTE', 'old' => 'OLD URL'] as $k => $K) $w[$k] = plain($s, $K);

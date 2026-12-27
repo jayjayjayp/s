@@ -1,0 +1,3 @@
+# A film's cover taken from one of JJ's pictures on the server, instead of Bunny's (which has the title written over it).
+# One line per film: <Bunny film id> <file name in img>
+ad70f72e-45b0-4abd-b6d8-6213483e7be4 jean-julien-pous--seeking-you--10a.jpg
