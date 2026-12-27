@@ -26,9 +26,9 @@ const range = (a, b) => String.fromCharCode(a) + '-' + String.fromCharCode(b);
 const CJK = '[' + range(0x1100, 0x11FF) + range(0x3000, 0x303F) + range(0x3130, 0x318F) + range(0x4E00, 0x9FFF) + range(0xAC00, 0xD7AF) + range(0xFF00, 0xFFEF) + ']+';
 
 const WORDS = {
-  fr: { name: 'Jean-Julien Pous', portfolio: 'Portfolio', view: "Voir l'oeuvre", cv: 'CV', contact: 'jjpo.us  ·  jj@jjpo.us' },
-  en: { name: 'Jean-Julien Pous', portfolio: 'Portfolio', view: 'View the work', cv: 'CV', contact: '(jj@) jjpo.us' },
-  kr: { name: '장줄리앙 푸스', portfolio: '포트폴리오', view: '작품 보기', cv: '약력', contact: '(jj@) jjpo.us' },
+  fr: { name: 'Jean-Julien Pous', portfolio: 'Portfolio', view: "Voir l'oeuvre", cv: 'CV', contact: 'jjpo.us  ·  jj\u0040jjpo.us' },
+  en: { name: 'Jean-Julien Pous', portfolio: 'Portfolio', view: 'View the work', cv: 'CV', contact: '(jj\u0040) jjpo.us' },
+  kr: { name: '장줄리앙 푸스', portfolio: '포트폴리오', view: '작품 보기', cv: '약력', contact: '(jj\u0040) jjpo.us' },
 };
 
 /* ---------- what runs ---------- */
@@ -244,7 +244,7 @@ function cvRows(site, l) {
     if (i) rows.push(['', '', '', '']);
     pt.rows.forEach((r, j) => rows.push([j ? '' : pt.title, r[0] || '', r[1] || '', r.slice(2).join(' ') || '']));
   });
-  return { intro: cv.intro, rows };
+  return { intro: cv.intro.replace(' (at) ', '\u0040'), rows };   // the address is never in clear on GitHub
 }
 function cv(s, p, site, l) {
   const { intro, rows } = cvRows(site, l), top = 44.6, size = Math.min(SMALL, (H - top - 40) / ((rows.length + 2) * 1.25));

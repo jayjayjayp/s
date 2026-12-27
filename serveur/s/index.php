@@ -366,6 +366,13 @@ function ndx_import_() {
   if ($r = $q("SELECT hit_country, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT GROUP BY hit_country ORDER BY n DESC")) while ($x = $r->fetch_row()) $o['countries'][strtoupper(trim((string)$x[0])) ?: '?'] = (int)$x[1];
   if ($r = $q("SELECT hit_referrer, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT AND hit_referrer <> '' GROUP BY hit_referrer")) while ($x = $r->fetch_row()) { $f = st_ref((string)$x[0]); if ($f) { $k = $f[0] . '|' . $f[1]; $o['refs'][$k] = ($o['refs'][$k] ?? 0) + (int)$x[1]; } }   /* only the kind and the site: never the address it came from */
   arsort($o['refs']); $o['refs'] = array_slice($o['refs'], 0, 40, true);
+  /* the same by day, for the statistics page: search engine, network or site; for a site, the page that sends the most people (without what follows the ?). The guesses of robots under jjpous.com (/wp/, /blog2/…) are left out, only its front page counts */
+  $o['refd'] = []; $o['refu'] = []; $ru = [];
+  if ($r = $q("SELECT DATE(hit_time) d, hit_referrer, COUNT(*) n FROM " . $T('stats') . " WHERE NOT $BOT AND hit_referrer <> '' GROUP BY d, hit_referrer")) while ($x = $r->fetch_row()) { $f = st_ref((string)$x[1]); if (!$f || !preg_match('#^https?://#i', (string)$x[1])) continue;
+    $pa = (string)parse_url((string)$x[1], PHP_URL_PATH); if ($f[1] === 'jjpous.com' && trim($pa, '/') !== '') continue;
+    $k = $f[0] . '|' . $f[1]; $o['refd'][$x[0]][$k] = ($o['refd'][$x[0]][$k] ?? 0) + (int)$x[2];
+    if ($f[0] === 'l') { $u = preg_replace('/[?#].*$/', '', (string)$x[1]); $ru[$f[1]][$u] = ($ru[$f[1]][$u] ?? 0) + (int)$x[2]; } }
+  foreach ($ru as $h => $us) { arsort($us); $o['refu'][$h] = substr((string)array_key_first($us), 0, 300); }
   if ($r = $q("SELECT stor_url, stor_count FROM " . $T('stats_exhibits') . " ORDER BY stor_count DESC LIMIT 80")) while ($x = $r->fetch_row()) { $u = (string)parse_url((string)$x[0], PHP_URL_PATH) ?: '/'; $o['exhibits'][$u] = ($o['exhibits'][$u] ?? 0) + (int)$x[1]; }
   $one = function ($sql) use ($q) { $r = $q($sql); return $r ? (int)($r->fetch_row()[0] ?? 0) : -1; }; $rows = $one("SELECT COUNT(*) FROM " . $T('stats')); $bots = $one("SELECT SUM($BOT) FROM " . $T('stats'));
   $o['check'] = ['rows' => $rows, 'rows_summed' => array_sum(array_column($o['days'], 0)), 'robots' => $bots, 'months' => count($o['months']), 'months_hits' => array_sum(array_column($o['months'], 0))];

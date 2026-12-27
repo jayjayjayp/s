@@ -243,6 +243,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .about .contact{font-size:var(--fx);line-height:1.6} .about .contact .grp+.grp{margin-top:2.6em} .about .contact h3{margin:0 0 .25em}   /* tight inside a group, wide between groups */
 .about .contact a,.about .collab a{border-bottom:1px solid rgba(255,255,255,.3)}
 
+.about .contact a.ml{display:inline-flex} .ml i{font-style:normal} .ml .z{display:none} .ml .t::before{content:'\0040'}
 .about .contact a.ig{border:0;display:inline-flex;align-items:center;justify-content:flex-start;min-width:44px;min-height:44px;margin:-10px 0 -10px calc(-1.15em*3/24);color:var(--ink)}   /* the drawn square starts on the text's left edge */   /* the Instagram sign: as tall as the text, 44 px to the finger */
 .about .contact a.ig svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.3}
 @media (min-width:961px){ body:not(.portrait) .about .contact{float:right;width:calc(50% - var(--g)*2);margin:0} body:not(.portrait) .about .nl,body:not(.portrait) .about .rights{clear:both} }
@@ -358,7 +359,7 @@ const L={
  fr:{f_type:'type',f_dur:'durée',f_fmt:'format',f_year:'année',f_setup:'dispositif',saving:'Enregistrement…',saved:'Enregistré.',savedtr:'Enregistré, et traduit en',savedwait:'Enregistré. Les autres langues suivront.',same:'Rien n\'a changé.',notsaved:'Pas enregistré : réessaie depuis le CMS.',watch:'Voir',ch1:'Un écran',dip:'Diptyque',ch2:'Deux écrans',ch3:'Trois écrans',cube:"Quatre écrans carrés en cube",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce','Original cut':'Montage original','Busan Museum':'Musée de Busan',Color:'Couleur','Black and white':'Noir et blanc',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',with:'Avec',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',collab:'Regular collaborators',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
  kr:{f_type:'형식',f_dur:'길이',f_fmt:'포맷',f_year:'연도',f_setup:'설치 구성',saving:'저장 중…',saved:'저장했습니다.',savedtr:'저장하고 번역했습니다:',savedwait:'저장했습니다. 다른 언어는 곧 이어집니다.',same:'바뀐 것이 없습니다.',notsaved:'저장하지 못했습니다. CMS에서 다시 시도해 주세요.',watch:'보기',ch1:'싱글채널',dip:'2부작',ch2:'2채널',ch3:'3채널',cube:'4채널, 정사각형 스크린 큐브',curved:'곡면 스크린, 바닥과 천장 거울',film:'영상',Prologue:'프롤로그','In space':'공간','Full film':'전체 영상',Trailer:'예고편','Original cut':'오리지널 편집','Busan Museum':'부산박물관',Color:'컬러','Black and white':'흑백',Floor:'바닥',Wall:'벽',Drain:'배수로',shuffle:'섞기',about:'비디오 아티스트',works:'선별 작품',com:'의뢰 작업',credits:'크레딧',with:'함께',awards:'수상',screenings:'상영 및 전시',broadcasting:'방송',links:'링크',making:'메이킹',views:'설치 전경',flat:'평면',space:'3D',site:'현장',image:'이미지',view:'설치 전경',detail:'세부',next:'다음',contact:'연락처',collab:'Regular collaborators',news:'뉴스레터',mailph:'이메일 주소',subscribe:'구독',thanks:'감사합니다. 확인을 위해 새 탭에서 Mailchimp가 열립니다.',badmail:'이메일 주소를 확인해 주세요.',rights:'모든 권리 보유. 인공지능 학습을 포함한 텍스트 및 데이터 마이닝을 허용하지 않습니다 (EU 지침 2019/790 제4조).'}};
 /* the word that opens a film in its room, in one place (it was 3D): change it here only */
-const SPACEW={en:'In space',fr:"Dans l'espace",kr:'공간'}; ['en','fr','kr'].forEach(l=>{ L[l].space=SPACEW[l]; });
+const SPACEW={en:'In space',fr:"Dans l'espace",kr:'공간'}; ['en','fr','kr'].forEach(l=>{ L[l].space=L[l]['In space']=SPACEW[l]; L[l]['On site']=L[l].site; });   /* the same words as names of films (PLAYER tabs: Instant Karma) */
 let lang=(()=>{ if(window.START&&L[START.l]) return START.l;   /* an address in a language (fr/…, kr/…) opens the site in it, for this visit */
   try{ const s=localStorage.getItem('lang'); if(L[s]) return s; }catch(e){}
   const n=(navigator.language||'en').slice(0,2); return n==='fr'?'fr':n==='ko'?'kr':'en'; })();
@@ -967,7 +968,17 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
 /* *words between stars* are titles: in italics */
 const para=x=>{ const q=el('p'); x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(i%2){ const e=el('em'); e.textContent=t; q.appendChild(e); } else q.appendChild(document.createTextNode(t)); }); return q; };
 /* the address is never written in the page: it is put together when it is shown */
-const unmail=x=>{ try{ return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
+const unmail=x=>{ try{ if(x[1]==='~'){ const b=x.slice(2).match(/../g).map(h=>parseInt(h,16)), k=b.splice(0,8); return b.map((c,i)=>String.fromCharCode((c^k[i%8]^(i*37+11))&255)).reverse().join(''); }
+  return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
+/* the address as people see it, never as a robot reads it, even one that runs the page: the letters are out of order in the page and put back by the style sheet,
+   among letters nobody sees; the @ is drawn by the style sheet; the real address exists only during a click or a copy */
+function mailWord(x){ const a=el('a','ml'), m=unmail(x), L=[...m].map((c,i)=>({c,i})), Z='abcdefghijklmnoprstu.'; a.href='#'; a.setAttribute('aria-label','E-mail');
+  for(let i=0;i<7;i++) L.push({c:Z[Math.floor(Math.random()*Z.length)],i:-1}); for(let i=L.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [L[i],L[j]]=[L[j],L[i]]; }
+  L.forEach(({c,i})=>{ const s=el('i',c==='\x40'?'t':i<0?'z':''); if(c!=='\x40') s.textContent=c; if(i>=0) s.style.order=i; s.setAttribute('aria-hidden','true'); a.appendChild(s); });
+  const real=()=>['mai','lto:',unmail(x)].join(''); a.addEventListener('click',e=>{ e.preventDefault(); location.href=real(); });
+  a.addEventListener('contextmenu',()=>{ a.href=real(); setTimeout(()=>{ a.href='#'; },4000); });
+  document.addEventListener('copy',e=>{ const s=getSelection(); if(a.isConnected&&s.rangeCount&&s.containsNode(a,true)&&!s.isCollapsed){ const o=s.toString(), t=a.innerText; e.preventDefault(); e.clipboardData.setData('text/plain',o.includes(t)&&o.length>t.length? o.replace(t,unmail(x)) : unmail(x)); } });
+  return a; }
 function collabFill(k){ k.replaceChildren(); const kh=el('h3'); kh.textContent=T('collab'); k.appendChild(kh);
   (SITE.collab||[]).forEach(x=>{ const dv=el('div'), a=el(x.u?'a':'span'); a.textContent=lang==='kr'&&x.kr? x.kr : x.n; if(x.u){ a.href=x.u; a.target='_blank'; a.rel='noopener'; } dv.appendChild(a); k.appendChild(dv); }); }
 function aboutPage(p,inn){ p.classList.add('about');
@@ -978,10 +989,8 @@ function aboutPage(p,inn){ p.classList.add('about');
   const c=section('contact'), gp=el('div','grp'), gc=el('div','grp'), h=el('h3'); h.textContent=T('contact'); gc.appendChild(h); c.append(gp,gc); inn.append(c,d);
   /* the people I work with again and again, last in the block: each name a link to their own page (COLLABORATORS in site.txt) */
   if((SITE.collab||[]).length){ const k=el('div','grp collab'); collabFill(k); c.appendChild(k); }
-  (SITE.contact||[]).filter(x=>/^(mail:|https:\/\/)\S+$/.test(x)).forEach(x=>{ const a=el('a'), dv=el('div');   /* an address or a link alone on its line, nothing else */
-    if(/^mail:/.test(x)){ const m=unmail(x), [u,dm]=m.split('@'); a.append(document.createTextNode(u),el('span',null,'&#64;'),document.createTextNode(dm||'')); a.href='#';
-      a.addEventListener('click',e=>{ e.preventDefault(); location.href='mai'+'lto:'+unmail(x); }); }
-    else if(/instagram\.com/.test(x)){ a.className='ig'; a.setAttribute('aria-label','Instagram'); a.href=x; a.target='_blank'; a.rel='noopener';   /* Instagram: its sign alone, drawn in the colour of the text */
+  (SITE.contact||[]).filter(x=>/^(mail:|m~|https:\/\/)\S+$/.test(x)).forEach(x=>{ const isM=/^m(ail:|~)/.test(x), a=isM? mailWord(x) : el('a'), dv=el('div');   /* an address or a link alone on its line, nothing else */
+    if(isM); else if(/instagram\.com/.test(x)){ a.className='ig'; a.setAttribute('aria-label','Instagram'); a.href=x; a.target='_blank'; a.rel='noopener';   /* Instagram: its sign alone, drawn in the colour of the text */
       a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r=".6"/></svg>'; }
     else { a.textContent=x.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''); a.href=x; a.target='_blank'; a.rel='noopener'; }
     dv.appendChild(a); gc.appendChild(dv); });

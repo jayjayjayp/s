@@ -446,73 +446,67 @@ function bunny_state() {
 /* ---------- the passage and picture editor of a work page: its script (cms.php?js=editor), the same for all ---------- */
 if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: public, max-age=300'); header('X-Content-Type-Options: nosniff');
   echo <<<'JS'
-/* The editor of a work's passages and pictures, on its CMS page (cms.php?w=<work>), on a phone as on a computer.
-   The film plays from Bunny (hls.js). One picture at a time: the arrows (or ◀ ▶) step one frame, with Shift one second; Space plays and pauses.
-   A passage is only its start: it plays the reel's length (Settings), shown here in a loop. A picture taken goes into a tray, then into the grid,
-   in the film's order, numbered after the pictures already there (none is ever replaced). It is taken from the film's original file when
-   this browser can read it (ED.orig, given by the CMS page only), otherwise from the best level of the stream, and the tray says which. */
+/* The film of a work on its CMS page (cms.php?w=<work>): the player and, under it, one timeline.
+   A touch on the timeline puts a cue: a passage of the reel starts there, and a band shows the seconds kept (the same length for all, Settings).
+   A band is dragged to move it, × takes it away. Sliding along the timeline only looks through the film. The film plays from Bunny (hls.js).
+   Keys: Space plays and pauses, the arrows step one frame (with Shift one second), Delete takes the chosen band away.
+   A picture taken goes into a tray, then into the grid, numbered after the pictures already there (none is ever replaced). It is taken from the film's
+   original file when this browser can read it (ED.orig), otherwise from the best level of the stream, and the tray says which. */
 (function(){
   const C=window.ED; if(!C||!C.films||!C.films.length) return;
   const box=document.getElementById('ed'); if(!box) return;
-  const T=C.T, L=+C.len||10, $=s=>box.querySelector(s);
-  let fi=0, h=null, fps=25, loopS=null, rows=(C.rows||[]).map(r=>({...r})), shots=[], dirty=false;
-  const pad=n=>String(n).padStart(2,'0');
-  const fmt=t=>{ t=Math.max(0,t||0); const m=Math.floor(t/60), s=t-m*60; return m+':'+pad(Math.floor(s))+'.'+pad(Math.floor((s%1)*100)); };
-  box.innerHTML='<div class="ed-1"><div class="ed-v"><video playsinline muted preload="auto"></video></div>'
-    +'<input type="range" class="ed-r" min="0" max="1" step="0.01" value="0" aria-label="'+T.time+'">'
-    +'<div class="ed-bar"><button type="button" data-a="back" title="'+T.back+'">◀</button><button type="button" data-a="play">'+T.play+'</button><button type="button" data-a="fwd" title="'+T.fwd+'">▶</button>'
-    +'<span class="ed-t">0:00.00</span>'+(C.films.length>1? '<select class="ed-f">'+C.films.map((f,i)=>'<option value="'+i+'">'+(f.l||('Film '+(i+1)))+'</option>').join('')+'</select>' : '')+'</div>'
-    +'<div class="ed-bar"><button type="button" data-a="add">'+T.add+'</button><button type="button" data-a="shot">'+T.shot+'</button></div></div><div class="ed-2">'
-    +'<h3>'+T.passages+'</h3><div class="ed-rows"></div>'
-    +'<div class="ed-bar"><button type="button" data-a="save">'+T.save+'</button><small class="ed-msg"></small></div>'
-    +'<h3>'+T.pictures+'</h3><div class="ed-shots"></div>'
-    +'<div class="ed-bar"><button type="button" data-a="up">'+T.up+'</button><small class="ed-umsg"></small></div></div>';
-  const v=$('video'), R=$('.ed-r'), tl=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
-  const say=(e,t)=>{ e.textContent=t||''; };
+  const T=C.T, L=+C.len||10, $=s=>box.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+  let fi=Math.max(0,C.films.findIndex(f=>f.g)), h=null, fps=25, loopS=null, sel=null, rows=(C.rows||[]).map(r=>({...r})), shots=[], dirty=false;
+  const pad=n=>String(n).padStart(2,'0'), fmt=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+pad(Math.floor(t%60)); };
+  box.innerHTML=(C.films.length>1? '<div class="ed-fs">'+C.films.map((f,i)=>f.g? '<button type="button" data-f="'+i+'">'+esc(f.l)+'<sup></sup></button>' : '').join('')+'</div>' : '')
+    +'<div class="ed-v"><video playsinline muted preload="auto"></video><i class="ed-pp"></i></div>'
+    +'<div class="ed-tl"><div class="ed-bs"></div><b class="ed-ph"></b><span class="ed-tip"></span></div>'
+    +'<div class="ed-bar"><button type="button" data-a="play">'+T.play+'</button><span class="ed-t"></span><small class="ed-len">'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
+    +'<button type="button" data-a="shot" class="lnk ed-sh">'+T.shot+'</button></div>'
+    +'<div class="ed-shots"></div><div class="ed-bar ed-ub" hidden><button type="button" data-a="up">'+T.up+'</button></div><small class="ed-umsg"></small>';
+  const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
+  const say=(e,t)=>{ e.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1);
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
-  function load(i,t){ fi=i; loopS=null; if(h){ h.destroy(); h=null; } const u=C.stream+C.films[i].g+'/playlist.m3u8';
-    needHls().then(()=>{
+  function load(i,t){ fi=i; loopS=null; if(h){ h.destroy(); h=null; } say(msg,dirty? T.unsaved : ''); const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
+    const plain=()=>{ if(h){ h.destroy(); h=null; } v.src=v.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); };
+    needHls().then(()=>{ if(fi!==i) return;
       if(window.Hls&&Hls.isSupported()){ h=new Hls({maxBufferLength:20,startPosition:t||0}); h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const fr=(x.levels||[]).map(l=>l.frameRate||parseFloat((l.attrs||{})['FRAME-RATE'])).find(n=>n>0); if(fr) fps=fr; });
-        h.loadSource(u); h.attachMedia(v); }
-      else { v.src=u; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); } });
+        h.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) plain(); }); h.loadSource(u); h.attachMedia(v); }
+      else plain(); });
     draw(); }
-  v.addEventListener('loadedmetadata',()=>{ R.max=v.duration||1; });
-  v.addEventListener('timeupdate',()=>{ if(loopS!=null&&v.currentTime>=Math.min(loopS+L,v.duration-.05)) v.currentTime=loopS; R.value=v.currentTime; tl.textContent=fmt(v.currentTime); });
-  v.addEventListener('seeked',()=>{ R.value=v.currentTime; tl.textContent=fmt(v.currentTime); });
-  v.addEventListener('play',()=>{ $('[data-a=play]').textContent=T.pause; }); v.addEventListener('pause',()=>{ $('[data-a=play]').textContent=T.play; });
-  R.addEventListener('input',()=>{ loopS=null; v.currentTime=+R.value; });
-  const step=d=>{ loopS=null; v.pause(); v.currentTime=Math.max(0,Math.min((v.duration||0)-.01,v.currentTime+d)); };
-  document.addEventListener('cmspart',()=>{ if(!box.offsetParent){ v.pause(); loopS=null; } });
-  const toggle=()=>{ if(v.paused) v.play().catch(()=>{}); else { v.pause(); loopS=null; } };
-  document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t!==R||t.isContentEditable)) return; if(!box.isConnected||!box.offsetParent) return;   /* another part of the page is shown */
+  v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(msg,T.noFilm); });
+  const place=()=>{ ph.style.left=(D()? v.currentTime/D()*100 : 0)+'%'; tm.textContent=fmt(v.currentTime)+' / '+fmt(D()); };
+  v.addEventListener('loadedmetadata',()=>{ draw(); place(); }); v.addEventListener('durationchange',()=>draw());
+  v.addEventListener('timeupdate',()=>{ if(loopS!=null&&!v.paused&&(v.currentTime>=loopS+L||v.currentTime<loopS-1)) v.currentTime=loopS; place(); });
+  v.addEventListener('seeked',place);
+  const state=()=>{ $('[data-a=play]').textContent=v.paused? T.play : T.pause; box.classList.toggle('playing',!v.paused); }; v.addEventListener('play',state); v.addEventListener('pause',state);
+  const play=()=>v.play().catch(()=>{}), toggle=()=>{ if(v.paused) play(); else v.pause(); };
+  const step=d=>{ loopS=null; v.pause(); v.currentTime=Math.max(0,Math.min(D()-.01,v.currentTime+d)); };
+  document.addEventListener('cmspart',()=>{ if(!box.offsetParent) v.pause(); });
+  /* the bands of the film shown; the clip a passage came from, its framing (x/y) and its black words go with it unchanged */
+  function draw(){ const d=D(); bs.innerHTML=''; if(d) rows.forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className='ed-b'+(r===sel?' on':''); e._r=r; e.title=fmt(r.t); e.style.left=r.t/d*100+'%'; e.style.width=Math.min(L,d-r.t)/d*100+'%';
+      e.innerHTML='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>'; bs.appendChild(e); });
+    box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=rows.filter(r=>r.f-1===i).length; b.classList.toggle('on',i===fi); b.querySelector('sup').textContent=n||''; }); }
+  const changed=()=>{ dirty=true; $('.ed-save').hidden=false; say(msg,''); }, r2=t=>Math.round(t*100)/100;
+  const pick=(r,go)=>{ sel=r; loopS=r? r.t : null; draw(); if(r&&go){ v.currentTime=r.t; play(); } };
+  const drop=r=>{ rows=rows.filter(x=>x!==r); if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
+  const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); changed(); pick(r,true); };
+  const at=e=>{ const b=tl.getBoundingClientRect(); return Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*D(); };
+  let G=null;   /* the gesture in hand: a band moved, or the film looked through; a touch that did not slide is a click */
+  tl.addEventListener('pointerdown',e=>{ if(!D()||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b'); G={x:e.clientX,b,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
+  tl.addEventListener('pointermove',e=>{ const t=at(e); if(D()&&e.pointerType!=='touch'){ tip.style.left=t/D()*100+'%'; tip.textContent=fmt(t); }
+    if(!G) return; if(!G.mv&&Math.abs(e.clientX-G.x)<4) return; if(!G.mv){ G.mv=true; v.pause(); loopS=null; if(G.r){ sel=G.r; } }
+    if(G.r){ G.r.t=r2(Math.max(0,Math.min(last(),t-G.off))); draw(); v.currentTime=G.r.t; } else v.currentTime=Math.min(t,D()-.05); });
+  tl.addEventListener('pointerup',e=>{ const g=G; G=null; if(!g) return; if(g.r){ if(g.mv) changed(); pick(g.r,true); } else if(!g.mv) add(at(e)); });
+  tl.addEventListener('pointercancel',()=>{ G=null; });
+  document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)) return; if(!box.isConnected||!box.offsetParent) return;   /* another part of the page is shown */
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); }
-    else if(e.key===' '){ e.preventDefault(); toggle(); } });
-  const sel=$('.ed-f'); if(sel) sel.addEventListener('change',()=>load(+sel.value,0));
-  /* the passages of the work, all films: a start each; the clip a passage came from and its framing (x/y) go with it unchanged */
-  function draw(){ const D=v.duration||Infinity;
-    $('.ed-rows').innerHTML=rows.length? rows.map((r,i)=>'<div class="ed-row"><button type="button" data-j="'+i+'">'+fmt(r.t)+'</button>'
-      +(C.films.length>1? '<small>'+(C.films[r.f-1]||{}).l+'</small>' : '')
-      +'<button type="button" data-l="'+i+'">'+(loopS===r.t&&r.f-1===fi? T.stop : T.loop)+'</button>'
-      +'<button type="button" data-s="'+i+'" title="'+T.hereT+'">'+T.here+'</button>'
-      +'<label><input type="checkbox" data-n="'+i+'"'+(r.noir?' checked':'')+'> '+T.noir+'</label>'
-      +'<button type="button" data-d="'+i+'" aria-label="'+T.del+'">×</button></div>').join('') : '<small>'+T.none+'</small>';
-    say(msg,dirty? T.unsaved : ''); }
-  const late=t=>v.duration&&t+L>v.duration-.05;   /* a start too near the end: the passage would run out of film */
-  const go=(r,play)=>{ if(r.f-1!==fi){ if(sel) sel.value=r.f-1; load(r.f-1,r.t); } else v.currentTime=r.t; if(play){ loopS=r.t; v.play().catch(()=>{}); } draw(); };
-  box.addEventListener('click',e=>{ const b=e.target.closest('button,input'); if(!b||!box.contains(b)) return; const d=b.dataset;
-    if(d.a==='play') toggle(); else if(d.a==='back') step(-1/fps); else if(d.a==='fwd') step(1/fps);
-    else if(d.a==='add'){ const t=Math.round(v.currentTime*100)/100; if(late(t)){ say(msg,T.late); return; } rows.push({t,f:fi+1,clip:'',pos:'',noir:false}); rows.sort((a,b)=>a.f-b.f||a.t-b.t); dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
-    else if(d.j!=null) go(rows[+d.j],false);
-    else if(d.l!=null){ const r=rows[+d.l]; if(loopS===r.t&&r.f-1===fi){ loopS=null; v.pause(); draw(); } else go(r,true); }
-    else if(d.s!=null){ const r=rows[+d.s], t=Math.round(v.currentTime*100)/100; if(r.f-1!==fi){ say(msg,T.otherFilm); return; } if(late(t)){ say(msg,T.late); return; } r.t=t; dirty=true; loopS=t; v.play().catch(()=>{}); draw(); }
-    else if(d.n!=null){ rows[+d.n].noir=b.checked; dirty=true; draw(); }
-    else if(d.d!=null){ if(!confirm(T.delQ)) return; rows.splice(+d.d,1); dirty=true; draw(); }
-    else if(d.a==='save') save();
-    else if(d.a==='shot') capture();
-    else if(d.a==='up') upload();
+    else if(e.key===' '){ e.preventDefault(); toggle(); } else if((e.key==='Delete'||e.key==='Backspace')&&sel){ e.preventDefault(); drop(sel); } });
+  box.addEventListener('click',e=>{ if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b');
+    if(band) drop(band._r); else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='shot') capture(); else if(d.a==='up') upload();
     else if(d.x!=null){ shots.splice(+d.x,1); drawShots(); } });
-  function save(){ if(C.test){ say(msg,T.test); return; } say(msg,T.saving); const f=new FormData(); f.append('k',C.k); f.append('a','passages'); f.append('rows',JSON.stringify(rows));
-    fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ if(j.ok){ dirty=false; say(msg,j.same? T.same : T.saved); } else say(msg,j.msg||T.err); }).catch(()=>say(msg,T.err)); }
+  function save(){ say(msg,T.saving); rows.sort((a,b)=>a.f-b.f||a.t-b.t); const f=new FormData(); f.append('k',C.k); f.append('a','passages'); f.append('rows',JSON.stringify(rows)); const was=JSON.stringify(rows);
+    fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ if(j.ok){ if(JSON.stringify(rows)===was){ dirty=false; $('.ed-save').hidden=true; } say(msg,T.saved); } else say(msg,j.msg||T.err); }).catch(()=>say(msg,T.err)); }
   addEventListener('beforeunload',e=>{ if(dirty||shots.length){ e.preventDefault(); e.returnValue=''; } });
   /* a picture: the original file when this browser reads it (H.265 is not read everywhere), else the stream's best level, at the same time */
   const seek=(m,t)=>new Promise(ok=>{ const f=()=>{ m.removeEventListener('seeked',f); ok(); }; m.addEventListener('seeked',f); setTimeout(f,20000); m.currentTime=t; });
@@ -531,13 +525,13 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
     shots.push({t,f:fi,c,src}); shots.sort((a,b)=>a.f-b.f||a.t-b.t); drawShots(); say(umsg,''); if(was) v.play().catch(()=>{}); }
   function drawShots(){ const S=$('.ed-shots'); S.innerHTML=''; shots.forEach((s,i)=>{ const d=document.createElement('div'); d.className='ed-shot'; const k=s.c; k.style.cssText='width:100%;height:auto;display:block';
       d.appendChild(k); d.insertAdjacentHTML('beforeend','<small>'+fmt(s.t)+' · '+s.c.width+'×'+s.c.height+' · '+s.src+'</small><button type="button" data-x="'+i+'" aria-label="'+T.del+'">×</button>'); S.appendChild(d); });
-    $('[data-a=up]').hidden=!shots.length; }
-  async function upload(){ if(!shots.length) return; if(C.test){ say(umsg,T.test); return; } let n=0;
+    $('.ed-ub').hidden=!shots.length; }
+  async function upload(){ if(!shots.length) return; let n=0;
     for(const s of shots){ say(umsg,T.sending+' '+(n+1)+' / '+shots.length);
       const b=await new Promise(r=>s.c.toBlob(r,'image/jpeg',.92)); const f=new FormData(); f.append('k',C.k); f.append('a','upload'); f.append('f[]',b,'capture-'+Math.round(s.t*100)+'.jpg');
       const r=await fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).catch(()=>null); if(!r||!r.ok){ say(umsg,T.err); return; } n++; }
     shots=[]; location.href='cms.php?w='+encodeURIComponent(C.slug)+'&ok='+n+'&prep=1'; }
-  drawShots(); load(0,0);
+  drawShots(); load(fi,0);
 })();
 JS;
   exit; }
@@ -710,20 +704,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
         $msg = tr("GitHub refused the PDF (code $c2).", "GitHub a refusé le PDF (code $c2).", "GitHub에서 PDF를 거부했습니다 (코드 $c2)."); } }
   }
-  if ($a === 'reelonly') {                       /* a hidden work that still plays in the reel (REEL ONLY in site.txt), without being among the works chosen */
-    $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
-    if ($txt === null || $w === '') $msg = $NOSITE;
-    else { $ro = field($txt, 'REEL ONLY'); $i = array_search($w, $ro, true); if ($i !== false) array_splice($ro, $i, 1); else $ro[] = $w;
-      $msg = write_file('content/_site/site.txt', set_field($txt, 'REEL ONLY', implode("\n", $ro)), $sha, "CMS: $w " . ($i === false ? 'in the reel only' : 'out of the reel'));
-      if (!$msg) { header('Location: cms.php#s-' . $w); exit; } }
-  }
   if ($a === 'eye' || $a === 'order') {          /* shown on the site or not (in the list of the works, INDEX), and the place in that list */
     $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
     if ($txt === null || $w === '') $msg = $NOSITE;
     else { $ix = field($txt, 'INDEX'); $i = array_search($w, $ix, true);
       if ($a === 'order') { $j = $i === false ? false : $i + (($_POST['d'] ?? '') === 'up' ? -1 : 1);
         if ($j !== false && $j >= 0 && $j < count($ix)) { [$ix[$i], $ix[$j]] = [$ix[$j], $ix[$i]]; } }
-      elseif ($i !== false) array_splice($ix, $i, 1);
+      elseif ($i !== false) { array_splice($ix, $i, 1); $txt = set_field($txt, 'REEL ONLY', implode("\n", array_diff(field($txt, 'REEL ONLY'), [$w]))); }   /* out of the selected works: out of the reel too */
       else { $yr = fn($x) => preg_match('/^YEAR\s*\R\s*(\d{4})/m', (string)@file_get_contents("$CACHE/content/$x/work.txt"), $mm) ? (int)$mm[1] : 0;   /* back in the list at the place of its year */
         $y = $yr($w); $pos = count($ix); foreach ($ix as $n => $x) if ($yr($x) < $y) { $pos = $n; break; } array_splice($ix, $pos, 0, [$w]); }
       $msg = write_file('content/_site/site.txt', set_field($txt, 'INDEX', implode("\n", $ix)), $sha, "CMS: $w " . ($a === 'order' ? 'moved' : (in_array($w, $ix, true) ? 'shown' : 'hidden')));
@@ -933,9 +920,9 @@ h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-
 .list a{display:block;padding:.75em 0;border-top:1px solid #222}.list .row{display:flex;align-items:center;gap:.6em;border-top:1px solid #222}.list .row a{flex:1;border-top:0}
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;fill:#333}.stars button.on svg{fill:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;line-height:0;color:#999;position:relative}header button.ic:hover{color:#fff}header .upd.new::after{content:'';position:absolute;top:-1px;right:-3px;width:5px;height:5px;border-radius:50%;background:#fff}header .upd.busy svg{animation:updspin 1s linear infinite}@keyframes updspin{to{transform:rotate(360deg)}}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
-.ro{flex:none}.ro button{all:unset;cursor:pointer;font-size:12px;padding:10px 0 10px 8px;color:#555}.ro button.on{color:#fff}.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
-.works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .ro{grid-column:1;grid-row:1;justify-self:end}.works .row.off a{padding-right:44px}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
-.works .hd span{margin-left:0;font-size:13px;color:#888}.row.off .stars svg{opacity:.35}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(3){text-align:center}.works .stars{justify-content:center}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
+.eye{flex:none}.eye button{all:unset;cursor:pointer;line-height:0;padding:10px 0 10px 8px;color:#fff}.eye svg{width:22px;height:22px}.row.off>a{color:#666}.row.off .eye button{color:#555}
+.works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
+.works .hd span{margin-left:0;font-size:13px;color:#888}.row.noreel .stars{visibility:hidden}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(3){text-align:center}.works .stars{justify-content:center}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
 .grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
@@ -968,9 +955,11 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
 .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#999;font-size:14px;line-height:1.5}
-#ed video{width:100%;max-height:60vh;background:#000;display:block}#ed .ed-r{width:100%;margin:10px 0}#ed h3{font-size:16px;font-weight:600;margin:22px 0 8px}
-#ed .ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#ed .ed-t{font-variant-numeric:tabular-nums;min-width:6em}
-#ed .ed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #222}#ed .ed-row button:first-child{font-variant-numeric:tabular-nums;min-width:6em}
+#ed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}#ed video{width:100%;max-height:60vh;display:block}#ed .ed-pp{position:absolute;left:50%;top:50%;margin:-14px 0 0 -9px;border:solid transparent;border-width:14px 0 14px 24px;border-left-color:#fff;opacity:.9;transition:opacity .2s;pointer-events:none;filter:drop-shadow(0 0 6px #0008)}#ed.playing .ed-pp{opacity:0}
+#ed .ed-tl{position:relative;height:44px;margin:22px 0 6px;background:#161616;cursor:copy;touch-action:none;user-select:none;-webkit-user-select:none}#ed .ed-ph{position:absolute;top:-4px;bottom:-4px;width:1px;background:#fff;pointer-events:none}#ed .ed-tip{position:absolute;top:-19px;transform:translateX(-50%);font-size:12px;line-height:1;color:#999;pointer-events:none;opacity:0}#ed .ed-tl:hover .ed-tip{opacity:1}
+#ed .ed-b{position:absolute;top:0;bottom:0;min-width:4px;background:rgba(255,196,0,.38);border-left:2px solid #ffc400;cursor:grab}#ed .ed-b:hover,#ed .ed-b.on{background:rgba(255,196,0,.62);z-index:2}#ed .ed-b button{all:unset;display:none;position:absolute;left:-2px;top:100%;width:26px;height:26px;line-height:26px;text-align:center;font-size:18px;color:#ffc400;cursor:pointer}#ed .ed-b.on button{display:block}#ed .ed-b:hover button{display:block}
+#ed .ed-fs{display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:8px}#ed .ed-fs button{all:unset;cursor:pointer;color:#888;font-size:15px;padding:4px 0}#ed .ed-fs button:hover{color:#fff}#ed .ed-fs button.on{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}#ed .ed-fs sup{font-size:10px;color:#ffc400;margin-left:3px;display:inline-block}
+#ed .ed-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:26px 0 8px}#ed .ed-bar button{margin:0}#ed .ed-t{font-variant-numeric:tabular-nums}#ed [hidden]{display:none}#ed{overflow-x:clip}#ed .ed-sh{border:0;padding:4px 0;margin-left:auto!important}
 #ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
 .setw{display:flex;flex-direction:column}.setw>#about{order:11}.setw>#order{order:12}.setw>#pdfs{order:13}.setw>#names{order:14}.setw>#passages{order:21}.setw>#subtitles{order:22}.setw>#traduction{order:31}.setw>#report{order:32}.setw>#verif{order:33}.setw>#acces{order:34}.setw>#site{order:36}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 /* ---------- the frame: titles in Georgia, small words in sans serif; levels side by side, the - and the + slide from one to the next ---------- */
@@ -1003,7 +992,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 .app header{gap:1.5em;font-size:17px}.app header .hs{opacity:.55;transition:opacity .25s}.app header .hs:hover,.app header .hs.on{opacity:1;text-decoration:none}.app header .hs.on{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}.app header .lang{margin-left:.6em;font-size:14px}.app header .lang a{color:#999}.app header .lang a:hover{color:#fff;text-decoration:none}.app header .upd svg{width:18px;height:18px}
 .pg-settings h1,.pg-stats h1{display:none}#secs .gr{display:block;color:#666;font-size:12px;margin:18px 0 3px}#secs .gr:first-child{margin-top:0}
 .app input,.app textarea,.app select{accent-color:#fff}.app input[type=text],.app input[type=password],.app input[type=number]{background:none;border:0;border-bottom:1px solid #333;padding:5px 0;border-radius:0;color:#fff;font-family:inherit}.app textarea{background:none;border:1px solid #222;color:#ddd}.app input:focus,.app textarea:focus{outline:0;border-color:#999}.app .tbl input{padding:4px 0}
-.app button,.app .bt{border-color:#666}.app button:hover{border-color:#fff}.app .bar{border-top:0}.app .bar button{border-color:#fff}.app .film button,.app #ed .ed-row button{border:0;color:#999;padding:4px 6px;margin:0}.app .film button:hover,.app #ed .ed-row button:hover{color:#fff}.app #ed .ed-row button:first-child{color:#fff;padding-left:0;min-width:4.6em;text-align:left}.app #ed .ed-row{flex-wrap:nowrap;gap:6px;border-top:0;padding:2px 0;font-size:14px}.app #ed .ed-row small{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app #ed .ed-row label{white-space:nowrap;color:#999;font-size:13px}.app #ed .ed-bar button{border-color:#444}
+.app button,.app .bt{border-color:#666}.app button:hover{border-color:#fff}.app .bar{border-top:0}.app .bar button{border-color:#fff}.app .film button{border:0;color:#999;padding:4px 6px;margin:0}.app .film button:hover{color:#fff}.app #ed .ed-bar button{border-color:#444}
 .app input[type=file]{color:#777;font-size:13px}.app ::file-selector-button{background:none;color:#fff;border:1px solid #666;padding:7px 14px;font:14px inherit;margin-right:10px;cursor:pointer}.app input[type=range]{height:2px;appearance:none;background:#444}.app input[type=range]::-webkit-slider-thumb{appearance:none;width:3px;height:18px;background:#fff}.app input[type=range]::-moz-range-thumb{width:3px;height:18px;background:#fff;border:0;border-radius:0}
 .app .acts{display:flex;align-items:center;gap:8px;margin-top:10px}.app .acts button{margin:0}.app .acts .lnk{border:0;padding:7px 6px;font-size:14px}
 .app .big{font-family:var(--se);font-size:19px}.app details>summary{list-style:none}.app details>summary::-webkit-details-marker{display:none}.app details>summary::after{content:' +'}.app details[open]>summary::after{content:' −'}.app details{margin:10px 0}.app .list.pdfs .row{border-top:0}.app .list.pdfs .row a{font-family:var(--se);font-size:18px;flex:none;min-width:6em;padding:4px 0}.app .list.pdfs .row .lnk{margin-left:1em}
@@ -1019,7 +1008,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #texts form.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:0 18px;align-items:start}#texts .fld{grid-column:span 6;min-width:0}#texts .bar{grid-column:1/-1}
   #texts [data-h="TITLE"],#texts [data-h="CATEGORY"],#texts [data-h="PLACE"],#texts [data-h="TYPE"]{grid-column:span 4}#texts [data-h="DURATION"],#texts [data-h="FORMAT"],#texts [data-h="OLD URL"]{grid-column:span 3}#texts [data-h="YEAR"],#texts [data-h="PLAYER"]{grid-column:span 2}#texts [data-h="TEXT"],#texts [data-h="BUNNY ID"]{grid-column:span 7}#texts [data-h="CREDITS"]{grid-column:span 5}
   #names .tbl tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#names .tbl tr{display:flex;align-items:center}#names .tbl td{flex:1}
-  #ed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:0 32px;align-items:start}#ed .ed-1{position:sticky;top:0}#ed video{max-height:calc(100dvh - 300px);object-fit:contain;object-position:0 0}#ed .ed-2 h3:first-child{margin-top:0}
+  #ed video{height:calc(100dvh - 330px);max-height:none;object-fit:contain;object-position:0 50%;background:#000}
   .pg-stats #cont{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 48px;align-content:start}.pg-stats #cont>*{grid-column:1/-1}.pg-stats #cont>.per-b:has(.nums){grid-column:1}.pg-stats #cont>#map{grid-column:2;grid-row:2/span 8;align-self:start}
   .pg-stats .nums{grid-template-columns:repeat(4,1fr)}.pg-stats #cont>.per-b:not([hidden]):not(:has(.nums)){display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 40px;align-items:start;margin-top:20px}.pg-stats #cont>section:not(#map){max-width:620px;margin-top:20px}
   .app .bar{bottom:-40px}.setw .fields input[type=password]{max-width:none}.setw .fields .fld>label{display:block}.setw .fields label.chk,.setw .fields .chk{display:inline-block}
@@ -1088,15 +1077,10 @@ if ($slug || $site) {
           $f = 1; if (preg_match('/^\d{1,2}$/', $pp[3] ?? '')) $f = (int)$pp[3]; elseif (($pp[3] ?? '') !== '') foreach ($EF as $i => $x) if ($x['g'] === $pp[3]) $f = $i + 1;
           $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
         [$sx] = read_file('content/_site/site.txt'); $EL = max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10));
-        $ET = ['time' => tr('Time', 'Temps', '시간'), 'back' => tr('One frame back (←, with Shift one second)', 'Une image en arrière (←, avec Maj une seconde)', '한 프레임 뒤로 (←, Shift는 1초)'), 'fwd' => tr('One frame on (→, with Shift one second)', 'Une image en avant (→, avec Maj une seconde)', '한 프레임 앞으로 (→, Shift는 1초)'),
-          'play' => tr('Play', 'Lire', '재생'), 'pause' => tr('Pause', 'Pause', '일시정지'), 'add' => tr('New passage here', 'Nouvel extrait ici', '여기서 새 구간'), 'shot' => tr('Take this picture', 'Prendre cette image', '이 장면 캡처'),
-          'passages' => tr('Passages in the reel', 'Extraits dans la reel', '릴 구간'), 'pictures' => tr('Pictures for the grid', 'Images pour la grille', '그리드용 이미지'), 'save' => tr('Save the passages', 'Enregistrer les extraits', '구간 저장'),
-          'up' => tr('Add to the grid', 'Ajouter à la grille', '그리드에 추가'), 'loop' => tr('Watch', 'Voir', '보기'), 'stop' => tr('Stop', 'Arrêter', '정지'), 'here' => tr('Start here', 'Commencer ici', '여기서 시작'),
-          'hereT' => tr('This passage starts at the picture shown', 'Cet extrait commence à l’image affichée', '이 구간이 지금 화면에서 시작'), 'noir' => tr('black words', 'texte noir', '검은 글자'), 'del' => tr('Remove', 'Retirer', '삭제'),
-          'delQ' => tr('Remove this passage?', 'Retirer cet extrait ?', '이 구간을 삭제할까요?'), 'none' => tr('No passage yet: the reel plays this work’s clips.', 'Aucun extrait : la reel joue les clips de cette œuvre.', '구간 없음: 릴은 이 작품의 클립을 재생합니다.'),
-          'unsaved' => tr('Not saved yet.', 'Pas encore enregistré.', '아직 저장하지 않았습니다.'), 'late' => tr('Too near the end of the film for a whole passage.', 'Trop près de la fin du film pour un extrait entier.', '영상 끝에 너무 가까워 구간이 모자랍니다.'),
-          'otherFilm' => tr('Open this passage’s film first.', 'Ouvre d’abord le film de cet extrait.', '먼저 이 구간의 영상을 여세요.'), 'saving' => tr('Saving…', 'Enregistrement…', '저장 중…'), 'saved' => tr('Saved: the reel takes it within a minute.', 'Enregistré : la reel le prend dans la minute.', '저장됨: 1분 안에 릴에 반영됩니다.'),
-          'same' => tr('Nothing changed.', 'Rien n’a changé.', '바뀐 것이 없습니다.'), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', '실패했습니다. 다시 시도하세요.'), 'test' => 'test',
+        $ET = ['play' => tr('Play', 'Lire', '재생'), 'pause' => tr('Pause', 'Pause', '일시정지'), 'shot' => tr('Take this picture', 'Prendre cette image', '이 장면 캡처'), 'len' => tr('Reel clip: ', 'Extrait de la reel : ', '릴 구간: '),
+          'save' => tr('Save', 'Enregistrer', '저장'), 'up' => tr('Add to the grid', 'Ajouter à la grille', '그리드에 추가'), 'del' => tr('Remove', 'Retirer', '삭제'), 'unsaved' => tr('Not saved yet.', 'Pas encore enregistré.', '아직 저장하지 않았습니다.'),
+          'saving' => tr('Saving…', 'Enregistrement…', '저장 중…'), 'saved' => tr('Saved.', 'Enregistré.', '저장했습니다.'), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', '실패했습니다. 다시 시도하세요.'),
+          'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', 'Bunny에서 영상을 불러올 수 없습니다.'),
           'taking' => tr('Taking the picture…', 'Prise de l’image…', '캡처 중…'), 'orig' => tr('original file', 'fichier original', '원본 파일'), 'stream' => tr('stream', 'flux', '스트림'),
           'noOrig' => tr('the original cannot be read in this browser', 'l’original n’est pas lisible dans ce navigateur', '이 브라우저에서 원본을 읽을 수 없음'), 'noRead' => tr('This picture cannot be read.', 'Cette image ne peut pas être lue.', '이 이미지를 읽을 수 없습니다.'),
           'sending' => tr('Sending', 'Envoi', '보내는 중')];
@@ -1396,7 +1380,8 @@ let prev='';
   $dd = fn($d) => $LANG === 'kr' ? str_replace('-', '.', $d) : implode('/', array_reverse(explode('-', $d)));
   $nf_ = fn($n) => number_format((float)$n, 0, ',', ' ');
   $delta = function ($a, $b) { if (!$b) return ''; $d = (int)round(($a - $b) / $b * 100); return '<small>' . ($d >= 0 ? '+' : '') . $d . ' %</small>'; };
-  $nfm = $CACHE . '/ndx-stats.json'; if (isset($_GET['ndx']) && function_exists('ndx_import')) ndx_import(); $N = is_file($nfm) ? (json_decode((string)file_get_contents($nfm), true) ?: []) : [];
+  $nfm = $CACHE . '/ndx-stats.json'; $N = is_file($nfm) ? (json_decode((string)file_get_contents($nfm), true) ?: []) : [];
+  if (function_exists('ndx_import') && (isset($_GET['ndx']) || ($N && (!isset($N['refd']) || time() - filemtime($nfm) > 86400)))) { ndx_import(); clearstatcache(); $N = json_decode((string)@file_get_contents($nfm), true) ?: $N; }   /* the old site's figures, read again once a day */
   /* the periods: this week (from Monday), the month, three months, the last three years one by one, the older ones together, all */
   $mo = [tr('January', 'janvier', '1월'), tr('February', 'février', '2월'), tr('March', 'mars', '3월'), tr('April', 'avril', '4월'), tr('May', 'mai', '5월'), tr('June', 'juin', '6월'), tr('July', 'juillet', '7월'), tr('August', 'août', '8월'), tr('September', 'septembre', '9월'), tr('October', 'octobre', '10월'), tr('November', 'novembre', '11월'), tr('December', 'décembre', '12월')];
   $mon_ = (clone $now)->modify('monday this week')->format('Y-m-d'); $m1 = $now->format('Y-m-01'); $q3 = (clone $now)->modify('-3 months')->modify('+1 day')->format('Y-m-d');
@@ -1456,10 +1441,13 @@ let prev='';
       $rows[] = [e(st_title($s_)) . ($fp ? '<small>' . $fp . ' ' . tr('films started', 'films lancés', '영상 재생') . ($q && $q[1] ? ', ' . round($q[0] / $q[1] * 100) . ' % ' . tr('watched on average', 'regardé en moyenne', '평균 시청') : '') . '</small>' : ''), $nn]; }
     $b2 .= $kv(tr('Works most viewed on the site', 'Œuvres les plus vues sur le site', '사이트에서 가장 많이 본 작품'), $first && $first <= $t ? $rows : []);
     $grp = ['s' => [], 'o' => [], 'l' => [], 'd' => []]; foreach ($S['r'] as $kk => $nn) { [$g, $nm] = explode('|', $kk, 2); $grp[$g][$nm] = $nn; }
-    if ($first && $first <= $t && array_filter($grp)) { $b2 .= '<section><h2>' . tr('Where the visitors came from', 'D’où viennent les visiteurs', '방문자는 어디에서 왔나') . '</h2><table class="kv">';
+    $og = ['s' => [], 'o' => [], 'l' => []]; foreach ($N['refd'] ?? [] as $d => $x) if ($d >= $f && $d <= $t) foreach ($x as $kk => $nn) { [$g, $nm] = explode('|', $kk, 2); $og[$g][$nm] = ($og[$g][$nm] ?? 0) + $nn; }   /* the old site (Indexhibit) */
+    $newr = $first && $first <= $t && array_filter($grp); if ($newr || array_filter($og)) { $b2 .= '<section><h2>' . tr('Where the visitors came from', 'D’où viennent les visiteurs', '방문자는 어디에서 왔나') . '</h2><table class="kv">';
       foreach (['s' => tr('Search engines', 'Moteurs de recherche', '검색 엔진'), 'o' => tr('Social networks', 'Réseaux', '소셜 네트워크'), 'l' => tr('Sites and links', 'Sites et liens', '사이트와 링크'), 'd' => tr('Direct', 'Accès direct', '직접 방문')] as $g => $tl) {
-        if (!$grp[$g]) continue; $b2 .= '<tr><td><b style="font-weight:normal;color:#fff">' . $tl . '</b></td><td>' . array_sum($grp[$g]) . '</td></tr>';
+        if (!$newr || !$grp[$g]) continue; $b2 .= '<tr><td><b style="font-weight:normal;color:#fff">' . $tl . '</b></td><td>' . array_sum($grp[$g]) . '</td></tr>';
         if ($g !== 'd') { arsort($grp[$g]); foreach ($grp[$g] as $nm => $nn) $b2 .= '<tr><td>&nbsp;&nbsp;' . e($nm) . '</td><td>' . $nn . '</td></tr>'; } }
+      if (array_filter($og)) { $b2 .= '<tr><td colspan="2" style="text-align:left;padding:18px 0 6px"><small>' . tr('Old site', 'Ancien site', '예전 사이트') . '</small></td></tr>'; $ol = []; foreach ($og as $g => $xs) foreach ($xs as $nm => $nn) $ol[] = [$nm, $nn, $g]; usort($ol, fn($a, $b) => $b[1] <=> $a[1]);
+        foreach (array_slice($ol, 0, 25) as [$nm, $nn, $g]) { $u = $g === 'l' ? (string)($N['refu'][$nm] ?? '') : ''; $b2 .= '<tr><td style="overflow-wrap:anywhere">' . (preg_match('#^https?://#i', $u) ? '<a href="' . e($u) . '" target="_blank" rel="noopener noreferrer">' . e($nm) . '</a>' : e($nm)) . '</td><td>' . $nn . '</td></tr>'; } }
       $b2 .= '</table></section>'; }
     $b2 .= $kv(tr('Phone or computer', 'Téléphone ou ordinateur', '휴대폰 또는 컴퓨터'), array_map(fn($d, $nn) => [$d === 'm' ? tr('Phone, tablet', 'Téléphone, tablette', '휴대폰, 태블릿') : tr('Computer', 'Ordinateur', '컴퓨터'), $nn], array_keys($S['d'] ?? []), $S['d'] ?? []));
     $b2 .= $kv(tr('PDF downloaded', 'PDF téléchargés', 'PDF 다운로드'), array_map(fn($k_, $nn) => [(strpos($k_, 'cv') === 0 ? 'CV' : 'Portfolio') . ' ' . strtoupper(substr($k_, -2)), $nn], array_keys($S['dl']), $S['dl']));
@@ -1499,12 +1487,12 @@ let prev='';
   if ($TD) echo '<form method="post"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="todo"><small>' . tr('To translate: ', 'À traduire : ', '번역 대기: ') . e(implode(', ', array_map(fn($w) => $all[$w] ?? $w, array_keys($TD)))) . '</small> '
     . ($DEEPL === '' ? '<small>' . tr('they will follow', 'elles suivront', '곧 이어집니다') . '</small>' : '<button>' . tr('Translate now', 'Traduire maintenant', '지금 번역') . '</button>') . '</form>';
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
-  echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Site', 'Site', '사이트') . '</span></div>';
+  echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Selected', 'Choisie', '선정') . '</span></div>';
   $RO = field((string)$site_txt, 'REEL ONLY');
   foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !$on && in_array($s, $RO, true);
-    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '" data-i="' . e(work_pic($s)) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    echo '<div class="row' . ($on ? '' : ' off') . ($on || $ro ? '' : ' noreel') . '" id="s-' . e($s) . '" data-i="' . e(work_pic($s)) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form>' . ($on ? '' : '<form method="post" class="ro"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="reelonly"><input type="hidden" name="w" value="' . e($s) . '"><button' . ($ro ? ' class="on"' : '') . ' title="' . ($ro ? tr('Hidden, but in the reel: take out of the reel', 'Cachée, mais dans la reel : la retirer de la reel', '숨김, 릴에는 나옴: 릴에서 빼기') : tr('Hidden: also out of the reel. Put in the reel only', 'Cachée : hors de la reel aussi. La mettre dans la reel seulement', '숨김: 릴에도 없음. 릴에만 넣기')) . '">' . tr('reel', 'reel', '릴') . '</button></form>') . '</div>'; }
+    echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('In Selected works: take out', 'Dans Œuvres choisies : retirer', '선정 작품에 있음: 빼기') : tr('Put in Selected works', 'Mettre dans Œuvres choisies', '선정 작품에 넣기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form>' . '</div>'; }
   echo '</div>';
   ?>
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>

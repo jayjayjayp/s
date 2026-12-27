@@ -42,7 +42,7 @@ def cv():
         if re.match(r'^(FR|EN|KR)$', l): lang = l.lower(); out[lang] = {'intro': '', 'parts': []}; continue
         if not lang: continue
         c = out[lang]
-        if not c['intro']: c['intro'] = l; continue
+        if not c['intro']: c['intro'] = l.replace(' (at) ', chr(64)); continue   # never in clear on GitHub
         if '|' not in l: c['parts'].append({'title': l, 'rows': []}); continue
         c['parts'][-1]['rows'].append([x.strip() for x in l.split('|')])
     return out

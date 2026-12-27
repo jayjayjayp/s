@@ -545,6 +545,9 @@ if (file_exists($src . '/_site/site.txt')) {
   $data['site'] = ['index' => plain($t, 'INDEX'), 'reelonly' => plain($t, 'REEL ONLY'), 'commissions' => plain($t, 'COMMISSIONS'), 'contact' => array_map(
     fn($c) => strpos($c, '@') !== false && strpos($c, 'http') !== 0 && strpos($c, 'mail:') !== 0 ? 'mail:' . base64_encode(strrev($c)) : $c,   /* no address in clear in the page */
     plain($t, 'CONTACT'))];
+  /* the address leaves mixed with a key drawn at each answer, so it is never twice the same and no usual decoder finds it (unmail in index.html) */
+  $data['site']['contact'] = array_map(function ($c) { if (strpos($c, 'mail:') !== 0) return $c; $m = (string)base64_decode(substr($c, 5)); $k = random_bytes(8); $o = '';
+    for ($i = 0; $i < strlen($m); $i++) $o .= chr((ord($m[$i]) ^ ord($k[$i % 8]) ^ ($i * 37 + 11)) & 255); return 'm~' . bin2hex($k . $o); }, $data['site']['contact']);
   /* IMPORTANCE: one line per work, "slug stars", 0 to 3 stars (3: the works of this year, which open the reel; 0: rare in the reel, not hidden); set in the CMS list */
   $data['site']['importance'] = [];
   foreach (plain($t, 'IMPORTANCE') as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $data['site']['importance'][$m[1]] = (int)$m[2];
