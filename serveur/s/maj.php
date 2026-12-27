@@ -143,6 +143,10 @@ $msg = ''; $ok = '';
 if (signed_in() && $_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!hash_equals(csrf(), (string)($_POST['k'] ?? ''))) { http_response_code(403); exit(tr('This form has expired: reload the page.', 'Formulaire expiré : recharge la page.', '양식이 만료되었습니다. 페이지를 새로고침해 주세요.')); }
   @set_time_limit(120); prepare_bak(); $do = (string)($_POST['do'] ?? '');
+  if ($do === 'latest' && isset($_GET['json'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* the update sign of the CMS */
+    [$sha, $when, $mm] = latest(); if (!$sha) { echo json_encode(['ok' => false, 'msg' => tr('GitHub did not answer: try again.', 'GitHub n’a pas répondu : réessaie.', 'GitHub 응답 없음: 다시 시도해 주세요.')]); exit; }
+    $have = installed(); if (($have['sha'] ?? '') === $sha) { echo json_encode(['ok' => true, 'same' => true]); exit; }
+    $r = install($sha, $mm, 'manual'); echo json_encode($r === '' ? ['ok' => true, 'sha' => substr($sha, 0, 7)] : ['ok' => false, 'msg' => $r], JSON_UNESCAPED_UNICODE); exit; }
   if ($do === 'update' && preg_match('/^[0-9a-f]{40}$/', (string)($_POST['sha'] ?? ''))) {
     $r = install($_POST['sha'], (string)($_POST['m'] ?? ''), 'manual');
     if ($r) $msg = $r; else $ok = tr('The site is up to date (version ', 'Le site est à jour (version ', '사이트가 최신 버전입니다 (버전 ') . substr($_POST['sha'], 0, 7) . ').';
