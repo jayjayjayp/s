@@ -21,6 +21,6 @@ jobs:
             r=$(curl -sS -m 150 -A "jjpo.us github" "https://jjpo.us/s/maj.php?auto=1&push=$SHA" || echo "no answer")
             echo "$i: ${r:0:200}"
             case "$r" in ok|same|"same files"|"paused, texts done") exit 0;; cancelled|bad) exit 1;; esac
-            sleep 25
+            sleep 15
           done
-          exit 1
+          [ "$r" = older ]   # the site already has a newer version

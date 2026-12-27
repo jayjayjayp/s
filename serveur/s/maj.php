@@ -53,10 +53,12 @@ function get($url, &$len = null) {
   foreach ((function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : ($http_response_header ?? [])) ?: [] as $h) { if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $code = (int)$m[1]; if (preg_match('/^Content-Length:\s*(\d+)/i', $h, $m)) $len = (int)$m[1]; }
   return $code === 200 && $body !== false ? $body : null;
 }
+/* the last version as git itself reads it: true to the second, and without the limit of the API */
+function head_sha() { return preg_match('#([0-9a-f]{40}) refs/heads/' . preg_quote(BRANCH, '#') . '\n#', (string)get('https://github.com/' . REPO . '/info/refs?service=git-upload-pack'), $m) ? $m[1] : null; }
 function latest() { $j = json_decode((string)get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
   if (is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '')) return [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")];
   /* the API answers 60 questions an hour at most: past that, the list of branches that git itself reads, which has no such limit (without the message) */
-  return preg_match('#([0-9a-f]{40}) refs/heads/' . preg_quote(BRANCH, '#') . '\n#', (string)get('https://github.com/' . REPO . '/info/refs?service=git-upload-pack'), $m) ? [$m[1], '', ''] : [null, '', '']; }
+  return [head_sha(), '', '']; }
 /* the files of one version, all checked; an error message instead if one of them is not right */
 function fetch_all($sha) {
   $out = [];
@@ -143,10 +145,11 @@ if (isset($_GET['auto'])) {
     $hour[] = time(); set_state('pushes', $hour); if (get('https://raw.githubusercontent.com/' . REPO . "/$push/racine.txt") === null) exit('unknown'); }
   elseif (time() - (int)($s['checked'] ?? 0) < 600) exit('wait');
   set_state('checked', time());
-  if ($push !== '' && !empty($s['paused'])) { [$sha] = latest(); if (!$sha) exit('github'); refresh_copies($sha); set_state('push', $push); exit('paused, texts done'); }
+  if ($push !== '' && !empty($s['paused'])) { $sha = head_sha() ?: latest()[0]; if (!$sha) exit('github'); refresh_copies($sha); set_state('push', $push); exit('paused, texts done'); }
   if (!empty($s['paused'])) exit('paused');
-  [$sha, $when, $m] = latest(); if (!$sha) exit('github');
-  $have = installed(); if (($have['sha'] ?? '') === $sha) { if ($push !== '') { refresh_copies($sha); set_state('push', $push); } exit('same'); }
+  [$sha, $when, $m] = latest(); if ($push !== '' && ($h = head_sha()) && $h !== $sha) { $sha = $h; $m = ''; }   /* the API can be a few seconds late just after a push */
+  if (!$sha) exit('github');
+  $have = installed(); if (($have['sha'] ?? '') === $sha) { if ($push !== '' && $push !== $sha) exit('older'); if ($push !== '') { refresh_copies($sha); set_state('push', $push); } exit('same'); }
   $new = fetch_all($sha); if (is_string($new)) { logit('auto', $sha, $m, $new); exit('bad'); }
   $ch = false; foreach ($new as $f => $code) if (!is_file("$HERE/$f") || hash_file('sha256', "$HERE/$f") !== hash('sha256', $code)) $ch = true;
   $end = function ($w) use ($push, $sha) { if ($push !== '') { refresh_copies($sha); set_state('push', $push); } exit($w); };
