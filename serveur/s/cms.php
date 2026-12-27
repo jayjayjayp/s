@@ -40,6 +40,7 @@ $READY = $SEC !== null || $OLDPASS !== '';
 $KEY = $SEC ? hex2bin($SEC['key']) : hash('sha256', $OLDPASS . '|jjpo.us cms');
 $TOKEN = $SEC ? '' : (string)($CONF['github_token'] ?? '');   /* with secrets.php, signed_in() opens it */
 $DEEPL = (string)($CONF['deepl_key'] ?? '');                    /* the DeepL key: in secrets.php too, opened like the token */
+$FIRE = null;                                                     /* the translation routine (Fire address + token), opened at sign-in from secrets.php */
 function b64e($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function b64d($s) { return (string)base64_decode(strtr((string)$s, '-_', '+/')); }
 function seal($plain, $key) { $iv = random_bytes(12); $c = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag); return b64e($iv . $tag . $c); }
@@ -53,7 +54,7 @@ function signed_in() {
   if (!$SEC) return $in = count($c) === 2 && (int)$c[0] > time() && hash_equals(sign($c[0]), $c[1]);
   if (count($c) !== 3 || (int)$c[0] <= time() || !hash_equals(sign($c[0] . '.' . $c[1]), $c[2])) return false;
   $tk = unseal($c[1], $KEY); if ($tk === null) return false;
-  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); if (!empty($SEC['deepl'])) $DEEPL = (string)(unseal($SEC['deepl'], $tk) ?? ''); return $in = true;
+  $TOKEN = (string)(unseal($SEC['token'] ?? '', $tk) ?? ''); if (!empty($SEC['deepl'])) $DEEPL = (string)(unseal($SEC['deepl'], $tk) ?? ''); if (!empty($SEC['fire'])) $GLOBALS['FIRE'] = json_decode((string)(unseal($SEC['fire'], $tk) ?? ''), true) ?: null; return $in = true;
 }
 function session_key() { global $KEY; $c = explode('.', $_COOKIE['cms'] ?? ''); return count($c) === 3 ? unseal($c[1], $KEY) : null; }
 function csrf() { return sign('form|' . explode('.', $_COOKIE['cms'] ?? '')[0]); }
@@ -94,7 +95,7 @@ if ($SETUP && isset($_POST['pw1']) && (!$READY || signed_in())) {
   else {
     if ($tok === '') $tok = $TOKEN;   /* left empty: the token stays the one already there */
     $salt = bin2hex(random_bytes(16)); $tk = token_key($pw, $salt);
-    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk)];
+    $new = ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'salt' => $salt, 'key' => bin2hex(random_bytes(32)), 'token' => $tok === '' ? '' : seal($tok, $tk), 'deepl' => $DEEPL === '' ? '' : seal($DEEPL, $tk), 'fire' => empty($GLOBALS['FIRE']) ? '' : seal(json_encode($GLOBALS['FIRE']), $tk)];
     $tmp = "$SECF." . bin2hex(random_bytes(4));
     $ok_ = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only) and the GitHub token (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
     @chmod($tmp, 0600);
@@ -132,6 +133,23 @@ function gh($method, $path, $body = null, $timeout = 15) {
   $code = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0;
   return [$code, $r ? json_decode($r, true) : null];
 }
+/* the translation routine (a Claude routine's Fire address and its own token, given in the settings): called once, about two minutes after the last
+   save that leaves a translation waiting, never while the previous call is recent; tried again once after 15 minutes if something still waits.
+   It only says that the list changed: no text is sent. cache/fire.json keeps the times */
+function fire_state() { global $CACHE; return json_decode((string)@file_get_contents("$CACHE/fire.json"), true) ?: []; }
+function fire_keep($f) { global $CACHE; @file_put_contents("$CACHE/fire.json", json_encode($f)); }
+function fire_now($why = '') { global $FIRE; if (empty($FIRE['url']) || empty($FIRE['token'])) return 0;
+  $ctx = stream_context_create(['http' => ['method' => 'POST', 'ignore_errors' => true, 'timeout' => 15,
+    'header' => "Authorization: Bearer {$FIRE['token']}\r\nanthropic-version: 2026-10-21\r\nanthropic-beta: experimental-cc-routine-2026-04-01\r\nContent-Type: application/json\r\nUser-Agent: jjpo.us cms\r\n",
+    'content' => json_encode(['text' => 'a-traduire.json a changé' . ($why ? " ($why)" : '')])]]);
+  $r = @file_get_contents($FIRE['url'], false, $ctx); $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);
+  $code = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0; $j = json_decode((string)$r, true);
+  $f = fire_state(); $f['last'] = time(); $f['code'] = $code; fire_keep($f); return $code === 200 && ($j['type'] ?? '') === 'routine_fire' ? 200 : ($code ?: 1); }
+function fire_due() { $f = fire_state(); $q = false; foreach (tr_state() as $v) if (!empty($v['todo'])) { $q = true; break; } if (!$q) return -1;
+  $ch = (int)($f['change'] ?? 0); $last = (int)($f['last'] ?? 0); $now = time();
+  if ($ch > $last) return max(0, $ch + 120 - $now);                                   /* a change not yet announced: two minutes after it */
+  if (empty($f['retry']) && $now - $last >= 900) return 0;                          /* still waiting a quarter of an hour later: once more */
+  return -1; }
 /* several files in one commit (git data API), each checked against the version read before ($expect: path => sha) */
 function write_files($files, $msg, $expect = []) {
   global $CACHE;
@@ -482,6 +500,18 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   $msg = tr('Too heavy for the server (' . ini_get('post_max_size') . ' at most at once): send the pictures in several goes.', 'Envoi trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus en une fois) : envoie les images en plusieurs fois.', '한 번에 보내기에는 너무 큽니다 (최대 ' . ini_get('post_max_size') . '). 이미지를 여러 번에 나누어 보내 주세요.');
 } elseif (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   check_form(); $a = $_POST['a'] ?? '';
+  if ($a === 'fire_set') {                       /* the translation routine: its Fire address and token, encrypted in secrets.php, never shown again */
+    $fu = trim((string)($_POST['fire_url'] ?? '')); $ft = trim((string)($_POST['fire_token'] ?? '')); $tk = session_key();
+    if (!$SEC || $tk === null) $msg = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
+    elseif ($fu !== '' && !preg_match('#^https://api\.anthropic\.com/v1/claude_code/routines/trig_[A-Za-z0-9_-]+/fire$#', $fu)) $msg = tr('The address must be the routine’s Fire address on api.anthropic.com.', 'L’adresse doit être l’adresse Fire de la routine, sur api.anthropic.com.', '주소는 api.anthropic.com의 루틴 Fire 주소여야 합니다.');
+    elseif ($fu !== '' && $ft === '' && empty($FIRE['token'])) $msg = tr('Paste the routine’s token too.', 'Colle aussi le jeton de la routine.', '루틴 토큰도 붙여 넣어 주세요.');
+    else { $v = $fu === '' ? null : ['url' => $fu, 'token' => $ft !== '' ? $ft : $FIRE['token']]; $new = $SEC; $new['fire'] = $v ? seal(json_encode($v), $tk) : ''; $tmp = "$SECF." . bin2hex(random_bytes(4));
+      $okw = file_put_contents($tmp, "<?php /* Written by cms.php?setup: the CMS password (hash only), the GitHub token, the DeepL key and the translation routine (encrypted). Nothing to edit; to start again, delete this file. */\nreturn " . var_export($new, true) . ";\n"); @chmod($tmp, 0600);
+      if ($okw && rename($tmp, $SECF)) { $SEC = $new; $FIRE = $v; header('Location: cms.php?setup&fire=' . ($v ? 1 : 0) . '#fire'); exit; }
+      @unlink($tmp); $msg = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); }
+  }
+  if ($a === 'fire_test') { $c = fire_now('essai'); header('Location: cms.php?setup&fire=' . ($c === 200 ? 'yes' : 'no' . (int)$c) . '#fire'); exit; }
+  if ($a === 'fire_go') { header('Content-Type: application/json'); $d = fire_due(); if ($d === 0) { $f = fire_state(); $retry = (int)($f['change'] ?? 0) <= (int)($f['last'] ?? 0); $c = fire_now(); $f = fire_state(); if ($retry) $f['retry'] = 1; fire_keep($f); echo json_encode(['fired' => $c]); } else echo json_encode(['wait' => $d]); exit; }
   if ($a === 'deepl') {                          /* the DeepL key, encrypted in secrets.php like the GitHub token */
     $dk = trim((string)($_POST['deepl'] ?? '')); $tk = session_key();
     if (!$SEC || $tk === null) $msg = tr('Sign out and in again first.', "Sors puis entre à nouveau d'abord.", '먼저 로그아웃한 뒤 다시 로그인해 주세요.');
@@ -529,6 +559,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       $ajax = !empty($_POST['ajax']); $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
       if ($new === $txt) { if ($ajax) $json(['ok' => true, 'same' => true]); header("Location: cms.php?w=$slug&ok=0"); exit; }
       $msg = write_files([$path => $new, 'content/_site/a-traduire.json' => tr_queue($s)], "CMS: $slug", [$path => $sha]);   /* the text and the list of what waits for a translation, in one commit */
+      if (!$msg && $todo) { $ff = fire_state(); $ff['change'] = time(); $ff['retry'] = 0; fire_keep($ff); }
       if ($ajax) { if (!$msg) tr_keep($s); $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => array_keys($done), 'todo' => array_keys($todo)]); }
       if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
     }
@@ -802,7 +833,13 @@ if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <?php if ($dg !== null) echo '<p class="' . ($dg === '2' ? 'msg' : 'ok') . '">' . ($dg === '0' ? tr('Key removed.', 'Clé retirée.', '키를 지웠습니다.') : ($dg === '1' ? tr('Key saved, DeepL answers.', 'Clé enregistrée, DeepL répond.', '키를 저장했고 DeepL이 응답합니다.') : tr('Key saved, but DeepL refused it: check it.', "Clé enregistrée, mais DeepL l'a refusée : vérifie-la.", '키를 저장했지만 DeepL이 거부했습니다. 확인해 주세요.'))) . '</p>'; ?>
   <p><?= $DEEPL !== '' ? tr('A key is saved. Paste a new one to replace it, or leave empty and save to remove it.', 'Une clé est enregistrée. Colle une nouvelle clé pour la remplacer, ou laisse vide et enregistre pour la retirer.', '키가 저장되어 있습니다. 새 키를 붙여 넣어 바꾸거나, 비워 두고 저장하면 지워집니다.') : tr('It translates a field changed in one language into the others. The free DeepL API is enough (500,000 characters a month).', "Elle traduit un champ modifié dans une langue vers les autres. L'API DeepL gratuite suffit (500 000 caractères par mois).", '한 언어에서 바꾼 항목을 다른 언어로 번역합니다. 무료 DeepL API로 충분합니다 (월 50만 자).') ?><br>
   <input type="password" name="deepl" autocomplete="off" spellcheck="false"><br><small><a href="https://www.deepl.com/your-account/keys" target="_blank" rel="noopener"><?= tr('Your keys on DeepL', 'Tes clés sur DeepL', 'DeepL의 내 키') ?></a></small></p>
-  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form><?php } ?>
+  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
+  <form method="post" autocomplete="off" id="fire"><h2><?= tr('Translation', 'Traduction', '번역') ?></h2><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_set">
+  <?php $fg = $_GET['fire'] ?? null; if ($fg !== null) echo '<p class="' . (strpos($fg, 'no') === 0 ? 'msg' : 'ok') . '">' . ($fg === 'yes' ? tr('Yes, the routine answers.', 'Oui, la routine répond.', '네, 루틴이 응답합니다.') : (strpos($fg, 'no') === 0 ? tr('No, the routine does not answer (', 'Non, la routine ne répond pas (', '아니요, 루틴이 응답하지 않습니다 (') . e(substr($fg, 2)) . ').' : ($fg === '1' ? tr('Saved.', 'Enregistré.', '저장했습니다.') : tr('Removed.', 'Retiré.', '지웠습니다.')))) . '</p>'; ?>
+  <p><?= !empty($FIRE) ? tr('A routine is saved. Paste a new address and token to replace it, or leave the address empty and save to remove it.', 'Une routine est enregistrée. Colle une nouvelle adresse et un nouveau jeton pour la remplacer, ou laisse l’adresse vide et enregistre pour la retirer.', '루틴이 저장되어 있습니다. 바꾸려면 새 주소와 토큰을, 지우려면 주소를 비우고 저장하세요.') : tr('After each change, the translations are asked of Claude: paste here the Fire address of the routine and its token.', 'Après chaque modification, les traductions sont demandées à Claude : colle ici l’adresse Fire de la routine et son jeton.', '수정할 때마다 Claude에게 번역을 요청합니다. 루틴의 Fire 주소와 토큰을 붙여 넣으세요.') ?></p>
+  <input type="text" name="fire_url" autocomplete="off" spellcheck="false" placeholder="https://api.anthropic.com/v1/claude_code/routines/trig_…/fire"><br><input type="password" name="fire_token" autocomplete="off" spellcheck="false" placeholder="<?= tr('Token', 'Jeton', '토큰') ?>"><br>
+  <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
+  <?php if (!empty($FIRE)) { ?><form method="post"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_test"><button><?= tr('Try', 'Essayer', '시험') ?></button></form><?php } ?><?php } ?>
   </body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -1106,7 +1143,7 @@ let prev='';
 
   /* translation, version, account */
   $V = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/version.json'), true); $AU = json_decode((string)@file_get_contents($HERE . '/maj-sauvegarde/auto.json'), true);
-  echo '<section><h2>' . tr('Automatic translation', 'Traduction automatique', '자동 번역') . '</h2><p>' . ($DEEPL !== '' ? tr('A DeepL key is saved.', 'Une clé DeepL est enregistrée.', 'DeepL 키가 저장되어 있습니다.') : tr('No DeepL key: the other languages wait for a translation.', 'Pas de clé DeepL : les autres langues attendent une traduction.', 'DeepL 키 없음: 다른 언어는 번역을 기다립니다.')) . ' <a class="lnk" href="cms.php?setup#deepl">' . tr('DeepL key', 'Clé DeepL', 'DeepL 키') . '</a></p></section>'
+  echo '<section><h2>' . tr('Automatic translation', 'Traduction automatique', '자동 번역') . '</h2><p>' . ($DEEPL !== '' ? tr('A DeepL key is saved.', 'Une clé DeepL est enregistrée.', 'DeepL 키가 저장되어 있습니다.') : tr('No DeepL key: the other languages wait for a translation.', 'Pas de clé DeepL : les autres langues attendent une traduction.', 'DeepL 키 없음: 다른 언어는 번역을 기다립니다.')) . ' <a class="lnk" href="cms.php?setup#deepl">' . tr('DeepL key', 'Clé DeepL', 'DeepL 키') . '</a></p><p>' . (!empty($FIRE) ? tr('After each change, Claude is asked for the translations.', 'Après chaque modification, les traductions sont demandées à Claude.', '수정할 때마다 Claude에게 번역을 요청합니다.') . (($ff_ = fire_state()) && !empty($ff_['last']) ? ' ' . tr('Last call: ', 'Dernier appel : ', '마지막 요청: ') . date('d/m H:i', (int)$ff_['last']) . (($ff_['code'] ?? 0) == 200 ? '' : ' (' . (int)($ff_['code'] ?? 0) . ')') : '') : tr('The translations are made by Claude when it passes.', 'Les traductions sont faites par Claude à son passage.', '번역은 Claude가 들를 때 합니다.')) . ' <a class="lnk" href="cms.php?setup#fire">' . tr('Translation routine', 'Routine de traduction', '번역 루틴') . '</a></p></section>'
     . '<section id="version"><h2>' . tr('The site and the CMS', 'Le site et le CMS', '사이트와 CMS') . '</h2><p>' . (!empty($AU['paused']) ? tr('Automatic updates paused', 'Mises à jour automatiques en pause', '자동 업데이트 일시 정지') : tr('The site updates itself', 'Le site se met à jour tout seul', '사이트가 스스로 업데이트됩니다'))
     . (!empty($V['sha']) ? ' · ' . tr('version ', 'version ', '버전 ') . e(substr($V['sha'], 0, 7)) . (!empty($V['at']) ? ' (' . e(substr($V['at'], 0, 10)) . ')' : '') : '') . '</p><div class="fx">'
     . '<a class="lnk" href="cms.php?maj&amp;k=' . $k . '">' . tr('Updates and going back', 'Mises à jour et retour arrière', '업데이트와 되돌리기') . '</a><a class="lnk" href="cms.php?setup">' . tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰') . '</a><a class="lnk" href="cms.php?out=1">' . tr('Sign out', 'Sortir', '로그아웃') . '</a></div></section>';
@@ -1199,5 +1236,7 @@ document.querySelectorAll('form').forEach(f=>f.addEventListener('input',()=>{ f.
 document.querySelectorAll('a.lsw').forEach(a=>a.addEventListener('click',async e=>{ e.preventDefault();
   for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); }catch(x){} }
   location.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'y='+Math.round(scrollY); }));
-{ const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>scrollTo(0,y)); }</script>
+{ const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>scrollTo(0,y)); }
+<?php if (!empty($FIRE)) { $fd_ = fire_due(); ?>{ let tm=null; const go=()=>{ const fd=new FormData(); fd.set('a','fire_go'); fd.set('k',<?= json_encode(csrf()) ?>); fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ clearTimeout(tm); tm=setTimeout(go,j.wait>0?j.wait*1000+1000:60000); }).catch(()=>{ tm=setTimeout(go,60000); }); };
+  tm=setTimeout(go,<?= $fd_ >= 0 ? (int)$fd_ * 1000 + 500 : 60000 ?>); }   /* the translation routine: one call, two minutes after the last change */<?php } ?></script>
 </body></html>
