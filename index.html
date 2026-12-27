@@ -727,13 +727,13 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
-  const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9) && (BANDOK || S1(w)/S1(h)<=Math.max(2.08,(it.r||1.78)*1.12));   /* never a cell taller than wide, nor taller than the screen, nor a band cut out of a picture: wider than 2:1 only for a panorama */   /* never a cell taller than wide, nor taller than the screen */
+  const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9) && (BANDOK || S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15);   /* never a cell taller than wide, nor taller than the screen, nor a band cut out of a picture: wider than 2:1 only for a panorama */   /* never a cell taller than wide, nor taller than the screen */
   const sharp=(it,w,h)=>{ const pw=pxOf(it); return !!it.clip||!pw|| dpr*Math.max(S1(w)/pw,S1(h)/(pw/it.r))<=1.05; };
   const fine=(it,w,h)=> GRIDOLD || sense(it,w,h)&&sharp(it,w,h);
   const bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
   /* full width: the pictures marked a, when they hold it; on a phone, all of them when there are few (8 at most), as long as they are at least as wide as the screen */
   const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !pxOf(x) || pxOf(x)>=S1(C);
-  const bands= few? all.filter(x=>sense(x,C,bandH(x))&&wideEnough(x)) : all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x));
+  const bands= few? all.filter(x=>sense(x,C,bandH(x))&&wideEnough(x)) : all.filter(x=>x.p===1&&fine(x,C,bandH(x))).slice(0,1), list=all.filter(x=>!bands.includes(x));   /* one picture across the whole width at the most: the other pictures marked a are large squares among the others, never a pile of full-width pictures (27/12) */
   const zone=[C>=5?3 : C===4?2 : C, zrows];
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
@@ -1679,7 +1679,7 @@ function gridCheck(){ const out=document.body.appendChild(Object.assign(document
         res.placed.forEach(p=>{ const it=p.it; if(it.clip) return; cells++; const pw=res.pxOf(it), w=p.w, h=p.h;
           const k=pw? res.dpr*Math.max(res.S1(w)/pw,res.S1(h)/(pw/it.r)) : 0, one=w===1&&h===1;
           if(k>1.05){ if(one) small++; else { up++; u1++; if(!old) worst.push(sl+' '+w+'x'+h+' x'+k.toFixed(1)+' @'+vw+'/'+d); } }
-          if(res.S1(w)/res.S1(h)>Math.max(2.08,it.r*1.12)){ if(old) bandsOld++; else { bandsNew++; worst.push(sl+' BANDE '+w+'x'+h+' r'+it.r+' @'+vw); } }
+          if(res.S1(w)/res.S1(h)>Math.max(1,it.r)*1.15){ if(old) bandsOld++; else { bandsNew++; worst.push(sl+' BANDE '+w+'x'+h+' r'+it.r+' @'+vw); } }
           if(!one&&(it.r<.95? w>h : it.r>1.05? w<h : w!==h)){ against++; a1++; if(!old) worst.push(sl+' '+w+'x'+h+' r'+it.r+' @'+vw+'/'+d); } }); });
       lines.push((old?'avant':'après')+' '+vw+'px ×'+d+' : '+u1+' agrandies, '+a1+' à contresens'); });
     lines.push((old?'AVANT':'APRÈS')+' : '+up+' cases plus grandes que leur image, '+against+' cases à contresens'+', '+small+' images plus petites qu\'une seule case'+', sur '+cells+' cases'+', '+(old?bandsOld:bandsNew)+' bandes coupées dans une image'); }); WIDE=2.05; BANDOK=false; SHAPES.land=LAND;
