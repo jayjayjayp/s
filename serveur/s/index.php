@@ -335,6 +335,9 @@ $ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), 
 $ASKED = '';
 if (!isset($PAGE_BASE) && !$ATROOT && $BASE !== '/' && $PAGE === '') { $r_ = trim(substr(rawurldecode((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH)), strlen($BASE)), '/');   /* s/breath/, s/fr/breath/: the page is in the address (the rule of s/.htaccess, seo_clean) */
   if (preg_match('#^(fr|kr|en)(/|$)#', $r_, $m_)) { $PLANG = $m_[1]; $r_ = substr($r_, strlen($m_[0])); } if (preg_match('/^[a-z0-9-]{1,80}$/', $r_) && $r_ !== 'index') $PAGE = $r_; }
+if (isset($_GET['imgls']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['imgls'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* the names of the pictures of one work, in s/img/<work>/ and in the img/<work>/ of the root (names only, to find a picture put in the wrong place) */
+  $o_ = []; foreach (['s/img' => "$HERE/img/" . $_GET['imgls'], 'img' => dirname($HERE) . '/img/' . $_GET['imgls']] as $k_ => $d_) $o_[$k_] = is_dir($d_) ? array_values(array_filter((array)@scandir($d_), fn($n) => $n[0] !== '.' && is_file("$d_/$n"))) : null;
+  echo json_encode($o_, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 if (isset($_GET['seoclean'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo (string)@file_get_contents("$HERE/cache/seo-clean.log") ?: '{}'; exit; }
 /* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
 if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj', 'refresh'])) {
