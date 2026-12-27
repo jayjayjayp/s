@@ -8,7 +8,7 @@ if (!function_exists('cms_signed')) { function cms_signed() { static $ok = null;
   return $ok = hash_equals(hash_hmac('sha256', $c[0] . '.' . $c[1], hex2bin($sec['key'])), $c[2]); } }
 /* a few protections for every answer: no guessing of types, no full address sent to other sites, https only */
 if (!headers_sent()) { header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: strict-origin-when-cross-origin'); if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=31536000'); }
-/* jjpo.us/s/ : the site in one answer. This page keeps a copy of index.html from GitHub, refreshed every minute,
+/* jjpo.us/s/ : the site in one answer. This page keeps a copy of index.html from GitHub, refreshed at each new version (GitHub calls maj.php?auto&push), and once an hour as a net,
    and puts the texts and pictures of content.php inside it, so the visitor waits for nothing else before the first image.
    To look at a version on a branch of GitHub before it goes on the site: jjpo.us/s/index.php?b=name-of-the-branch
    Nothing to edit in this file. */
@@ -319,7 +319,7 @@ function rt_set($want) {
    It is applied once, when it changes, so that a change made by hand over FTP is never undone */
 function rt_want() {
   $c = __DIR__ . '/cache/racine/github.txt'; @mkdir(dirname($c), 0755, true);
-  if (!is_file($c) || time() - filemtime($c) > 600) { @touch($c); $t = @file_get_contents('https://raw.githubusercontent.com/jayjayjayp/s/main/racine.txt?t=' . time(), false, stream_context_create(['http' => ['timeout' => 5, 'header' => "User-Agent: jjpo.us\r\n"]]));
+  if (!is_file($c) || time() - filemtime($c) > 3600) { @touch($c); $t = @file_get_contents('https://raw.githubusercontent.com/jayjayjayp/s/main/racine.txt?t=' . time(), false, stream_context_create(['http' => ['timeout' => 5, 'header' => "User-Agent: jjpo.us\r\n"]]));
     if ($t !== false) @file_put_contents($c, $t); }
   $g = preg_split('/\s+/', trim((string)@file_get_contents($c))); $gw = ['nouveau' => 'new', 'ancien' => 'old'][$g[0] ?? ''] ?? ''; $gt = strtotime($g[1] ?? '') ?: 0;
   $s = st_settings(); $sw = in_array($s['site'] ?? '', ['new', 'old'], true) ? $s['site'] : ''; $st = (int)($s['site_at'] ?? 0);
@@ -373,7 +373,7 @@ function ndx_import_() {
   return $o;
 }
 if (defined('STATS_LIB')) return;          /* cms.php takes the functions above, and nothing else of this page */
-$REPO = 'jayjayjayp/s'; $TTL = 60;
+$REPO = 'jayjayjayp/s'; $TTL = 3600;
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; @mkdir($CACHE, 0755, true);
 /* index.php?ping: the server's look at itself (see rt_set), and which site the root shows */
 if (isset($_GET['ping'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); $s_ = st_settings(); echo 'ok ' . rt_now() . ' ' . substr(md5(rt_block()), 0, 6) . (!empty($s_['site_error']) ? ' / ' . $s_['site_error'] : ''); exit; }

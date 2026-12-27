@@ -1,0 +1,26 @@
+# At each new version, GitHub tells jjpo.us, which takes it at once (serveur/s/maj.php?auto&push).
+# No key: the site only ever takes the last version of this repository, and checks it.
+name: site
+on:
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  tell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Tell jjpo.us
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          for i in 1 2 3 4 5; do
+            r=$(curl -sS -m 150 -A "jjpo.us github" "https://jjpo.us/s/maj.php?auto=1&push=$SHA" || echo "no answer")
+            echo "$i: ${r:0:200}"
+            case "$r" in ok|same|"same files"|"paused, texts done") exit 0;; cancelled|bad) exit 1;; esac
+            sleep 25
+          done
+          exit 1

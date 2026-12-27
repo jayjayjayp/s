@@ -16,7 +16,7 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
 $CFG = [
   'repo'   => 'jayjayjayp/s',   // the GitHub repository with the texts
   'branch' => 'main',
-  'ttl'    => 60,            // seconds between two checks of GitHub
+  'ttl'    => 3600,          // seconds between two checks of GitHub: a net only, GitHub itself calls the site at each new version (maj.php?auto&push)
   'img'    => __DIR__ . '/img',                 // the pictures, in the site's own img/ folder
   'bunny'  => '644842',                         // the Bunny Stream library, for the posters of the films
 ];
@@ -44,12 +44,15 @@ function content_sync() {
   $stamp = $CACHE . '/checked';
   if (!is_dir($src) || !file_exists($stamp) || time() - filemtime($stamp) > $CFG['ttl']) {
 
-    @touch($stamp);
+    @touch($stamp); $late = false;
+    /* the version GitHub has just announced (cache/head) is read at its own address, which never gives an older copy */
+    $ref = is_file("$CACHE/head") && time() - filemtime("$CACHE/head") < 900 && preg_match('/^[0-9a-f]{40}$/', $hd = trim((string)file_get_contents("$CACHE/head"))) ? $hd : $CFG['branch'];
     /* a copy damaged here is brought back first, straight from its file on GitHub: this does not count in the 60 questions an hour of GitHub's API */
     $name = fn($t) => sha1('blob ' . strlen($t) . "\0" . $t); $n = 0;
     foreach (@json_decode((string)@file_get_contents($CACHE . '/shas.json'), true) ?: [] as $p => $sha) { if (!preg_match('#^content/[^/]+/[^/]+\.txt$#', (string)$p) || $name((string)@file_get_contents("$CACHE/$p")) === $sha) continue;
       $t = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/$p?t=" . time()); if ($t !== false && $name($t) === $sha) put_whole("$CACHE/$p", $t); if (++$n >= 6) break; }
-    $tree = json_decode(get("https://api.github.com/repos/{$CFG['repo']}/git/trees/{$CFG['branch']}?recursive=1"), true);
+    $tree = json_decode(get("https://api.github.com/repos/{$CFG['repo']}/git/trees/$ref?recursive=1"), true);
+    if (!$tree) $late = true;
     if ($tree && isset($tree['tree'])) {
       $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: [];
       $seen = [];
@@ -59,8 +62,8 @@ function content_sync() {
         $dest = $CACHE . '/' . $f['path'];
         $blob = fn($t) => sha1('blob ' . strlen($t) . "\0" . $t);   /* the name GitHub gives a file's content: the copy here is the right one only if it matches */
         if (($shas[$f['path']] ?? '') === $f['sha'] && file_exists($dest) && $blob((string)file_get_contents($dest)) === $f['sha']) continue;
-        $txt = get("https://raw.githubusercontent.com/{$CFG['repo']}/{$CFG['branch']}/" . $f['path'] . '?t=' . time());
-        if ($txt === false || $blob($txt) !== $f['sha']) continue;   /* GitHub's cache still gives the old file: tried again at the next check, never kept as the new one */
+        $txt = get("https://raw.githubusercontent.com/{$CFG['repo']}/$ref/" . $f['path'] . '?t=' . time());
+        if ($txt === false || $blob($txt) !== $f['sha']) { $late = true; continue; }   /* GitHub's cache still gives the old file: tried again at the next check, never kept as the new one */
         if (!put_whole($dest, $txt)) continue;
         $shas[$f['path']] = $f['sha'];
       }
@@ -72,6 +75,7 @@ function content_sync() {
       grille_import($tree['tree']);
       couverture_import($tree['tree']);
     }
+    if ($late) @touch($stamp, time() - $CFG['ttl'] + 120);   /* something did not come: tried again in two minutes, not in an hour */
   }
 }
 
@@ -312,12 +316,13 @@ function budget() { global $T0, $BUDGET, $PENDING; $ok = microtime(true) - $T0 <
 function sizes($f, $rel, $alpha = false) {
   global $CFG, $WEBP;
   $out = []; $z = @getimagesize($f); if (!$z) return $out;
-  $todo = []; $fb = $alpha ? '.png' : '.jpg';                        /* the size for browsers without WebP */
+  $when = max((int)filemtime($f), (int)@filectime($f));   /* when it came on this server too: a picture put by FTP over another keeps its own, older, date */
+  $todo = []; $old = []; $fb = $alpha ? '.png' : '.jpg';                        /* the size for browsers without WebP */
   foreach (SIZES as $w) {
     if ($w >= $z[0] * 0.9) break;                                    /* never larger than the picture itself */
     $base = preg_replace('/\.\w+$/', '', $CFG['img'] . "/_t/$w/$rel");
-    if (is_file($base . $fb) && filemtime($base . $fb) >= filemtime($f) && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
-    else $todo[] = $w;
+    if (is_file($base . $fb) && filemtime($base . $fb) >= $when && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
+    else { $todo[] = $w; if (is_file($base . $fb)) $old[] = $w; }
   }
   if ($todo && budget() && function_exists('imagecreatefromstring') && ($src = img_open($f))) {
     foreach ($todo as $w) {
@@ -329,7 +334,7 @@ function sizes($f, $rel, $alpha = false) {
       $out[] = $w;
     }
     sort($out);
-  }
+  } elseif ($old) { $out = array_merge($out, $old); sort($out); }   /* no time now: the size of before stays until the new one is made */
   return $out;
 }
 /* where the subject is in a picture, how much of it it fills, and how light it is: read once from a small copy of the picture.
@@ -856,13 +861,13 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
 echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-/* 6. the site updates itself: after the answer is sent, at most every ten minutes, a short call to maj.php?auto, which installs
+/* 6. the site updates itself: after the answer is sent, once an hour at most (a net: GitHub calls it itself at each new version), a short call to maj.php?auto, which installs
    the last version of GitHub when there is a new one (checked, and taken back if the site no longer answers after it).
    Never during maj.php's own check of the site (?maj), nor for the portfolio script. */
 if (!isset($_GET['maj']) && !isset($_GET['portfolio']) && is_file($HERE . '/maj.php')) {
   $ping = $CACHE . '/maj-ping';
-  if (!empty($INCLUDED)) { if (time() - (int)@filemtime($ping) > 600) $MAJ_DUE = true; }   /* inside index.php or prepare.php: they call it after their own answer (here, the answer would be cut and the visitor would get these data instead of the page) */
-  elseif (time() - (int)@filemtime($ping) > 600 && @touch($ping)) {
+  if (!empty($INCLUDED)) { if (time() - (int)@filemtime($ping) > 3600) $MAJ_DUE = true; }   /* inside index.php or prepare.php: they call it after their own answer (here, the answer would be cut and the visitor would get these data instead of the page) */
+  elseif (time() - (int)@filemtime($ping) > 3600 && @touch($ping)) {
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
     @file_get_contents('https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/maj.php?auto=1', false, $ctx);   /* a fixed host: never one that a visitor's request names */

@@ -11,8 +11,8 @@ date_default_timezone_set('Asia/Seoul'); ini_set('display_errors', '0');   /* a 
    if one fails, nothing is replaced. The old files are kept in maj-sauvegarde/ (closed to the web); each file is written
    to a temporary file and then renamed. After the update, content.php must answer with valid data and index.php with the
    page, otherwise the previous version comes back by itself.
-   The site also updates itself: content.php calls maj.php?auto at most every ten minutes, which installs the last version
-   of GitHub with the same checks (and the same way back if the site no longer answers). Every version replaced is kept
+   The site also updates itself: at each new version, GitHub (.github/workflows/site.yml) calls maj.php?auto&push=<version>; as a net,
+   should that call be lost, content.php calls maj.php?auto once an hour at most. It installs the last version of GitHub with the same checks (and the same way back if the site no longer answers). Every version replaced is kept
    (the last twenty), and this page lists them: one click puts any of them back. Going back pauses the automatic updates
    until « Resume » is clicked, so that the next check does not undo it.
    Nothing to edit in this file. */
@@ -54,7 +54,9 @@ function get($url, &$len = null) {
   return $code === 200 && $body !== false ? $body : null;
 }
 function latest() { $j = json_decode((string)get('https://api.github.com/repos/' . REPO . '/commits/' . BRANCH), true);
-  return is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '') ? [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")] : [null, '', '']; }
+  if (is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '')) return [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")];
+  /* the API answers 60 questions an hour at most: past that, the list of branches that git itself reads, which has no such limit (without the message) */
+  return preg_match('#([0-9a-f]{40}) refs/heads/' . preg_quote(BRANCH, '#') . '\n#', (string)get('https://github.com/' . REPO . '/info/refs?service=git-upload-pack'), $m) ? [$m[1], '', ''] : [null, '', '']; }
 /* the files of one version, all checked; an error message instead if one of them is not right */
 function fetch_all($sha) {
   $out = [];
@@ -124,19 +126,32 @@ function go_back($dir) {
   set_state('paused', true); logit('back', $v['sha'] ?? '', $v['msg'] ?? '', 'ok'); prune(); return '';
 }
 
-/* maj.php?auto: called by content.php, without being signed in. It can only install the last version of GitHub, checked,
-   at most every ten minutes, and never while the updates are paused. */
+/* after a push: the page (index.html), the texts and the switch of the site are taken at once, from that very version (its address never gives an older copy) */
+function refresh_copies($sha) { global $CACHE;
+  $h = get('https://raw.githubusercontent.com/' . REPO . "/$sha/index.html"); if ($h !== null && stripos($h, '<html') !== false && strlen($h) > 1000) put("$CACHE/index-" . md5(BRANCH) . '.html', $h);
+  @file_put_contents("$CACHE/head", $sha, LOCK_EX); @unlink("$CACHE/latest.json"); foreach (["$CACHE/checked", "$CACHE/racine/github.txt"] as $f) if (is_file($f)) @touch($f, 1);
+  @file_get_contents('https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/content.php?maj=' . time(), false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us maj\r\n", 'timeout' => 60]])); }   /* content.php brings the texts */
+/* maj.php?auto: called by GitHub at each new version (with push) or by content.php, without being signed in. It can only take the last version
+   of GitHub, checked, and never the PHP files while the updates are paused. A call with push must name a version that exists and was not
+   the last one named, thirty an hour at the most, so that nobody can make the server work for nothing. */
 if (isset($_GET['auto'])) {
   header('Content-Type: text/plain; charset=utf-8'); ignore_user_abort(true); @set_time_limit(120); prepare_bak();
   $lock = @fopen("$BAK/auto.lock", 'c'); if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit('busy');
-  $s = state(); if (time() - (int)($s['checked'] ?? 0) < 600) exit('wait'); set_state('checked', time());
+  $s = state(); $push = (string)($_GET['push'] ?? '');
+  if ($push !== '') { if (!preg_match('/^[0-9a-f]{40}$/', $push)) exit('bad'); if (($s['push'] ?? '') === $push) exit('same');
+    $hour = array_values(array_filter((array)($s['pushes'] ?? []), fn($t) => $t > time() - 3600)); if (count($hour) >= 30) exit('wait');
+    $hour[] = time(); set_state('pushes', $hour); if (get('https://raw.githubusercontent.com/' . REPO . "/$push/racine.txt") === null) exit('unknown'); }
+  elseif (time() - (int)($s['checked'] ?? 0) < 600) exit('wait');
+  set_state('checked', time());
+  if ($push !== '' && !empty($s['paused'])) { [$sha] = latest(); if (!$sha) exit('github'); refresh_copies($sha); set_state('push', $push); exit('paused, texts done'); }
   if (!empty($s['paused'])) exit('paused');
   [$sha, $when, $m] = latest(); if (!$sha) exit('github');
-  $have = installed(); if (($have['sha'] ?? '') === $sha) exit('same');
+  $have = installed(); if (($have['sha'] ?? '') === $sha) { if ($push !== '') { refresh_copies($sha); set_state('push', $push); } exit('same'); }
   $new = fetch_all($sha); if (is_string($new)) { logit('auto', $sha, $m, $new); exit('bad'); }
   $ch = false; foreach ($new as $f => $code) if (!is_file("$HERE/$f") || hash_file('sha256', "$HERE/$f") !== hash('sha256', $code)) $ch = true;
-  if (!$ch) { file_put_contents("$BAK/version.json", json_encode(['sha' => $sha, 'at' => $have['at'] ?? date('c'), 'msg' => $m], JSON_UNESCAPED_UNICODE)); exit('same files'); }
-  $r = install($sha, $m, 'auto'); exit($r === '' ? 'ok' : 'cancelled');
+  $end = function ($w) use ($push, $sha) { if ($push !== '') { refresh_copies($sha); set_state('push', $push); } exit($w); };
+  if (!$ch) { file_put_contents("$BAK/version.json", json_encode(['sha' => $sha, 'at' => $have['at'] ?? date('c'), 'msg' => $m], JSON_UNESCAPED_UNICODE)); $end('same files'); }
+  $r = install($sha, $m, 'auto'); $r === '' ? $end('ok') : exit('cancelled');
 }
 
 $msg = ''; $ok = '';
@@ -175,7 +190,7 @@ $form = function ($do, $label, $extra = '', $cls = '') use ($k) { return '<form 
 /* automatic updates */
 echo '<p>' . (!empty($st['paused'])
   ? tr('Automatic updates: <b>paused</b>.', 'Mises à jour automatiques : <b>en pause</b>.', '자동 업데이트: <b>일시 정지</b>.') . ' ' . $form('resume', tr('Resume', 'Reprendre', '다시 켜기'))
-  : tr('Automatic updates: <b>on</b>. The site installs each new version by itself, at most ten minutes after it is on GitHub.', 'Mises à jour automatiques : <b>activées</b>. Le site installe tout seul chaque nouvelle version, au plus dix minutes après son arrivée sur GitHub.', '자동 업데이트: <b>켜짐</b>. 새 버전이 GitHub에 올라오면 10분 안에 사이트가 스스로 설치합니다.') . ' ' . $form('pause', tr('Pause', 'Mettre en pause', '일시 정지'), '', 'quiet'))
+  : tr('Automatic updates: <b>on</b>. GitHub tells the site at each new version, which is installed at once.', 'Mises à jour automatiques : <b>activées</b>. GitHub prévient le site à chaque nouvelle version, installée aussitôt.', '자동 업데이트: <b>켜짐</b>. 새 버전이 올라오면 GitHub이 사이트에 알리고 바로 설치됩니다.') . ' ' . $form('pause', tr('Pause', 'Mettre en pause', '일시 정지'), '', 'quiet'))
   . (!empty($st['checked']) ? '<br><small>' . tr('Last check: ', 'Dernière vérification : ', '마지막 확인: ') . e(day((int)$st['checked'])) . '</small>' : '') . '</p>';
 /* now */
 echo '<h2>' . tr('Now', 'Maintenant', '현재') . '</h2><p>' . vers($have) . (!empty($have['at']) ? ' <small>· ' . tr('installed ', 'installée le ', '설치 ') . e(day(strtotime($have['at']))) . '</small>' : '') . '</p>';
