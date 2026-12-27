@@ -145,6 +145,8 @@ body:not(.portrait) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 .plan{position:relative;margin-top:0}
 .plan .ttl{position:absolute;left:0;z-index:2}   /* above the blocks of pictures that share its rows, so the triangle and the pencil can be reached */
 .plan .chunk{position:relative} .plan .mix{margin:calc(var(--air)*.7) 0} .plan .mix p:last-child{margin-bottom:0} .page.narrow .plan .mix{padding:0 var(--m)} .plan .mix .quote{margin:0}   /* pictures and text together (mixText) */
+.plan .side{position:absolute;margin:0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 clamp(12px,2.2vw,36px)} .plan .side.l{padding-left:0} .plan .side.r{padding-right:0} .plan .side .quote{max-width:none!important;margin:0} .plan .side p:last-child{margin-bottom:0}   /* two columns: words beside pictures (large screens) */
+.side.measure{position:absolute;visibility:hidden;left:0;top:0;display:block}
 .page.narrow .plan,.page.narrow .making>div,.page.narrow .views,.page.narrow .fbox{margin-left:calc(-1*var(--m));margin-right:calc(-1*var(--m))}
 .page.narrow .fbox{width:auto}
 .page.narrow .plan .ttl{left:var(--m)}
@@ -700,7 +702,7 @@ const kindOf=r=> r>WIDE?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
 const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 /* the planche: pictures and clips on a square grid, filled from the top left without holes;
    the title in the top left corner, at its place on the reel. The draw is kept for the visit: a language change gives the same planche. */
-function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.classList.contains('plan')? mixWant(w) : 0;
+function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=C<4&&box.classList.contains('plan')? mixWant(w) : 0;
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a,nb:p.nb};
@@ -744,7 +746,7 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
   const leads=bands.filter(b=>!list.some(x=>x.n<b.n)).sort((a,b)=>a.n-b.n), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]);
-  function lay(rnd){ const occ=[], big=new Set(), placed=[];
+  function lay(rnd,texts){ const occ=[], big=new Set(), placed=[], put=[]; let bandEnd=0, next=0;
     const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
     const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
     const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
@@ -755,13 +757,25 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     /* a picture marked large (or the first one) that finds no room to be large here waits: the next ordinary picture takes its place, so that a large one is never shown small for want of room */
     const want=x=>x.lead||x.p===2||x.p===1, q=list.slice(), waits=new Map(); let i=0;
     { const cut=q.length-C-1; if(cut>0){ const t=q.slice(cut).filter(want); t.forEach(x=>q.splice(q.indexOf(x),1)); q.splice(Math.min(cut,q.length),0,...t); } }   /* nor at the very end, where the last line is a single row; with few pictures, nothing moves: the order of the film */
-    while(q.length){ const [r,c]=hole(); const left=q.length; let it=q[0];
+    /* how many rows of whole-width pictures can part two blocks of words: what is left once the pictures beside them are counted */
+    const spread=texts.length? Math.max(0,Math.floor((list.length*2.2-texts.reduce((t,b)=>t+b.rows*(C-b.tw),0)-(C-zone[0])*zone[1])/C/texts.length)) : 0;
+    /* beside words, more of the work's pictures than the usual draw, when it takes them to fill the half */
+    const more=texts.length? (ORDER[key].spare||[]).slice() : [];
+    const short=()=>{ if(put.length<texts.length) return true; for(let y=0;y<bandEnd;y++) for(let x=0;x<C;x++) if(!at(y,x)) return true; return false; };
+    while(q.length||(more.length&&short()&&q.push(more.shift()))){ let [r,c]=hole();
+      /* the next block of words takes its half as soon as a whole line is free; the pictures then fill the other half, down to its foot and no lower */
+      const t=texts[put.length];
+      if(t&&c===0&&r>=next&&r>=zone[1]&&free(r,0,C,t.rows)){ set(r,t.c,t.tw,t.rows,'X'); put.push({...t,r}); bandEnd=r+t.rows; next=bandEnd+spread; [r,c]=hole(); }
+      const left=q.length; let it=q[0];
       const choose=(it,near)=>{
         let opts=shapesOf(it.r,C).map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
         if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
         if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
         if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
-        if(left<=C&&!want(it)) opts=opts.filter(([w,h])=>h===1);            /* the last pictures close the grid on one line */
+        if(left<=C&&!want(it)&&!(r<bandEnd)) opts=opts.filter(([w,h])=>h===1);            /* the last pictures close the grid on one line */
+        const goal=texts[put.length]? Math.max(next,leadEnd) : 0;            /* more words to come: no picture hangs over the line where they start */
+        if(r<bandEnd) opts=opts.filter(([w,h])=>r+h<=bandEnd);              /* beside words: never past their foot */
+        else if(r<goal) opts=opts.filter(([w,h])=>r+h<=goal);
         opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
         let ok=opts.filter(([w,h])=>free(r,c,w,h) && (near || !(w*h>=4 && nearBig(r,c,w,h)))); ok.canBig=opts.some(([w,h])=>w*h>=4);   /* could it be large anywhere? if not (too few pixels), it never waits */
         return ok; };
@@ -777,12 +791,15 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl&&fine(pl.it,pl.w+C-end,1)){ pl.w+=C-end; end=C; } }
     const missed=placed.filter(p=>!p.band&&want(p.it)&&p.w*p.h<4).length;
     let cuts=0; if(mw) for(let r=zrows+1;r<rows;r++) if(!placed.some(p=>p.r<r&&p.r+p.h>r)) cuts++;   /* text between the pictures (mixText): a draw with lines free for it is better */
-    return {placed,rows,gap:end? C-end : 0,score:2*(end? C-end : 0)+3*missed+(mw? 2*Math.max(0,mw-cuts) : 0)}; }   /* a last row half empty weighs twice */
+    let bare=0; put.forEach(t=>{ for(let y=t.r;y<t.r+t.rows;y++) for(let x=0;x<C;x++) if(!at(y,x)) bare++; });   /* empty squares beside words */
+    return {placed,rows,put,lost:texts.length-put.length,bare,gap:end? C-end : 0,score:2*(end? C-end : 0)+3*missed+4*bare+(mw? 2*Math.max(0,mw-cuts) : 0)}; }   /* a last row half empty weighs twice */
   /* a hole left at the end: another draw of the same planche, never a stretched picture */
-  let best=null; for(let k=0;k<(GRIDOLD?1:30);k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.score<best.score) best=t; if(!t.score) break; }
-  const {placed,rows}=best;
+  const draw=texts=>{ let best=null; for(let k=0;k<(GRIDOLD?1:30);k++){ const t=lay(seeded(seed+k*7919),texts); t.score+=100*t.lost; if(!best||t.score<best.score) best=t; if(!t.score) break; } return best; };
+  /* two columns: as many blocks of words as the pictures can stand beside; with fewer pictures, several paragraphs share a block */
+  let best=null; if(side){ for(let n=side.max;n>=1;n--){ const t=draw(side.groups(n)); if(!best||t.lost*100+t.bare<best.lost*100+best.bare) best=t; if(!t.lost&&!t.bare) break; } } else best=draw([]);
+  const {placed,rows,put}=best;
   /* no empty square at the end of a line, the last one included: a hole is filled with one more picture of the work, never a stretched one (27/12) */
-  { const occ2=[]; placed.forEach(p=>{ for(let y=p.r;y<p.r+p.h;y++){ occ2[y]=occ2[y]||[]; for(let x=p.c;x<p.c+p.w;x++) occ2[y][x]=1; } }); for(let y=0;y<zone[1];y++){ occ2[y]=occ2[y]||[]; for(let x=0;x<zone[0];x++) occ2[y][x]=1; }
+  { const occ2=[]; placed.forEach(p=>{ for(let y=p.r;y<p.r+p.h;y++){ occ2[y]=occ2[y]||[]; for(let x=p.c;x<p.c+p.w;x++) occ2[y][x]=1; } }); put.forEach(t=>{ for(let y=t.r;y<t.r+t.rows;y++){ occ2[y]=occ2[y]||[]; for(let x=t.c;x<t.c+t.tw;x++) occ2[y][x]=1; } }); for(let y=0;y<zone[1];y++){ occ2[y]=occ2[y]||[]; for(let x=0;x<zone[0];x++) occ2[y][x]=1; }
     const spare=(ORDER[key].spare||[]).filter(x=>!placed.some(p=>p.it===x)).slice();
     for(let y=0;y<rows&&spare.length;y++) for(let x=0;x<C&&spare.length;x++){ if(occ2[y]&&occ2[y][x]) continue; let wd=1; while(x+wd<C&&!(occ2[y]&&occ2[y][x+wd])&&wd<2) wd++;
       const k=spare.findIndex(it=>fine(it,wd,1))>=0? spare.findIndex(it=>fine(it,wd,1)) : spare.findIndex(it=>fine(it,1,1)); if(k<0) continue; const it=spare.splice(k,1)[0], w2=fine(it,wd,1)? wd : 1;
@@ -801,12 +818,12 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
   /* the pictures of priority 1: full width, on the grid, slipped in where no picture crosses from one line to the next */
   let rowsAll=rows;
   const rest=bands.filter(b=>!leads.includes(b));
-  if(rest.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]);
+  if(rest.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||put.some(t=>t.r<r&&t.r+t.rows>r)||(r<zone[1]);
     const cuts=[]; for(let r=leadEnd;r<=rows;r++) if(!crosses(r)) cuts.push(r);
     const at2=rest.map(b=>{ const nx=placed.filter(p=>p.it.n>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });   /* at its place in the film: just before the first picture that comes after it */
     let shift=[]; rest.forEach((b,i)=>{ const h=Math.max(1,Math.round(C/(b.r||1.78))); shift.push([at2[i],h,b]); });
     shift.sort((a,b)=>a[0]-b[0]); let add=0;
-    shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add && !p.band) p.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
+    shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add && !p.band) p.r+=h; }); put.forEach(t=>{ if(t.r>=cut+add) t.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
     rowsAll=rows+add; }
   const X=c=>c*(U+G), S=k=>k*U+(k-1)*G;
   placed.forEach(p=>{ const c=el('div','cell'); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
@@ -818,15 +835,41 @@ function planche(w,box,C,U,zrows){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=box.c
     if(p.it.fn&&!p.it.reel) c.dataset.pf=String(p.it.fn).split('/').pop();
     if(p.w===1&&p.h===1&&!p.band) c.dataset.sm=1;
     c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
-  return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])], placed, S1, dpr, pxOf}; }
+  return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])], placed, S1, dpr, pxOf, side:side? put : null}; }
+
+/* two columns (4 squares wide or more): each block of words takes half of the planche beside the pictures, left then right.
+   Its height is counted in squares, on the longest of the three languages, so that a change of language keeps the same planche */
+function sideBlocks(w,inn,C,U){ const q=$('section.quote',inn), d=$('section.desc',inn), ps=d?$$('p',d):[];
+  if(!q&&!ps.length) return null;
+  const tw=Math.floor(C/2), wd=tw*U+(tw-1)*G, was=lang, H={q:0,p:ps.map(()=>0)};
+  const m=el('div','side measure l'); m.style.width=wd+'px'; inn.appendChild(m);
+  const size=nodes=>{ m.replaceChildren(...nodes); return m.offsetHeight; };
+  ['en','fr','kr'].forEach(l=>{ lang=l;
+    if(q){ const s=el('section','sec quote'+(l==='kr'?' ko':'')); (w['quote-'+l]||w['quote-en']||w.quote||[]).forEach(x=>s.appendChild(para(String(x)))); H.q=Math.max(H.q,size([s])); }
+    tx(w,'text').split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach((x,i)=>{ if(i>=ps.length) return; const s=el('div','desc'); s.appendChild(para(x)); H.p[i]=Math.max(H.p[i],size([s])); }); });
+  lang=was; m.remove();
+  /* n blocks: the quote alone, then the paragraphs shared out in order */
+  const groups=n=>{ const out=q?[{q:1,h:H.q}]:[], left=Math.min(ps.length,n-out.length);
+    for(let k=0;k<left;k++){ const a=Math.round(k*ps.length/left), b=Math.round((k+1)*ps.length/left); out.push({ix:Array.from({length:b-a},(_,i)=>a+i),h:H.p.slice(a,b).reduce((t,h)=>t+h,0)}); }
+    if(!left&&q&&ps.length){ out[0].ix=ps.map((_,i)=>i); out[0].h+=H.p.reduce((t,h)=>t+h,0); }
+    return out.map((g,i)=>({...g,tw,c:i%2? C-tw : 0,rows:Math.max(1,Math.ceil((g.h+40)/(U+G)))})); };
+  const max=(q?1:0)+ps.length;
+  return {max,groups}; }
 
 /* pictures and text together: the planche is cut where no picture crosses from one line to the next, and a block of text slips into each cut:
    first the quote (whole, with its author), then the paragraphs, one by one; what finds no cut follows the planche, as before.
-   On large screens the blocks alternate left and right, on the columns of the grid; on phones, always on the left.
+   This is the narrow screens (one column); large screens have two columns (sideBlocks).
    Only for a work with two blocks at least (a quote and a paragraph, or two paragraphs) */
 const mixWant=w=>{ const q=(w['quote-'+lang]||w['quote-en']||w.quote||[]).length?1:0, n=q+tx(w,'text').split(/\n+/).filter(x=>x.trim()).length; return n>=2? Math.min(3,n) : 0; };
 function mixText(plan,res,zr,inn,U,C){ const q=$('section.quote',inn), d=$('section.desc',inn), blocks=[...(q?[q]:[]),...(d?$$('p',d):[])], pl=res.placed, cells=$$('.cell',plan);
-  if(blocks.length<2||cells.length!==pl.length) return;
+  if(res.side){ const X=r=>r*(U+G), S=k=>k*U+(k-1)*G, ps=d?$$('p',d):[];
+    res.side.forEach(t=>{ const desc=!!t.ix, m=el('div',(desc?'desc ':'')+'mix side '+(t.c? 'r':'l'));
+      Object.assign(m.style,{left:X(t.c)+'px',top:X(t.r)+'px',width:S(t.tw)+'px',minHeight:S(t.rows)+'px'});
+      if(t.q&&q){ q.style.marginTop='0'; m.appendChild(q); }
+      if(desc){ m.dataset.ix=t.ix.join(','); t.ix.forEach(i=>ps[i]&&m.appendChild(ps[i])); }
+      plan.appendChild(m); });
+    if(d&&!$('p',d)) d.remove(); return; }
+  if(C>=4||blocks.length<2||cells.length!==pl.length) return;
   const rows=Math.max(...pl.map(x=>x.r+x.h)), cuts=[]; for(let r=zr+1;r<rows;r++) if(!pl.some(x=>x.r<r&&x.r+x.h>r)) cuts.push(r);
   const k=Math.min(blocks.length,cuts.length); if(!k) return;
   const at=[...new Set(Array.from({length:k},(_,i)=>cuts[Math.min(cuts.length-1,Math.floor((i+1)*cuts.length/(k+1)))]))], X=r=>r*(U+G);   /* the cuts, spread evenly down the planche */
@@ -835,7 +878,6 @@ function mixText(plan,res,zr,inn,U,C){ const q=$('section.quote',inn), d=$('sect
     pl.forEach((x,j)=>{ if(x.r>=r0&&x.r<r1){ cells[j].style.top=(X(x.r)-X(r0))+'px'; ch.appendChild(cells[j]); } }); plan.appendChild(ch);
     if(i>=at.length) return; const b=blocks[i], m=el('div', b===q? 'mix' : 'desc mix');
     if(b===q){ q.style.marginTop='0'; m.appendChild(q); } else { m.style.maxWidth=d.style.maxWidth; m.appendChild(b); }
-    if(C>=4&&i%2) m.style.marginLeft=((C-3)*(U+G))+'px';   /* every other block on the right, from the fourth column from the end */
     plan.appendChild(m); });
   if(d&&!$('p',d)) d.remove(); }
 
@@ -913,7 +955,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     const tech=sp.querySelector('br')? sp.lastChild.textContent : '', items=(sp.firstChild&&sp.firstChild.nodeType===3? sp.firstChild.textContent : sp.textContent).split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean), specs=el('span','spi'); sp.textContent='';   /* the technique keeps its own line under the facts */
     items.forEach((t,i)=>{ if(i) specs.append(' · '); t.split(/,\s+/).forEach((u,j)=>{ if(j) specs.append(', '); const n=el('span'); n.style.whiteSpace='nowrap'; n.textContent=u; specs.append(n); }); });
     if(items.length) sp.append(specs); if(tech){ const te=el('span','spi'); te.textContent=tech; sp.append(document.createElement('br'),te); } sp.append(go); }
-  p._lay=zr=>{ const res=planche(w,plan,C,U,zr); plan.style.height=res.h+'px'; mixText(plan,res,zr,inn,U,C); };
+  p._lay=zr=>{ const res=planche(w,plan,C,U,zr,C>=4? sideBlocks(w,inn,C,U) : null); plan.style.height=res.h+'px'; mixText(plan,res,zr,inn,U,C); };
   p._zrow=r=>r*U+(r-1)*G; p._zr0= C>=4?2:1; p._narrow=C<4;
   /* 2. what others wrote about the work: the quote, its author on the last line */
   const ql=(w['quote-'+lang]||(w['quote-en']||(w.quote||[]).length>3? [] : w.quote)||[]).map(x=>String(x).trim()).filter(Boolean);   /* a quote in several languages waits for the new content.php */
@@ -1492,6 +1534,8 @@ $$('#lang button').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(
     langTargets().forEach((g,i)=>g.forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:IN,delay:i*STEP,easing:'ease-out',fill:'backwards'})));
     setTimeout(()=>langBusy=false,IN+2*STEP); },OUT+2*STEP*.6+20); }));
 let langBusy=false;
+/* the words slipped into the planche, in the new language: each block takes back its own paragraphs */
+function refillMix(pg,np){ $$('.plan .desc.mix',pg).forEach((m,i)=>{ const ix=m.dataset.ix? m.dataset.ix.split(',').map(Number) : [i], ps=ix.map(k=>np[k]).filter(Boolean); if(ps.length){ $$(':scope > p',m).forEach(p=>p.remove()); m.append(...ps); } }); }
 function switchLang(L){ if(editing) stopEdit(true); lang=L; try{ localStorage.setItem('lang',lang); }catch(x){}
   if(HTTP) try{ history.replaceState(history.state,'',at((location.pathname.slice(BASE.length).replace(/^(fr|kr|en)(\/|$)/,'').replace(/\/$/,'')))); }catch(x){}   /* the address follows the language */
   texts(); setTitle(); stripText();
@@ -1501,9 +1545,9 @@ function switchLang(L){ if(editing) stopEdit(true); lang=L; try{ localStorage.se
     const kind=x=>[...x.classList].filter(c=>c!=='sec').join(' ');
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
-      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); $$('.plan .desc.mix',page).forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
+      if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); refillMix(page,np); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
       else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent=nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
-    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .desc.mix',page); if(n&&mx.length){ const np=$$('p',n); mx.forEach((m,i)=>{ if(np[i]) m.replaceChildren(np[i]); }); } }   /* all the text was between the pictures */
+    if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .desc.mix',page); if(n&&mx.length) refillMix(page,$$('p',n)); }   /* all the text was between the pictures */
     bar(); penMarks(); return; }   /* the pencils come back beside the new words */
   rebuildPage(); }
 /* the page shown, built again in place (same scroll, the films kept as they are) */
