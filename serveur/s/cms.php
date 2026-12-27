@@ -167,8 +167,10 @@ function write_files($files, $msg, $expect = []) {
 /* the translations waiting, as a short list in the repository (content/_site/a-traduire.json): work, field, language written, languages to do, fingerprint of the text written; no text */
 function tr_queue($s) { global $CACHE; $q = [];
   foreach ($s as $k => $v) { if (empty($v['todo'])) continue; [$w, $h, $o] = explode('|', $k); $id = "$w|$h|{$v['todo']}";
-    if (!isset($q[$id])) { $src = (string)part_of((string)@file_get_contents("$CACHE/content/$w/work.txt"), $h, $v['todo']); $q[$id] = ['work' => $w, 'field' => $h, 'from' => $v['todo'], 'to' => [], 'source' => $v['sh'] ?? md5($src)]; }
+    $file = in_array($w, ['about', '_site', 'site'], true) ? 'content/_site/site.txt' : "content/$w/work.txt";
+    if (!isset($q[$id])) { $src = (string)part_of((string)@file_get_contents("$CACHE/$file"), $h, $v['todo']); $q[$id] = ['work' => $w, 'file' => $file, 'field' => $h, 'from' => $v['todo'], 'to' => [], 'hand' => [], 'source' => $v['sh'] ?? md5($src)]; }
     $q[$id]['to'][] = $o; }
+  foreach ($q as $id => $e) foreach (['FR', 'EN', 'KR'] as $L) if (!empty($s["{$e['work']}|{$e['field']}|$L"]['hand'])) $q[$id]['hand'][] = $L;   /* corrected by hand: never touched */
   return json_encode(array_values($q), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"; }
 function read_file($path) {                       /* [text, sha], or [null, null] when the file is not there */
   [$code, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);

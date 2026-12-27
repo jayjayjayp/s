@@ -68,6 +68,11 @@ HIDE
 - `AWARDS`, `SCREENINGS`, `BROADCASTING` : un élément par ligne. `QUOTE`, `LINKS` (`texte | adresse`), `INSTALLATION VIEWS`, `OLD URL` : facultatifs.
 - `IMAGES` : le nom des images dans `/s/img` (`jean-julien-pous-<nom>-01.jpg`…). `HIDE` : les numéros à cacher.
 
+## Traductions en attente (`content/_site/a-traduire.json`)
+
+Le CMS réécrit ce fichier à chaque enregistrement : une liste d'objets `{"work", "file", "field", "from", "to", "hand", "source"}` = l'œuvre, le chemin exact du fichier (`content/<œuvre>/work.txt`, ou `content/_site/site.txt` pour la page Artiste vidéo), la rubrique en CAPITALES, la langue écrite (`FR`, `EN` ou `KR`), les langues à refaire, les langues corrigées à la main (ne jamais y toucher) et l'empreinte md5 du texte source au moment de l'enregistrement (aucun texte dans ce fichier).
+Pour traduire : dans `file`, sous la rubrique `field`, lire le texte de la langue `from` et écrire les langues de `to` (une ligne `FR …`, `EN …` ou `KR …` par paragraphe, comme pour TEXT ; pour CREDITS, un bloc par langue sous une ligne `FR`, `EN` ou `KR`), sans toucher à la langue source ni aux langues de `hand`, sans traduire les noms de personnes ni les titres officiels ; puis retirer de la liste les entrées faites, le tout dans un seul commit sur main. Le serveur reprend les fichiers de `content/` dans la minute, et l'astérisque du CMS part dès qu'il voit le texte changé dans ces langues.
+
 ## Images
 
 Une œuvre = un dossier dans `/s/img/`, au nom de la rubrique IMAGES de sa fiche : `/s/img/winter-time/`.
