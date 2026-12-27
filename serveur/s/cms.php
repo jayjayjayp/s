@@ -447,8 +447,8 @@ function bunny_state() {
 if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: public, max-age=300'); header('X-Content-Type-Options: nosniff');
   echo <<<'JS'
 /* The film of a work on its CMS page (cms.php?w=<work>): the player and, under it, one timeline.
-   A touch on the timeline puts a cue: a passage of the reel starts there, and a band shows the seconds kept (the same length for all, Settings).
-   A band is dragged to move it, × takes it away. Sliding along the timeline only looks through the film. The film plays from Bunny (hls.js).
+   A touch on the timeline, or sliding along it, only looks through the film. The + under it adds a passage of the reel at the picture shown: a band shows
+   the seconds kept (the same length for all, Settings). A band is dragged to move it, × takes it away. The film plays from Bunny (hls.js).
    Keys: Space plays and pauses, the arrows step one frame (with Shift one second), Delete takes the chosen band away.
    A picture taken goes into a tray, then into the grid, numbered after the pictures already there (none is ever replaced). It is taken from the film's
    original file when this browser can read it (ED.orig), otherwise from the best level of the stream, and the tray says which. */
@@ -460,11 +460,11 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
   const pad=n=>String(n).padStart(2,'0'), fmt=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+pad(Math.floor(t%60)); };
   box.innerHTML=(C.films.length>1? '<div class="ed-fs">'+C.films.map((f,i)=>f.g? '<button type="button" data-f="'+i+'">'+esc(f.l)+'<sup></sup></button>' : '').join('')+'</div>' : '')
     +'<div class="ed-v"><video playsinline muted preload="auto"></video><i class="ed-pp"></i></div>'
-    +'<div class="ed-tl"><div class="ed-bs"></div><b class="ed-ph"></b><span class="ed-tip"></span></div>'
+    +'<div class="ed-tl"><div class="ed-bs"></div><b class="ed-ph"></b><span class="ed-tip"></span><button type="button" data-a="add" class="ed-add" title="'+T.add+'" aria-label="'+T.add+'" hidden>+</button></div>'
     +'<div class="ed-bar"><button type="button" data-a="play">'+T.play+'</button><span class="ed-t"></span><small class="ed-len">'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
     +'<button type="button" data-a="shot" class="lnk ed-sh">'+T.shot+'</button></div>'
     +'<div class="ed-shots"></div><div class="ed-bar ed-ub" hidden><button type="button" data-a="up">'+T.up+'</button></div><small class="ed-umsg"></small>';
-  const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
+  const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), plus=$('.ed-add'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
   const say=(e,t)=>{ e.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1);
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
   function load(i,t){ fi=i; loopS=null; if(h){ h.destroy(); h=null; } say(msg,dirty? T.unsaved : ''); const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
@@ -475,35 +475,37 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
       else plain(); });
     draw(); }
   v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(msg,T.noFilm); });
-  const place=()=>{ ph.style.left=(D()? v.currentTime/D()*100 : 0)+'%'; tm.textContent=fmt(v.currentTime)+' / '+fmt(D()); };
+  let want=null;   /* the moment asked for while sliding: the next one is asked only when the last has come */
+  const now=()=>want!=null? want : v.currentTime, scrub=t=>{ want=Math.max(0,Math.min(t,D()-.05)); if(!v.seeking) v.currentTime=want; place(); };
+  const place=()=>{ const x=(D()? now()/D()*100 : 0)+'%'; ph.style.left=plus.style.left=x; tm.textContent=fmt(now())+' / '+fmt(D()); plus.hidden=!D()||!!sel||now()<=0; };
   v.addEventListener('loadedmetadata',()=>{ draw(); place(); }); v.addEventListener('durationchange',()=>draw());
   v.addEventListener('timeupdate',()=>{ if(loopS!=null&&!v.paused&&(v.currentTime>=loopS+L||v.currentTime<loopS-1)) v.currentTime=loopS; place(); });
-  v.addEventListener('seeked',place);
+  v.addEventListener('seeked',()=>{ if(want!=null){ if(Math.abs(v.currentTime-want)>.02){ v.currentTime=want; return; } want=null; } place(); });
   const state=()=>{ $('[data-a=play]').textContent=v.paused? T.play : T.pause; box.classList.toggle('playing',!v.paused); }; v.addEventListener('play',state); v.addEventListener('pause',state);
   const play=()=>v.play().catch(()=>{}), toggle=()=>{ if(v.paused) play(); else v.pause(); };
-  const step=d=>{ loopS=null; v.pause(); v.currentTime=Math.max(0,Math.min(D()-.01,v.currentTime+d)); };
+  const step=d=>{ loopS=null; if(sel){ sel=null; draw(); } v.pause(); v.currentTime=Math.max(0,Math.min(D()-.01,v.currentTime+d)); };
   document.addEventListener('cmspart',()=>{ if(!box.offsetParent) v.pause(); });
   /* the bands of the film shown; the clip a passage came from, its framing (x/y) and its black words go with it unchanged */
   function draw(){ const d=D(); bs.innerHTML=''; if(d) rows.forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className='ed-b'+(r===sel?' on':''); e._r=r; e.title=fmt(r.t); e.style.left=r.t/d*100+'%'; e.style.width=Math.min(L,d-r.t)/d*100+'%';
       e.innerHTML='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>'; bs.appendChild(e); });
-    box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=rows.filter(r=>r.f-1===i).length; b.classList.toggle('on',i===fi); b.querySelector('sup').textContent=n||''; }); }
+    box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=rows.filter(r=>r.f-1===i).length; b.classList.toggle('on',i===fi); b.querySelector('sup').textContent=n||''; }); place(); }
   const changed=()=>{ dirty=true; $('.ed-save').hidden=false; say(msg,''); }, r2=t=>Math.round(t*100)/100;
   const pick=(r,go)=>{ sel=r; loopS=r? r.t : null; draw(); if(r&&go){ v.currentTime=r.t; play(); } };
   const drop=r=>{ rows=rows.filter(x=>x!==r); if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
   const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); changed(); pick(r,true); };
   const at=e=>{ const b=tl.getBoundingClientRect(); return Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*D(); };
-  let G=null;   /* the gesture in hand: a band moved, or the film looked through; a touch that did not slide is a click */
-  tl.addEventListener('pointerdown',e=>{ if(!D()||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b'); G={x:e.clientX,b,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
+  let G=null;   /* the gesture in hand: a band moved, or the film looked through; a touch that did not slide on a band chooses it */
+  tl.addEventListener('pointerdown',e=>{ if(!D()||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b'); G={x:e.clientX,b,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; if(!b){ v.pause(); loopS=null; sel=null; draw(); scrub(at(e)); } try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
   tl.addEventListener('pointermove',e=>{ const t=at(e); if(D()&&e.pointerType!=='touch'){ tip.style.left=t/D()*100+'%'; tip.textContent=fmt(t); }
-    if(!G) return; if(!G.mv&&Math.abs(e.clientX-G.x)<4) return; if(!G.mv){ G.mv=true; v.pause(); loopS=null; if(G.r){ sel=G.r; } }
-    if(G.r){ G.r.t=r2(Math.max(0,Math.min(last(),t-G.off))); draw(); v.currentTime=G.r.t; } else v.currentTime=Math.min(t,D()-.05); });
-  tl.addEventListener('pointerup',e=>{ const g=G; G=null; if(!g) return; if(g.r){ if(g.mv) changed(); pick(g.r,true); } else if(!g.mv) add(at(e)); });
+    if(!G) return; if(!G.mv&&Math.abs(e.clientX-G.x)<4) return; if(!G.mv){ G.mv=true; v.pause(); loopS=null; sel=G.r||null; }
+    if(G.r){ G.r.t=r2(Math.max(0,Math.min(last(),t-G.off))); draw(); scrub(G.r.t); } else scrub(t); });
+  tl.addEventListener('pointerup',()=>{ const g=G; G=null; if(!g||!g.r) return; if(g.mv) changed(); want=null; pick(g.r,true); });
   tl.addEventListener('pointercancel',()=>{ G=null; });
   document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)) return; if(!box.isConnected||!box.offsetParent) return;   /* another part of the page is shown */
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); }
     else if(e.key===' '){ e.preventDefault(); toggle(); } else if((e.key==='Delete'||e.key==='Backspace')&&sel){ e.preventDefault(); drop(sel); } });
   box.addEventListener('click',e=>{ if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b');
-    if(band) drop(band._r); else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='shot') capture(); else if(d.a==='up') upload();
+    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='shot') capture(); else if(d.a==='up') upload();
     else if(d.x!=null){ shots.splice(+d.x,1); drawShots(); } });
   function save(){ say(msg,T.saving); rows.sort((a,b)=>a.f-b.f||a.t-b.t); const f=new FormData(); f.append('k',C.k); f.append('a','passages'); f.append('rows',JSON.stringify(rows)); const was=JSON.stringify(rows);
     fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ if(j.ok){ if(JSON.stringify(rows)===was){ dirty=false; $('.ed-save').hidden=true; } say(msg,T.saved); } else say(msg,j.msg||T.err); }).catch(()=>say(msg,T.err)); }
@@ -964,10 +966,11 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#999;font-size:14px;line-height:1.5}
 #ed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}#ed video{width:100%;max-height:60vh;display:block}#ed .ed-pp{position:absolute;left:50%;top:50%;margin:-14px 0 0 -9px;border:solid transparent;border-width:14px 0 14px 24px;border-left-color:#fff;opacity:.9;transition:opacity .2s;pointer-events:none;filter:drop-shadow(0 0 6px #0008)}#ed.playing .ed-pp{opacity:0}
-#ed .ed-tl{position:relative;height:44px;margin:22px 0 6px;background:#161616;cursor:copy;touch-action:none;user-select:none;-webkit-user-select:none}#ed .ed-ph{position:absolute;top:-4px;bottom:-4px;width:1px;background:#fff;pointer-events:none}#ed .ed-tip{position:absolute;top:-19px;transform:translateX(-50%);font-size:12px;line-height:1;color:#999;pointer-events:none;opacity:0}#ed .ed-tl:hover .ed-tip{opacity:1}
+#ed .ed-tl{position:relative;height:44px;margin:22px 0 6px;background:#161616;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}#ed .ed-ph{position:absolute;top:-4px;bottom:-4px;width:1px;background:#fff;pointer-events:none}#ed .ed-tip{position:absolute;top:-19px;transform:translateX(-50%);font-size:12px;line-height:1;color:#999;pointer-events:none;opacity:0}#ed .ed-tl:hover .ed-tip{opacity:1}
 #ed .ed-b{position:absolute;top:0;bottom:0;min-width:4px;background:rgba(255,196,0,.38);border-left:2px solid #ffc400;cursor:grab}#ed .ed-b:hover,#ed .ed-b.on{background:rgba(255,196,0,.62);z-index:2}#ed .ed-b button{all:unset;display:none;position:absolute;left:-2px;top:100%;width:26px;height:26px;line-height:26px;text-align:center;font-size:18px;color:#ffc400;cursor:pointer}#ed .ed-b.on button{display:block}#ed .ed-b:hover button{display:block}
+#ed .ed-add{all:unset;position:absolute;top:100%;margin-top:2px;width:34px;height:34px;transform:translateX(-50%);text-align:center;line-height:30px;font-size:36px;font-weight:200;color:#fff;cursor:pointer}#ed .ed-add:hover{color:#ffc400}
 #ed .ed-fs{display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:8px}#ed .ed-fs button{all:unset;cursor:pointer;color:#888;font-size:15px;padding:4px 0}#ed .ed-fs button:hover{color:#fff}#ed .ed-fs button.on{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}#ed .ed-fs sup{font-size:10px;color:#ffc400;margin-left:3px;display:inline-block}
-#ed .ed-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:26px 0 8px}#ed .ed-bar button{margin:0}#ed .ed-t{font-variant-numeric:tabular-nums}#ed [hidden]{display:none}#ed{overflow-x:clip}#ed .ed-sh{border:0;padding:4px 0;margin-left:auto!important}
+#ed .ed-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:40px 0 8px}#ed .ed-bar button{margin:0}#ed .ed-t{font-variant-numeric:tabular-nums}#ed [hidden]{display:none}#ed{overflow-x:clip}#ed .ed-sh{border:0;padding:4px 0;margin-left:auto!important}
 #ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
 .setw{display:flex;flex-direction:column}.setw>#about{order:11}.setw>#order{order:12}.setw>#pdfs{order:13}.setw>#names{order:14}.setw>#passages{order:21}.setw>#subtitles{order:22}.setw>#traduction{order:31}.setw>#report{order:32}.setw>#verif{order:33}.setw>#acces{order:34}.setw>#site{order:36}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 /* ---------- the frame: titles in Georgia, small words in sans serif; levels side by side, the - and the + slide from one to the next ---------- */
@@ -1016,7 +1019,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #texts form.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:0 18px;align-items:start}#texts .fld{grid-column:span 6;min-width:0}#texts .bar{grid-column:1/-1}
   #texts [data-h="TITLE"],#texts [data-h="CATEGORY"],#texts [data-h="PLACE"],#texts [data-h="TYPE"]{grid-column:span 4}#texts [data-h="DURATION"],#texts [data-h="FORMAT"],#texts [data-h="OLD URL"]{grid-column:span 3}#texts [data-h="YEAR"],#texts [data-h="PLAYER"]{grid-column:span 2}#texts [data-h="TEXT"],#texts [data-h="BUNNY ID"]{grid-column:span 7}#texts [data-h="CREDITS"]{grid-column:span 5}
   #names .tbl tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#names .tbl tr{display:flex;align-items:center}#names .tbl td{flex:1}
-  #ed video{height:calc(100dvh - 330px);max-height:none;object-fit:contain;object-position:0 50%;background:#000}
+  #ed video{height:calc(100dvh - 346px);max-height:none;object-fit:contain;object-position:0 50%;background:#000}
   .pg-stats #cont{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 48px;align-content:start}.pg-stats #cont>*{grid-column:1/-1}.pg-stats #cont>.per-b:has(.nums){grid-column:1}.pg-stats #cont>#map{grid-column:2;grid-row:2/span 8;align-self:start}
   .pg-stats .nums{grid-template-columns:repeat(4,1fr)}.pg-stats #cont>.per-b:not([hidden]):not(:has(.nums)){display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 40px;align-items:start;margin-top:20px}.pg-stats #cont>section:not(#map){max-width:620px;margin-top:20px}
   .app .bar{bottom:-40px}.setw .fields input[type=password]{max-width:none}.setw .fields .fld>label{display:block}.setw .fields label.chk,.setw .fields .chk{display:inline-block}
@@ -1086,7 +1089,7 @@ if ($slug || $site) {
           $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
         [$sx] = read_file('content/_site/site.txt'); $EL = max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10));
         $ET = ['play' => tr('Play', 'Lire', '재생'), 'pause' => tr('Pause', 'Pause', '일시정지'), 'shot' => tr('Take this picture', 'Prendre cette image', '이 장면 캡처'), 'len' => tr('Reel clip: ', 'Extrait de la reel : ', '릴 구간: '),
-          'save' => tr('Save', 'Enregistrer', '저장'), 'up' => tr('Add to the grid', 'Ajouter à la grille', '그리드에 추가'), 'del' => tr('Remove', 'Retirer', '삭제'), 'unsaved' => tr('Not saved yet.', 'Pas encore enregistré.', '아직 저장하지 않았습니다.'),
+          'save' => tr('Save', 'Enregistrer', '저장'), 'add' => tr('Add a passage here', 'Ajouter un extrait ici', '여기에 구간 추가'), 'up' => tr('Add to the grid', 'Ajouter à la grille', '그리드에 추가'), 'del' => tr('Remove', 'Retirer', '삭제'), 'unsaved' => tr('Not saved yet.', 'Pas encore enregistré.', '아직 저장하지 않았습니다.'),
           'saving' => tr('Saving…', 'Enregistrement…', '저장 중…'), 'saved' => tr('Saved.', 'Enregistré.', '저장했습니다.'), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', '실패했습니다. 다시 시도하세요.'),
           'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', 'Bunny에서 영상을 불러올 수 없습니다.'),
           'taking' => tr('Taking the picture…', 'Prise de l’image…', '캡처 중…'), 'orig' => tr('original file', 'fichier original', '원본 파일'), 'stream' => tr('stream', 'flux', '스트림'),
