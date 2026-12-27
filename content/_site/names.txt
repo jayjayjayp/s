@@ -3,14 +3,14 @@ Une ligne laissée vide à droite garde le nom en lettres latines sur la page co
 
 Dongmyeong Kim = 김동명
 Tony Hayère = 토니하예르
-In Vitro =
+In Vitro = 인비트로
 Ronan Polcri = 로낭 폴크리
 Damien Hautefaye = 다미앵 오트페
 Lou Francastel = 루 프랑카스텔
-Lee Bomin =
-Bak Jowon =
-Kim Woosang =
-Seo Yae-Eun =
+Lee Bomin = 이보민
+Bak Jowon = 박조원
+Kim Woosang = 김우상
+Seo Yae-Eun = 서예은
 Pous Louis = 푸스가을
 Pous Manon = 푸스노을
 Abed al Rahman Abu Al Fielat = 아베드 알 라흐만 아부 알 필라트
