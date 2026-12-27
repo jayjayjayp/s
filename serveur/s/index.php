@@ -387,6 +387,12 @@ if (isset($_GET['ndxpage'])) { header('Content-Type: application/json; charset=u
   if ($db && $k !== '' && ($r = $db->query("SELECT * FROM `" . $db->real_escape_string($pre . 'objects') . "` WHERE url LIKE '%" . $db->real_escape_string($k) . "%' LIMIT 5")))
     while ($x = $r->fetch_assoc()) { $y = []; foreach ($x as $c => $v) if (preg_match('/^(id|title|url|content|year|section_id|status|hidden|ord|udate|pdate|tags|media_source)$/i', $c)) $y[$c] = $v; $o[] = $y; }
   echo json_encode(['found' => (bool)$db, 'pages' => $o], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit; }
+/* ?ndxpeek: how the old site writes its visits (the most frequent values of a few columns, with their counts; no address, no single visit) */
+if (isset($_GET['ndxpeek'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+  [$db, $pre] = ndx_db(); $o = []; if ($db) { $t = '`' . $db->real_escape_string($pre . 'stats') . '`';
+    foreach (['hit_browser', 'hit_os', 'hit_country', 'hit_lang', 'hit_domain'] as $c) { $o[$c] = []; if ($r = $db->query("SELECT LEFT($c, 40) v, COUNT(*) n FROM $t GROUP BY v ORDER BY n DESC LIMIT 15")) while ($x = $r->fetch_row()) $o[$c][(string)$x[0]] = (int)$x[1]; }
+    if ($r = $db->query("SELECT SUM(hit_agent = ''), SUM(hit_agent IS NULL), COUNT(*) FROM $t")) $o['agent_empty_null_all'] = $r->fetch_row(); }
+  echo json_encode($o, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit; }
 if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
   if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || (strpos($t, $pre) !== 0 && !preg_match('/^ndxz\w*_stats/', $t))) continue;
