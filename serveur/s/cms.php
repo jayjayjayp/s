@@ -162,11 +162,17 @@ function fire_due() { $f = fire_state(); $q = false; foreach (tr_state() as $v) 
   if ($ch > $last) return max(0, $ch + 120 - $now);                                   /* a change not yet announced: two minutes after it */
   if (empty($f['retry']) && $now - $last >= 900) return 0;                          /* still waiting a quarter of an hour later: once more */
   return -1; }
+/* what each save replaced, the last twenty, for the Undo of the header (cache/undo.json): path => [the text before, the version written] */
+function undo_state() { global $CACHE; return json_decode((string)@file_get_contents("$CACHE/undo.json"), true) ?: []; }
+function undo_was($path, $sha) { global $CACHE; if (!$sha) return null; $c = (string)@file_get_contents("$CACHE/$path"); return $c !== '' && sha1('blob ' . strlen($c) . "\0" . $c) === $sha ? $c : (function () use ($path, $sha) { [$t, $x] = read_file($path); return $x === $sha ? $t : null; })(); }
+function undo_keep($msg, $files) { global $CACHE; if (!empty($GLOBALS['NOUNDO'])) return; $files = array_filter($files, fn($f) => $f[0] !== null); if (!$files) return;
+  $u = undo_state(); $u[] = ['t' => time(), 'msg' => $msg, 'files' => $files]; put_whole("$CACHE/undo.json", json_encode(array_slice($u, -20), JSON_UNESCAPED_UNICODE)); }
 /* several files in one commit (git data API), each checked against the version read before ($expect: path => sha) */
 function write_files($files, $msg, $expect = []) {
   global $CACHE;
   [$c, $ref] = gh('GET', 'git/ref/heads/' . BRANCH); $head = $ref['object']['sha'] ?? ''; if (!$head) return tr('GitHub did not answer: try again.', 'GitHub n’a pas répondu : réessaie.', 'GitHub 응답 없음: 다시 시도해 주세요.');
   foreach ($expect as $path => $sha) { [$c, $j] = gh('GET', 'contents/' . $path . '?ref=' . $head); if (($j['sha'] ?? '') !== $sha) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.'); }
+  $un_ = []; if (empty($GLOBALS['NOUNDO'])) foreach ($files as $path => $text) $un_[$path] = undo_was($path, $expect[$path] ?? (gh('GET', 'contents/' . $path . '?ref=' . $head)[1]['sha'] ?? ''));
   [$c, $cm] = gh('GET', 'git/commits/' . $head); $base = $cm['tree']['sha'] ?? ''; $tree = [];
   foreach ($files as $path => $text) $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => str_replace(["\r\n", "\r"], "\n", $text)];
   [$c, $t] = gh('POST', 'git/trees', ['base_tree' => $base, 'tree' => $tree]); if (empty($t['sha'])) return tr('GitHub did not take the change.', 'GitHub n’a pas pris la modification.', 'GitHub에 저장되지 않았습니다.');
@@ -174,7 +180,7 @@ function write_files($files, $msg, $expect = []) {
   [$c, $u] = gh('PATCH', 'git/refs/heads/' . BRANCH, ['sha' => $nc['sha']]); if ($c !== 200) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: [];
   foreach ($files as $path => $text) { $text = str_replace(["\r\n", "\r"], "\n", $text); $dest = $CACHE . '/' . $path; put_whole($dest, $text); $shas[$path] = sha1('blob ' . strlen($text) . "\0" . $text); }
-  put_whole($CACHE . '/shas.json', json_encode($shas)); return '';
+  put_whole($CACHE . '/shas.json', json_encode($shas)); $uf_ = []; foreach ($un_ as $path => $w_) $uf_[$path] = [$w_, $shas[$path]]; undo_keep($msg, $uf_); return '';
 }
 /* the translations waiting, as a short list in the repository (content/_site/a-traduire.json): work, field, language written, languages to do, fingerprint of the text written; no text */
 function tr_queue($s) { global $CACHE; $q = [];
@@ -195,19 +201,20 @@ function read_file($path) {                       /* [text, sha], or [null, null
 function write_file($path, $text, $sha, $msg) {
   global $CACHE;
   $text = str_replace(["\r\n", "\r"], "\n", $text);
+  $was_ = empty($GLOBALS['NOUNDO']) ? undo_was($path, $sha) : null;
   $body = ['message' => $msg, 'content' => base64_encode($text), 'branch' => BRANCH]; if ($sha) $body['sha'] = $sha;
   [$code, $j] = gh('PUT', 'contents/' . $path, $body);
   if (!in_array($code, [200, 201]) || empty($j['content']['sha'])) return $code === 409 ? tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.') : tr("GitHub refused to save it (code $code).", "GitHub a refusé l'enregistrement (code $code).", "GitHub에서 저장을 거부했습니다 (코드 $code).");
   /* the site's copy is updated at once, so that it does not wait for GitHub's cache */
   $dest = $CACHE . '/' . $path; put_whole($dest, $text);
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: []; $shas[$path] = $j['content']['sha'];
-  put_whole($CACHE . '/shas.json', json_encode($shas));
+  put_whole($CACHE . '/shas.json', json_encode($shas)); undo_keep($msg, [$path => [$was_, $j['content']['sha']]]);
   return '';
 }
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
-               'BROADCASTING','LINKS','INSTALLATION VIEWS','IMAGES','HIDE','STAR','OLD URL','PLAYER',
+               'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
                'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
@@ -328,6 +335,34 @@ function thumb($name, $f) {                       /* the 480 size when it is mad
   foreach (['.jpg', '.png', '.webp'] as $x) if (is_file("$IMG/$t$x")) return "img/$t$x";
   return "img/$name/$f";
 }
+/* every picture of a work, whatever its kind: those of the grid (posters and photographs too), the installation views, the making of. 'key' is what HIDE and STAR hold: its number, or its file name when it is not one of the numbered pictures */
+function all_pics($name) { global $IMG; $o = []; $in = []; if (!$name || !is_dir("$IMG/$name")) return $o;
+  foreach (pics($name) as $x) { $o[] = ['key' => (string)$x['n'], 'file' => $x['file'], 'n' => $x['n'], 'p' => $x['p'], 'kind' => 'grid', 'clip' => $x['ext'] === 'mp4' ? 1 : 0]; $in[$x['file']] = 1; }
+  $ex = extras($name); foreach (array_merge($ex['space'], $ex['making']) as $f) $in[$f] = 1;
+  $re = '/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)[abc]?\d+[abc]?\.\w+$/i';   /* an older file with the number of a newer one is not on the site: left out */
+  foreach (scandir("$IMG/$name") as $b) if (!isset($in[$b]) && $b[0] !== '.' && is_file("$IMG/$name/$b") && preg_match('/\.(jpe?g|png|webp|mp4)$/i', $b) && !preg_match($re, $b)) $o[] = ['key' => $b, 'file' => $b, 'n' => 0, 'p' => '', 'kind' => 'grid', 'clip' => preg_match('/\.mp4$/i', $b) ? 1 : 0];
+  foreach (['space', 'making'] as $k) foreach ($ex[$k] as $f) $o[] = ['key' => $f, 'file' => $f, 'n' => 0, 'p' => '', 'kind' => $k, 'clip' => preg_match('/\.mp4$/i', $f) ? 1 : 0];
+  return $o; }
+function marks($txt, $H) { return array_values(array_unique(array_filter(array_map('trim', explode(',', implode(',', field($txt, $H)))), 'strlen'))); }
+/* what the film editor needs of a work: its films, the passages of the reel, the pictures taken from the films (content/_site/stills.txt: work | number of the picture | film on Bunny | seconds) */
+function stills_of($slug) { [$t] = read_file('content/_site/stills.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && $p[0] === $slug && is_numeric($p[3])) $o[(int)$p[1]] = [$p[2], (float)$p[3]]; } return $o; }
+function ed_config($slug, $txt) { $EF = [];
+  foreach (field($txt, 'BUNNY ID') as $fl) { $hdn = (bool)preg_match('/^\(hidden\)\s*/i', $fl); $fl = preg_replace('/^\(hidden\)\s*/i', '', trim($fl)); [$fg, $fn] = array_pad(array_map('trim', explode('|', $fl, 2)), 2, '');
+    $EF[] = ['g' => preg_match('/^[0-9a-f-]{36}$/', $fg) ? $fg : '', 'l' => ($fn !== '' ? $fn : 'Film ' . (count($EF) + 1)) . ($hdn ? ' · ' . tr('hidden', 'caché', '숨김') : '')]; }
+  if (!array_filter($EF, fn($f) => $f['g'] !== '')) return null;
+  [$ptxt] = read_file('content/_site/passages.txt'); $ER = [];
+  foreach (preg_split('/\r\n|\n|\r/', (string)$ptxt) as $pl) { $pp = array_map('trim', explode('|', $pl)); if (count($pp) < 2 || $pp[0] !== $slug || !is_numeric($pp[1])) continue;
+    $f = 1; if (preg_match('/^\d{1,2}$/', $pp[3] ?? '')) $f = (int)$pp[3]; elseif (($pp[3] ?? '') !== '') foreach ($EF as $i => $x) if ($x['g'] === $pp[3]) $f = $i + 1;
+    $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
+  $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug); $have = array_column(pics($name), 'n'); $SI = [];
+  foreach (stills_of($slug) as $n => [$g, $t]) if (in_array($n, $have, true)) foreach ($EF as $i => $x) if ($x['g'] === $g) { $SI[] = ['n' => $n, 'f' => $i + 1, 't' => $t]; break; }
+  [$sx] = read_file('content/_site/site.txt');
+  return ['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
+    'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
+    'saving' => tr('Saving…', 'Enregistrement…', ''), 'saved' => tr('Saved.', 'Enregistré.', ''), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', ''), 'leave' => tr('Not saved. Close anyway?', 'Pas enregistré. Fermer quand même ?', ''),
+    'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
+/* a picture replaced or taken away is kept aside (img/_avant/<work>/), and its sizes are made again */
+function still_away($name, $file) { global $IMG; $b = "$IMG/_avant/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
 /* a picture with transparency: some pixel not fully opaque, looked for on a small copy */
 function has_alpha($im) {
   $w = imagesx($im); $h = imagesy($im); $k = min(1, 96 / max($w, $h)); $W = max(1, (int)round($w * $k)); $H = max(1, (int)round($h * $k));
@@ -452,103 +487,111 @@ function bunny_state() {
 /* ---------- the passage and picture editor of a work page: its script (cms.php?js=editor), the same for all ---------- */
 if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: public, max-age=300'); header('X-Content-Type-Options: nosniff');
   echo <<<'JS'
-/* The film of a work on its CMS page (cms.php?w=<work>): the player and, under it, one timeline.
-   A touch on the timeline, or sliding along it, only looks through the film. The + under it adds a passage of the reel at the picture shown: a band shows
-   the seconds kept (the same length for all, Settings). A band is dragged to move it, × takes it away. The film plays from Bunny (hls.js).
-   Keys: Space plays and pauses, the arrows step one frame (with Shift one second), Delete takes the chosen band away.
-   A picture taken goes into a tray, then into the grid, numbered after the pictures already there (none is ever replaced). It is taken from the film's
-   original file when this browser can read it (ED.orig), otherwise from the best level of the stream, and the tray says which. */
-(function(){
-  const C=window.ED; if(!C||!C.films||!C.films.length) return;
-  const box=document.getElementById('ed'); if(!box) return;
-  const T=C.T, L=+C.len||10, $=s=>box.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-  let fi=Math.max(0,C.films.findIndex(f=>f.g)), h=null, fps=25, loopS=null, sel=null, rows=(C.rows||[]).map(r=>({...r})), shots=[], dirty=false;
+/* The film of a work, corrected where it plays: on its page of the site (the pencil over the player) and in the CMS. JJED(box, config) puts there the film,
+   its names, and one timeline: in yellow the passages of the reel (a cue and the seconds kept, the same length for all, Settings), in red the pictures of the grid
+   taken from the film. A touch or a slide looks through the film; the + under it add a passage or a picture at the moment shown; a band or a red line is dragged
+   to move it, × takes it away. Nothing is written before Save: the pictures are then taken, one by one, from the film's original file when this browser reads it,
+   else from the best level of the stream; a picture moved keeps its number and its place in the grid, the one before is kept aside on the server (img/_avant/).
+   Keys: Space plays and pauses, the arrows step one frame (a red line chosen follows), with Shift one second; Delete takes the chosen one away. */
+window.JJED=function(box,C){
+  const T=C.T, L=+C.len||10, U=C.base||'cms.php', $=s=>box.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+  if(!document.getElementById('jjedcss')){ const st=document.createElement('style'); st.id='jjedcss'; st.textContent=JJEDCSS; document.head.appendChild(st); } box.classList.add('jjed');
+  const g0=C.film? C.films.findIndex(f=>f.g===C.film) : -1;
+  let fi=g0>=0? g0 : Math.max(0,C.films.findIndex(f=>f.g)), h=null, fps=25, loopS=null, sel=null, rows=(C.rows||[]).map(r=>({...r})), pics=(C.stills||[]).map(p=>({...p,img:1})), del=[], pd=false, id=false, busy=false, again=false;
   const pad=n=>String(n).padStart(2,'0'), fmt=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+pad(Math.floor(t%60)); };
-  box.innerHTML=(C.films.length>1? '<div class="ed-fs">'+C.films.map((f,i)=>f.g? '<button type="button" data-f="'+i+'">'+esc(f.l)+'<sup></sup></button>' : '').join('')+'</div>' : '')
+  box.innerHTML=(C.films.filter(f=>f.g).length>1? '<div class="ed-fs">'+C.films.map((f,i)=>f.g? '<button type="button" data-f="'+i+'">'+esc(f.l)+'<sup></sup><sup class="r"></sup></button>' : '').join('')+'</div>' : '')
     +'<div class="ed-v"><video playsinline muted preload="auto"></video><i class="ed-pp"></i></div>'
-    +'<div class="ed-tl"><div class="ed-bs"></div><b class="ed-ph"></b><span class="ed-tip"></span><button type="button" data-a="add" class="ed-add" title="'+T.add+'" aria-label="'+T.add+'" hidden>+</button></div>'
-    +'<div class="ed-bar"><button type="button" data-a="play">'+T.play+'</button><span class="ed-t"></span><small class="ed-len">'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
-    +'<button type="button" data-a="shot" class="lnk ed-sh">'+T.shot+'</button></div>'
-    +'<div class="ed-shots"></div><div class="ed-bar ed-ub" hidden><button type="button" data-a="up">'+T.up+'</button></div><small class="ed-umsg"></small>';
-  const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), plus=$('.ed-add'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
-  const say=(e,t)=>{ e.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1);
+    +'<div class="ed-tl"><div class="ed-bs"></div><b class="ed-ph"></b><span class="ed-tip"></span><div class="ed-add" hidden><button type="button" data-a="add">+ '+T.add+'</button><button type="button" data-a="img" class="r">+ '+T.img+'</button></div></div>'
+    +'<div class="ed-bar"><button type="button" data-a="play">'+T.play+'</button><span class="ed-t"></span><small>'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
+    +(C.onclose? '<button type="button" data-a="close" class="ed-x">'+T.close+'</button>' : '')+'</div>';
+  const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), plus=$('.ed-add'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg');
+  const say=t=>{ msg.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
-  function load(i,t){ fi=i; loopS=null; if(h){ h.destroy(); h=null; } say(msg,dirty? T.unsaved : ''); const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
+  function load(i,t){ fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
     const plain=()=>{ if(h){ h.destroy(); h=null; } v.src=v.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); };
-    needHls().then(()=>{ if(fi!==i) return;
+    needHls().then(()=>{ if(fi!==i||!box.isConnected) return;
       if(window.Hls&&Hls.isSupported()){ h=new Hls({maxBufferLength:20,startPosition:t||0}); h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const fr=(x.levels||[]).map(l=>l.frameRate||parseFloat((l.attrs||{})['FRAME-RATE'])).find(n=>n>0); if(fr) fps=fr; });
         h.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) plain(); }); h.loadSource(u); h.attachMedia(v); }
       else plain(); });
     draw(); }
-  v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(msg,T.noFilm); });
+  v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(T.noFilm); });
   let want=null;   /* the moment asked for while sliding: the next one is asked only when the last has come */
   const now=()=>want!=null? want : v.currentTime, scrub=t=>{ want=Math.max(0,Math.min(t,D()-.05)); if(!v.seeking) v.currentTime=want; place(); };
-  const place=()=>{ const x=(D()? now()/D()*100 : 0)+'%'; ph.style.left=plus.style.left=x; tm.textContent=fmt(now())+' / '+fmt(D()); plus.hidden=!D()||!!sel||now()<=0; };
-  v.addEventListener('loadedmetadata',()=>{ draw(); place(); }); v.addEventListener('durationchange',()=>draw());
+  const place=()=>{ const x=D()? now()/D()*100 : 0; ph.style.left=x+'%'; plus.style.left='clamp(105px,'+x+'%,calc(100% - 105px))'; tm.textContent=fmt(now())+' / '+fmt(D()); plus.hidden=!D()||!!sel||busy||now()<=0; };
+  v.addEventListener('loadedmetadata',()=>{ draw(); }); v.addEventListener('durationchange',()=>draw());
   v.addEventListener('timeupdate',()=>{ if(loopS!=null&&!v.paused&&(v.currentTime>=loopS+L||v.currentTime<loopS-1)) v.currentTime=loopS; place(); });
   v.addEventListener('seeked',()=>{ if(want!=null){ if(Math.abs(v.currentTime-want)>.02){ v.currentTime=want; return; } want=null; } place(); });
   const state=()=>{ $('[data-a=play]').textContent=v.paused? T.play : T.pause; box.classList.toggle('playing',!v.paused); }; v.addEventListener('play',state); v.addEventListener('pause',state);
-  const play=()=>v.play().catch(()=>{}), toggle=()=>{ if(v.paused) play(); else v.pause(); };
-  const step=d=>{ loopS=null; if(sel){ sel=null; draw(); } v.pause(); v.currentTime=Math.max(0,Math.min(D()-.01,v.currentTime+d)); };
-  document.addEventListener('cmspart',()=>{ if(!box.offsetParent) v.pause(); });
-  /* the bands of the film shown; the clip a passage came from, its framing (x/y) and its black words go with it unchanged */
-  function draw(){ const d=D(); bs.innerHTML=''; if(d) rows.forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className='ed-b'+(r===sel?' on':''); e._r=r; e.title=fmt(r.t); e.style.left=r.t/d*100+'%'; e.style.width=Math.min(L,d-r.t)/d*100+'%';
-      e.innerHTML='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>'; bs.appendChild(e); });
-    box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=rows.filter(r=>r.f-1===i).length; b.classList.toggle('on',i===fi); b.querySelector('sup').textContent=n||''; }); place(); }
-  const changed=()=>{ dirty=true; $('.ed-save').hidden=false; say(msg,''); }, r2=t=>Math.round(t*100)/100;
-  const pick=(r,go)=>{ sel=r; loopS=r? r.t : null; draw(); if(r&&go){ v.currentTime=r.t; play(); } };
-  const drop=r=>{ rows=rows.filter(x=>x!==r); if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
-  const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); changed(); pick(r,true); };
+  const r2=t=>Math.round(t*100)/100, play=()=>v.play().catch(()=>{}), toggle=()=>{ if(v.paused){ if(sel&&sel.img){ sel=null; draw(); } play(); } else v.pause(); };
+  const step=d=>{ loopS=null; v.pause(); const t=Math.max(0,Math.min(D()-.05,now()+d)); if(sel&&sel.img){ sel.t=Math.round(t*1000)/1000; sel.mv=true; id=true; changed(); } else if(sel) sel=null; draw(); scrub(t); };
+  function draw(){ const d=D(); bs.innerHTML=''; const x='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>';
+    if(d) rows.concat(pics).forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className=(r.img? 'ed-i' : 'ed-b')+(r===sel?' on':''); e._r=r; e.title=fmt(r.t)+(r.img&&r.n? ' · '+r.n : ''); e.style.left=r.t/d*100+'%'; if(!r.img) e.style.width=Math.min(L,d-r.t)/d*100+'%'; e.innerHTML=x; bs.appendChild(e); });
+    box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=l=>l.filter(r=>r.f-1===i).length||'', s=b.querySelectorAll('sup'); b.classList.toggle('on',i===fi); s[0].textContent=n(rows); s[1].textContent=n(pics); }); place(); }
+  const changed=()=>{ $('.ed-save').hidden=!dirty(); if(dirty()) say(''); };
+  const pick=r=>{ sel=r; loopS=r.img? null : r.t; draw(); if(r.img){ v.pause(); scrub(r.t); } else { want=null; v.currentTime=r.t; play(); } };
+  const drop=r=>{ if(r.img){ pics=pics.filter(x=>x!==r); if(r.n) del.push(r.n); id=true; } else { rows=rows.filter(x=>x!==r); pd=true; } if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
+  const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); pd=true; changed(); pick(r); };
+  const addPic=(t,f)=>{ const p={img:1,n:0,f:f||fi+1,t:Math.round(t*1000)/1000}; pics.push(p); id=true; changed(); return p; };
   const at=e=>{ const b=tl.getBoundingClientRect(); return Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*D(); };
-  let G=null;   /* the gesture in hand: a band moved, or the film looked through; a touch that did not slide on a band chooses it */
-  tl.addEventListener('pointerdown',e=>{ if(!D()||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b'); G={x:e.clientX,b,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; if(!b){ v.pause(); loopS=null; sel=null; draw(); scrub(at(e)); } try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
+  let G=null;   /* the gesture in hand: a band or a red line moved, or the film looked through; a touch that did not slide on one of them chooses it */
+  tl.addEventListener('pointerdown',e=>{ if(!D()||busy||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b,.ed-i'); G={x:e.clientX,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; if(!b){ v.pause(); loopS=null; sel=null; draw(); scrub(at(e)); } try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
   tl.addEventListener('pointermove',e=>{ const t=at(e); if(D()&&e.pointerType!=='touch'){ tip.style.left=t/D()*100+'%'; tip.textContent=fmt(t); }
     if(!G) return; if(!G.mv&&Math.abs(e.clientX-G.x)<4) return; if(!G.mv){ G.mv=true; v.pause(); loopS=null; sel=G.r||null; }
-    if(G.r){ G.r.t=r2(Math.max(0,Math.min(last(),t-G.off))); draw(); scrub(G.r.t); } else scrub(t); });
-  tl.addEventListener('pointerup',()=>{ const g=G; G=null; if(!g||!g.r) return; if(g.mv) changed(); want=null; pick(g.r,true); });
+    const r=G.r; if(!r){ scrub(t); return; } r.t=r.img? Math.max(0,Math.min(D()-.05,t-G.off)) : r2(Math.max(0,Math.min(last(),t-G.off))); draw(); scrub(r.t); });
+  tl.addEventListener('pointerup',()=>{ const g=G; G=null; if(!g||!g.r) return; if(g.mv){ if(g.r.img){ g.r.t=Math.round(g.r.t*1000)/1000; g.r.mv=true; id=true; } else pd=true; changed(); } pick(g.r); });
   tl.addEventListener('pointercancel',()=>{ G=null; });
-  document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)) return; if(!box.isConnected||!box.offsetParent) return;   /* another part of the page is shown */
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); }
-    else if(e.key===' '){ e.preventDefault(); toggle(); } else if((e.key==='Delete'||e.key==='Backspace')&&sel){ e.preventDefault(); drop(sel); } });
-  box.addEventListener('click',e=>{ if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b');
-    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='shot') capture(); else if(d.a==='up') upload();
-    else if(d.x!=null){ shots.splice(+d.x,1); drawShots(); } });
-  function save(){ say(msg,T.saving); rows.sort((a,b)=>a.f-b.f||a.t-b.t); const f=new FormData(); f.append('k',C.k); f.append('a','passages'); f.append('rows',JSON.stringify(rows)); const was=JSON.stringify(rows);
-    fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ if(j.ok){ if(JSON.stringify(rows)===was){ dirty=false; $('.ed-save').hidden=true; } say(msg,T.saved); } else say(msg,j.msg||T.err); }).catch(()=>say(msg,T.err)); }
-  addEventListener('beforeunload',e=>{ if(dirty||shots.length){ e.preventDefault(); e.returnValue=''; } });
+  const key=e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey||t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)||!box.isConnected||!box.offsetParent||busy) return;   /* another part of the page is shown */
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); else if(e.key===' ') toggle(); else if((e.key==='Delete'||e.key==='Backspace')&&sel) drop(sel); else if(e.key==='Escape'&&sel){ sel=null; loopS=null; draw(); } else return;
+    e.preventDefault(); e.stopImmediatePropagation(); };
+  const leave=e=>{ if(dirty()&&box.isConnected){ e.preventDefault(); e.returnValue=''; } }, part=()=>{ if(!box.offsetParent) v.pause(); };
+  document.addEventListener('keydown',key,true); addEventListener('beforeunload',leave); document.addEventListener('cmspart',part);
+  function close(){ if(dirty()&&!confirm(T.leave)) return; document.removeEventListener('keydown',key,true); removeEventListener('beforeunload',leave); document.removeEventListener('cmspart',part); v.pause(); if(h) h.destroy(); h=null; v.removeAttribute('src'); O=null; C.onclose&&C.onclose(again); }
+  ['touchstart','touchend','click'].forEach(n=>box.addEventListener(n,e=>e.stopPropagation(),{passive:true}));   /* the gestures of the page (next work, close) are not for here */
+  box.addEventListener('click',e=>{ if(busy) return; if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b,.ed-i');
+    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
   /* a picture: the original file when this browser reads it (H.265 is not read everywhere), else the stream's best level, at the same time */
   const seek=(m,t)=>new Promise(ok=>{ const f=()=>{ m.removeEventListener('seeked',f); ok(); }; m.addEventListener('seeked',f); setTimeout(f,20000); m.currentTime=t; });
+  const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
   const grab=m=>{ const c=document.createElement('canvas'); c.width=m.videoWidth; c.height=m.videoHeight; const x=c.getContext('2d'); x.drawImage(m,0,0); x.getImageData(0,0,1,1); return c; };   /* getImageData throws if the picture may not be read */
   let O=null;   /* the original, opened once per film */
-  async function fromOrig(t){ if(!C.orig) return null; const g=C.films[fi].g;
+  async function fromOrig(g,t){ if(!C.orig) return null;
     if(!O||O.g!==g){ const o=document.createElement('video'); o.crossOrigin='anonymous'; o.muted=true; o.preload='auto'; o.playsInline=true; o.src=C.stream+g+'/'+C.orig;
       const ok=await new Promise(r=>{ o.onloadeddata=()=>r(true); o.onerror=()=>r(false); setTimeout(()=>r(false),15000); }); O={g,o:ok&&o.videoWidth? o : null}; }
     if(!O.o) return null; await seek(O.o,t); try{ return O.o.videoWidth? grab(O.o) : null; }catch(e){ O.o=null; return null; } }
-  async function fromStream(t){ if(h&&h.levels&&h.levels.length){ const top=h.levels.reduce((b,l,j)=>l.height>h.levels[b].height?j:b,0), H=h.levels[top].height;
-      if(v.videoHeight!==H){ h.currentLevel=top; await seek(v,t); for(let i=0;i<50&&v.videoHeight!==H;i++) await new Promise(r=>setTimeout(r,200)); await seek(v,t); } }
-    return grab(v); }
-  async function capture(){ const was=!v.paused; v.pause(); loopS=null; const t=v.currentTime; say(umsg,T.taking);
-    let c=null, src=''; try{ c=await fromOrig(t); if(c) src=T.orig; }catch(e){}
-    if(!c){ try{ c=await fromStream(t); src=T.stream+(C.orig? ' · '+T.noOrig : ''); }catch(e){ say(umsg,T.noRead); return; } }
-    shots.push({t,f:fi,c,src}); shots.sort((a,b)=>a.f-b.f||a.t-b.t); drawShots(); say(umsg,''); if(was) v.play().catch(()=>{}); }
-  function drawShots(){ const S=$('.ed-shots'); S.innerHTML=''; shots.forEach((s,i)=>{ const d=document.createElement('div'); d.className='ed-shot'; const k=s.c; k.style.cssText='width:100%;height:auto;display:block';
-      d.appendChild(k); d.insertAdjacentHTML('beforeend','<small>'+fmt(s.t)+' · '+s.c.width+'×'+s.c.height+' · '+s.src+'</small><button type="button" data-x="'+i+'" aria-label="'+T.del+'">×</button>'); S.appendChild(d); });
-    $('.ed-ub').hidden=!shots.length; }
-  async function upload(){ if(!shots.length) return; let n=0;
-    for(const s of shots){ say(umsg,T.sending+' '+(n+1)+' / '+shots.length);
-      const b=await new Promise(r=>s.c.toBlob(r,'image/jpeg',.92)); const f=new FormData(); f.append('k',C.k); f.append('a','upload'); f.append('f[]',b,'capture-'+Math.round(s.t*100)+'.jpg');
-      const r=await fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).catch(()=>null); if(!r||!r.ok){ say(umsg,T.err); return; } n++; }
-    shots=[]; location.href='cms.php?w='+encodeURIComponent(C.slug)+'&ok='+n+'&prep=1'; }
-  drawShots(); load(fi,0);
-  /* cms.php?w=<work>&take=1:50,1:114.5,2:8#film : these moments (film:seconds) taken by themselves into the tray, to look at before they are added */
-  const TK=(new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).filter(([f,t])=>C.films[f-1]&&C.films[f-1].g&&t>=0);
-  (async()=>{ let n=0; const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
-    for(const [f,t] of TK){ n++; if(f-1!==fi||!D()) load(f-1,t); await new Promise(r=>setTimeout(r,400)); if(!await until(()=>D()>0&&v.readyState>=2,25000)) continue;
-      await seek(v,t); await until(()=>v.readyState>=2,15000); await capture(); say(umsg,n+' / '+TK.length); } if(n) say(umsg,shots.length+' / '+TK.length+(shots.length===TK.length? '' : ' · '+T.noRead)); })();
-})();
+  async function fromStream(i,t){ if(i!==fi||!D()) load(i,t); await new Promise(r=>setTimeout(r,300)); if(!await until(()=>D()>0&&v.readyState>=2,25000)) throw 0; await seek(v,t);
+    if(h&&h.levels&&h.levels.length){ const top=h.levels.reduce((b,l,j)=>l.height>h.levels[b].height?j:b,0), H=h.levels[top].height;
+      if(v.videoHeight!==H){ h.currentLevel=top; await seek(v,t); await until(()=>v.videoHeight===H,10000); await seek(v,t); } }
+    await until(()=>v.readyState>=2,10000); return grab(v); }
+  const post=async(a,o)=>{ const f=new FormData(); f.append('k',C.k); f.append('a',a); Object.entries(o).forEach(([k,x])=>x instanceof Blob? f.append(k,x,'still.jpg') : f.append(k,x)); const r=await fetch(U+'?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}); const j=await r.json(); if(!j.ok) throw new Error(j.msg||T.err); return j; };
+  async function save(){ if(busy) return; busy=true; v.pause(); loopS=null; sel=null; draw(); box.classList.add('busy'); say(T.saving); let bad='';
+    try{ if(pd){ rows.sort((a,b)=>a.f-b.f||a.t-b.t); await post('passages',{rows:JSON.stringify(rows)}); pd=false; }
+      if(id){ const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
+        for(const p of todo){ say(T.taking+' '+(++i)+' / '+todo.length); let c=null; try{ c=await fromOrig(C.films[p.f-1].g,p.t); }catch(e){} if(!c) try{ c=await fromStream(p.f-1,p.t); }catch(e){ throw new Error(T.noRead); }
+          const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=await post('still',{f:b,n:p.n||0}); p.n=j.n; p.mv=false; again=true; }
+        say(T.saving); await post('stills',{rows:JSON.stringify(pics.map(p=>({n:p.n,g:C.films[p.f-1].g,t:p.t}))),del:JSON.stringify(del)}); if(del.length) again=true; del=[]; id=false;
+        if(again) for(let n=0;n<40;n++){ say(T.prep); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; } } }
+    catch(e){ bad=(e&&e.message)||T.err; }
+    busy=false; box.classList.remove('busy'); $('.ed-save').hidden=!dirty(); draw(); say(bad||T.saved); }
+  /* ?take=1:50,2:8.5 (film:seconds) in the address: these moments put in red by themselves, to look at before Save */
+  (new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).forEach(([f,t])=>{ if(C.films[f-1]&&C.films[f-1].g&&t>=0) addPic(t,f); });
+  load(fi,C.t||0); return {close}; };
+const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
+.jjed button{font:14px/1.2 inherit;font-family:inherit;background:none;border:1px solid #555;border-radius:0;color:#fff;padding:7px 14px;margin:0;cursor:pointer}.jjed button:hover{border-color:#fff}.jjed.busy .ed-tl,.jjed.busy button{opacity:.45;pointer-events:none}
+.jjed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}.jjed video{width:100%;max-height:72vh;display:block;object-fit:contain;background:#000}.jjed .ed-pp{position:absolute;left:50%;top:50%;margin:-14px 0 0 -9px;border:solid transparent;border-width:14px 0 14px 24px;border-left-color:#fff;opacity:.9;transition:opacity .2s;pointer-events:none;filter:drop-shadow(0 0 6px #0008)}.jjed.playing .ed-pp{opacity:0}
+.jjed .ed-tl{position:relative;height:44px;margin:22px 0 6px;background:#161616;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}.jjed .ed-ph{position:absolute;top:-4px;bottom:-4px;width:1px;background:#fff;pointer-events:none;z-index:3}.jjed .ed-tip{position:absolute;top:-19px;transform:translateX(-50%);font-size:12px;line-height:1;color:#999;pointer-events:none;opacity:0}.jjed .ed-tl:hover .ed-tip{opacity:1}
+.jjed .ed-b{position:absolute;top:0;bottom:0;min-width:4px;background:rgba(255,196,0,.36);border-left:1px solid #ffc400;cursor:grab;box-sizing:border-box}.jjed .ed-b:hover,.jjed .ed-b.on{background:rgba(255,196,0,.6)}
+.jjed .ed-i{position:absolute;top:-6px;bottom:-6px;width:11px;margin-left:-5px;cursor:grab;z-index:2;background:linear-gradient(#ff3b30,#ff3b30) 50% 0/1px 100% no-repeat}.jjed .ed-i:hover,.jjed .ed-i.on{background-size:3px 100%}
+.jjed .ed-b button,.jjed .ed-i button{all:unset;display:none;position:absolute;left:-13px;top:100%;width:26px;height:26px;line-height:26px;text-align:center;font-size:19px;color:#ffc400;cursor:pointer}.jjed .ed-i button{left:-8px;color:#ff3b30}.jjed .on>button{display:block}@media(hover:hover){.jjed .ed-b:hover button,.jjed .ed-i:hover button{display:block}}
+.jjed .ed-add{position:absolute;top:100%;margin-top:6px;transform:translateX(-50%);display:flex;gap:16px;white-space:nowrap}.jjed .ed-add button{all:unset;cursor:pointer;color:#ffc400;font-size:14px;line-height:26px}.jjed .ed-add .r{color:#ff5a50}.jjed .ed-add button:hover{color:#fff}
+.jjed .ed-fs{display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:8px}.jjed .ed-fs button{all:unset;cursor:pointer;color:#888;font-size:15px;padding:4px 0}.jjed .ed-fs button:hover{color:#fff}.jjed .ed-fs button.on{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.jjed .ed-fs sup{font-size:10px;color:#ffc400;margin-left:3px;display:inline-block}.jjed .ed-fs .r{color:#ff5a50}
+.jjed .ed-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:42px 0 8px}.jjed .ed-t{font-variant-numeric:tabular-nums}.jjed .ed-save{border-color:#fff}.jjed .ed-x{margin-left:auto}`;
+/* in the CMS: the film starts when its part is shown */
+if(window.ED&&document.getElementById('ed')){ const b=document.getElementById('ed'); let on=0; const go=()=>{ if(!on&&b.offsetParent&&window.ED.films.some(f=>f.g)){ on=1; JJED(b,window.ED); } }; document.addEventListener('cmspart',go); }
 JS;
   exit; }
 
+if (isset($_GET['ed'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['ed']); $ec_ = null;
+  if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); if ($et_ !== null) $ec_ = ed_config($sl_, $et_); } echo json_encode($ec_ ? ['ok' => true] + $ec_ : ['ok' => false], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 if (isset($_GET['bname'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $g_ = strtolower((string)$_GET['bname']); $ok_ = signed_in() && preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/', $g_); if (!$ok_) http_response_code(403); echo json_encode(['name' => $ok_ ? bunny_name($g_) : ''], JSON_UNESCAPED_UNICODE); exit; }
 
 /* ---------- the pencil on the site: a page of the site asks, in the same browser, whether the CMS is open, and gets the words of the work to correct ---------- */
@@ -562,9 +605,8 @@ if (isset($_GET['edit'])) {
     foreach (['FR', 'EN', 'KR', ''] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg === '' ? '-' : $lg] = $v; }   /* '-': the lines in no language */
   $px = []; if (!$about) {   /* the work's pictures, for the star and the eye on the page, and the hidden ones at its very bottom (only for JJ) */
     $nm = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? '');
-    $ints = fn($H) => array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
-    foreach (pics($nm) as $x) if ($x['ext'] !== 'mp4') $px[] = ['n' => $x['n'], 'file' => $x['file'], 'u' => thumb($nm, $x['file'])];
-    $px = ['list' => $px, 'hide' => $ints('HIDE'), 'star' => $ints('STAR')]; }
+    foreach (all_pics($nm) as $x) $px[] = ['key' => $x['key'], 'file' => $x['file'], 'clip' => $x['clip'], 'u' => $x['clip'] ? "img/$nm/" . $x['file'] : thumb($nm, $x['file'])];
+    $px = ['list' => $px, 'hide' => marks($txt, 'HIDE'), 'star' => marks($txt, 'STAR')]; }
   echo json_encode(['ok' => true, 'k' => csrf(), 'sha' => $sha, 'f' => $f, 'deepl' => $DEEPL !== '', 'pics' => $px], JSON_UNESCAPED_UNICODE); exit;
 }
 
@@ -576,6 +618,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   $msg = tr('Too heavy for the server (' . ini_get('post_max_size') . ' at most at once): send the pictures in several goes.', 'Envoi trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus en une fois) : envoie les images en plusieurs fois.', '한 번에 보내기에는 너무 큽니다 (최대 ' . ini_get('post_max_size') . '). 이미지를 여러 번에 나누어 보내 주세요.');
 } elseif (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   check_form(); $a = $_POST['a'] ?? '';
+  if ($a === 'undo') {                             /* the last save put back as it was before; never over something written since by another way */
+    $u_ = undo_state(); $l_ = array_pop($u_); $fl_ = []; $ex_ = []; $er_ = $l_ ? '' : tr('Nothing to undo.', 'Rien à annuler.', '');
+    foreach ($l_['files'] ?? [] as $p_ => [$w_, $n_]) { [$t_, $x_] = read_file($p_); if ($x_ !== $n_) { usleep(1200000); [$t_, $x_] = read_file($p_); } if ($x_ !== $n_) { $er_ = tr('This was changed since: it cannot be undone.', 'Ça a été modifié depuis : impossible de l’annuler.', ''); break; } $fl_[$p_] = $w_; $ex_[$p_] = $x_; }
+    if ($er_ === '') { $GLOBALS['NOUNDO'] = 1; $er_ = write_files($fl_, 'CMS: undo ' . preg_replace('/^CMS: /', '', $l_['msg']), $ex_); }
+    if ($l_ && ($er_ === '' || !$ex_ || count($ex_) < count($l_['files']))) put_whole("$CACHE/undo.json", json_encode($u_, JSON_UNESCAPED_UNICODE));
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => $er_ === '', 'msg' => $er_, 'left' => count($u_)], JSON_UNESCAPED_UNICODE); exit;
+  }
   if ($a === 'fire_set') {                       /* the translation routine: its Fire address and token, encrypted in secrets.php, never shown again */
     $fu = trim((string)($_POST['fire_url'] ?? '')); $ft = trim((string)($_POST['fire_token'] ?? '')); $tk = session_key(); $del = ($_POST['del'] ?? '') === '1';
     if (preg_match('#^(trig_[A-Za-z0-9_-]+)$#', $fu, $mm)) $fu = 'https://api.anthropic.com/v1/claude_code/routines/' . $mm[1] . '/fire';   /* the routine's id alone is enough */
@@ -625,11 +674,15 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
     $msg = write_file('content/_site/site.txt', $new, $sha, 'CMS: Video artist page');
     $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => [], 'todo' => []]);
   }
+  if ($a === 'fields' && isset($_POST['f']['CREDITS']) && is_array($_POST['f']['CREDITS'])) $_POST['f']['CREDITS'] = array_map(fn($v) => str_replace(' — ', ' - ', (string)$v), $_POST['f']['CREDITS']);   /* a plain dash in the files, a long one on the site */
   if ($a === 'fields' && $slug) {               /* the fields of a work, in the language of the CMS; the other languages follow where asked */
     $path = "content/$slug/work.txt"; [$txt, $sha] = read_file($path);
     if ($txt === null) $msg = tr('I cannot find this work on GitHub.', 'Je ne trouve pas cette œuvre sur GitHub.', 'GitHub에서 이 작품을 찾을 수 없습니다.');
-    elseif ($sha !== (string)($_POST['sha'] ?? '') && !empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'msg' => tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.')], JSON_UNESCAPED_UNICODE); exit; }
-    elseif ($sha !== (string)($_POST['sha'] ?? '')) $msg = tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
+    elseif (!empty($_POST['auto']) && ($cf_ = (function () use ($txt) {   /* saved by itself: only the fields changed are sent, each with what it held; another field changed elsewhere is no obstacle */
+        $n = fn($v) => trim(preg_replace('/\s+/u', ' ', (string)$v)); foreach ((array)($_POST['w'] ?? []) as $h => $by) foreach ((array)$by as $lg => $v) { $c = $n(part_of($txt, (string)$h, $lg === '-' ? '' : (string)$lg) ?? ''); if ($c !== $n($v) && $c !== $n($_POST['f'][$h][$lg] ?? '')) return true; }
+        return isset($_POST['wb']) && $n(implode(' ', field($txt, 'BUNNY ID'))) !== $n($_POST['wb']); })())) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'again' => 1, 'msg' => tr('This field changed elsewhere: reload the page.', 'Ce champ a changé ailleurs : recharge la page.', '')], JSON_UNESCAPED_UNICODE); exit; }
+    elseif (empty($_POST['auto']) && $sha !== (string)($_POST['sha'] ?? '') && !empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'msg' => tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.')], JSON_UNESCAPED_UNICODE); exit; }
+    elseif (empty($_POST['auto']) && $sha !== (string)($_POST['sha'] ?? '')) $msg = tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
     else {
       $s = tr_state(); tr_seen($s, $slug, $txt); $new = $txt; $changed = []; $done = []; $todo = [];
       $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v))));
@@ -640,11 +693,11 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       elseif (isset($_POST['f']['BUNNY ID']['-'])) $_POST['f']['BUNNY ID']['-'] = preg_replace('/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?=[0-9a-f]{8}-)/i', "$1\n", (string)$_POST['f']['BUNNY ID']['-']);   /* a page opened before this version put two films on one line: apart again */
       foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, HEADS, true) || !is_array($byl)) continue;
         foreach ($byl as $lg => $v) { $lg = $lg === '-' ? '' : (string)$lg;   /* '-': the lines in no language */ if (!in_array($lg, ['', 'FR', 'EN', 'KR'], true)) continue;
-          $cur = part_of($new, $h, $lg); if ($norm($cur ?? '') === $norm($v)) continue;
+          $cur = part_of($new, $h, $lg); $fc_ = !empty($_POST['force'][$h][$lg]); if ($norm($cur ?? '') === $norm($v) && !$fc_) continue;
           $new = set_part($new, $h, $lg, $norm($v)); if ($lg === '') continue;
           $k = "$slug|$h|$lg"; $was = $s[$k] ?? [];
           $s[$k] = ['h' => md5((string)part_of($new, $h, $lg))] + (!empty($was['auto']) || !empty($was['hand']) ? ['hand' => 1] : []);   /* a translation corrected by hand stays as it is */
-          $tt = empty($_POST['ajax']) ? (array)($_POST['t'][$h][$lg] ?? [])
+          $tt = empty($_POST['ajax']) || !empty($_POST['auto']) ? (array)($_POST['t'][$h][$lg] ?? [])
               : (!empty($was['auto']) || !empty($was['hand']) ? [] : array_values(array_filter(['FR', 'EN', 'KR'], fn($o) => empty($s["$slug|$h|$o"]['hand']))));   /* the pencil: a correction of a translation stays there; otherwise the other languages follow, except those corrected by hand */
           foreach ($tt as $o) { if (!in_array($o, ['FR', 'EN', 'KR'], true) || $o === $lg || part_of($new, $h, $o) === null) continue; $changed[] = [$h, $lg, $o]; } } }
       foreach ($changed as [$h, $lg, $o]) {
@@ -653,13 +706,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if ($out === null) { $s["$slug|$h|$o"] = ($s["$slug|$h|$o"] ?? []) + ['todo' => $lg]; $s["$slug|$h|$o"]['todo'] = $lg; $s["$slug|$h|$o"]['th'] = md5((string)part_of($new, $h, $o)); $s["$slug|$h|$o"]['sh'] = md5($src); $todo[$o] = 1; continue; }   /* th: the text there when it started waiting; it changes once the translation is installed */
         $new = set_part($new, $h, $o, implode("\n", $out)); $s["$slug|$h|$o"] = ['h' => md5((string)part_of($new, $h, $o)), 'auto' => 1]; $done[$o] = 1; }
       $ajax = !empty($_POST['ajax']); $json = function ($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; };
-      if ($new === $txt) { if ($ajax) $json(['ok' => true, 'same' => true]); header("Location: cms.php?w=$slug&ok=0"); exit; }
+      if ($new === $txt && !$todo) { if ($ajax) $json(['ok' => true, 'same' => true, 'fb' => implode(' ', field($new, 'BUNNY ID'))]); header("Location: cms.php?w=$slug&ok=0"); exit; }
       $files = [$path => $new, 'content/_site/a-traduire.json' => tr_queue($s)]; $fsha = [$path => $sha];
       if ($films !== null) { [$pt, $psha] = read_file('content/_site/passages.txt'); $pn = $pt === null ? null : films_moved($pt, $slug, $films, count(field($txt, 'BUNNY ID')));
         if ($pn !== null && $pn !== $pt) { $files['content/_site/passages.txt'] = $pn; $fsha['content/_site/passages.txt'] = $psha; } }
       $msg = write_files($files, "CMS: $slug", $fsha);   /* the text and the list of what waits for a translation, in one commit */
       if (!$msg && $todo) { $ff = fire_state(); $ff['change'] = time(); $ff['retry'] = 0; fire_keep($ff); }
-      if ($ajax) { if (!$msg) tr_keep($s); $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => array_keys($done), 'todo' => array_keys($todo)]); }
+      if ($ajax) { if (!$msg) tr_keep($s); $json($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'tr' => array_keys($done), 'todo' => array_keys($todo), 'fb' => implode(' ', field($new, 'BUNNY ID'))]); }
       if (!$msg) { tr_keep($s); header("Location: cms.php?w=$slug&ok=1" . ($done ? '&tr=' . implode(',', array_keys($done)) : '') . ($todo ? '&todo=' . implode(',', array_keys($todo)) : '')); exit; }
     }
   }
@@ -795,7 +848,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         $msg = write_file("content/$s/work.txt", $txt, null, "CMS: new work $s");
         if (!$msg) { @mkdir("$IMG/$s", 0755, true); header("Location: cms.php?w=$s&ok=1"); exit; } } }
   }
-  if (($a === 'upload' || $a === 'pic') && $slug) {
+  if (in_array($a, ['upload', 'pic', 'still', 'stills'], true) && $slug) {
     [$txt, $sha] = read_file("content/$slug/work.txt");
     if ($txt === null) $msg = tr('I cannot find this work on GitHub.', 'Je ne trouve pas cette œuvre sur GitHub.', 'GitHub에서 이 작품을 찾을 수 없습니다.');
     else {
@@ -828,18 +881,38 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         }
         if ($added) { header("Location: cms.php?w=$slug&ok=" . $added . "&prep=1"); exit; }
       }
+      if ($a === 'still') {                        /* a picture taken from a film: with its number, it takes the place of the one before; without, a new one */
+        $json = function ($x) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($x, JSON_UNESCAPED_UNICODE); exit; };
+        @ini_set('memory_limit', '1024M'); $tmp = (string)($_FILES['f']['tmp_name'] ?? ''); $im = $tmp !== '' && is_uploaded_file($tmp) ? @imagecreatefromstring((string)file_get_contents($tmp)) : false;
+        if (!$im) $json(['ok' => false, 'msg' => tr('The picture did not arrive.', 'L’image n’est pas arrivée.', '')]);
+        $n = (int)($_POST['n'] ?? 0); $old = null; $max = 0; foreach (pics($name) as $p) { $max = max($max, $p['n']); if ($n > 0 && $p['n'] === $n && $p['ext'] !== 'mp4') $old = $p; }
+        if ($old) { $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); if (!still_away($name, $old['file'])) $json(['ok' => false, 'msg' => tr('The server did not let the picture be replaced.', 'Le serveur n’a pas laissé remplacer l’image.', '')]); } else { $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
+        if (!is_dir($dir)) @mkdir($dir, 0755, true); if (imagesx($im) > 3840) $im = imagescale($im, 3840);
+        $json(imagejpeg($im, "$dir/$to", 90) ? ['ok' => true, 'n' => $n, 'file' => $to] : ['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
+      }
+      if ($a === 'stills') {                       /* where each picture was taken (stills.txt), and those taken away */
+        $json = function ($x) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($x, JSON_UNESCAPED_UNICODE); exit; };
+        $rows = json_decode((string)($_POST['rows'] ?? ''), true); $del = array_filter(array_map('intval', (array)json_decode((string)($_POST['del'] ?? '[]'), true))); if (!is_array($rows)) $json(['ok' => false]);
+        [$st, $ssha] = read_file('content/_site/stills.txt'); $keep = array_filter(preg_split('/\r\n|\n|\r/', rtrim((string)$st)), fn($l) => trim($l) !== '' && trim(explode('|', $l)[0]) !== $slug); if (!$keep) $keep = ['# The pictures of the grids taken from the films: work | number of the picture | film on Bunny | seconds'];
+        foreach ($rows as $r) if (is_array($r) && (int)($r['n'] ?? 0) > 0 && preg_match('/^[0-9a-f-]{36}$/', (string)($r['g'] ?? '')) && is_numeric($r['t'] ?? null)) $keep[] = $slug . ' | ' . (int)$r['n'] . ' | ' . $r['g'] . ' | ' . round((float)$r['t'], 3);
+        $GLOBALS['NOUNDO'] = 1;   /* the pictures themselves have moved: not for Undo */
+        $files = ['content/_site/stills.txt' => implode("\n", $keep) . "\n"]; $was = ['content/_site/stills.txt' => $ssha];
+        if ($del) { $t2 = $txt; foreach (['HIDE', 'STAR'] as $H) { $l = marks($txt, $H); if (array_intersect($l, $del)) $t2 = set_field($t2, $H, implode(', ', array_diff($l, $del))); } if ($t2 !== $txt) { $files["content/$slug/work.txt"] = $t2; $was["content/$slug/work.txt"] = $sha; } }
+        $er = write_files($files, "CMS: $slug pictures of the film", $was); if ($er) $json(['ok' => false, 'msg' => $er]);
+        foreach (pics($name) as $p) if (in_array($p['n'], $del, true) && $p['ext'] !== 'mp4') still_away($name, $p['file']);
+        $json(['ok' => true]);
+      }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
-        $f = basename((string)$_POST['file']); $p = array_values(array_filter(pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
+        $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
         if ($p) {
           foreach (['hide' => 'HIDE', 'star' => 'STAR'] as $k => $H) if (isset($_POST[$k])) {   /* the eye (hidden) and the star (important): one tap puts the number in or takes it out */
-            $l = array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
-            $l = in_array($p['n'], $l) ? array_values(array_diff($l, [$p['n']])) : array_merge($l, [$p['n']]); sort($l);
+            $l = marks($txt, $H); $l = in_array($p['key'], $l, true) ? array_values(array_diff($l, [$p['key']])) : array_merge($l, [$p['key']]); natsort($l);
             $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, $H, implode(', ', $l)), $sha, "CMS: $slug " . $k);
             if (!$msg) $txt = $txt2;   /* what was written, not a read again: GitHub can still answer with the old file for a moment */
           }
-          if (isset($_POST['size'])) {
+          if (isset($_POST['size']) && $p['n'] > 0) {
             $l = in_array($_POST['size'], ['a', 'b', 'c'], true) ? $_POST['size'] : '';
-            $to = 'jean-julien-pous--' . $name . '--' . $p['n'] . $l . '.' . $p['ext'];
+            $to = 'jean-julien-pous--' . $name . '--' . $p['n'] . $l . '.' . strtolower(pathinfo($f, PATHINFO_EXTENSION));
             if ($to !== $f && rename("$dir/$f", "$dir/$to")) {
               $a0 = preg_replace('/\.\w+$/', '', $f); $b0 = preg_replace('/\.\w+$/', '', $to);   /* the sizes already made follow the picture */
               foreach (glob("$IMG/_t/*/$name/" . $a0 . '.*') ?: [] as $t) @rename($t, dirname($t) . '/' . $b0 . substr($t, strrpos($t, '.')));
@@ -847,8 +920,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
             }
           }
           if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
-            $ints = fn($H) => array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, $H))))));
-            echo json_encode($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'hide' => $ints('HIDE'), 'star' => $ints('STAR'), 'file' => $f], JSON_UNESCAPED_UNICODE); exit; }
+            echo json_encode($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'hide' => marks($txt, 'HIDE'), 'star' => marks($txt, 'STAR'), 'file' => $f], JSON_UNESCAPED_UNICODE); exit; }
           if (!$msg) { header("Location: cms.php?w=$slug#p" . $p['n']); exit; }
         }
       }
@@ -965,7 +1037,7 @@ h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-
 header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;line-height:0;color:#999;position:relative}header button.ic:hover{color:#fff}header .upd.new::after{content:'';position:absolute;top:-1px;right:-3px;width:5px;height:5px;border-radius:50%;background:#fff}header .upd.busy svg{animation:updspin 1s linear infinite}@keyframes updspin{to{transform:rotate(360deg)}}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
 .row.off>a{color:#666}.works .sw button{all:unset;cursor:pointer;font-size:13px;padding:7px 0;color:#555}.works .sw button:hover{color:#aaa}.works .sw button[aria-pressed=true]{color:#fff}
 .works .row{display:grid;grid-template-columns:1fr 40px 38px 60px 38px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
-.row.noreel .stars{visibility:hidden}.xt{display:flex;flex-wrap:wrap;gap:6px}.xt img,.xt video{height:150px;width:auto;max-width:100%;background:#111;display:block}
+.row.noreel .stars{visibility:hidden}#secs [data-s=film]{display:none}@media (max-width:899px){#secs [data-s=page]{display:none!important}}.xt{display:flex;flex-wrap:wrap;gap:6px}.xt img,.xt video{height:150px;width:auto;max-width:100%;background:#111;display:block}
 .film .fu{display:flex;flex:1;gap:14px;align-items:baseline;min-width:0}.film .fu a{flex:0 1 auto;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.film .fu a::after{content:' ↗';color:#777}.film .fu input{flex:1;min-width:0;max-width:none}.film .fu .hv{font-size:13px}.film .fu .hv.off{color:#555}.works .stars{justify-content:center}.works .sw{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
 .grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
@@ -981,13 +1053,10 @@ input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0
 button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px inherit;cursor:pointer;margin:.6em .4em .6em 0}
 .bar{position:sticky;bottom:0;background:#000;padding:8px 0;border-top:1px solid #222}
 .msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}
-.planche{position:relative;margin:8px 0 4px}.planche .cell,.planche .tz{position:absolute;overflow:hidden}
-.planche .tz{color:#777;font-size:13px;line-height:1.3;padding:2px 0}
-.planche .cell{cursor:pointer;background:#111}.planche .cell img,.planche .cell video{width:100%;height:100%;object-fit:cover;display:block}
-.planche .cell.big::after{content:'';position:absolute;inset:0;background:rgba(255,196,0,.28);pointer-events:none}
-.planche .tag{position:absolute;top:4px;right:6px;background:#000;color:#ffc400;font-size:12px;padding:0 4px}
-.planche .hd{position:absolute;bottom:4px;right:4px;padding:2px 6px;margin:0;font-size:12px;background:#000;border-color:#555;color:#aaa;opacity:0}
-.planche .cell:hover .hd,.planche .cell:focus-within .hd{opacity:1}@media (hover:none){.planche .hd{opacity:.8}}
+#undo{all:unset;cursor:pointer;color:#999;font-size:14px;margin-left:1.4em}#undo[hidden]{display:none}#undo:hover{color:#fff}#autos{color:#999;font-size:13px;margin-left:1em;transition:opacity .4s;opacity:0}
+.pics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.pics figure{margin:0}.pics figure>div{position:relative;height:170px;min-width:96px;background:#111}.pics img,.pics video{height:170px;width:auto;max-width:100%;display:block;object-fit:contain}
+.pics span{position:absolute;right:0;bottom:0;display:flex;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #0009)}.pics span button{all:unset;cursor:pointer;width:22px;height:22px;padding:11px;line-height:0;color:#fff;opacity:.85}.pics span button:hover{opacity:1}.pics svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.pics .on svg{fill:currentColor}.pics .x{display:none}.pics .off .x{display:inline}.pics .off img,.pics .off video{opacity:.25}
+.pics select{all:unset;cursor:pointer;color:#888;font-size:13px;line-height:26px}.pics select:hover{color:#fff}.pics option{background:#111;color:#fff}
 .fields .fld{margin:0 0 24px}.fields label{display:block;color:#aaa;font-size:14px;margin-bottom:6px}.fields .fld>label{display:inline}
 .lt{display:flex;gap:1.1em;margin:.3em 0 .7em;font-size:15px}.lt button{all:unset;cursor:pointer;color:#777;padding:2px 0}.lt button.on{color:#fff;border-bottom:1px solid #fff}.lt i{font-style:normal;color:#666;font-size:12px;margin-left:.35em}
 .fields label.chk{display:inline-block;color:inherit;font-size:inherit;margin-right:1.4em}
@@ -999,13 +1068,6 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
 .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#999;font-size:14px;line-height:1.5}
-#ed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}#ed video{width:100%;max-height:60vh;display:block}#ed .ed-pp{position:absolute;left:50%;top:50%;margin:-14px 0 0 -9px;border:solid transparent;border-width:14px 0 14px 24px;border-left-color:#fff;opacity:.9;transition:opacity .2s;pointer-events:none;filter:drop-shadow(0 0 6px #0008)}#ed.playing .ed-pp{opacity:0}
-#ed .ed-tl{position:relative;height:44px;margin:22px 0 6px;background:#161616;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}#ed .ed-ph{position:absolute;top:-4px;bottom:-4px;width:1px;background:#fff;pointer-events:none}#ed .ed-tip{position:absolute;top:-19px;transform:translateX(-50%);font-size:12px;line-height:1;color:#999;pointer-events:none;opacity:0}#ed .ed-tl:hover .ed-tip{opacity:1}
-#ed .ed-b{position:absolute;top:0;bottom:0;min-width:4px;background:rgba(255,196,0,.38);border-left:2px solid #ffc400;cursor:grab}#ed .ed-b:hover,#ed .ed-b.on{background:rgba(255,196,0,.62);z-index:2}#ed .ed-b button{all:unset;display:none;position:absolute;left:-2px;top:100%;width:26px;height:26px;line-height:26px;text-align:center;font-size:18px;color:#ffc400;cursor:pointer}#ed .ed-b.on button{display:block}#ed .ed-b:hover button{display:block}
-#ed .ed-add{all:unset;position:absolute;top:100%;margin-top:2px;width:34px;height:34px;transform:translateX(-50%);text-align:center;line-height:30px;font-size:36px;font-weight:200;color:#fff;cursor:pointer}#ed .ed-add:hover{color:#ffc400}
-#ed .ed-fs{display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:8px}#ed .ed-fs button{all:unset;cursor:pointer;color:#888;font-size:15px;padding:4px 0}#ed .ed-fs button:hover{color:#fff}#ed .ed-fs button.on{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}#ed .ed-fs sup{font-size:10px;color:#ffc400;margin-left:3px;display:inline-block}
-#ed .ed-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:40px 0 8px}#ed .ed-bar button{margin:0}#ed .ed-t{font-variant-numeric:tabular-nums}#ed [hidden]{display:none}#ed{overflow-x:clip}#ed .ed-sh{border:0;padding:4px 0;margin-left:auto!important}
-#ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
 .setw{display:flex;flex-direction:column}.setw>#about{order:11}.setw>#order{order:12}.setw>#pdfs{order:13}.setw>#names{order:14}.setw>#passages{order:21}.setw>#subtitles{order:22}.setw>#traduction{order:31}.setw>#report{order:32}.setw>#verif{order:33}.setw>#acces{order:34}.setw>#site{order:36}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 /* ---------- the frame: titles in Georgia, small words in sans serif; levels side by side, the - and the + slide from one to the next ---------- */
 :root{--m:clamp(18px,2.6vw,48px);--ez:cubic-bezier(.65,0,.35,1);--se:Georgia,'Times New Roman','Noto Serif KR','Nanum Myeongjo',serif}
@@ -1036,7 +1098,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 .app header{gap:1.5em;font-size:17px}.app header .hs{opacity:.55;transition:opacity .25s}.app header .hs:hover,.app header .hs.on{opacity:1;text-decoration:none}.app header .hs.on{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}.app header .lang{margin-left:.6em;font-size:14px}.app header .lang a{color:#999}.app header .lang a:hover{color:#fff;text-decoration:none}.app header .upd svg{width:18px;height:18px}
 .pg-settings h1,.pg-stats h1{display:none}#secs .gr{display:block;color:#666;font-size:12px;margin:18px 0 3px}#secs .gr:first-child{margin-top:0}
 .app input,.app textarea,.app select{accent-color:#fff}.app input[type=text],.app input[type=password],.app input[type=number]{background:none;border:0;border-bottom:1px solid #333;padding:5px 0;border-radius:0;color:#fff;font-family:inherit}.app textarea{background:none;border:1px solid #222;color:#ddd}.app input:focus,.app textarea:focus{outline:0;border-color:#999}.app .tbl input{padding:4px 0}
-.app button,.app .bt{border-color:#666}.app button:hover{border-color:#fff}.app .bar{border-top:0}.app .bar button{border-color:#fff}.app .film button{border:0;color:#999;padding:4px 6px;margin:0}.app .film button:hover{color:#fff}.app #ed .ed-bar button{border-color:#444}
+.app button,.app .bt{border-color:#666}.app button:hover{border-color:#fff}.app .bar{border-top:0}.app .bar button{border-color:#fff}.app .film button{border:0;color:#999;padding:4px 6px;margin:0}.app .film button:hover{color:#fff}
 .app input[type=file]{color:#777;font-size:13px}.app ::file-selector-button{background:none;color:#fff;border:1px solid #666;padding:7px 14px;font:14px inherit;margin-right:10px;cursor:pointer}.app input[type=range]{height:2px;appearance:none;background:#444}.app input[type=range]::-webkit-slider-thumb{appearance:none;width:3px;height:18px;background:#fff}.app input[type=range]::-moz-range-thumb{width:3px;height:18px;background:#fff;border:0;border-radius:0}
 .app .acts{display:flex;align-items:center;gap:8px;margin-top:10px}.app .acts button{margin:0}.app .acts .lnk{border:0;padding:7px 6px;font-size:14px}
 .app .big{font-family:var(--se);font-size:19px}.app details>summary{list-style:none}.app details>summary::-webkit-details-marker{display:none}.app details>summary::after{content:' +'}.app details[open]>summary::after{content:' −'}.app details{margin:10px 0}.app .list.pdfs .row{border-top:0}.app .list.pdfs .row a{font-family:var(--se);font-size:18px;flex:none;min-width:6em;padding:4px 0}.app .list.pdfs .row .lnk{margin-left:1em}
@@ -1057,11 +1119,12 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #texts form.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:0 18px;align-items:start}#texts .fld{grid-column:span 6;min-width:0}#texts .bar{grid-column:1/-1}
   #texts [data-h="TITLE"],#texts [data-h="CATEGORY"],#texts [data-h="PLACE"],#texts [data-h="TYPE"]{grid-column:span 4}#texts [data-h="DURATION"],#texts [data-h="FORMAT"],#texts [data-h="OLD URL"]{grid-column:span 3}#texts [data-h="YEAR"],#texts [data-h="PLAYER"]{grid-column:span 2}#texts [data-h="TEXT"],#texts [data-h="BUNNY ID"]{grid-column:span 7}#texts [data-h="CREDITS"]{grid-column:span 5}
   #names .tbl tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#names .tbl tr{display:flex;align-items:center}#names .tbl td{flex:1}
-  #ed video{height:calc(100dvh - 392px);max-height:none;object-fit:contain;object-position:0 50%;background:#000}
+  #ed video{height:calc(100dvh - 392px)!important;max-height:none!important;object-position:0 50%}
+  #page iframe{display:block;width:100%;height:calc(100dvh - 112px);border:0;background:#000}.pg-work #cont:has(#page:not([hidden])){padding:0;overflow:hidden;scrollbar-gutter:auto}
   .pg-stats #cont{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 48px;align-content:start}.pg-stats #cont>*{grid-column:1/-1}.pg-stats #cont>.per-b:has(.nums){grid-column:1}.pg-stats #cont>#map{grid-column:2;grid-row:2/span 8;align-self:start}
   .pg-stats .nums{grid-template-columns:repeat(4,1fr)}.pg-stats #cont>.per-b:not([hidden]):not(:has(.nums)){display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 40px;align-items:start;margin-top:20px}.pg-stats #cont>section:not(#map){max-width:620px;margin-top:20px}
   .app .bar{bottom:-40px}.setw .fields input[type=password]{max-width:none}.setw .fields .fld>label{display:block}.setw .fields label.chk,.setw .fields .chk{display:inline-block}
-  #names .tbl:not(.nh) tr:first-child{grid-column:1/-1;width:calc(50% - 12px)}#ed video{aspect-ratio:auto 16/9}
+  #names .tbl:not(.nh) tr:first-child{grid-column:1/-1;width:calc(50% - 12px)}
   .pg-sub #cont textarea{min-height:calc(100dvh - 260px)}
 }
 @media (max-width:899px){
@@ -1074,7 +1137,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
-  echo langbar(); $mj_ = maj_state(); echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
+  echo langbar(); echo '<button type="button" id="undo"' . (undo_state() ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? tr('Install the CMS', 'Installer le CMS', 'CMS 설치') : tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰'); ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -1111,31 +1174,15 @@ if ($slug || $site) {
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved. The site is up to date.', 'Enregistré. Le site est à jour.', '저장했습니다. 사이트에 바로 반영됩니다.')) . '</p>'; }
-    if ($slug) echo '<p class="see"><a href="./#/' . e($slug) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
+    if ($slug) echo '<p class="see"><a href="' . ((!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . e($slug) . '/' : './#/' . e($slug)) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
     if ($site === 'portfolio' || $site === 'cv') echo '<p><small>' . tr('The Google script remakes the portfolio and the CV in FR, EN and KR within ten minutes of a change, then puts the PDFs on the site.', 'Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.', '내용을 바꾸면 10분 안에 Google 스크립트가 포트폴리오와 이력서를 FR, EN, KR로 다시 만들어 사이트에 PDF를 올립니다.') . '</small></p>' . pdf_rows();
     ?>
     <?php if ($slug && !isset($_GET['raw'])) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
-      /* the editor of the film: where the passages of the reel start, and pictures taken from the film for the grid */
-      $EF = []; foreach (field($txt, 'BUNNY ID') as $fl) { $hdn = (bool)preg_match('/^\(hidden\)\s*/i', $fl); $fl = preg_replace('/^\(hidden\)\s*/i', '', trim($fl)); [$fg, $fn] = array_pad(array_map('trim', explode('|', $fl, 2)), 2, '');
-        $EF[] = ['g' => preg_match('/^[0-9a-f-]{36}$/', $fg) ? $fg : '', 'l' => ($fn !== '' ? $fn : 'Film ' . (count($EF) + 1)) . ($hdn ? ' · ' . tr('hidden', 'caché', '숨김') : '')]; }
-      $EFok = array_values(array_filter($EF, fn($f) => $f['g'] !== ''));
-      if ($EFok) {
-        [$ptxt] = read_file('content/_site/passages.txt'); $ER = [];
-        foreach (preg_split('/\r\n|\n|\r/', (string)$ptxt) as $pl) { $pp = array_map('trim', explode('|', $pl)); if (count($pp) < 2 || $pp[0] !== $slug || !is_numeric($pp[1])) continue;
-          $f = 1; if (preg_match('/^\d{1,2}$/', $pp[3] ?? '')) $f = (int)$pp[3]; elseif (($pp[3] ?? '') !== '') foreach ($EF as $i => $x) if ($x['g'] === $pp[3]) $f = $i + 1;
-          $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
-        [$sx] = read_file('content/_site/site.txt'); $EL = max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10));
-        $ET = ['play' => tr('Play', 'Lire', '재생'), 'pause' => tr('Pause', 'Pause', '일시정지'), 'shot' => tr('Take this picture', 'Prendre cette image', '이 장면 캡처'), 'len' => tr('Reel clip: ', 'Extrait de la reel : ', '릴 구간: '),
-          'save' => tr('Save', 'Enregistrer', '저장'), 'add' => tr('Add a passage here', 'Ajouter un extrait ici', '여기에 구간 추가'), 'up' => tr('Add to the grid', 'Ajouter à la grille', '그리드에 추가'), 'del' => tr('Remove', 'Retirer', '삭제'), 'unsaved' => tr('Not saved yet.', 'Pas encore enregistré.', '아직 저장하지 않았습니다.'),
-          'saving' => tr('Saving…', 'Enregistrement…', '저장 중…'), 'saved' => tr('Saved.', 'Enregistré.', '저장했습니다.'), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', '실패했습니다. 다시 시도하세요.'),
-          'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', 'Bunny에서 영상을 불러올 수 없습니다.'),
-          'taking' => tr('Taking the picture…', 'Prise de l’image…', '캡처 중…'), 'orig' => tr('original file', 'fichier original', '원본 파일'), 'stream' => tr('stream', 'flux', '스트림'),
-          'noOrig' => tr('the original cannot be read in this browser', 'l’original n’est pas lisible dans ce navigateur', '이 브라우저에서 원본을 읽을 수 없음'), 'noRead' => tr('This picture cannot be read.', 'Cette image ne peut pas être lue.', '이 이미지를 읽을 수 없습니다.'),
-          'sending' => tr('Sending', 'Envoi', '보내는 중')];
-        echo '<section class="sec" id="film"><h2>' . tr('Film', 'Film', '영상') . '</h2><div id="ed"></div>';
-        echo '<script>window.ED=' . json_encode(['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'len' => $EL, 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => $ET], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
-      }
+      /* the page as visitors see it, with its pencils: the texts, the player and the pictures are corrected right there */
+      $pn_ = (!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . $slug . '/' : './#/' . $slug;
+      echo '<section class="sec" id="page"><h2>Page</h2><iframe title="' . e($slug) . '" data-src="' . e($pn_) . '" allow="fullscreen"></iframe></section>';
+      if ($EC = ed_config($slug, $txt)) echo '<section class="sec" id="film"><h2>Film</h2><div id="ed"></div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
       echo '<section class="sec" id="pictures"><h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
       <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4"><button><?= tr('Add', 'Ajouter', '추가') ?></button>
@@ -1158,107 +1205,27 @@ if ($slug || $site) {
           const r=await fetch(location.href,{method:'POST',body:d}); const t=await r.text(); const m=t.match(/class="msg">([^<]*)/); if(m){ last=m[1]; } else n++; }
         CMS.leave=1; location.href=location.pathname+location.search.replace(/[?&](ok|prep)=[^&]*/g,'')+'&ok='+n+'&prep=1'+(last?'&err='+encodeURIComponent(last):''); });
       </script>
-      <?php $looks = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $items = []; $hidden = [];
-        foreach (pics($name) as $p) { $f = "$IMG/$name/" . $p['file']; $it = ['n' => $p['n'], 'file' => $p['file'], 'p' => $p['p'], 'clip' => $p['ext'] === 'mp4' ? 1 : 0,
-            'u' => $p['ext'] === 'mp4' ? 'img/' . $name . '/' . $p['file'] : thumb($name, $p['file']), 'r' => 1.7778];
-          if (!$it['clip'] && ($z = @getimagesize($f))) { $it['r'] = round($z[0] / $z[1], 3); $it['px'] = $z[0]; }
-          $lk = $looks[$p['file'] . '@' . @filemtime($f)] ?? null; if ($lk) { $it['l'] = $lk['l']; $it['fill'] = $lk['fill']; }
-          if (in_array($p['n'], $hide)) $hidden[] = $it; else $items[] = $it; } ?>
-      <form method="post" id="pf"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="pic"><input type="hidden" name="file"><input type="hidden" name="size" disabled><input type="hidden" name="hide" value="1" disabled></form>
-      <p><small><?= tr('Tap a picture to enlarge it. Beyond 8, the site draws some at each visit.', 'Touche une image pour l’agrandir. Au-delà de 8, le site en tire au sort à chaque visite.', '이미지를 누르면 커집니다. 8장이 넘으면 방문할 때마다 일부를 보여줍니다.') ?> <a href="#grid" id="redraw"><?= tr('another draw', 'un autre tirage', '다른 배치') ?></a></small></p>
-      <div id="grid" class="planche"></div>
-      <?php if ($hidden) { ?><h3><?= tr('Hidden', 'Cachées', '숨김') ?></h3><div class="hid"><?php foreach ($hidden as $it) { ?>
-        <div class="pic off" id="p<?= $it['n'] ?>"><?= $it['clip'] ? '<video src="' . e($it['u']) . '" muted playsinline preload="metadata"></video>' : '<img loading="lazy" src="' . e($it['u']) . '" alt="">' ?>
-        <button type="button" class="hd" data-f="<?= e($it['file']) ?>"><?= tr('Show', 'Montrer', '보이기') ?></button></div>
-      <?php } ?></div><?php } ?>
-      <?php foreach (extras($name) as $xk => $xl) if ($xl) { echo '<h3>' . ($xk === 'making' ? 'Making of' : tr('Installation views', 'Vues de l’installation', '설치 전경')) . '</h3><div class="xt">'; foreach ($xl as $xf) echo preg_match('/\.mp4$/i', $xf) ? '<video src="img/' . e($name . '/' . $xf) . '" muted loop playsinline autoplay preload="metadata" title="' . e($xf) . '"></video>' : '<img loading="lazy" src="' . e(thumb($name, $xf)) . '" alt="" title="' . e($xf) . '">'; echo '</div>'; } ?>
+      <?php /* every picture, by kind, with the same star and eye as on the page; the size on the grid under it */
+        $STAR_ = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>'; $EYE_ = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line class="x" x1="4" y1="20" x2="20" y2="4"/></svg>';
+        $hd_ = marks($txt, 'HIDE'); $st_ = marks($txt, 'STAR'); $by_ = ['grid' => [], 'space' => [], 'making' => []]; foreach (all_pics($name) as $x) $by_[$x['kind']][] = $x; ?>
+      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?></small></p>
+      <div id="grid">
+      <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
+        $of_ = in_array($x['key'], $hd_, true); $u_ = $x['clip'] ? "img/$name/" . $x['file'] : thumb($name, $x['file']);
+        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
+          . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button></span></div>';
+        if ($x['n'] && !$x['clip']) { echo '<select aria-label="' . tr('Size', 'Taille', '') . '">'; foreach (['' => tr('Normal size', 'Taille normale', ''), 'b' => tr('Large', 'Grande', ''), 'a' => tr('Full width', 'Pleine largeur', ''), 'c' => tr('Small', 'Petite', '')] as $v_ => $l_) echo '<option value="' . $v_ . '"' . ($x['p'] === $v_ ? ' selected' : '') . '>' . $l_ . '</option>'; echo '</select>'; }
+        echo '</figure>'; } echo '</div>'; } ?>
+      </div>
       <script>
-      /* the planche as the site lays it out on this screen (index.html, planche): the same shapes and the same two rules
-         (never larger than its pixels, never a standing picture in a lying square), then scaled to fit here */
-      (function(){ const ITEMS=<?= json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>, TITLE=<?= json_encode(title_of($txt) ?: $slug, JSON_UNESCAPED_UNICODE) ?>;
-        const L=<?= json_encode(['hide' => tr('Hide', 'Cacher', '숨기기'), 'big' => tr('Large', 'Grande', '크게'), 'full' => tr('Full width', 'Pleine largeur', '전체 폭'), 'small' => tr('Small', 'Petite', '작게')], JSON_UNESCAPED_UNICODE) ?>;
-        const box=document.getElementById('grid'), form=document.getElementById('pf');
-        /* saved in the background (JJ, December 27): the picture changes at once, the page stays where it is; back as it was, with a word, if it fails */
+      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>;
         const say=t=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=.7; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,1800); };
-        const send=(file,size,hide)=>{ const it=ITEMS.find(x=>x.file===file); if(!it){ form.file.value=file; form.size.disabled=hide; form.hide.disabled=!hide; if(!hide) form.size.value=size; form.submit(); return; }
-          const was={p:it.p,file:it.file,u:it.u}, k=ITEMS.indexOf(it); if(hide) ITEMS.splice(k,1); else it.p=size; draw();
-          const fd=new FormData(form); fd.set('file',file); fd.set('ajax','1'); if(hide){ fd.delete('size'); fd.set('hide','1'); } else { fd.delete('hide'); fd.set('size',size); }
-          fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{ if(!a.ok) throw new Error(a.msg||'');
-            if(!hide&&a.file&&a.file!==was.file){ it.file=a.file; it.u=String(it.u||'').split(was.file).join(a.file); draw(); } say(<?= json_encode(tr('Saved', 'Enregistré', '저장됨')) ?>); })
-          .catch(e=>{ if(hide) ITEMS.splice(k,0,it); else Object.assign(it,was); draw(); say((e&&e.message)||<?= json_encode(tr('Not saved', 'Non enregistré', '저장되지 않음')) ?>); }); };
-        document.querySelectorAll('.hd').forEach(b=>b.onclick=()=>send(b.dataset.f,'',true));
-        const SHAPES={ wide:[[3,1,.32],[2,1,.28],[1,1,.16],[2,2,.12],[3,2,.12]], land:[[2,1,.30],[1,1,.24],[3,2,.16],[2,2,.16],[3,1,.07],[1,2,.07]],
-          sq:[[1,1,.5],[2,2,.4],[2,1,.1]], tall:[[1,2,.55],[1,1,.35],[2,3,.10]] }, TIGHT=.3;
-        const kindOf=r=> r>=2.4?'wide' : r>=1.3?'land' : r>0.77?'sq' : 'tall';
-        const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
-        const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-        let seed=<?= crc32($slug) % 100000 ?>;
-        function draw(){ box.innerHTML=''; 
-          /* the site's screen: this window's width */
-          const VW=innerWidth, VH=innerHeight, portrait=VW<VH*0.95, M=Math.round(clamp((portrait?0.075:0.045)*VW,18,88)), G=Math.round(clamp(0.0045*VW,4,10));
-          const C= VW>=1440?6 : VW>=1100?5 : VW>=760?4 : VW>=420?3 : 2, Wd= C<4? VW : VW-2*M, U=(Wd-(C-1)*G)/C, S1=k=>k*U+(k-1)*G, dpr=Math.max(1,devicePixelRatio||1);
-          const items=ITEMS.map(x=>({...x,m:x.p,p:x.p==='a'?1:x.p==='b'?2:x.p==='c'?3:0}));
-          /* as on the site: a clip and a picture with the same number are one (the picture is the clip's poster); everything in the order of the film */
-          items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&x.n===c.n); if(k<0) return; c.r=items[k].r; items.splice(k,1); });
-          const all=items.sort((a,b)=>a.n-b.n), ranked=all.some(x=>x.p), first=ranked? null : all.find(x=>!x.clip); if(first) first.lead=1;
-          const sense=(it,w,h)=> it.clip||w===h&&w===1 || (it.r<.95? w<=h : it.r>1.05? w>=h : w===h);
-          const sharp=(it,w,h)=> !!it.clip||!it.px|| dpr*Math.max(S1(w)/it.px,S1(h)/(it.px/it.r))<=1.05;
-          const fine=(it,w,h)=> sense(it,w,h)&&sharp(it,w,h), bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
-          const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !x.px || x.px>=S1(C);
-          const bands= few? all.filter(x=>sense(x,C,bandH(x))&&wideEnough(x)) : all.filter(x=>x.p===1&&fine(x,C,bandH(x))), list=all.filter(x=>!bands.includes(x)), zone=[C>=5?3 : C===4?2 : C, C>=4?2:1];
-          /* as on the site: a full-width picture that comes first in the film goes right under the title */
-          const leads=bands.filter(b=>!list.some(x=>x.n<b.n)).sort((a,b)=>a.n-b.n), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]), rest=bands.filter(b=>!leads.includes(b));
-          function lay(rnd){ const occ=[], big=new Set(), placed=[]; const at=(r,c)=>occ[r]&&occ[r][c];
-            const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
-            const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
-            const nearBig=(r,c,w,h)=>{ for(let y=r-1;y<=r+h;y++) for(let x=c-1;x<=c+w;x++) if(y>=0&&x>=0&&x<C&&big.has(at(y,x))) return true; return false; };
-            set(0,0,zone[0],zone[1],'T'); { let top=zone[1]; leads.forEach((b,k)=>{ const h=bandH(b); set(top,0,C,h,'L'+k); placed.push({it:b,r:top,c:0,w:C,h,band:2}); top+=h; }); } const hole=()=>{ for(let r=0;;r++) for(let c=0;c<C;c++) if(!at(r,c)) return [r,c]; }; 
-let prev='';
-      /* a picture marked large (or the first one) that finds no room to be large here waits: the next ordinary picture takes its place, so that a large one is never shown small for want of room */
-      const want=x=>x.lead||x.p===2||x.p===1, q=list.slice(), waits=new Map(); let i=0;
-      { const cut=q.length-C-1; if(cut>0){ const t=q.slice(cut).filter(want); t.forEach(x=>q.splice(q.indexOf(x),1)); q.splice(Math.min(cut,q.length),0,...t); } }   /* nor at the very end, where the last line is a single row; with few pictures, nothing moves: the order of the film */
-      while(q.length){ const [r,c]=hole(); const left=q.length; let it=q[0];
-        const choose=(it,near)=>{
-          let opts=SHAPES[kindOf(it.r)].map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
-          if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
-          if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
-          if(it.p===3){ const sm=opts.filter(([w,h])=>w*h<=2); opts= sm.length? sm : [[1,1,1]]; }
-          if(left<=C&&!want(it)) opts=opts.filter(([w,h])=>h===1);            /* the last pictures close the grid on one line */
-          opts=opts.filter(([w,h])=>fine(it,w,h)); if(!opts.length) opts=[[1,1,1]];
-          let ok=opts.filter(([w,h])=>free(r,c,w,h) && (near || !(w*h>=4 && nearBig(r,c,w,h)))); ok.canBig=opts.some(([w,h])=>w*h>=4);   /* could it be large anywhere? if not (too few pixels), it never waits */
-          return ok; };
-        let ok=choose(it);
-        if(want(it)&&ok.canBig&&!ok.some(([w,h])=>w*h>=4)&&left>C+1&&(waits.get(it)||0)<6){ const j=q.findIndex((x,k)=>k>0&&!want(x)); if(j>0){ waits.set(it,(waits.get(it)||0)+1); q.unshift(q.splice(j,1)[0]); it=q[0]; ok=choose(it); } }
-        if(want(it)&&!ok.some(([w,h])=>w*h>=4)){ const nb=choose(it,1).filter(([w,h])=>w*h>=4); if(nb.length) ok=nb; }   /* last resort: large beside another large, rather than small */
-        q.shift();
-        if(!ok.length) ok=[[1,1,1]];
-        const wt=ok.map(([w,h,p])=> p*((w+'x'+h)===prev?0.3:1)); let x=rnd()*wt.reduce((a,b)=>a+b,0), k=0; while(k<ok.length-1&&(x-=wt[k])>0) k++;
-        const [sw,sh]=ok[k], id='i'+(i++); set(r,c,sw,sh,id); if(sw*sh>=4) big.add(id); prev=sw+'x'+sh; placed.push({it,r,c,w:sw,h:sh}); }
-            const rows=Math.max(zone[1],occ.length), lr=rows-1; let end=0; for(let c=0;c<C;c++) if(at(lr,c)) end=c+1;
-            if(end<C&&end>0){ const pl=placed.filter(p=>p.r===lr&&p.h===1&&p.c+p.w===end).pop(); if(pl&&fine(pl.it,pl.w+C-end,1)){ pl.w+=C-end; end=C; } }
-            const missed=placed.filter(p=>!p.band&&want(p.it)&&p.w*p.h<4).length;
-            return {placed,rows,gap:end? C-end : 0,score:(end? C-end : 0)+3*missed}; }
-          let best=null; for(let k=0;k<30;k++){ const t=lay(seeded(seed+k*7919)); if(!best||t.score<best.score) best=t; if(!t.score) break; }
-          let {placed,rows}=best;
-          if(rest.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||(r<zone[1]); const cuts=[]; for(let r=leadEnd;r<=rows;r++) if(!crosses(r)) cuts.push(r);
-            const at2=rest.map(b=>{ const nx=placed.filter(p=>p.it.n>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });
-            const sh=rest.map((b,i)=>[at2[i],bandH(b),b]).sort((a,b)=>a[0]-b[0]); let add=0;
-            sh.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add&&!p.band) p.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; }); rows+=add; }
-          /* drawn at the width of this column, in proportion */
-          const k=box.clientWidth/Wd, u=U*k, g=Math.max(2,G*k), X=c=>c*(u+g), S=n=>n*u+(n-1)*g;
-          box.style.height=(rows*u+(rows-1)*g)+'px';
-          const t=document.createElement('div'); t.className='tz'; t.textContent=TITLE; Object.assign(t.style,{left:0,top:0,width:S(zone[0])+'px',height:S(zone[1])+'px'}); box.appendChild(t);
-          placed.forEach(p=>{ const it=p.it, c=document.createElement('div'); c.className='cell'+(it.p===1||it.p===2?' big':''); c.id='p'+it.n;
-            Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
-            c.innerHTML=(it.clip? '<video muted loop playsinline autoplay preload="metadata"></video>' : '<img alt="" loading="lazy">')+'<span class="n">'+it.n+'</span>'
-              +(it.p? '<span class="tag">'+(it.p===1?L.full:it.p===2?L.big:L.small)+'</span>' : '')+'<button type="button" class="hd">'+L.hide+'</button>';
-            c.firstChild.src=it.u; c.title=it.file;
-            c.onclick=e=>{ if(e.target.classList.contains('hd')) send(it.file,'',true); else send(it.file, it.p? '' : 'b', false); };
-            box.appendChild(c); }); }
-        draw(); { const h=location.hash&&document.getElementById(location.hash.slice(1)); if(h) h.scrollIntoView({block:'center'}); }   /* back on the picture just changed */
-        let rz; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(draw,200); });
-        document.getElementById('redraw').onclick=e=>{ e.preventDefault(); seed=Math.floor(Math.random()*1e5); draw(); };
-      })();
+        let q=Promise.resolve();   /* one at a time: each one is a new version of the same file */
+        const send=(fg,k,v,back)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);
+          try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
+          catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO); } }); };
+        box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'), hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
+        box.addEventListener('change',e=>{ const s=e.target; if(s.tagName!=='SELECT') return; const o=[...s.options].find(x=>x.defaultSelected); send(s.closest('figure'),'size',s.value,()=>{ if(o) s.value=o.value; }); }); })();
       </script>
       <?php if (isset($_GET['prep'])) { ?><script>
         /* the new pictures are made in all sizes now, so that no visitor waits for them */
@@ -1273,7 +1240,7 @@ let prev='';
         'CREDITS' => tr('Credits', 'Crédits', '크레딧'), 'AWARDS' => tr('Awards', 'Prix', '수상'), 'SCREENINGS' => tr('Screenings', 'Projections', '상영'), 'BROADCASTING' => tr('Broadcasting', 'Diffusion', '방송'),
         'LINKS' => tr('Links', 'Liens', '링크'), 'BUNNY ID' => tr('Bunny video', 'Vidéo Bunny', 'Bunny 영상'), 'PLAYER' => tr('Player', 'Lecteur', '플레이어'), 'OLD URL' => tr('Old address', 'Ancienne adresse', '예전 주소')];
       $LN = ['FR' => 'FR', 'EN' => 'EN', 'KR' => 'KR'];
-      echo '<section class="sec" id="texts"><h2>' . tr('Texts', 'Textes', '글') . '</h2>';
+      echo '<section class="sec" id="texts"><h2>' . tr('Fields', 'Champs', '') . '</h2>';
       if (isset($_GET['tr'])) echo '<p class="ok">' . tr('Translated into ', 'Traduit en ', '번역: ') . e($_GET['tr']) . '.</p>';
       if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('The other languages will follow: ', 'Les autres langues suivront : ', '다른 언어는 곧 이어집니다: ') . e($_GET['todo']) . '.' : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ') . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.')) . '</p>'; ?>
     <form method="post" class="fields"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="fields"><input type="hidden" name="sha" value="<?= e($sha) ?>">
@@ -1543,13 +1510,13 @@ let prev='';
 <script>/* the navigation, as on the site: the + goes deeper (to the right), the - comes back (to the left).
    Settings - Works - a work. On a computer the parts of a work or of the settings are listed on the left, where they never move, and the one chosen opens on the right;
    on a phone they are one more level. Also: a sideways slide of the trackpad or the finger, the keys + and - and Escape, the up and down arrows in the list. */
-const CMS={leave:0};
+const CMS={leave:0,flush:()=>Promise.resolve()};
 (()=>{ const B=document.body, PG=<?= json_encode(PG) ?>, W=<?= json_encode((string)$slug) ?>, $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
   const wide=()=>matchMedia('(min-width:900px)').matches, cont=$('#cont'), mi=$('#pm .mi'), pl=$('#pm .pl');
   CMS.sc=()=>wide()? cont : document.scrollingElement;
   const get=k=>{ try{ return sessionStorage.getItem('cms:'+k); }catch(e){ return null; } }, put=(k,v)=>{ try{ v==null? sessionStorage.removeItem('cms:'+k) : sessionStorage.setItem('cms:'+k,v); }catch(e){} };
   /* what is typed and not saved is never lost without a word */
-  const dirty=()=>$$('form[data-dirty]').some(f=>f.method.toLowerCase()==='post'&&f.enctype!=='multipart/form-data');
+  const dirty=()=>$$('form[data-dirty]').some(f=>!f.dataset.auto&&f.method.toLowerCase()==='post'&&f.enctype!=='multipart/form-data');
   addEventListener('beforeunload',e=>{ if(!CMS.leave&&dirty()){ e.preventDefault(); e.returnValue=''; } });
   addEventListener('submit',e=>{ if(!e.defaultPrevented) CMS.leave=1; });
   /* to another page: the rail slides away at once, the next page slides in from the other side */
@@ -1563,22 +1530,22 @@ const CMS={leave:0};
   const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
   const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); };
   const part=(x,anim)=>{ if(!x) return; const same=cur===x; cur=x; secs.forEach(s=>{ s.hidden=s!==x; s._b&&s._b.classList.toggle('on',s===x); }); put('sec:'+PG,x.id);
-    x.classList.remove('si'); if(anim&&!same){ void x.offsetWidth; x.classList.add('si'); CMS.sc().scrollTop=0; } document.dispatchEvent(new Event('cmspart')); dispatchEvent(new Event('resize')); };
+    x.classList.remove('si'); if(anim&&!same){ void x.offsetWidth; x.classList.add('si'); CMS.sc().scrollTop=0; } { const f=x.querySelector('iframe[data-src]'); if(f&&wide()){ f.src=f.dataset.src; f.removeAttribute('data-src'); } } document.dispatchEvent(new Event('cmspart')); dispatchEvent(new Event('resize')); };
   if(side&&secs.length){ const h=$('#cont>h1'), see=$('#cont>.see'); if(h) side.append(h); if(see) side.append(see);
     const GR=<?= json_encode([1 => tr('Content', 'Contenu', '내용'), 2 => tr('Reel', 'Reel', '릴'), 3 => tr('Technical', 'Technique', '기술')], JSON_UNESCAPED_UNICODE) ?>; let gr=0;
     secs.forEach(x=>{ const g=PG==='settings'? Math.floor((+getComputedStyle(x).order||0)/10) : 0; if(g&&g!==gr){ gr=g; const l=document.createElement('small'); l.className='gr'; l.textContent=GR[g]; side.append(l); }
-      const b=document.createElement('button'), t=document.createElement('span'); b.type='button'; t.textContent=$('h2',x).textContent; b.append(t); x._b=b; side.append(b); b.onclick=()=>{ part(x,1); level(1); }; });
+      const b=document.createElement('button'), t=document.createElement('span'); b.type='button'; t.textContent=$('h2',x).textContent; b.append(t); x._b=b; b.dataset.s=x.id; side.append(b); b.onclick=()=>{ part(x,1); level(1); }; });
     const flag=()=>secs.forEach(x=>x._b.classList.toggle('flag',!!x.querySelector('.miss,.msg,form[data-dirty]'))); document.addEventListener('input',()=>setTimeout(flag)); 
     const at=()=>{ const id=decodeURIComponent(location.hash.slice(1)), t=id&&document.getElementById(id); return t&&secs.find(x=>x===t||x.contains(t)); };
     const h0=at(), m0=secs.find(x=>x.querySelector('.msg,.ok:not(:empty)')), last=get('sec:'+PG);
-    part(h0||m0||secs.find(x=>x.id===last)||secs[0]); const back=get('in')===location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,'');
+    part(h0||m0||/[?&]take=/.test(location.search)&&secs.find(x=>x.id==='film')||secs.find(x=>x.id===last&&(last!=='film')&&(wide()||last!=='page'))||secs.find(x=>wide()||x.id!=='page'&&x.id!=='film')||secs[0]); const back=get('in')===location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,'');
     level(h0||m0||back?1:0); flag(); const toH=()=>{ const x=at(); if(!x) return; part(x); level(1); const t=document.getElementById(location.hash.slice(1)); if(t!==x) t.scrollIntoView({block:'center'}); }; if(h0) addEventListener('load',toH); addEventListener('hashchange',toH); }
   else B.dataset.in=1;
   /* on a computer, the works stay on the left: a click changes only what is on the right */
   const list=$('#list'); if(list){ const t=get('ltop'); if(t!=null) list.scrollTop=+t; const a=$('.at',list); if(a) a.scrollIntoView({block:'nearest'}); addEventListener('pagehide',()=>put('ltop',list.scrollTop)); }
   const mode=()=>{ const dir=location.pathname.replace(/[^/]*$/,''), w=wide(); if(PG==='work'){ document.cookie='cw='+(w?W:'')+';path='+dir+';samesite=lax;max-age='+(w?31536000:0); mi.dataset.to=w? 'cms.php?settings' : 'cms.php#s-'+W; } else if(PG==='index'&&!w) document.cookie='cw=;path='+dir+';max-age=0'; };
   mode(); matchMedia('(min-width:900px)').addEventListener('change',mode);
-  const swap=url=>{ if(dirty()&&!CMS.leave&&!confirm(ASK)) return; CMS.leave=1; put('still',1); B.classList.add('sw'); location.href=url; };
+  const swap=url=>{ if(dirty()&&!CMS.leave&&!confirm(ASK)) return; CMS.leave=1; put('still',1); B.classList.add('sw'); CMS.flush().then(()=>{ location.href=url; }); };
   /* the list of the works: one line is current; its picture on the right, which the + opens */
   let row=null; const prev=$('#prev'), rows=()=>$$('.works .row[data-i]');
   const show=(r,sc)=>{ if(!r||r===row&&r.isConnected) return; $$('.works .at').forEach(x=>x.classList.remove('at')); row=r; r.classList.add('at'); put('row',r.id); if(sc) r.scrollIntoView({block:'nearest'});
@@ -1611,10 +1578,32 @@ const CMS={leave:0};
   const d=+get('dir'); put('dir',null); if(d) B.classList.add(d>0?'fr-r':'fr-l'); B.classList.add('rdy'); setTimeout(()=>B.classList.remove('fr-r','fr-l'),700);
 })();</script>
 
+<script>/* the fields of a work save by themselves: at once when a field is left, or after a pause in the typing. Undo, at the top, puts back what the last save replaced (every save of the CMS, not only the fields) */
+(()=>{ const T=<?= json_encode(['ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'no' => tr('Not saved', 'Pas enregistré', '')], JSON_UNESCAPED_UNICODE) ?>, st=document.getElementById('autos'), un=document.getElementById('undo'); let tm=0, hide=0, q=Promise.resolve();
+  const say=(t,keep)=>{ if(!st) return; st.textContent=t; st.style.opacity=1; clearTimeout(hide); if(!keep) hide=setTimeout(()=>{ st.style.opacity=0; },2200); };
+  const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|fire_go|still|stills)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
+  document.querySelectorAll('#page iframe').forEach(f=>f.addEventListener('load',()=>{ try{ wrap(f.contentWindow); }catch(e){} }));
+  const F=[...document.querySelectorAll('form.fields')].find(f=>f.querySelector('input[name=a][value=fields]')), G=[...document.querySelectorAll('#cont form')].filter(f=>f!==F&&/^(names|subs|about|passlen|report)$/.test((f.querySelector('input[name=a]')||{}).value||'')), jobs=[], post=(fd)=>fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin',keepalive:true});
+  if(F){ F.dataset.auto=1; F.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); }); F.querySelector('.bar button').hidden=true;
+    const vals=()=>{ const m={}; new FormData(F).forEach((v,k)=>{ if(/^f\[/.test(k)) m[k]=String(v); }); return m; }, films=()=>[...F.querySelectorAll('#films .film')].map(r=>[r.querySelector('[name="fbo[]"]'),r.querySelector('[name="fb[]"]')]), fkey=()=>films().map(([a,b])=>a.value+'='+b.value.trim()).filter(x=>x!=='=').join('\n');
+    let was=vals(), fk=fkey(), wb=films().map(x=>x[1].value).join(' '), force={};
+    F.addEventListener('change',e=>{ const m=e.target.type==='checkbox'&&e.target.checked&&e.target.name.match(/^t(\[[^\]]+\]\[[^\]]+\])/); if(m) force[m[1]]=1; });
+    jobs.push(async()=>{ for(let n=0;n<4;n++){ const now=vals(), fc=force, fk1=fkey(), all=new FormData(F), fd=new FormData(); let c=0; fd.set('k',all.get('k')); fd.set('a','fields'); fd.set('ajax','1'); fd.set('auto','1');
+        for(const k in now){ const p=k.slice(1); if(now[k]===was[k]&&!fc[p]) continue; c++; fd.set(k,now[k]); fd.set('w'+p,was[k]??''); if(fc[p]) fd.set('force'+p,'1'); all.getAll('t'+p+'[]').forEach(v=>fd.append('t'+p+'[]',v)); }
+        const fl= fk1!==fk? films().filter(x=>x[1].value.trim()) : null; if(fl){ c++; fd.set('fbx','1'); fd.set('wb',wb); fl.forEach(([a,b],i)=>{ fd.set('fbo['+i+']',a.value); fd.set('fb['+i+']',b.value); }); }
+        if(!c){ delete F.dataset.dirty; return ''; } say(T.ing,1); force={}; let j=null; try{ j=await (await post(fd)).json(); }catch(e){ j={ok:false}; }
+        if(j.ok){ for(const k in now) was[k]=now[k]; if(fl){ fl.forEach(([a],i)=>{ a.value=i+1; }); wb=j.fb; fk=fkey()===fl.map((x,i)=>(i+1)+'='+x[1].value.trim()).join('\n')? fkey() : ''; } delete F.dataset.dirty; say(T.ok); return ''; }
+        force=Object.assign({},fc,force); if(n===3) return j.msg||T.no; await new Promise(r=>setTimeout(r,1300)); } }); }
+  G.forEach(N=>{ N.dataset.auto=1; const b=[...N.querySelectorAll('button')].filter(b=>b.type==='submit'); if(b.length===1) b[0].hidden=true; const key=()=>new URLSearchParams(new FormData(N)).toString(); let k0=key(); N.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); });
+    jobs.push(async()=>{ const k=key(); if(k===k0) return ''; say(T.ing,1); try{ const r=await post(new FormData(N)); const d=new DOMParser().parseFromString(await r.text(),'text/html'), m=r.redirected? null : d.querySelector('#cont>.msg'); if(!r.ok||m) return m? m.textContent : T.no; k0=k; delete N.dataset.dirty; say(T.ok); return ''; }catch(e){ return T.no; } }); });
+  const all=()=>{ clearTimeout(tm); q=q.then(async()=>{ for(const j of jobs){ const m=await j(); if(m) say(m,1); } }); return q; }, run=ms=>{ clearTimeout(tm); if(ms) tm=setTimeout(all,ms); else all(); };
+  CMS.flush=all; [F,...G].forEach(f=>{ if(!f) return; f.addEventListener('input',()=>run(2500)); f.addEventListener('change',()=>run(80)); f.addEventListener('click',e=>{ if(e.target.closest('.fm,.hv')) run(300); }); }); addEventListener('pagehide',()=>all());
+  if(un) un.addEventListener('click',async()=>{ if(un.disabled) return; un.disabled=true; await all(); const fd=new FormData(); fd.set('k',un.dataset.k); fd.set('a','undo'); say(T.ing,1); let j=null; try{ j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); }catch(e){} un.disabled=false;
+    if(j&&j.ok){ const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); ['ok','prep','tr','todo'].forEach(x=>u.searchParams.delete(x)); CMS.leave=1; location.replace(u.toString()); } else { say(j&&j.msg||T.no); if(j&&j.left===0) un.hidden=true; } }); })();</script>
 <script>/* the update sign: what is being typed is saved first, maj.php installs the last version, the page comes back at the same place */
 (()=>{ const b=document.getElementById('upd'); if(!b) return; const say=t=>{ const m=document.getElementById('updmsg'); m.textContent=t; m.hidden=!t; };
   b.addEventListener('click',async()=>{ if(b.classList.contains('busy')) return; b.classList.add('busy'); say('');
-    try{ for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); const r=await fetch(f.action||location.href,{method:'POST',body:fd,credentials:'same-origin'}); if(!r.ok) throw new Error('save'); }
+    try{ await CMS.flush(); for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.dataset.auto||f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); const r=await fetch(f.action||location.href,{method:'POST',body:fd,credentials:'same-origin'}); if(!r.ok) throw new Error('save'); }
       await fetch('cms.php?maj=json&k='+encodeURIComponent(b.dataset.k),{credentials:'same-origin'});
       const fd=new FormData(); fd.set('k',b.dataset.k); fd.set('do','latest'); const r=await fetch('maj.php?json=1',{method:'POST',body:fd,credentials:'same-origin'}); const j=await r.json();
       if(!j.ok){ b.classList.remove('busy'); say(j.msg||'?'); return; }
@@ -1627,7 +1616,7 @@ document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld'
 /* changing the language never loses what is being typed: the forms changed are saved first, and the page comes back at the same place */
 document.querySelectorAll('form').forEach(f=>f.addEventListener('input',()=>{ f.dataset.dirty=1; }));
 document.querySelectorAll('a.lsw').forEach(a=>a.addEventListener('click',async e=>{ e.preventDefault();
-  for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); }catch(x){} }
+  await CMS.flush(); for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.dataset.auto||f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); }catch(x){} }
   CMS.leave=1; location.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'y='+Math.round(CMS.sc().scrollTop); }));
 { const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>{ CMS.sc().scrollTop=y; }); }
 <?php if (!empty($FIRE)) { $fd_ = fire_due(); ?>{ let tm=null; const go=()=>{ const fd=new FormData(); fd.set('a','fire_go'); fd.set('k',<?= json_encode(csrf()) ?>); fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ clearTimeout(tm); tm=setTimeout(go,j.wait>0?j.wait*1000+1000:60000); }).catch(()=>{ tm=setTimeout(go,60000); }); };

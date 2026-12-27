@@ -261,8 +261,10 @@ function work($file) {
     $w[$k] = $w["$k-en"];
   }
   $w['images'] = plain($s, 'IMAGES')[0] ?? '';
-  $w['exclude'] = array_map('intval', array_filter(array_map('trim', explode(',', implode(',', plain($s, 'HIDE')))), 'strlen'));
-  $w['star'] = array_map('intval', array_filter(array_map('trim', explode(',', implode(',', plain($s, 'STAR')))), 'strlen'));   /* the pictures JJ marked important: always in the grid's draw */
+  /* a picture is named by its number, or by its file when it has none of the usual kind (poster, photograph, installation view, making of) */
+  $toks = fn($H) => array_values(array_filter(array_map('trim', explode(',', implode(',', plain($s, $H)))), 'strlen'));
+  $w['exclude'] = array_map('intval', array_values(array_filter($toks('HIDE'), 'ctype_digit'))); $w['hidef'] = array_values(array_filter($toks('HIDE'), fn($t) => !ctype_digit($t))); $w['starf'] = array_values(array_filter($toks('STAR'), fn($t) => !ctype_digit($t)));
+  $w['star'] = array_map('intval', array_values(array_filter($toks('STAR'), 'ctype_digit')));   /* the pictures JJ marked important: always in the grid's draw */
   return $w;
 }
 
@@ -442,7 +444,7 @@ function looks($f) {
 $LOOKS = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $NEWLOOKS = 0;
 register_shutdown_function(function () { global $LOOKS, $NEWLOOKS, $CACHE; if ($NEWLOOKS) @file_put_contents($CACHE . '/looks.json', json_encode($LOOKS)); });
 /* $ext: 'img' for the pictures (JPG, PNG or WebP), 'mp4' for the clips */
-function pictures($name, $exclude, $ext) {
+function pictures($name, $exclude, $ext, $names = []) {
   global $CFG, $ratios, $LOOKS, $NEWLOOKS;
   $out = []; $seen = [];
   if (!$name) return $out;
@@ -451,7 +453,7 @@ function pictures($name, $exclude, $ext) {
   $files = array_filter(glob($CFG['img'] . "/" . $dir . ($dir !== '' ? '*.*' : "*$name-*.*")) ?: [], 'is_file');   /* in the work's own folder, every file, whatever its name (27/12) */ $loose = 0;
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
   foreach ($files as $f) { if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);   /* sent by FTP without the right to be read: refused to every visitor (403) */
-    $b = basename($f);
+    $b = basename($f); if (in_array($b, $names, true)) continue;
     if ($img && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--(?:affiche|poster)-?\d*[abc]?\.' . $re . '$/i', $b)) $b_ = $b; else $b_ = '';
     if ($img && $b_ === '' && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--photo-?(\d+)([abc])?\.' . $re . '$/i', $b, $mp)) { $m = [0, '', '', (string)(100 + (int)$mp[1]), $mp[2] ?? '']; $b_ = '+'; }   /* JJ's photographs of the work (…--photo-1a.jpg): in the grid after the pictures of the film */   /* JJ's own poster of the film (…--poster-1.jpg): a picture of the grid, number 0, before all the others */
     if ($b_ === '+') {} elseif ($b_ !== '') $m = [0, '', '', '0', '']; elseif (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) {
@@ -580,18 +582,18 @@ $data['site']['webp'] = $WEBP;                          /* the sizes of the pict
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
-  $w['pictures'] = pictures($w['images'], $w['exclude'], 'img');
-  foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star'])) $pic['s'] = 1; unset($pic);
+  $w['pictures'] = pictures($w['images'], $w['exclude'], 'img', $w['hidef']);
+  foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star']) || in_array($pic['file'], $w['starf'], true)) $pic['s'] = 1; unset($pic);
   unset($w['star']);
   $w['dir'] = imgdir($w['images']);
   poster_marks($w);
-  $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4');
+  $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4', $w['hidef']);
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
     $own = imgdir($w['images']) !== '';   /* in the work's own folder, any name that ends in -space-1.jpg (or .png, .webp) counts, whatever comes before */
-    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f)) continue;   /* never a folder */ if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f) || in_array(basename($f), $w['hidef'], true)) continue;   /* never a folder */ if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);
       if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))
         && !($own && preg_match('/^[\w.\-]{0,120}(?:--|-|_)(space|view|making)(?:--|-|_)?[ABCabc]?\d+[abcABC]?\.(jpe?g|png|webp|mp4)$/i', basename($f)))) continue;
       $e = ['file' => basename($f)];
@@ -602,9 +604,9 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
       }
       $w[$k][] = $e;
     }
-    usort($w[$k], fn($x, $y) => (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $y['file']));
+    usort($w[$k], fn($x, $y) => (in_array($y['file'], $w['starf'], true) <=> in_array($x['file'], $w['starf'], true)) ?: (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $y['file']));
   }
-  $w['slug'] = $slug;
+  unset($w['hidef'], $w['starf']); $w['slug'] = $slug;
   $data['works'][$slug] = $w;
 }
 file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
