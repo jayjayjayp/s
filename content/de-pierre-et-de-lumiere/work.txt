@@ -1,11 +1,12 @@
 TITLE
 EN Of Stone and Light
 FR De pierre et de lumière
+KR 돌과 빛으로
 
 CATEGORY
-EN Installation
-FR Installation
-KR 설치
+EN Permanent Installation
+FR Installation permanente
+KR 상설 설치
 
 PLACE
 EN Gyeongju National Museum
@@ -13,15 +14,53 @@ FR Musée national de Gyeongju
 KR 국립경주박물관
 
 TYPE
-EN Installation
-FR Installation
-KR 설치
+EN Permanent Installation
+FR Installation permanente
+KR 상설 설치
+
+DURATION
+4mn22
 
 YEAR
 2022
 
+TEXT
+FR Ce film fait partie de l'exposition permanente du Musée national de Gyeongju. Il montre des protecteurs du Dharma, sculptures provenant des pagodes de la région. Le défi consistait à les faire bouger, en utilisant photogrammétrie, animation 3D et éclairage à la bougie. Le moment le plus émouvant a été de voir comment les conservateurs manipulaient chaque pièce. Ils se souciaient d'elles comme s'ils manipulaient leur propre bébé. À cet instant, c'était comme s'il y avait un lien mystique entre les vivants et les morts. Comme si des siècles plus tard, les nouvelles générations continuaient à prendre soin des reliques de leurs propres ancêtres.
+
+EN This film is part of the permanent exhibition in the National Museum of Gyeongju. It shows Dharma protectors, sculptures from pagodas of the region. The challenge was to make them move, using photogrammetry, 3D animation and candle lights. The most moving moment was seeing how curators manipulated each piece. They cared about them as if they were handling their own baby. At this instant it felt as if there was a mystical connection between the living and the dead. As if centuries later, the new generations kept on caring for the relics of their own ancestors.
+
+KR 이 작품은 국립경주박물관 상설전시의 일부입니다. 지역 사찰의 조각품인 신장상을 보여줍니다. 사진 측량과 3D 애니메이션 및 촛불을 사용하여 조각상이 움직이게 했습니다. 촬영 자체만으로도 신비롭고 흥미로운 경험이었습니다. 특히 보물들이 전문가의 손으로 세심하게 다뤄지는 것을 봤을 때, 수 세기의 역사를 담은 돌과 청동 그리고 선조들의 흔적이 아직까지 남아 우리 앞에 전달되기까지 그 과정에서 있었을 많은 보살핌과 손길들이 눈앞에서 펼쳐지듯 상상이 되어 인상 깊은 순간이었습니다.
+
 BUNNY ID
 3ca0a6db-6947-463e-a808-751827ffb8c3
+
+CREDITS
+FR
+Emmanuel Wolfs - Direction de la photographie
+Sue Schlotte (Musik aus dem Moment) - Composition et violoncelle
+Marcel Weinbrenner, Simon Raaf - Ingénieurs du son
+Audrey Poujoula - Création sonore
+Tourné à Gyeongju, musique enregistrée à St. Bonifatius, Francfort-sur-le-Main
+Merci à Jang Minseung, Benoit Delbove, Sulian Buineau, Min Yumi, Min Sung-Ah, Bernard Pous, Anne-Marie Bordas
+Production - Musée national de Gyeongju
+
+EN
+Emmanuel Wolfs - Director of photography
+Sue Schlotte (Musik aus dem Moment) - Composer and cellist
+Marcel Weinbrenner, Simon Raaf - Sound engineers
+Audrey Poujoula - Sound designer
+Shot in Gyeongju, music recorded at St. Bonifatius, Frankfurt am Main
+Special thanks to Jang Minseung, Benoit Delbove, Sulian Buineau, Min Yumi, Min Sung-Ah, Bernard Pous, Anne-Marie Bordas
+Commissioned by the Gyeongju National Museum
+
+KR
+Emmanuel Wolfs - 촬영 감독
+Sue Schlotte (Musik aus dem Moment) - 작곡 및 첼로
+Marcel Weinbrenner, Simon Raaf - 음향 엔지니어
+Audrey Poujoula - 사운드 디자인
+경주에서 촬영, 프랑크푸르트 성 보니파티우스 성당에서 음악 녹음
+감사: Jang Minseung, Benoit Delbove, Sulian Buineau, Min Yumi, Min Sung-Ah, Bernard Pous, Anne-Marie Bordas
+국립경주박물관 제공
 
 IMAGES
 de-pierre-et-de-lumiere
