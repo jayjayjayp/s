@@ -471,22 +471,44 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
   const inn=()=>{ go(2); gz=null; Promise.resolve(opt.gyro&&opt.gyro()).then(r=>{ if(r!=='denied'&&wantIn) addEventListener('deviceorientation',turn); }); };
 
   /* walking for real, the phone in the hand (WebXR: Chrome on Android with ARCore). The room covers the camera, one step in the room is one step;
-     the view follows the phone. One word, only where the device can do it (room.walk: the rooms where it is tried first). Leaving the zone (2.4 m from
-     where one started) darkens the view, black at 3 m; Exit or the phone's back gesture leave. A touch elsewhere pauses, as before */
+     the view follows the phone. One word, only where the device can do it (room.walk: the rooms where it is tried first). Going far in the real room (4 m) dims the view a little; Exit or the phone's back gesture leave. A touch elsewhere pauses, as before */
   let xrOn=false, xrS=null, xrF=0, xrT=0, canWalk=false; const xr0=[0,0], walkB=document.createElement('button'), xrBox=document.createElement('div'), xrFps=document.createElement('span'), xrX=document.createElement('button');
   const veil=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false})); veil.renderOrder=999; veil.frustumCulled=false;
   walkB.textContent=T.walk||'Walk'; walkB.style.cssText='all:unset;position:absolute;top:max(14px,3.5vh);right:max(22px,min(5vw,40px));z-index:4;cursor:pointer;color:#fff;mix-blend-mode:difference;padding:10px 0;opacity:.6;display:none;transition:opacity .6s'; box.appendChild(walkB);
   if(room.walk&&navigator.xr&&navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ canWalk=!!ok; }).catch(()=>{});
   xrBox.style.cssText='position:fixed;inset:0;pointer-events:none;color:#fff;font:16px Georgia,serif'; xrX.textContent=T.exit||'Exit'; xrX.style.cssText='all:unset;position:absolute;top:22px;right:22px;padding:14px;pointer-events:auto;opacity:.75'; xrFps.style.cssText='position:absolute;left:24px;top:36px;opacity:.4;font-size:12px'; xrBox.append(xrX); if(opt.fps) xrBox.append(xrFps);   /* the frames a second, only with ?fps in the address */
+
+  /* walking: the body is the phone minus 40 cm towards where it looks (turning on the spot does not move it); smoothed, still at rest;
+     each real step moves room.walkScale times as far (10: a step to the side crosses a good part of the room); height and turning stay as they are.
+     The screens, the walls and the visitors stop the body: it slides along them, never through */
+  const rig=new THREE.Group(), xw={ V:new THREE.Vector2(), b:new THREE.Vector2(), bs:null, a:0, dy:0, R:0, first:true, frame:null, segs:[], real:0, p0:new THREE.Vector2() };
+  const SCALE=room.walkScale||10, BODY=.32, camP=new THREE.Vector3();
+  function walkSegs(){ const out=[]; PN.forEach((q,i)=>{ if(Math.abs(S.N.value[i].y)>.5) return; const O=S.O.value[i], U=S.U.value[i]; out.push([O.x,O.z,O.x+U.x,O.z+U.z]); });
+    for(const q of room.walls||[]){ const o=Array.isArray(q)?{w:q[0],at:q[2],turn:q[3]}:q; if(o.tilt) continue; const t=o.turn*Math.PI/180, ux=Math.cos(t)*o.w/2, uz=-Math.sin(t)*o.w/2; out.push([o.at[0]-ux,o.at[2]-uz,o.at[0]+ux,o.at[2]+uz]); }
+    return out; }
+  function walkHit(x0,z0,x,z){ for(let it=0;it<2;it++){ for(const [ax,az,bx,bz] of xw.segs){ const dx=bx-ax, dz=bz-az, L2=dx*dx+dz*dz||1, t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/L2)), px=ax+dx*t, pz=az+dz*t; let nx=x-px, nz=z-pz, d=Math.hypot(nx,nz);
+        const side=((x0-ax)*dz-(z0-az)*dx), now=((x-ax)*dz-(z-az)*dx); if(side*now<0&&t>0&&t<1){ x=x0; z=z0; continue; }   /* it would cross in one frame: it stays */
+        if(d<BODY){ if(d>1e-4){ nx/=d; nz/=d; } x=px+nx*BODY; z=pz+nz*BODY; } }
+      for(const m of men){ const hx=m.hold.position.x, hz=m.hold.position.z, d=Math.hypot(x-hx,z-hz); if(d<BODY+.25&&d>1e-4){ x=hx+(x-hx)/d*(BODY+.25); z=hz+(z-hz)/d*(BODY+.25); } } }
+    return [x,z]; }
+  const xq=new THREE.Quaternion(), xv=new THREE.Vector3(), xe=new THREE.Euler();
+  function walkStep(dt){ const fr=xw.frame, ref=gl.xr.getReferenceSpace(); if(!fr||!ref) return; const ps=fr.getViewerPose(ref); if(!ps) return; const P=ps.transform.position, Q=ps.transform.orientation;
+    xq.set(Q.x,Q.y,Q.z,Q.w); xv.set(0,0,-1).applyQuaternion(xq); const fl=Math.hypot(xv.x,xv.z)||1, bx=P.x-xv.x/fl*.4, bz=P.z-xv.z/fl*.4;
+    if(xw.first){ xw.first=false; xw.R=xw.a-Math.atan2(-xv.x,-xv.z); xw.bs=new THREE.Vector2(bx,bz); xw.p0.set(bx,bz); }   /* the phone's first direction becomes the room's best view */
+    const ex=bx-xw.bs.x, ez=bz-xw.bs.y, mv=Math.hypot(ex,ez);
+    if(mv>.015){ const g=Math.min(1,dt*(3+60*mv)); const ox=xw.bs.x, oz=xw.bs.y; xw.bs.x+=ex*g; xw.bs.y+=ez*g;   /* quick when one walks, quiet when one stops */
+      const c=Math.cos(xw.R), sn=Math.sin(xw.R), lx=(xw.bs.x-ox)*SCALE, lz=(xw.bs.y-oz)*SCALE, wx=c*lx+sn*lz, wz=-sn*lx+c*lz, [nx,nz]=walkHit(xw.V.x,xw.V.y,xw.V.x+wx,xw.V.y+wz); xw.V.set(nx,nz); }
+    xw.real=Math.hypot(xw.bs.x-xw.p0.x,xw.bs.y-xw.p0.y);
+    /* the rig: turned by R, placed so that the body (bs) stands at V; the arm and the head keep their real offset */
+    rig.rotation.set(0,xw.R,0); const c=Math.cos(xw.R), sn=Math.sin(xw.R); rig.position.set(xw.V.x-(c*xw.bs.x+sn*xw.bs.y), xw.dy, xw.V.y-(-sn*xw.bs.x+c*xw.bs.y)); rig.updateMatrixWorld(true); }
   async function xrStart(){ if(xrS||dead) return; let s; try{ s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','dom-overlay'],domOverlay:{root:xrBox}}); }catch(e){ console.warn('walk',e); return; }
     document.body.appendChild(xrBox); xrS=s; const floorOk=!s.enabledFeatures||s.enabledFeatures.indexOf('local-floor')>=0; gl.xr.enabled=true; gl.xr.setReferenceSpaceType(floorOk?'local-floor':'local');
     try{ await gl.xr.setSession(s); }catch(e){ console.warn('walk',e); gl.xr.enabled=false; xrS=null; xrBox.remove(); try{ s.end(); }catch(_){} return; }
-    const K=room.camera, ix=K?K.inside[0]:W*.12, iz=K?K.inside[1]:W*.5, a=K?K.inside[2]||0:0, dy=floorOk?0:EYE, q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-a), o=new THREE.Vector3(-ix,-dy,-iz).applyQuaternion(q);
-    try{ gl.xr.setReferenceSpace(gl.xr.getReferenceSpace().getOffsetReferenceSpace(new XRRigidTransform({x:o.x,y:o.y,z:o.z,w:1},{x:q.x,y:q.y,z:q.z,w:q.w}))); }catch(e){ console.warn('walk',e); }   /* where one stands at the start: the place of "inside", facing the screens */
-    xr0[0]=ix; xr0[1]=iz; want=1; k=1; wantIn=0; inside=0; removeEventListener('deviceorientation',turn); scene.add(veil); xrOn=true; walkB.style.display='none';
+    const K=room.camera; xw.V.set(K?K.inside[0]:W*.12, K?K.inside[1]:W*.5); xw.a=K?K.inside[2]||0:0; xw.dy=floorOk?0:EYE; xw.first=true; xw.segs=walkSegs(); rig.add(cam);   /* where one stands at the start: the place of "inside", facing the screens, whichever way the phone looks */
+    want=1; k=1; wantIn=0; inside=0; removeEventListener('deviceorientation',turn); scene.add(veil); xrOn=true; walkB.style.display='none';
     s.addEventListener('select',()=>toggle()); s.addEventListener('end',xrEnd); xrX.onclick=e=>{ e.stopPropagation(); s.end(); };
-    xrF=0; xrT=performance.now(); last=performance.now(); gl.setAnimationLoop(()=>{ if(dead) return; const now=performance.now(); frame(now); xrF++; if(now-xrT>1000){ xrFps.textContent=Math.round(xrF*1000/(now-xrT))+' fps'; xrF=0; xrT=now; } }); }   /* the number of frames a second (?fps) */
-  function xrEnd(){ if(!xrS) return; xrS=null; xrOn=false; gl.setAnimationLoop(null); gl.xr.enabled=false; scene.remove(veil); xrBox.remove(); if(!dead){ last=performance.now(); size(); requestAnimationFrame(loop); } }
+    xrF=0; xrT=performance.now(); last=performance.now(); gl.setAnimationLoop((t_,fr)=>{ if(dead) return; xw.frame=fr; const now=performance.now(); frame(now); xrF++; if(now-xrT>1000){ xrFps.textContent=Math.round(xrF*1000/(now-xrT))+' fps'; xrF=0; xrT=now; } }); }   /* the number of frames a second (?fps) */
+  function xrEnd(){ if(!xrS) return; xrS=null; xrOn=false; rig.remove(cam); cam.position.set(0,0,0); gl.setAnimationLoop(null); gl.xr.enabled=false; scene.remove(veil); xrBox.remove(); if(!dead){ last=performance.now(); size(); requestAnimationFrame(loop); } }
   walkB.onclick=e=>{ e.stopPropagation(); xrStart(); };
   bNote=document.createElement('span'); bNote.textContent=T.note||''; bNote.style.cssText='margin-left:auto;opacity:.4'; bar.appendChild(bNote);
   /* the − : in the page it is the page's own; full screen it stands in the middle, above the pause, and leaves the full screen */
@@ -526,19 +548,19 @@ export async function open(opt){ const room=ROOMS[opt.room]||ROOMS['barren-garde
       const t=smooth(k); cam.position.lerpVectors(fp,roomP,t); tq.setFromRotationMatrix(tm.lookAt(roomP,roomL,UP)); cam.quaternion.copy(fq).slerp(tq,t); }
     else { cam.position.copy(pos); cam.lookAt(look); } base.copy(cam.quaternion);
     if(inside>.001){ room.camera?pI.set(room.camera.inside[0],room.camera.eye||EYE,room.camera.inside[1]):pI.set(W*.12,EYE,W*.5); cam.position.lerp(pI,smooth(Math.min(1,inside))); if(gyro) qa.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-gz).multiply(gyro); else qa.setFromEuler(e.set(lkv+=(lookUp-lkv)*(1-Math.exp(-dt*8)),yaw,0,'YXZ'));   /* with the hand the view only turns around the vertical; with the phone held up (gyroscope) one looks freely, up and down too */ cam.quaternion.copy(base).slerp(qa,smooth(Math.min(1,inside))); }
-    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    if(xrOn){ gl.xr.updateCamera(cam); const d=Math.hypot(cam.position.x-xr0[0],cam.position.z-xr0[1]), f=Math.min(1,Math.max(0,(d-2.4)/.6)); veil.material.opacity=f; veil.visible=f>0; veil.position.copy(cam.position); veil.quaternion.copy(cam.quaternion); veil.translateZ(-.1); veil.updateMatrixWorld(); }
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld(); camP.copy(cam.position);
+    if(xrOn){ walkStep(dt); gl.xr.updateCamera(cam); cam.getWorldPosition(camP); const f=Math.min(.55,Math.max(0,(xw.real-4)/2)); veil.material.opacity=f; veil.visible=f>0; cam.getWorldPosition(veil.position); cam.getWorldQuaternion(veil.quaternion); veil.translateZ(-.1); veil.updateMatrixWorld(); }
     { const sh=canWalk&&!xrOn&&want===1&&k>.9; if(walkB._on!==sh){ walkB._on=sh; walkB.style.display=sh?'':'none'; } if(sh) walkB.style.opacity=x.style.opacity==='0'?0:.6; }
     screens.forEach((m,i)=>m.material.color.setScalar((multi?Math.max(seenF[i],smooth(Math.min(1,k*1.6))):1)*(!at1||i===panel?1:smooth(Math.min(1,k*1.15)))*(i===panel?1:lit))); black.color.setScalar(S.vis.value);   /* the other two screens go out */
-    sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=low.visible=k>.5; { const h=THREE.MathUtils.clamp((4.7-cam.position.y)/1.2,0,1); skyC.value=sky.value*h; above.visible=h>0; } facing.forEach(m=>m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z)); S.warm.value=lit*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
+    sky.value=S.gain.value*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); roof.visible=low.visible=k>.5; { const h=THREE.MathUtils.clamp((4.7-camP.y)/1.2,0,1); skyC.value=sky.value*h; above.visible=h>0; } facing.forEach(m=>m.rotation.y=Math.atan2(camP.x-m.position.x,camP.z-m.position.z)); S.warm.value=lit*Math.pow(smooth(Math.max(0,Math.min(1,(k-.55)/.42))),1.5); if(lamp1) lamp1.material.color.setScalar(.8*smooth(Math.max(0,Math.min(1,(k-.55)/.42))));
     if(!opt.still&&S.vis.value>0) wander(dt*run); men.forEach(m=>{ const i=m.i; if(!opt.still&&S.vis.value>0) live(m,dt*run);
-      const near=Math.hypot(m.hold.position.x-cam.position.x,m.hold.position.z-cam.position.z); m.fade.value=near>.7?1:0; m.skin.forEach(c=>{ const t=S.vis.value<1; if(c.transparent!==t){ c.transparent=t; c.needsUpdate=true; } }); m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible&&!m.p.y?S.vis.value:0); });
+      const near=Math.hypot(m.hold.position.x-camP.x,m.hold.position.z-camP.z); m.fade.value=near>.7?1:0; m.skin.forEach(c=>{ const t=S.vis.value<1; if(c.transparent!==t){ c.transparent=t; c.needsUpdate=true; } }); m.hold.visible=S.vis.value*m.fade.value>0; S.who.value[i].set(m.hold.position.x,m.p.h,m.hold.position.z,m.hold.visible&&!m.p.y?S.vis.value:0); });
     S.gain.value=smooth(Math.min(1,k*1.4))*lit*glow*DIM;
     if(xrOn) gl.xr.enabled=false; gl.setRenderTarget(small); gl.render(flat,fcam);
     /* the visitors seen in the floor */
     if(!xrOn){ floor.visible=false; const up=roof.visible; roof.visible=false; screens.forEach(s=>s.visible=false); scene.overrideMaterial=black; mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     crowd.scale.y=-1; black.side=THREE.BackSide; gl.setClearColor(0,1); gl.setRenderTarget(maskRT); gl.clear(); gl.render(scene,cam); crowd.scale.y=1; crowd.updateMatrixWorld(true); scene.overrideMaterial=null; floor.visible=true; roof.visible=up; screens.forEach(s=>s.visible=true); }   /* walking: no visitors in the floor (their mask would need the picture of the phone) */
-    const q=smooth(Math.max(0,Math.min(1,(k-.1)/.8)))*lit; grainT+=dt*run; S.soft.value+=((S.vis.value===1?1:0)-S.soft.value)*(1-Math.exp(-dt*3)); { let f=0; screens.forEach(m=>f+=m.position.distanceTo(cam.position)/screens.length); S.focus.value=f; }
+    const q=smooth(Math.max(0,Math.min(1,(k-.1)/.8)))*lit; grainT+=dt*run; S.soft.value+=((S.vis.value===1?1:0)-S.soft.value)*(1-Math.exp(-dt*3)); { let f=0; screens.forEach(m=>f+=m.position.distanceTo(camP)/screens.length); S.focus.value=f; }
     if(xrOn){ gl.xr.enabled=true; gl.setRenderTarget(null); gl.render(scene,cam); } else if(q<.002){ gl.setRenderTarget(null); gl.render(scene,cam); } else { gl.setRenderTarget(shot); gl.render(scene,cam); develop(q); } }
   const loop=now=>{ if(dead||xrOn) return; if(rest||!seen) last=now; else { const raw=now-last; frame(now);
       if(raw>0&&raw<250){ fpsN++; fpsT+=raw; } if(fpsT>1500){ const ms=fpsT/fpsN, was=aq; fpsN=fpsT=0;
