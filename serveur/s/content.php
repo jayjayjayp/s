@@ -27,6 +27,7 @@ function get($url) {
    Inside a visit (index.php sets $DEFER_NET) the page never waits for GitHub: it is built from the copy here,
    and index.php runs content_sync() after the page has left; the next visit has the new texts */
 $src = $HERE . '/content';
+$SYM_ALL = isset($_GET['symall']) || isset($_GET['symdbg']); if ($SYM_ALL) @set_time_limit(180);   /* every axis at once (see sym_pass) */
 function content_sync() {
   global $CFG, $CACHE;
   $src = $CACHE . '/content';
@@ -270,23 +271,47 @@ function sizes($f, $rel, $alpha = false) {
    fx, fy: the centre of the subject (0 to 1, from the left and from the top); fill: the share of the frame the subject covers;
    box: the frame around the subject (left, top, right, bottom); l: the mean lightness (0 black, 1 white). The background is taken as the colour of the edges; the subject is what differs from it.
    A transparent part counts as the black of the page, where it will be seen. */
-/* the left-right axis of a symmetric picture (a pavilion, a door, a round screen), as a share of its width, or -1.
-   Only an axis near the middle (40 to 60 %) counts: the grid then keeps it in the middle of the square (JJ, December 27) */
-function symaxis($f) {
-  $src = img_open($f); if (!$src) return -1;
-  $W = 96; $H = max(8, (int)round(imagesy($src) * $W / imagesx($src)));
-  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, 0, 0, $W, $H, imagesx($src), imagesy($src));
+/* the left-right axis of a symmetric picture (a pavilion, a door, a round window), for one screen of it (x0..x1, shares of the width):
+   [axis as a share of that screen, score, score against the median]. The contours are compared, mirrored, more than the values,
+   so that a shot held by hand or lit from one side still counts; only an axis between 35 and 65 % of the screen (JJ, December 27) */
+function symaxis2($src, $x0 = 0.0, $x1 = 1.0) {
+  $sw = imagesx($src); $sh = imagesy($src); $cx = (int)round($x0 * $sw); $cw = max(8, (int)round(($x1 - $x0) * $sw));
+  $W = 128; $H = max(8, min(200, (int)round($sh * $W / $cw)));
+  $im = imagecreatetruecolor($W, $H); imagecopyresampled($im, $src, 0, 0, $cx, 0, $W, $H, $cw, $sh);
   $L = []; for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) { $c = imagecolorat($im, $x, $y); $L[$y][$x] = (($c >> 16 & 255) * .3 + ($c >> 8 & 255) * .59 + ($c & 255) * .11) / 255; }
+  imagedestroy($im);
+  $E = []; for ($y = 0; $y < $H; $y++) for ($x = 0; $x < $W; $x++) $E[$y][$x] = abs($L[$y][min($W - 1, $x + 1)] - $L[$y][max(0, $x - 1)]) + abs($L[min($H - 1, $y + 1)][$x] - $L[max(0, $y - 1)][$x]);
   $best = 9; $at = -1; $all = [];
-  for ($a2 = (int)($W * .6); $a2 <= (int)($W * 1.4); $a2++) { $ax = $a2 / 2; $d = 0; $var = 0;
-    for ($k = 1; $k <= $W * .45; $k++) { $x1 = (int)round($ax - $k + ($a2 % 2 ? .5 : 0)); $x2 = (int)round($ax + $k - ($a2 % 2 ? .5 : 0)); if ($x1 < 0 || $x2 >= $W) break;
-      $wt = exp(-pow($k / ($W * .18), 2));   /* what is near the axis counts most */
-      for ($y = 0; $y < $H; $y++) { $d += $wt * abs($L[$y][$x1] - $L[$y][$x2]); $var += $wt * abs($L[$y][$x1] - $L[$y][min($W - 1, $x1 + 7)]); } }
-    if ($k < $W * .2) continue;
-    $sc = $d / max(1e-6, $var); $all[] = $sc; if ($sc < $best) { $best = $sc; $at = ($ax + .5) / $W; } }
-  if (!$all || $at < .4 || $at > .6) return -1;
+  for ($a2 = (int)round($W * .7); $a2 <= (int)round($W * 1.3); $a2++) { $ax = $a2 / 2; $odd = $a2 % 2;
+    $K = (int)floor(min($ax, $W - 1 - $ax)); if ($K < $W * .25) continue; $num = 0; $den = 0;
+    for ($k = 1; $k <= $K; $k++) { $p1 = (int)round($ax - $k + ($odd ? .5 : 0)); $p2 = (int)round($ax + $k - ($odd ? .5 : 0)); if ($p1 < 0 || $p2 >= $W) break;
+      $wt = exp(-pow($k / ($W * .25), 2));
+      for ($y = 0; $y < $H; $y++) { $e1 = $E[$y][$p1]; $e2 = $E[$y][$p2]; $num += $wt * abs($e1 - $e2); $den += $wt * ($e1 + $e2); } }
+    if ($den <= 1e-6) continue; $sc = $num / $den; $all[] = $sc; if ($sc < $best) { $best = $sc; $at = ($ax + .5) / $W; } }
+  if (!$all) return [-1, 9, 9];
   sort($all); $med = $all[intdiv(count($all), 2)];
-  return $best < .9 && $best / max(1e-6, $med) < .72 ? round($at, 3) : -1;
+  return [round($at, 3), round($best, 3), round($best / max(1e-6, $med), 3)];
+}
+/* is it symmetric enough to be held on its axis? (the two limits can be tried in content.php?symdbg=<work>&t1=..&t2=..) */
+function sym_ok($r) { $t1 = isset($_GET['t1']) ? (float)$_GET['t1'] : .42; $t2 = isset($_GET['t2']) ? (float)$_GET['t2'] : .8;
+  return $r[0] >= .35 && $r[0] <= .65 && $r[1] < $t1 && $r[2] < $t2; }
+/* the axes written by hand (content/_site/axes.txt): "afterimage 2.1 0.5" (picture 2, its first screen), "afterimage 4 none" */
+function sym_hand() { static $A = null; global $src; if ($A !== null) return $A; $A = [];
+  foreach (@file($src . '/_site/axes.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l_) if (preg_match('/^\s*([a-z0-9-]+)\s+(\d+(?:\.\d)?)\s+(none|0?\.\d+|1)\s*$/', $l_, $m_)) $A[$m_[1] . ' ' . $m_[2]] = $m_[3] === 'none' ? -1 : (float)$m_[3];
+  return $A; }
+/* each picture, each of its screens: its axis (or -1). All of them at once with ?symall or ?symdbg, a few at a time otherwise */
+function sym_pass(&$items, $dir, $name) {
+  global $LOOKS, $NEWLOOKS, $SYM_ALL; $AXES = sym_hand();
+  foreach ($items as &$it) { if (empty($it['file'])) continue; $f = $dir . $it['file']; if (!is_file($f)) continue;
+    $key = $it['file'] . '@' . filemtime($f); $b = isset($it['cuts']) ? array_merge([0], $it['cuts'], [1]) : [0, 1]; $axs = []; $src = null;
+    for ($i = 0; $i < count($b) - 1; $i++) { $k = "sym2:$key:" . implode(',', [$b[$i], $b[$i + 1]]);
+      if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget()) && function_exists('imagecreatefromstring')) { if (!$src) $src = img_open($f); if ($src) { $LOOKS[$k] = symaxis2($src, $b[$i], $b[$i + 1]); $NEWLOOKS++; } }
+      $r = $LOOKS[$k] ?? null; $a = $r && sym_ok($r) ? $r[0] : -1;
+      $hand = count($b) > 2 ? ($AXES["$name {$it['n']}." . ($i + 1)] ?? null) : ($AXES["$name {$it['n']}"] ?? null); if ($hand !== null) $a = $hand;
+      $axs[] = $a; $it['symr'][] = $r; }
+    if ($src) imagedestroy($src);
+    if (count($b) > 2) { if (max($axs) > 0) $it['axs'] = $axs; } elseif ($axs[0] > 0) $it['ax'] = $axs[0]; }
+  unset($it);
 }
 function looks($f) {
   $src = img_open($f); if (!$src) return null;
@@ -345,13 +370,11 @@ function pictures($name, $exclude, $ext) {
       $item['sizes'] = sizes($f, $dir . $b, !empty($item['a']));
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
-      if (!isset($LOOKS['sym:' . $key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS['sym:' . $key] = symaxis($f); $NEWLOOKS++; }
-      if (($LOOKS['sym:' . $key] ?? -1) > 0) $item['ax'] = $LOOKS['sym:' . $key];   /* symmetric: its axis stays in the middle of the square */
     }
     $out[] = $item;
   }
   usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
-  if ($img) splits($out, $CFG['img'] . '/' . $dir);
+  if ($img) { splits($out, $CFG['img'] . '/' . $dir); sym_pass($out, $CFG['img'] . '/' . $dir, $name); }
   return $out;
 }
 
@@ -679,6 +702,27 @@ function reelp() {
   return $out;
 }
 $data['reelp'] = reelp();
+/* content.php?symdbg=<work>: a board of every picture and screen of a work with the axis found (white: kept, grey: refused, and its two scores) */
+if (isset($_GET['symdbg']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['symdbg']) && function_exists('imagecreatetruecolor')) {
+  $w_ = $data['works'][$_GET['symdbg']] ?? null; $dir_ = $CFG['img'] . '/' . ($w_['dir'] ?? ''); $cells = [];
+  foreach ((array)($w_['pictures'] ?? []) as $p_) { $b_ = isset($p_['cuts']) ? array_merge([0], $p_['cuts'], [1]) : [0, 1];
+    for ($i = 0; $i < count($b_) - 1; $i++) $cells[] = [$p_, $b_[$i], $b_[$i + 1], $i, count($b_) > 2]; }
+  $TW = 300; $TH = 200; $cols = 4; $rows = max(1, (int)ceil(count($cells) / $cols)); $out_ = imagecreatetruecolor($cols * ($TW + 8), $rows * ($TH + 26));
+  $wh = imagecolorallocate($out_, 255, 255, 255); $gr = imagecolorallocate($out_, 110, 110, 110); $rd = imagecolorallocate($out_, 255, 40, 40);
+  foreach ($cells as $c => [$p_, $x0, $x1, $i, $multi]) { $src_ = img_open($dir_ . $p_['file']); if (!$src_) continue; $sw_ = imagesx($src_); $sh_ = imagesy($src_);
+    $cw_ = ($x1 - $x0) * $sw_; $sc_ = min($TW / $cw_, $TH / $sh_); $dw = (int)($cw_ * $sc_); $dh = (int)($sh_ * $sc_); $ox = ($c % $cols) * ($TW + 8); $oy = intdiv($c, $cols) * ($TH + 26);
+    imagecopyresampled($out_, $src_, $ox, $oy, (int)($x0 * $sw_), 0, $dw, $dh, (int)$cw_, $sh_); imagedestroy($src_);
+    $r_ = $p_['symr'][$i] ?? [-1, 9, 9]; $kept = $multi ? (($p_['axs'][$i] ?? -1) > 0) : (($p_['ax'] ?? -1) > 0); $a_ = $multi ? ($p_['axs'][$i] ?? $r_[0]) : ($p_['ax'] ?? $r_[0]);
+    if ($a_ > 0) { $lx = $ox + (int)($a_ * $dw); imageline($out_, $lx, $oy, $lx, $oy + $dh, $kept ? $rd : $gr); }
+    imagestring($out_, 3, $ox + 2, $oy + $TH + 6, $p_['n'] . ($multi ? '.' . ($i + 1) : '') . '  a ' . $r_[0] . '  s ' . $r_[1] . '  r ' . $r_[2] . ($kept ? '  KEPT' : ''), $kept ? $wh : $gr); }
+  header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
+/* content.php?symall: every work at once; the axes kept, as text to copy (work n[.screen] axis) */
+if (isset($_GET['symall'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
+  foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['pictures'] ?? []) as $p_) {
+    if (isset($p_['axs'])) foreach ($p_['axs'] as $i => $a_) { if ($a_ > 0) echo "$sl_ {$p_['n']}." . ($i + 1) . " $a_\n"; }
+    elseif (isset($p_['ax'])) echo "$sl_ {$p_['n']} {$p_['ax']}\n"; }
+  exit; }
+foreach ($data['works'] as &$w_) foreach ($w_['pictures'] as &$p_) unset($p_['symr']); unset($w_, $p_);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
