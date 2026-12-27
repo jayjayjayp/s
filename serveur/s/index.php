@@ -354,12 +354,21 @@ function ndx_db() {
 }
 if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
-  if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t)) continue;
+  if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || strpos($t, $pre) !== 0) continue;
       $cols = []; $cr = $db->query("SHOW COLUMNS FROM `" . $db->real_escape_string($t) . "`"); while ($cr && ($cc = $cr->fetch_assoc())) $cols[$cc['Field']] = $cc['Type'];
       $n = (int)($db->query("SELECT COUNT(*) FROM `$t`")->fetch_row()[0] ?? 0); $span = null;
       foreach ($cols as $k => $ty) if (preg_match('/date|time/i', $k . ' ' . $ty)) { $q = $db->query("SELECT MIN(`$k`), MAX(`$k`) FROM `$t`"); if ($q) $span = array_merge([$k], (array)$q->fetch_row()); break; }
       $o['tables'][] = ['name' => preg_replace('/^' . preg_quote($pre, '/') . '/', '…', $t), 'rows' => $n, 'columns' => array_keys($cols), 'span' => $span]; } }
   echo json_encode($o, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
+/* ?vinfo=<film id>: the sizes of a film on Bunny, read only: the qualities offered (the playlist) and the original file's own size (only its header is read) */
+if (isset($_GET['vinfo']) && preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['vinfo'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+  $base = 'https://vz-50877253-d2a.b-cdn.net/' . $_GET['vinfo'] . '/'; $o = ['qualities' => [], 'original' => null];
+  $pl = (string)@file_get_contents($base . 'playlist.m3u8', false, stream_context_create(['http' => ['timeout' => 8, 'header' => "Referer: https://jjpo.us/\r\n"]]));
+  if (preg_match_all('/RESOLUTION=(\d+x\d+)/', $pl, $m)) $o['qualities'] = array_values(array_unique($m[1]));
+  foreach (['bytes=0-2097151', 'bytes=-4194304'] as $rg) { $b = (string)@file_get_contents($base . 'original', false, stream_context_create(['http' => ['timeout' => 15, 'header' => "Range: $rg\r\nReferer: https://jjpo.us/\r\n"]]));
+    $off = 0; while (($i = strpos($b, 'tkhd', $off)) !== false) { $sz = unpack('N', substr($b, $i - 4, 4))[1] ?? 0; $off = $i + 4;
+      if ($sz >= 84 && $i - 4 + $sz <= strlen($b)) { $wh = unpack('Nw/Nh', substr($b, $i - 4 + $sz - 8, 8)); $w = $wh['w'] >> 16; $h = $wh['h'] >> 16; if ($w && $h) { $o['original'] = $w . 'x' . $h; break 2; } } } }
+  echo json_encode($o); exit; }
 if (isset($_GET['seoclean'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo (string)@file_get_contents("$HERE/cache/seo-clean.log") ?: '{}'; exit; }
 /* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
 if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj', 'refresh'])) {
