@@ -18,7 +18,7 @@ FR Film
 KR 영상
 
 DURATION
-5mn30
+9mn40
 
 FORMAT
 2K
@@ -34,7 +34,7 @@ EN I filmed three generations of ceramicists in Mungyeong. A ceramicist handles 
 KR 문경에서 도예가 삼대를 찍었다. 도예가는 가장 근원적이고 단순한 요소인 물과 흙과 불을 다루고, 오직 다듬어진 몸짓만으로 그것을 웅장하고 세련된 형태로 바꾼다. 이 몸짓과 형태는 세기를 건너고 인간의 삶을 넘어서며, 일상에서도 쓰인다. 사발과 병이 그렇다.
 
 BUNNY ID
-e94404a8-28d8-4cab-aa0a-c7e002c91d45
+4e84f2a8-ec55-4103-8908-1cda87a6e56d
 9a0e12ff-7b80-4eb7-89d2-541a1fc9cda3 | Prologue · Film Installation, 5mn32, 2K, 2024
 
 PLAYER
