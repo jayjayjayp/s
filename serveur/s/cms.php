@@ -455,15 +455,15 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
   let fi=0, h=null, fps=25, loopS=null, rows=(C.rows||[]).map(r=>({...r})), shots=[], dirty=false;
   const pad=n=>String(n).padStart(2,'0');
   const fmt=t=>{ t=Math.max(0,t||0); const m=Math.floor(t/60), s=t-m*60; return m+':'+pad(Math.floor(s))+'.'+pad(Math.floor((s%1)*100)); };
-  box.innerHTML='<div class="ed-v"><video playsinline muted preload="auto"></video></div>'
+  box.innerHTML='<div class="ed-1"><div class="ed-v"><video playsinline muted preload="auto"></video></div>'
     +'<input type="range" class="ed-r" min="0" max="1" step="0.01" value="0" aria-label="'+T.time+'">'
     +'<div class="ed-bar"><button type="button" data-a="back" title="'+T.back+'">◀</button><button type="button" data-a="play">'+T.play+'</button><button type="button" data-a="fwd" title="'+T.fwd+'">▶</button>'
     +'<span class="ed-t">0:00.00</span>'+(C.films.length>1? '<select class="ed-f">'+C.films.map((f,i)=>'<option value="'+i+'">'+(f.l||('Film '+(i+1)))+'</option>').join('')+'</select>' : '')+'</div>'
-    +'<div class="ed-bar"><button type="button" data-a="add">'+T.add+'</button><button type="button" data-a="shot">'+T.shot+'</button></div>'
+    +'<div class="ed-bar"><button type="button" data-a="add">'+T.add+'</button><button type="button" data-a="shot">'+T.shot+'</button></div></div><div class="ed-2">'
     +'<h3>'+T.passages+'</h3><div class="ed-rows"></div>'
     +'<div class="ed-bar"><button type="button" data-a="save">'+T.save+'</button><small class="ed-msg"></small></div>'
     +'<h3>'+T.pictures+'</h3><div class="ed-shots"></div>'
-    +'<div class="ed-bar"><button type="button" data-a="up">'+T.up+'</button><small class="ed-umsg"></small></div>';
+    +'<div class="ed-bar"><button type="button" data-a="up">'+T.up+'</button><small class="ed-umsg"></small></div></div>';
   const v=$('video'), R=$('.ed-r'), tl=$('.ed-t'), msg=$('.ed-msg'), umsg=$('.ed-umsg');
   const say=(e,t)=>{ e.textContent=t||''; };
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
@@ -479,8 +479,9 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
   v.addEventListener('play',()=>{ $('[data-a=play]').textContent=T.pause; }); v.addEventListener('pause',()=>{ $('[data-a=play]').textContent=T.play; });
   R.addEventListener('input',()=>{ loopS=null; v.currentTime=+R.value; });
   const step=d=>{ loopS=null; v.pause(); v.currentTime=Math.max(0,Math.min((v.duration||0)-.01,v.currentTime+d)); };
+  document.addEventListener('cmspart',()=>{ if(!box.offsetParent){ v.pause(); loopS=null; } });
   const toggle=()=>{ if(v.paused) v.play().catch(()=>{}); else { v.pause(); loopS=null; } };
-  document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t!==R||t.isContentEditable)) return; if(!box.isConnected) return;
+  document.addEventListener('keydown',e=>{ const t=e.target; if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t!==R||t.isContentEditable)) return; if(!box.isConnected||!box.offsetParent) return;   /* another part of the page is shown */
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); }
     else if(e.key===' '){ e.preventDefault(); toggle(); } });
   const sel=$('.ed-f'); if(sel) sel.addEventListener('change',()=>load(+sel.value,0));
@@ -906,6 +907,18 @@ function tr_sync() { global $CACHE; $s = tr_state(); $ch = false;
   if ($ch) tr_keep($s); return $s; }
 if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? '');
   foreach ($TS_ as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); if ($wq_ === '' || $w === $wq_) $LSTAR[$o] = 1; } }
+/* the page shown: index (the works), work, sub (one file alone), settings, stats */
+define('PG', $slug ? (isset($_GET['raw']) ? 'sub' : 'work') : ($site ? 'sub' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : 'index'))));
+/* the works, the most recent first, then by title: only the order of this list (the site keeps the order of the settings) */
+function works_list() { global $CACHE; $all = []; $YR = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $wt = (string)file_get_contents($f); $all[$s] = title_of($wt) ?: $s;
+    $YR[$s] = preg_match('/^YEAR\s*\R\s*(\d{4})/m', $wt, $mm) ? (int)$mm[1] : 0; }
+  $list = array_keys($all); usort($list, fn($a_, $b_) => [$YR[$b_], mb_strtolower($all[$a_])] <=> [$YR[$a_], mb_strtolower($all[$b_])]); return [$list, $all, $YR]; }
+/* one picture of a work for the list: the first one shown, in a size made for screens when there is one */
+function work_pic($s) { global $CACHE, $IMG; $t = (string)@file_get_contents("$CACHE/content/$s/work.txt"); $n = preg_replace('/[^a-z0-9\-]/', '', field($t, 'IMAGES')[0] ?? $s); $h = array_map('intval', preg_split('/[\s,]+/', implode(',', field($t, 'HIDE'))));
+  foreach (pics($n) as $p) { if ($p['ext'] === 'mp4' || in_array($p['n'], $h)) continue; $b = preg_replace('/\.\w+$/', '', $p['file']); $best = [];
+    foreach (glob("$IMG/_t/*/$n/$b.{jpg,png,webp}", GLOB_BRACE) ?: [] as $f) $best[(int)basename(dirname($f, 2))] = $f; ksort($best);
+    foreach ($best as $w => $f) if ($w >= 1100) return 'img/' . substr($f, strlen($IMG) + 1); return "img/$n/" . $p['file']; }
+  return ''; }
 ?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'ko' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
 <style>
@@ -921,7 +934,7 @@ header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;li
 .works .row{display:grid;grid-template-columns:1fr 44px 72px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .ro{grid-column:1;grid-row:1;justify-self:end}.works .row.off a{padding-right:44px}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
 .works .hd span{margin-left:0;font-size:13px;color:#888}.row.off .stars svg{opacity:.35}.works .hd{border-top:0;color:#888;font-size:13px;padding-bottom:.4em}.works .hd span:nth-child(2){text-align:right}.works .hd span:nth-child(3){text-align:center}.works .stars{justify-content:center}.works .hd span:nth-child(4){text-align:right}.works .eye{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
-section{border-top:1px solid #333;padding:.6em 0 2.6em;margin-top:1.4em}section h2{margin-top:1.1em}.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
+.grid2 textarea{min-height:0}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:3px 6px 3px 0}.tbl input{width:100%;max-width:none;padding:8px}
 .fx{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}.ord button{all:unset;cursor:pointer;color:#999;padding:6px 8px}.ord button:hover{color:#fff}
 select{background:#0b0b0b;color:#eee;border:1px solid #333;padding:10px;font:16px inherit}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1em;margin:1em 0}.nums b{display:block;color:#fff;font-weight:normal;font-size:28px}.nums small{display:block}
@@ -956,8 +969,60 @@ small{color:#999;font-size:14px;line-height:1.5}
 #ed .ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#ed .ed-t{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #222}#ed .ed-row button:first-child{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
-h2.fold{cursor:pointer;user-select:none;font-size:16px;font-weight:normal;line-height:20px;margin:0!important;padding:10px 0;min-height:40px;box-sizing:border-box;border-top:1px solid #161616}h2.fold:not(.shut){padding-bottom:12px}h2.fold::before{content:'';display:inline-block;width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:0 12px 3px 2px;vertical-align:middle;opacity:.7}h2.fold.shut::before{transform:rotate(-45deg);margin-bottom:1px}section:has(>h2.fold),form:has(>h2.fold),div#traduction{border-top:0!important;margin:0!important;padding:0!important}section:has(>h2.fold:not(.shut)),form:has(>h2.fold:not(.shut)){padding-bottom:20px!important}@media (pointer:coarse){h2.fold{min-height:44px;padding:12px 0}}h2.fold.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:.5em;vertical-align:middle;opacity:.8}.fold-hid{display:none!important}h2.fold:focus-visible{outline:1px solid #888;outline-offset:4px}.setw{display:flex;flex-direction:column}.setw>#pdfs{order:1}.setw>#about{order:2}.setw>#order{order:3}.setw>#passages{order:4}.setw>#subtitles{order:5}.setw>#names{order:6}.setw>#report{order:7}.setw>#verif{order:8}.setw>#traduction{order:9}.setw>#site{order:10}.setw>#version{order:11}.setw>#acces{order:12}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
-</style></head><body>
+.setw{display:flex;flex-direction:column}.setw>#pdfs{order:1}.setw>#about{order:2}.setw>#order{order:3}.setw>#passages{order:4}.setw>#subtitles{order:5}.setw>#names{order:6}.setw>#report{order:7}.setw>#verif{order:8}.setw>#traduction{order:9}.setw>#site{order:10}.setw>#version{order:11}.setw>#acces{order:12}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
+/* ---------- the frame: titles in Georgia, small words in sans serif; levels side by side, the - and the + slide from one to the next ---------- */
+:root{--m:clamp(18px,2.6vw,48px);--ez:cubic-bezier(.65,0,.35,1);--se:Georgia,'Times New Roman','Noto Serif KR','Nanum Myeongjo',serif}
+h1,h2,#secs button,.works .row>a,#order .row>a,header .hs{font-family:var(--se);font-weight:normal;letter-spacing:0}
+h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:1.3;margin:0 0 .5em}h3{font-size:14px;font-weight:600;color:#fff;margin:16px 0 6px}p{margin:.5em 0}
+.app{font-size:15px;line-height:1.5;max-width:none;padding:0}
+.app header{height:60px;padding:0 var(--m);flex:none;flex-wrap:nowrap;font-size:16px}.app header .lang{white-space:nowrap}.app header .lang a{padding:8px 4px}
+.app button,.app .bt{font-size:14px;padding:7px 14px;margin:.3em .4em .3em 0}.app input[type=text],.app input[type=password]{font-size:15px;padding:8px 10px}.app textarea{font:15px/1.5 inherit;font-family:inherit;padding:10px;display:block}.app select{padding:7px 10px;font-size:14px}
+.app .fields .fld{margin:0 0 14px}.app .fields label{font-size:13px;margin-bottom:3px}.app small{font-size:13px}.app .bar{padding:6px 0;margin-top:8px;z-index:3}
+#rail{transition:transform .5s var(--ez),opacity .35s}.app:not(.rdy) #rail{opacity:0}
+.app.to-r #rail{transform:translateX(-28vw);opacity:0}.app.to-l #rail{transform:translateX(28vw);opacity:0}
+.app.fr-r #rail{animation:frr .55s var(--ez)}.app.fr-l #rail{animation:frl .55s var(--ez)}@keyframes frr{from{transform:translateX(28vw);opacity:0}}@keyframes frl{from{transform:translateX(-28vw);opacity:0}}
+.sec.si{animation:si .4s cubic-bezier(.22,.8,.3,1)}@keyframes si{from{transform:translateX(40px);opacity:0}}
+#wait{position:fixed;left:50%;top:50%;width:44px;height:1px;margin-left:-22px;background:#fff;opacity:0;pointer-events:none}.to-r #wait,.to-l #wait{animation:wt 1.1s ease-in-out .3s infinite}@keyframes wt{0%,100%{opacity:0;transform:scaleX(.2)}50%{opacity:.8;transform:none}}
+@media (prefers-reduced-motion:reduce){#rail,.sec{animation:none!important;transition:none!important}}
+#pm{position:fixed;z-index:8;display:flex;height:0}#pm button{all:unset;cursor:pointer;position:absolute;top:0;padding:12px;transform:translate(-50%,-50%);line-height:0;transition:opacity .35s}#pm .mi{left:-26px}#pm .pl{left:26px}
+#pm svg{width:26px;height:26px;overflow:visible;transition:width .4s cubic-bezier(.22,.8,.3,1),height .4s cubic-bezier(.22,.8,.3,1)}#pm path{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;fill:none;shape-rendering:crispEdges}
+#pm .no{opacity:0;pointer-events:none}#pm button:focus-visible{outline:1px solid #888}@media (hover:hover){#pm button:hover svg{width:40px;height:40px}}
+#secs button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;font-family:var(--se);font-size:19px;line-height:1.25;padding:6px 0;color:#fff;opacity:.55;transition:opacity .25s}#secs button:hover,#secs button.on{opacity:1}#secs button:focus-visible{outline:1px solid #888;outline-offset:2px}
+#secs button.on span{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}#secs button.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;margin-left:.5em;vertical-align:middle}
+#secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}#others{margin-top:16px;padding-top:12px;border-top:1px solid #222}#others a{display:block;font-size:13px;line-height:1.3;padding:3px 0;color:#777}#others a.on,#others a:hover{color:#fff;text-decoration:none}
+.works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .eye button,.works .ro button{padding:5px 0 5px 8px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}.works .eye svg{width:20px;height:20px}
+.works form.wait{opacity:.35;pointer-events:none}.works .row.at>a{background:linear-gradient(#fff,#fff) 0 calc(100% - 3px)/0 1px no-repeat}
+#order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
+.kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-family:var(--se);font-size:30px;line-height:1.2}.note{margin-top:1em}
+.tbl td{padding:2px 8px 2px 0}.app .tbl input{padding:6px 8px}.sec h3:first-child{margin-top:0}
+#updmsg{position:fixed;top:48px;right:var(--m);z-index:9;background:#000;margin:0;padding:6px 0 6px 12px}
+#prev{display:none}
+@media (min-width:900px){
+  body.app{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior-x:none}#pm{left:50%;top:30px}
+  #rail{flex:1;min-height:0;display:flex}#side{flex:none;width:clamp(230px,20vw,360px);overflow-y:auto;padding:14px 20px 40px var(--m);scrollbar-width:none}
+  #cont{flex:1;min-width:0;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#333 transparent;padding:14px var(--m) 40px}#side+#cont{padding-left:28px}
+  #side~#cont .sec>h2,#side~#cont .sec>form>h2{display:none}
+  .pg-index #cont{flex:0 0 42vw;padding-right:20px}.pg-index #prev{display:block;flex:1;min-width:0;position:relative;margin:14px var(--m) var(--m) 28px}
+  #prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:0 0;opacity:0;transition:opacity .45s}#prev img.on{opacity:1}
+  .works .hd{position:sticky;top:-14px;background:#000;z-index:2}
+  .setw .fields,.setw .tr-forms form{max-width:760px}.setw #about .fields{max-width:1000px}.setw #passages .fields,.setw #site .fields{max-width:620px}
+  #texts form.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:0 18px;align-items:start}#texts .fld{grid-column:span 6;min-width:0}#texts .bar{grid-column:1/-1}
+  #texts [data-h="TITLE"],#texts [data-h="CATEGORY"],#texts [data-h="PLACE"],#texts [data-h="TYPE"]{grid-column:span 4}#texts [data-h="DURATION"],#texts [data-h="FORMAT"],#texts [data-h="OLD URL"]{grid-column:span 3}#texts [data-h="YEAR"],#texts [data-h="PLAYER"]{grid-column:span 2}#texts [data-h="TEXT"],#texts [data-h="BUNNY ID"]{grid-column:span 7}#texts [data-h="CREDITS"]{grid-column:span 5}
+  #names .tbl tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#names .tbl tr{display:flex;align-items:center}#names .tbl td{flex:1}
+  #ed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:0 32px;align-items:start}#ed .ed-1{position:sticky;top:0}#ed video{max-height:calc(100dvh - 300px);object-fit:contain;object-position:0 0}#ed .ed-2 h3:first-child{margin-top:0}
+  .pg-stats #cont{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 48px;align-content:start}.pg-stats #cont>*{grid-column:1/-1}.pg-stats #cont>.per-b:has(.nums){grid-column:1}.pg-stats #cont>#map{grid-column:2;grid-row:3/span 8;align-self:start}
+  .pg-stats .nums{grid-template-columns:repeat(4,1fr)}.pg-stats #cont>.per-b:not([hidden]):not(:has(.nums)){display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 40px;align-items:start;margin-top:20px}.pg-stats #cont>section:not(#map){max-width:620px;margin-top:20px}
+  .app .bar{bottom:-40px}.setw .fields input[type=password]{max-width:none}.setw .fields .fld>label{display:block}.setw .fields label.chk,.setw .fields .chk{display:inline-block}
+  #names .tbl:not(.nh) tr:first-child{grid-column:1/-1;width:calc(50% - 12px)}#ed video{aspect-ratio:auto 16/9}
+  .pg-sub #cont textarea{min-height:calc(100dvh - 260px)}
+}
+@media (max-width:899px){
+  .app{padding-bottom:110px}.app header{height:56px;gap:.8em}#side,#cont{padding:6px var(--m) 30px}.pg-index #side{display:none}
+  .app[data-in="0"] #cont,.app[data-in="1"] #side{display:none}#others{display:none}#secs button{font-size:22px;padding:9px 0}
+  #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
+  .works .row>a{padding:9px 0}.works .stars button{padding:10px 3px}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
+}
+</style></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a><a class="hs" href="cms.php">CMS</a><span class="sp"></span>'; if (signed_in() && $READY) { echo langbar() . '<a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; $mj_ = maj_state(); echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
@@ -969,32 +1034,18 @@ if ($SETUP && !$READY) { $first = true; ?>
   <p><?= tr('GitHub token', 'Jeton GitHub', 'GitHub 토큰') ?><?php if (!$first) echo ' <small>' . tr('(leave empty to keep the current token)', '(laisse vide pour garder le jeton actuel)', '(비워 두면 지금 토큰을 그대로 씁니다)') . '</small>'; ?><br><input type="password" name="token" autocomplete="off" spellcheck="false"><br>
   <small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><?= tr('Make a token on GitHub', 'Faire un jeton sur GitHub', 'GitHub에서 토큰 만들기') ?></a> · <?= tr('Repository access: Only select repositories, jayjayjayp/s. Permissions: Contents, Read and write. Then Generate token, and paste it here.', 'Repository access : Only select repositories, jayjayjayp/s. Permissions : Contents, Read and write. Puis Generate token, et colle-le ici.', 'Repository access는 Only select repositories, jayjayjayp/s, Permissions는 Contents, Read and write로 고른 뒤 Generate token을 누르고 여기에 붙여 넣어 주세요.') ?></small></p>
   <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
-  <script>/* sections that fold: a thin > before each heading (v when open); the whole line opens and closes it, the keyboard too. Kept per page and per device.
-   Folding only hides: nothing typed is lost. A folded section with a message, a missing field or something not saved shows a dot; a link to a section opens it */
-(()=>{ const page=<?= json_encode(isset($_GET['setup']) ? 'setup' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : (isset($_GET['w']) ? 'work' : 'index')))) ?>;
-  const OPEN={setup:[],settings:[],stats:null,work:['film','pictures','images','이미지','영상'],index:null};   /* null: open unless closed by hand */
-  const hs=[...document.querySelectorAll('section > h2, form > h2, main > h2, body > h2, .page > h2, #pics > h2, div > h2')].filter(h=>!h.closest('header'));
-  const sibs=h=>{ const o=[]; for(let n=h.nextElementSibling;n&&!/^H[12]$/.test(n.tagName);n=n.nextElementSibling) o.push(n); return o; };
-  const key=(h,i)=>'cmsfold:'+page+':'+((h.closest('[id]')||{}).id||'')+':'+h.textContent.trim().slice(0,40);
-  const flag=(h,sh)=>{ const xs=sibs(h); const bad=xs.some(x=>x.matches('.msg,.miss')||x.querySelector('.msg,.miss,[data-dirty]')||(x.matches('form')&&x.dataset.dirty)); h.classList.toggle('flag',sh&&bad); };
-  const set=(h,open,save)=>{ sibs(h).forEach(x=>x.classList.toggle('fold-hid',!open)); h.classList.toggle('shut',!open); h.setAttribute('aria-expanded',open?'true':'false'); flag(h,!open); if(save) try{ localStorage.setItem(key(h),open?'1':'0'); }catch(e){} };
-  hs.forEach((h,i)=>{ if(!sibs(h).length) return; h.classList.add('fold'); h.tabIndex=0; h.setAttribute('role','button');
-    let open; const k=(()=>{ try{ return localStorage.getItem(key(h)); }catch(e){ return null; } })();
-    if(k!==null) open=k==='1'; else { const d=OPEN[page]; open= d===null? true : d.some(w=>h.textContent.toLowerCase().includes(w)); }
-    if(sibs(h).some(x=>x.matches('.msg')||x.querySelector('.msg'))) open=true;   /* a message for this section: shown */
-    set(h,open,false);
-    const tog=()=>set(h,h.classList.contains('shut'),true);
-    h.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,textarea')) return; tog(); });
-    h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }); });
-  document.addEventListener('input',()=>hs.forEach(h=>h.classList.contains('shut')&&flag(h,true)));
-  const toHash=()=>{ const id=location.hash.slice(1); if(!id) return; const t=document.getElementById(id); if(!t) return;
-    const h=t.matches('h2')? t : (t.querySelector(':scope > h2')||hs.find(x=>sibs(x).some(s=>s===t||s.contains(t)))); if(h&&h.classList.contains('shut')) set(h,true,false); };
-  toHash(); addEventListener('hashchange',toHash); })();</script>
-  </body></html><?php exit; }
+    </body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
   <input type="password" name="password" autocomplete="current-password" autofocus><br><button><?= tr('Sign in', 'Entrer', '로그인') ?></button></form></body></html><?php exit; }
 if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token to save: <a href="cms.php?settings#acces">add it here</a>.', 'Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?settings#acces">ajoute-le ici</a>.', 'CMS에서 저장하려면 GitHub 토큰이 필요합니다. <a href="cms.php?setup">여기에서 추가해 주세요</a>.') . '</p></body></html>'; exit; }
+/* the rail: on the left the parts of what is open (their titles never move), on the right the part chosen. The - and the + slide along it, as on the site */
+$BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : 'cms.php?settings#' . (in_array($site, ['portfolio', 'cv'], true) ? 'pdfs' : ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
+echo '<div id="pm"><button type="button" class="mi" aria-label="' . tr('Back', 'Revenir', '뒤로') . '"' . ($BACKTO !== '' ? ' data-to="' . e($BACKTO) . '"' : '') . '><svg viewBox="-1 -1 2 2"><path d="M-1 0H1"/></svg></button><button type="button" class="pl" aria-label="' . tr('Open', 'Ouvrir', '열기') . '"><svg viewBox="-1 -1 2 2"><path d="M-1 0H1M0 -1V1"/></svg></button></div><i id="wait"></i><noscript><style>body.app #rail{opacity:1!important}</style></noscript><main id="rail">';
+if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="secs"></div>';
+  if (PG === 'work') { [$wl_, $wa_] = works_list(); echo '<div id="others">'; foreach ($wl_ as $s_) echo '<a href="cms.php?w=' . e($s_) . '"' . ($s_ === $slug ? ' class="on"' : '') . '>' . e($wa_[$s_]) . '</a>'; echo '</div>'; }
+  echo '</nav>'; }
+echo '<div id="cont">';
 if (isset($_GET['saved'])) echo '<p class="msg ok">' . tr('Password and token saved.', 'Mot de passe et jeton enregistrés.', '비밀번호와 토큰을 저장했습니다.') . '</p>';
 if ($msg) echo '<p class="msg">' . e($msg) . '</p>';
 $k = e(csrf());
@@ -1009,10 +1060,10 @@ if ($slug || $site) {
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved. The site is up to date.', 'Enregistré. Le site est à jour.', '저장했습니다. 사이트에 바로 반영됩니다.')) . '</p>'; }
-    if ($slug) echo '<p><a href="./#/' . e($slug) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
+    if ($slug) echo '<p class="see"><a href="./#/' . e($slug) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
     if ($site === 'portfolio' || $site === 'cv') echo '<p><small>' . tr('The Google script remakes the portfolio and the CV in FR, EN and KR within ten minutes of a change, then puts the PDFs on the site.', 'Le script Google refait le portfolio et le CV en FR, EN et KR dans les dix minutes qui suivent un changement, puis met les PDF sur le site.', '내용을 바꾸면 10분 안에 Google 스크립트가 포트폴리오와 이력서를 FR, EN, KR로 다시 만들어 사이트에 PDF를 올립니다.') . '</small></p>' . pdf_rows();
     ?>
-    <?php if ($slug) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
+    <?php if ($slug && !isset($_GET['raw'])) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
       /* the editor of the film: where the passages of the reel start, and pictures taken from the film for the grid */
       $EF = []; foreach (field($txt, 'BUNNY ID') as $fl) { $hdn = (bool)preg_match('/^\(hidden\)\s*/i', $fl); $fl = preg_replace('/^\(hidden\)\s*/i', '', trim($fl)); [$fg, $fn] = array_pad(array_map('trim', explode('|', $fl, 2)), 2, '');
@@ -1036,10 +1087,10 @@ if ($slug || $site) {
           'taking' => tr('Taking the picture…', 'Prise de l’image…', '캡처 중…'), 'orig' => tr('original file', 'fichier original', '원본 파일'), 'stream' => tr('stream', 'flux', '스트림'),
           'noOrig' => tr('the original cannot be read in this browser', 'l’original n’est pas lisible dans ce navigateur', '이 브라우저에서 원본을 읽을 수 없음'), 'noRead' => tr('This picture cannot be read.', 'Cette image ne peut pas être lue.', '이 이미지를 읽을 수 없습니다.'),
           'sending' => tr('Sending', 'Envoi', '보내는 중')];
-        echo '<h2>' . tr('Film: passages and pictures', 'Film : extraits et images', '영상: 구간과 이미지') . '</h2><p><small>' . tr('Each passage plays ', 'Chaque extrait joue ', '각 구간은 ') . $EL . tr(' seconds in the reel (Settings). Pictures taken here go into the grid after the others, in the film’s order.', ' secondes dans la reel (Réglages). Les images prises ici vont dans la grille après les autres, dans l’ordre du film.', '초 동안 재생됩니다(설정). 여기서 캡처한 이미지는 기존 이미지 뒤에 영상 순서대로 들어갑니다.') . '</small></p><div id="ed"></div>';
-        echo '<script>window.ED=' . json_encode(['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'len' => $EL, 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => $ET], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script>';
+        echo '<section class="sec" id="film"><h2>' . tr('Film: passages and pictures', 'Film : extraits et images', '영상: 구간과 이미지') . '</h2><p><small>' . tr('Each passage plays ', 'Chaque extrait joue ', '각 구간은 ') . $EL . tr(' seconds in the reel (Settings). Pictures taken here go into the grid after the others, in the film’s order.', ' secondes dans la reel (Réglages). Les images prises ici vont dans la grille après les autres, dans l’ordre du film.', '초 동안 재생됩니다(설정). 여기서 캡처한 이미지는 기존 이미지 뒤에 영상 순서대로 들어갑니다.') . '</small></p><div id="ed"></div>';
+        echo '<script>window.ED=' . json_encode(['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'len' => $EL, 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => $ET], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
       }
-      echo '<h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
+      echo '<section class="sec" id="pictures"><h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
       <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4"><button><?= tr('Add', 'Ajouter', '추가') ?></button>
       <br><small><?= tr('JPG, PNG or WebP, and short MP4 clips. They are numbered after the others and prepared in every size.', 'JPG, PNG ou WebP, et de petits clips MP4. Ils sont numérotés à la suite et préparés en toutes tailles.', 'JPG, PNG, WebP 이미지와 짧은 MP4 클립. 뒤에 이어서 번호가 붙고 모든 크기로 준비됩니다.') ?></small></form>
@@ -1059,7 +1110,7 @@ if ($slug || $site) {
               blob=await new Promise(ok=>c.toBlob(ok,alpha?'image/png':'image/jpeg',.92)); name=name.replace(/\.\w+$/,'')+(alpha?'.png':'.jpg'); }catch(err){ blob=f; } }
           const d=new FormData(); d.append('k',fm.k.value); d.append('a','upload'); d.append('f[]',blob,name);
           const r=await fetch(location.href,{method:'POST',body:d}); const t=await r.text(); const m=t.match(/class="msg">([^<]*)/); if(m){ last=m[1]; } else n++; }
-        location.href=location.pathname+location.search.replace(/[?&](ok|prep)=[^&]*/g,'')+'&ok='+n+'&prep=1'+(last?'&err='+encodeURIComponent(last):''); });
+        CMS.leave=1; location.href=location.pathname+location.search.replace(/[?&](ok|prep)=[^&]*/g,'')+'&ok='+n+'&prep=1'+(last?'&err='+encodeURIComponent(last):''); });
       </script>
       <?php $looks = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $items = []; $hidden = [];
         foreach (pics($name) as $p) { $f = "$IMG/$name/" . $p['file']; $it = ['n' => $p['n'], 'file' => $p['file'], 'p' => $p['p'], 'clip' => $p['ext'] === 'mp4' ? 1 : 0,
@@ -1167,7 +1218,7 @@ let prev='';
         (function go(){ const p=document.getElementById('prep'); p.textContent=T.prep;
           fetch('prepare.php?json=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j.pending>0) go(); else p.textContent=T.ready; }).catch(()=>{ p.textContent=''; }); })();
       </script><?php } ?>
-    <?php } ?>
+    </section><?php } ?>
     <?php if ($slug && !isset($_GET['raw'])) {   /* the fields, in the language of the CMS */
       $TL = strtoupper($LANG); $B = blocks($txt); $S = tr_state(); if (tr_seen($S, $slug, $txt)) tr_keep($S);
       $NAMES = ['TITLE' => tr('Title', 'Titre', '제목'), 'CATEGORY' => tr('Under the title: kind of work', 'Sous le titre : genre', '제목 아래: 작품 종류'), 'PLACE' => tr('Under the title: place or commissioner', 'Sous le titre : lieu ou commanditaire', '제목 아래: 장소 또는 의뢰처'), 'TYPE' => tr('Type', 'Type', '형식'), 'DURATION' => tr('Duration', 'Durée', '길이'), 'FORMAT' => tr('Format', 'Format', '포맷'),
@@ -1175,13 +1226,14 @@ let prev='';
         'CREDITS' => tr('Credits', 'Crédits', '크레딧'), 'AWARDS' => tr('Awards', 'Prix', '수상'), 'SCREENINGS' => tr('Screenings', 'Projections', '상영'), 'BROADCASTING' => tr('Broadcasting', 'Diffusion', '방송'),
         'LINKS' => tr('Links', 'Liens', '링크'), 'BUNNY ID' => tr('Bunny video', 'Vidéo Bunny', 'Bunny 영상'), 'PLAYER' => tr('Player', 'Lecteur', '플레이어'), 'OLD URL' => tr('Old address', 'Ancienne adresse', '예전 주소')];
       $LN = ['FR' => 'FR', 'EN' => 'EN', 'KR' => 'KR'];
+      echo '<section class="sec" id="texts"><h2>' . tr('Texts and films', 'Textes et films', '글과 영상') . '</h2>';
       if (isset($_GET['tr'])) echo '<p class="ok">' . tr('Translated into ', 'Traduit en ', '번역: ') . e($_GET['tr']) . '.</p>';
       if (isset($_GET['todo'])) echo '<p class="msg">' . ($DEEPL === '' ? tr('The other languages will follow: ', 'Les autres langues suivront : ', '다른 언어는 곧 이어집니다: ') . e($_GET['todo']) . '.' : tr('DeepL did not answer: ', "DeepL n'a pas répondu : ", 'DeepL이 응답하지 않았습니다: ') . e($_GET['todo']) . tr(' marked to translate.', ' marqué à traduire.', ' 번역 대기로 표시했습니다.')) . '</p>'; ?>
     <form method="post" class="fields"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="fields"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <?php foreach (SHOWN as $h) { $b = $B[$h] ?? null; $langs = $b ? array_values(array_filter(array_keys($b['parts']), 'strlen')) : [];
         if (!$b && !in_array($h, ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'TEXT', 'DURATION', 'YEAR', 'BUNNY ID'], true)) continue;
         $isl = $langs || in_array($h, LANGF, true); $one = in_array($h, ONELINE, true);
-        echo '<div class="fld"><label>' . e($NAMES[$h] ?? $h) . '</label>';
+        echo '<div class="fld" data-h="' . e($h) . '"><label>' . e($NAMES[$h] ?? $h) . '</label>';
         if ($h === 'BUNNY ID') {   /* one field for each film: - before it takes it away, + after the last one adds one */
           $fl = field($txt, 'BUNNY ID') ?: ['']; $ph = tr('Bunny id | caption', 'identifiant Bunny | légende', 'Bunny ID | 설명'); $dl = tr('Remove this film', 'Retirer ce film', '이 영상 빼기');
           echo '<input type="hidden" name="fbx" value="1"><div class="films" id="films">';
@@ -1219,10 +1271,10 @@ let prev='';
       $nm = []; foreach (explode("\n", (string)(part_of($txt, 'CREDITS', 'EN') ?? '')) as $l) if (strpos($l, ' - ') !== false)
         foreach (preg_split('/\s*(?:,|&)\s*/u', trim(explode(' - ', $l)[0])) as $x) { $x = trim($x); if ($x !== '' && mb_strlen($x) < 60 && preg_match('/^\p{Lu}/u', $x)) $nm[$x] = 1; }
       if ($nm) { $have = []; foreach (preg_split('/\r\n|\n|\r/', (string)@file_get_contents("$CACHE/content/_site/names.txt")) as $l) if (strpos($l, '=') !== false) { [$a_, $b_] = array_map('trim', explode('=', $l, 2)); $have[$a_] = $b_; }
-        echo '<form method="post" id="names"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="names"><h2>' . tr('Names of the credits in Korean', 'Noms des crédits en coréen', '크레딧 이름의 한국어 표기') . '</h2><table class="tbl">';
+        echo '<form method="post" id="names"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="names"><h3>' . tr('Names of the credits in Korean', 'Noms des crédits en coréen', '크레딧 이름의 한국어 표기') . '</h3><table class="tbl tb2 nh">';
         foreach (array_keys($nm) as $x) echo '<tr><td>' . e($x) . '<input type="hidden" name="c0[]" value="' . e($x) . '"></td><td><input type="text" name="c1[]" value="' . e($have[$x] ?? '') . '" lang="ko"></td></tr>';
         echo '</table><small>' . tr('Left empty, the name stays in Latin letters on the Korean page.', 'Laissé vide, le nom reste en lettres latines sur la page coréenne.', '비워 두면 한국어 페이지에서 라틴 문자로 남습니다.') . '</small><br><button>' . tr('Save', 'Enregistrer', '저장') . '</button></form>'; } ?>
-    <?php } else { ?>
+    </section><?php } else { ?>
     <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="save"><input type="hidden" name="sha" value="<?= e($sha) ?>">
     <textarea name="text" spellcheck="true"><?= e($txt) ?></textarea>
     <div class="bar"><button><?= tr('Save', 'Enregistrer', '저장') ?></button><small><?= tr('A line in CAPITALS is a heading; FR, EN or KR at the start of a line gives its language.', "Une ligne en CAPITALES est une rubrique, FR, EN ou KR au début d'une ligne en donne la langue.", '대문자로 된 줄은 항목 제목이고, 줄 앞의 FR, EN, KR은 그 줄의 언어입니다.') ?></small></div></form><?php if ($slug) echo '<p><small><a href="cms.php?w=' . e($slug) . '">' . tr('Back to the fields', 'Revenir aux champs', '항목으로 돌아가기') . '</a></small></p>'; } ?>
@@ -1270,10 +1322,10 @@ let prev='';
   $table = function ($file, $a, $cols, $sep) use ($hid, $save) {
     [$t] = read_file("content/_site/$file.txt"); $rows = []; $in = false;
     foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { if (!$in) { if (trim($l) === '') $in = true; continue; } if (trim($l) !== '') $rows[] = array_map('trim', explode(trim($sep), $l)); }   /* after the first paragraph, which explains the file */
-    $o = '<details><summary class="lnk">' . tr('Open the table', 'Ouvrir le tableau', '표 열기') . ' (' . count($rows) . ')</summary><form method="post">' . $hid($a) . '<input type="hidden" name="all" value="1"><table class="tbl"><tr>';
+    $o = '<form method="post">' . $hid($a) . '<input type="hidden" name="all" value="1"><table class="tbl tb' . count($cols) . '"><tr>';
     foreach ($cols as $c) $o .= '<td><small>' . $c . '</small></td>'; $o .= '</tr>';
     foreach (array_merge($rows, array_fill(0, 3, [])) as $r) { $o .= '<tr>'; foreach ($cols as $i => $c) $o .= '<td><input type="text" name="c' . $i . '[]" value="' . e($r[$i] ?? '') . '"></td>'; $o .= '</tr>'; }
-    return $o . '</table><small>' . tr('Empty the first box to remove a line.', 'Vide la première case pour retirer une ligne.', '첫 칸을 비우면 그 줄이 지워집니다.') . '</small><br>' . $save . '</form></details>';
+    return $o . '</table><small>' . tr('Empty the first box to remove a line.', 'Vide la première case pour retirer une ligne.', '첫 칸을 비우면 그 줄이 지워집니다.') . '</small><div class="bar">' . $save . '</div></form>';
   };
   echo '<section id="names"><h2>' . tr('Names in Korean, for the credits', 'Noms en coréen, pour les crédits', '크레딧의 한국어 이름') . '</h2><p><small>' . tr('Left empty, a name stays in Latin letters on the Korean page. Each work also shows the names of its own credits, under them.', 'Laissé vide, un nom reste en lettres latines sur la page coréenne. Chaque œuvre montre aussi les noms de ses crédits, sous ceux-ci.', '비워 두면 한국어 페이지에서 라틴 문자로 남습니다. 각 작품 페이지의 크레딧 아래에도 그 작품의 이름들이 있습니다.') . '</small></p>'
     . $table('names', 'names', [tr('Name in the credits', 'Nom dans les crédits', '크레딧의 이름'), '한글'], ' = ') . '</section>';
@@ -1429,10 +1481,7 @@ let prev='';
   /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
   $site_txt = @file_get_contents($CACHE . '/content/_site/site.txt');   /* the site's own copy of the texts, kept by content.php */
   $order = []; if ($site_txt) { $in = false; foreach (preg_split('/\r\n|\n|\r/', $site_txt) as $l) { $t = trim($l); if (preg_match('/^[A-Z ]+$/', $t)) { $in = $t === 'INDEX'; continue; } if ($in && $t !== '') $order[] = $t; } }
-  $all = []; $YR = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $wt = (string)file_get_contents($f); $all[$s] = title_of($wt) ?: $s;
-    $YR[$s] = preg_match('/^YEAR\s*\R\s*(\d{4})/m', $wt, $mm) ? (int)$mm[1] : 0; }
-  /* the most recent first, then by title: only the order of this list (the site keeps the order of the settings) */
-  $list = array_keys($all); usort($list, fn($a_, $b_) => [$YR[$b_], mb_strtolower($all[$a_])] <=> [$YR[$a_], mb_strtolower($all[$b_])]);
+  [$list, $all, $YR] = works_list();
   if (($bs = bunny_state()) !== '') echo '<p class="msg">' . $bs . '</p>';
   if (isset($_GET['trn'])) echo '<p class="ok">' . tr('Translated: ', 'Traduits : ', '번역 완료: ') . (int)$_GET['trn'] . ((int)($_GET['left'] ?? 0) ? tr(', still waiting: ', ', encore en attente : ', ', 남은 것: ') . (int)$_GET['left'] : '') . '</p>';
   $TD = []; foreach (tr_state() as $kk => $vv) if (!empty($vv['todo'])) $TD[explode('|', $kk)[0]] = 1;
@@ -1442,7 +1491,7 @@ let prev='';
   echo '<div class="list works"><div class="row hd"><span>' . tr('Work', 'Œuvre', '작품') . '</span><span>' . tr('Year', 'Année', '연도') . '</span><span>' . tr('Reel', 'Reel', '릴') . '</span><span>' . tr('Site', 'Site', '사이트') . '</span></div>';
   $RO = field((string)$site_txt, 'REEL ONLY');
   foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !$on && in_array($s, $RO, true);
-    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    echo '<div class="row' . ($on ? '' : ' off') . '" id="s-' . e($s) . '" data-i="' . e(work_pic($s)) . '"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span><form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
     echo '</form><form method="post" class="eye"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="eye"><input type="hidden" name="w" value="' . e($s) . '"><button title="' . ($on ? tr('Shown on the site: hide', 'Visible sur le site : cacher', '사이트에 보임: 숨기기') : tr('Hidden: show on the site', 'Cachée : montrer sur le site', '숨김: 사이트에 보이기')) . '">' . ($on ? ICON_EYE : ICON_EYE_OFF) . '</button></form>' . ($on ? '' : '<form method="post" class="ro"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="reelonly"><input type="hidden" name="w" value="' . e($s) . '"><button' . ($ro ? ' class="on"' : '') . ' title="' . ($ro ? tr('Hidden, but in the reel: take out of the reel', 'Cachée, mais dans la reel : la retirer de la reel', '숨김, 릴에는 나옴: 릴에서 빼기') : tr('Hidden: also out of the reel. Put in the reel only', 'Cachée : hors de la reel aussi. La mettre dans la reel seulement', '숨김: 릴에도 없음. 릴에만 넣기')) . '">' . tr('reel', 'reel', '릴') . '</button></form>') . '</div>'; }
   echo '</div>';
@@ -1450,27 +1499,69 @@ let prev='';
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
   <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
 <?php } ?>
-<script>/* sections that fold: a thin > before each heading (v when open); the whole line opens and closes it, the keyboard too. Kept per page and per device.
-   Folding only hides: nothing typed is lost. A folded section with a message, a missing field or something not saved shows a dot; a link to a section opens it */
-(()=>{ const page=<?= json_encode(isset($_GET['setup']) ? 'setup' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : (isset($_GET['w']) ? 'work' : 'index')))) ?>;
-  const OPEN={setup:[],settings:[],stats:null,work:['film','pictures','images','이미지','영상'],index:null};   /* null: open unless closed by hand */
-  const hs=[...document.querySelectorAll('section > h2, form > h2, main > h2, body > h2, .page > h2, #pics > h2, div > h2')].filter(h=>!h.closest('header'));
-  const sibs=h=>{ const o=[]; for(let n=h.nextElementSibling;n&&!/^H[12]$/.test(n.tagName);n=n.nextElementSibling) o.push(n); return o; };
-  const key=(h,i)=>'cmsfold:'+page+':'+((h.closest('[id]')||{}).id||'')+':'+h.textContent.trim().slice(0,40);
-  const flag=(h,sh)=>{ const xs=sibs(h); const bad=xs.some(x=>x.matches('.msg,.miss')||x.querySelector('.msg,.miss,[data-dirty]')||(x.matches('form')&&x.dataset.dirty)); h.classList.toggle('flag',sh&&bad); };
-  const set=(h,open,save)=>{ sibs(h).forEach(x=>x.classList.toggle('fold-hid',!open)); h.classList.toggle('shut',!open); h.setAttribute('aria-expanded',open?'true':'false'); flag(h,!open); if(save) try{ localStorage.setItem(key(h),open?'1':'0'); }catch(e){} };
-  hs.forEach((h,i)=>{ if(!sibs(h).length) return; h.classList.add('fold'); h.tabIndex=0; h.setAttribute('role','button');
-    let open; const k=(()=>{ try{ return localStorage.getItem(key(h)); }catch(e){ return null; } })();
-    if(k!==null) open=k==='1'; else { const d=OPEN[page]; open= d===null? true : d.some(w=>h.textContent.toLowerCase().includes(w)); }
-    if(sibs(h).some(x=>x.matches('.msg')||x.querySelector('.msg'))) open=true;   /* a message for this section: shown */
-    set(h,open,false);
-    const tog=()=>set(h,h.classList.contains('shut'),true);
-    h.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,textarea')) return; tog(); });
-    h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }); });
-  document.addEventListener('input',()=>hs.forEach(h=>h.classList.contains('shut')&&flag(h,true)));
-  const toHash=()=>{ const id=location.hash.slice(1); if(!id) return; const t=document.getElementById(id); if(!t) return;
-    const h=t.matches('h2')? t : (t.querySelector(':scope > h2')||hs.find(x=>sibs(x).some(s=>s===t||s.contains(t)))); if(h&&h.classList.contains('shut')) set(h,true,false); };
-  toHash(); addEventListener('hashchange',toHash); })();</script>
+</div><?php if (PG === 'index') echo '<a id="prev" href="cms.php" tabindex="-1" aria-hidden="true"></a>'; ?></main>
+<script>/* the navigation, as on the site: the + goes deeper (to the right), the - comes back (to the left).
+   Settings - Works - a work. On a computer the parts of a work or of the settings are listed on the left, where they never move, and the one chosen opens on the right;
+   on a phone they are one more level. Also: a sideways slide of the trackpad or the finger, the keys + and - and Escape, the up and down arrows in the list. */
+const CMS={leave:0};
+(()=>{ const B=document.body, PG=<?= json_encode(PG) ?>, W=<?= json_encode((string)$slug) ?>, $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
+  const wide=()=>matchMedia('(min-width:900px)').matches, cont=$('#cont'), mi=$('#pm .mi'), pl=$('#pm .pl');
+  CMS.sc=()=>wide()? cont : document.scrollingElement;
+  const get=k=>{ try{ return sessionStorage.getItem('cms:'+k); }catch(e){ return null; } }, put=(k,v)=>{ try{ v==null? sessionStorage.removeItem('cms:'+k) : sessionStorage.setItem('cms:'+k,v); }catch(e){} };
+  /* what is typed and not saved is never lost without a word */
+  const dirty=()=>$$('form[data-dirty]').some(f=>f.method.toLowerCase()==='post'&&f.enctype!=='multipart/form-data');
+  addEventListener('beforeunload',e=>{ if(!CMS.leave&&dirty()){ e.preventDefault(); e.returnValue=''; } });
+  addEventListener('submit',e=>{ if(!e.defaultPrevented) CMS.leave=1; });
+  /* to another page: the rail slides away at once, the next page slides in from the other side */
+  const go=(url,d)=>{ if(dirty()&&!CMS.leave&&!confirm(<?= json_encode(tr('What you typed is not saved. Leave anyway?', 'Ce que tu as écrit n’est pas enregistré. Partir quand même ?', '입력한 내용이 저장되지 않았습니다. 그래도 나갈까요?'), JSON_UNESCAPED_UNICODE) ?>)) return; CMS.leave=1;
+    put('dir',d); if(PG==='index') put('top',cont.scrollTop); B.classList.remove('fr-l','fr-r'); B.classList.add(d>0?'to-r':'to-l'); location.href=url; };
+  addEventListener('pageshow',e=>{ if(e.persisted){ B.classList.remove('to-r','to-l'); CMS.leave=0; } });
+  /* the parts of the page */
+  const secs=$$('#cont .sec, .setw>*').filter(x=>$('h2',x)).map((x,i)=>({x,o:+getComputedStyle(x).order||0,i})).sort((a,b)=>a.o-b.o||a.i-b.i).map(a=>a.x), side=$('#secs'); let cur=null;
+  secs.forEach(x=>x.classList.add('sec'));
+  const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
+  const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); };
+  const part=(x,anim)=>{ if(!x) return; const same=cur===x; cur=x; secs.forEach(s=>{ s.hidden=s!==x; s._b&&s._b.classList.toggle('on',s===x); }); put('sec:'+PG,x.id);
+    x.classList.remove('si'); if(anim&&!same){ void x.offsetWidth; x.classList.add('si'); CMS.sc().scrollTop=0; } document.dispatchEvent(new Event('cmspart')); dispatchEvent(new Event('resize')); };
+  if(side&&secs.length){ const h=$('#cont>h1'), see=$('#cont>.see'); if(h) side.append(h); if(see) side.append(see);
+    secs.forEach(x=>{ const b=document.createElement('button'), t=document.createElement('span'); b.type='button'; t.textContent=$('h2',x).textContent; b.append(t); x._b=b; side.append(b); b.onclick=()=>{ part(x,1); level(1); }; });
+    const flag=()=>secs.forEach(x=>x._b.classList.toggle('flag',!!x.querySelector('.miss,.msg,form[data-dirty]'))); document.addEventListener('input',()=>setTimeout(flag)); 
+    const at=()=>{ const id=decodeURIComponent(location.hash.slice(1)), t=id&&document.getElementById(id); return t&&secs.find(x=>x===t||x.contains(t)); };
+    const h0=at(), m0=secs.find(x=>x.querySelector('.msg,.ok:not(:empty)')), last=get('sec:'+PG);
+    part(h0||m0||secs.find(x=>x.id===last)||secs[0]); const back=get('in')===location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,'');
+    level(h0||m0||back?1:0); flag(); const toH=()=>{ const x=at(); if(!x) return; part(x); level(1); const t=document.getElementById(location.hash.slice(1)); if(t!==x) t.scrollIntoView({block:'center'}); }; if(h0) addEventListener('load',toH); addEventListener('hashchange',toH); }
+  else B.dataset.in=1;
+  const on=$('#others .on'); if(on) on.scrollIntoView({block:'nearest'});
+  /* the list of the works: one line is current; its picture on the right, which the + opens */
+  let row=null; const prev=$('#prev'), rows=()=>$$('.works .row[data-i]');
+  const show=(r,sc)=>{ if(!r||r===row&&r.isConnected) return; $$('.works .at').forEach(x=>x.classList.remove('at')); row=r; r.classList.add('at'); put('row',r.id); if(sc) r.scrollIntoView({block:'nearest'});
+    if(!prev||!wide()) return; prev.href=$('a',r).href; const u=r.dataset.i, old=$$('img',prev); if(!u){ old.forEach(i=>i.remove()); return; }
+    const i=new Image(); i.alt=''; i.onload=()=>{ if(row!==r&&row.id!==r.id) return; prev.append(i); void i.offsetWidth; i.classList.add('on'); old.forEach(o=>{ o.classList.remove('on'); setTimeout(()=>o.remove(),450); }); }; i.src=u; };
+  if(PG==='index'){ const id=location.hash.slice(1)||get('row'); const top=get('top'); show((id&&document.getElementById(id))||rows()[0]); if(top!=null) cont.scrollTop=+top; row&&row.scrollIntoView({block:'nearest'});
+    cont.addEventListener('mouseover',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); cont.addEventListener('focusin',e=>{ const r=e.target.closest('.row[data-i]'); if(r) show(r); }); }
+  /* stars, eye, order: sent in the background, the list alone changes */
+  document.addEventListener('submit',e=>{ const f=e.target; if(!f.matches('.stars,.eye,.ro,.ord')) return; e.preventDefault(); const fd=new FormData(f), b=e.submitter; if(b&&b.name) fd.set(b.name,b.value); f.classList.add('wait');
+    const sel=f.closest('.works')? '.works' : '#order .list';
+    fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin'}).then(r=>{ if(!r.ok) throw 0; return r.text(); }).then(t=>{ const d=new DOMParser().parseFromString(t,'text/html'), n=$(sel,d), m=$('#cont>.msg',d), o=$('#cont>.msg'); if(!n){ CMS.leave=1; location.reload(); return; }
+      $(sel).innerHTML=n.innerHTML; if(o) o.remove(); if(m) cont.prepend(document.importNode(m,true)); if(row){ const r=document.getElementById(row.id); if(r){ row=r; r.classList.add('at'); } } })
+    .catch(()=>f.classList.remove('wait')); });
+  /* - and + */
+  const back=()=>{ if(side&&!wide()&&B.dataset.in==='1'){ level(0); scrollTo(0,0); } else if(mi.dataset.to) go(mi.dataset.to,-1); };
+  const deep=()=>{ if(PG==='index'){ row&&go($('a',row).href,1); } else if(side&&!wide()&&B.dataset.in==='0'){ part(cur,1); level(1); cur.classList.add('si'); } else if(PG==='settings'||PG==='stats') go('cms.php',1); };
+  mi.onclick=back; pl.onclick=deep;
+  document.addEventListener('click',e=>{ const a=e.target.closest('a'); if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||a.target||a.classList.contains('lsw')) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/\/cms\.php$/.test(u.pathname)||u.searchParams.has('out')||u.searchParams.has('maj')) return;
+    if(u.search===location.search&&u.hash) return; e.preventDefault(); const lv=q=>q.has('settings')||q.has('stats')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
+  document.addEventListener('keydown',e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey) return; if(t.matches('input:not([type=range]),textarea,select')){ if(e.key==='Escape') t.blur(); return; }
+    if(e.key==='Escape'||e.key==='-') back(); else if(e.key==='+'||e.key==='=') deep();
+    else if(PG==='index'&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ const l=rows(), i=l.indexOf(row); e.preventDefault(); show(l[Math.max(0,Math.min(l.length-1,i+(e.key==='ArrowDown'?1:-1)))],1); }
+    else if(PG==='index'&&(e.key==='ArrowRight'||e.key==='Enter'&&t===B)) deep(); });
+  let ax=0, t0=0, hold=performance.now()+700; addEventListener('wheel',e=>{ const n=performance.now(); if(Math.abs(e.deltaX)<Math.abs(e.deltaY)*2||e.target.closest('input,textarea')) { ax=0; return; } if(n-t0>200) ax=0; t0=n; if(n<hold){ hold=Math.max(hold,n+150); return; } ax+=e.deltaX; if(Math.abs(ax)>180){ hold=n+900; ax>0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); ax=0; } },{passive:true});
+  let p0=null; addEventListener('touchstart',e=>{ const t=e.touches[0]; p0=e.touches.length===1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest('input,textarea,select,video,svg.map,.curve')? [t.clientX,t.clientY] : null; },{passive:true});
+  addEventListener('touchend',e=>{ if(!p0) return; const t=e.changedTouches[0], x=t.clientX-p0[0], y=t.clientY-p0[1]; p0=null; if(Math.abs(x)<90||Math.abs(y)>45) return; x<0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); },{passive:true});
+  matchMedia('(min-width:900px)').addEventListener('change',signs); signs();
+  const d=+get('dir'); put('dir',null); if(d) B.classList.add(d>0?'fr-r':'fr-l'); B.classList.add('rdy'); setTimeout(()=>B.classList.remove('fr-r','fr-l'),700);
+})();</script>
+
 <script>/* the update sign: what is being typed is saved first, maj.php installs the last version, the page comes back at the same place */
 (()=>{ const b=document.getElementById('upd'); if(!b) return; const say=t=>{ const m=document.getElementById('updmsg'); m.textContent=t; m.hidden=!t; };
   b.addEventListener('click',async()=>{ if(b.classList.contains('busy')) return; b.classList.add('busy'); say('');
@@ -1478,7 +1569,7 @@ let prev='';
       await fetch('cms.php?maj=json&k='+encodeURIComponent(b.dataset.k),{credentials:'same-origin'});
       const fd=new FormData(); fd.set('k',b.dataset.k); fd.set('do','latest'); const r=await fetch('maj.php?json=1',{method:'POST',body:fd,credentials:'same-origin'}); const j=await r.json();
       if(!j.ok){ b.classList.remove('busy'); say(j.msg||'?'); return; }
-      const u=new URL(location.href); u.searchParams.set('y',Math.round(scrollY)); location.replace(u.toString());
+      const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); CMS.leave=1; location.replace(u.toString());
     }catch(e){ b.classList.remove('busy'); say(<?= json_encode(tr('The update did not go through; the site stays as it was.', 'La mise à jour n’est pas passée ; le site reste comme avant.', '업데이트가 되지 않았습니다. 사이트는 그대로입니다.'), JSON_UNESCAPED_UNICODE) ?>); } }); })();</script>
 <script>/* the language tabs: show one language, keep the others in the form */
 document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld')||document;
@@ -1488,8 +1579,8 @@ document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld'
 document.querySelectorAll('form').forEach(f=>f.addEventListener('input',()=>{ f.dataset.dirty=1; }));
 document.querySelectorAll('a.lsw').forEach(a=>a.addEventListener('click',async e=>{ e.preventDefault();
   for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); try{ await fetch(f.action||'cms.php',{method:'POST',body:fd,credentials:'same-origin'}); }catch(x){} }
-  location.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'y='+Math.round(scrollY); }));
-{ const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>scrollTo(0,y)); }
+  CMS.leave=1; location.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'y='+Math.round(CMS.sc().scrollTop); }));
+{ const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>{ CMS.sc().scrollTop=y; }); }
 <?php if (!empty($FIRE)) { $fd_ = fire_due(); ?>{ let tm=null; const go=()=>{ const fd=new FormData(); fd.set('a','fire_go'); fd.set('k',<?= json_encode(csrf()) ?>); fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ clearTimeout(tm); tm=setTimeout(go,j.wait>0?j.wait*1000+1000:60000); }).catch(()=>{ tm=setTimeout(go,60000); }); };
   tm=setTimeout(go,<?= $fd_ >= 0 ? (int)$fd_ * 1000 + 500 : 60000 ?>); }   /* the translation routine: one call, two minutes after the last change */<?php } ?></script>
 </body></html>
