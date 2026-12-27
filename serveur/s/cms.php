@@ -829,7 +829,7 @@ small{color:#999;font-size:14px;line-height:1.5}
 #ed .ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#ed .ed-t{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #222}#ed .ed-row button:first-child{font-variant-numeric:tabular-nums;min-width:6em}
 #ed .ed-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}#ed .ed-shot{position:relative}#ed .ed-shot button{position:absolute;top:4px;right:4px;padding:2px 8px}
-.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
+h2.fold{cursor:pointer;user-select:none}h2.fold::before{content:'';display:inline-block;width:.38em;height:.38em;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:0 .7em .22em .1em;vertical-align:middle;opacity:.75}h2.fold.shut::before{transform:rotate(-45deg);margin-bottom:.08em}h2.fold.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:.5em;vertical-align:middle;opacity:.8}.fold-hid{display:none!important}h2.fold:focus-visible{outline:1px solid #888;outline-offset:4px}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 </style></head><body>
 <header><b><a href="cms.php">Jean-Julien Pous · CMS</a></b><?php if (signed_in() && $READY) echo '<a href="' . (rt_now() === 'new' ? '/' : './') . '" target="_blank">' . tr('The site', 'Le site', '사이트') . '</a><a class="ic" href="cms.php?stats" title="' . tr('Statistics', 'Statistiques', '통계') . '" aria-label="' . tr('Statistics', 'Statistiques', '통계') . '">' . ICON_STATS . '</a><a class="ic" href="cms.php?settings" title="' . tr('Settings', 'Réglages', '설정') . '" aria-label="' . tr('Settings', 'Réglages', '설정') . '">' . ICON_GEAR . '</a>'; echo langbar(); ?></header>
 <?php
@@ -857,6 +857,27 @@ if ($SETUP && (!$READY || signed_in())) { $first = !$READY; ?>
   <button><?= tr('Save', 'Enregistrer', '저장') ?></button></form>
   <?php if (!empty($FIRE)) { ?><form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_test"><button><?= tr('Try', 'Essayer', '시험') ?></button></form>
   <form method="post" class="inl"><input type="hidden" name="k" value="<?php echo e(csrf()); ?>"><input type="hidden" name="a" value="fire_set"><input type="hidden" name="del" value="1"><button class="lnk"><?= tr('Remove', 'Retirer', '지우기') ?></button></form><?php } ?><?php } ?>
+  <script>/* sections that fold: a thin > before each heading (v when open); the whole line opens and closes it, the keyboard too. Kept per page and per device.
+   Folding only hides: nothing typed is lost. A folded section with a message, a missing field or something not saved shows a dot; a link to a section opens it */
+(()=>{ const page=<?= json_encode(isset($_GET['setup']) ? 'setup' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : (isset($_GET['w']) ? 'work' : 'index')))) ?>;
+  const OPEN={setup:[],settings:[],stats:null,work:['film','pictures','images','이미지','영상'],index:null};   /* null: open unless closed by hand */
+  const hs=[...document.querySelectorAll('section > h2, form > h2, main > h2, body > h2, .page > h2, #pics > h2, div > h2')].filter(h=>!h.closest('header'));
+  const sibs=h=>{ const o=[]; for(let n=h.nextElementSibling;n&&!/^H[12]$/.test(n.tagName);n=n.nextElementSibling) o.push(n); return o; };
+  const key=(h,i)=>'cmsfold:'+page+':'+((h.closest('[id]')||{}).id||'')+':'+h.textContent.trim().slice(0,40);
+  const flag=(h,sh)=>{ const xs=sibs(h); const bad=xs.some(x=>x.matches('.msg,.miss')||x.querySelector('.msg,.miss,[data-dirty]')||(x.matches('form')&&x.dataset.dirty)); h.classList.toggle('flag',sh&&bad); };
+  const set=(h,open,save)=>{ sibs(h).forEach(x=>x.classList.toggle('fold-hid',!open)); h.classList.toggle('shut',!open); h.setAttribute('aria-expanded',open?'true':'false'); flag(h,!open); if(save) try{ localStorage.setItem(key(h),open?'1':'0'); }catch(e){} };
+  hs.forEach((h,i)=>{ if(!sibs(h).length) return; h.classList.add('fold'); h.tabIndex=0; h.setAttribute('role','button');
+    let open; const k=(()=>{ try{ return localStorage.getItem(key(h)); }catch(e){ return null; } })();
+    if(k!==null) open=k==='1'; else { const d=OPEN[page]; open= d===null? true : d.some(w=>h.textContent.toLowerCase().includes(w)); }
+    if(sibs(h).some(x=>x.matches('.msg')||x.querySelector('.msg'))) open=true;   /* a message for this section: shown */
+    set(h,open,false);
+    const tog=()=>set(h,h.classList.contains('shut'),true);
+    h.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,textarea')) return; tog(); });
+    h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }); });
+  document.addEventListener('input',()=>hs.forEach(h=>h.classList.contains('shut')&&flag(h,true)));
+  const toHash=()=>{ const id=location.hash.slice(1); if(!id) return; const t=document.getElementById(id); if(!t) return;
+    const h=t.matches('h2')? t : (t.querySelector(':scope > h2')||hs.find(x=>sibs(x).some(s=>s===t||s.contains(t)))); if(h&&h.classList.contains('shut')) set(h,true,false); };
+  toHash(); addEventListener('hashchange',toHash); })();</script>
   </body></html><?php exit; }
 if (!signed_in()) { ?>
   <form method="post"><h1><?= tr('Sign in', 'Entrer', '로그인') ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -1263,6 +1284,27 @@ let prev='';
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
   <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
 <?php } ?>
+<script>/* sections that fold: a thin > before each heading (v when open); the whole line opens and closes it, the keyboard too. Kept per page and per device.
+   Folding only hides: nothing typed is lost. A folded section with a message, a missing field or something not saved shows a dot; a link to a section opens it */
+(()=>{ const page=<?= json_encode(isset($_GET['setup']) ? 'setup' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : (isset($_GET['w']) ? 'work' : 'index')))) ?>;
+  const OPEN={setup:[],settings:[],stats:null,work:['film','pictures','images','이미지','영상'],index:null};   /* null: open unless closed by hand */
+  const hs=[...document.querySelectorAll('section > h2, form > h2, main > h2, body > h2, .page > h2, #pics > h2, div > h2')].filter(h=>!h.closest('header'));
+  const sibs=h=>{ const o=[]; for(let n=h.nextElementSibling;n&&!/^H[12]$/.test(n.tagName);n=n.nextElementSibling) o.push(n); return o; };
+  const key=(h,i)=>'cmsfold:'+page+':'+((h.closest('[id]')||{}).id||'')+':'+h.textContent.trim().slice(0,40);
+  const flag=(h,sh)=>{ const xs=sibs(h); const bad=xs.some(x=>x.matches('.msg,.miss')||x.querySelector('.msg,.miss,[data-dirty]')||(x.matches('form')&&x.dataset.dirty)); h.classList.toggle('flag',sh&&bad); };
+  const set=(h,open,save)=>{ sibs(h).forEach(x=>x.classList.toggle('fold-hid',!open)); h.classList.toggle('shut',!open); h.setAttribute('aria-expanded',open?'true':'false'); flag(h,!open); if(save) try{ localStorage.setItem(key(h),open?'1':'0'); }catch(e){} };
+  hs.forEach((h,i)=>{ if(!sibs(h).length) return; h.classList.add('fold'); h.tabIndex=0; h.setAttribute('role','button');
+    let open; const k=(()=>{ try{ return localStorage.getItem(key(h)); }catch(e){ return null; } })();
+    if(k!==null) open=k==='1'; else { const d=OPEN[page]; open= d===null? true : d.some(w=>h.textContent.toLowerCase().includes(w)); }
+    if(sibs(h).some(x=>x.matches('.msg')||x.querySelector('.msg'))) open=true;   /* a message for this section: shown */
+    set(h,open,false);
+    const tog=()=>set(h,h.classList.contains('shut'),true);
+    h.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,textarea')) return; tog(); });
+    h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }); });
+  document.addEventListener('input',()=>hs.forEach(h=>h.classList.contains('shut')&&flag(h,true)));
+  const toHash=()=>{ const id=location.hash.slice(1); if(!id) return; const t=document.getElementById(id); if(!t) return;
+    const h=t.matches('h2')? t : (t.querySelector(':scope > h2')||hs.find(x=>sibs(x).some(s=>s===t||s.contains(t)))); if(h&&h.classList.contains('shut')) set(h,true,false); };
+  toHash(); addEventListener('hashchange',toHash); })();</script>
 <script>/* the language tabs: show one language, keep the others in the form */
 document.querySelectorAll('.lt').forEach(t=>{ const box=t.closest('section,.fld')||document;
   t.addEventListener('click',e=>{ const b=e.target.closest('button[data-lt]'); if(!b) return; t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
