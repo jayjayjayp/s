@@ -532,6 +532,11 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
       const r=await fetch('cms.php?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}).catch(()=>null); if(!r||!r.ok){ say(umsg,T.err); return; } n++; }
     shots=[]; location.href='cms.php?w='+encodeURIComponent(C.slug)+'&ok='+n+'&prep=1'; }
   drawShots(); load(fi,0);
+  /* cms.php?w=<work>&take=1:50,1:114.5,2:8#film : these moments (film:seconds) taken by themselves into the tray, to look at before they are added */
+  const TK=(new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).filter(([f,t])=>C.films[f-1]&&C.films[f-1].g&&t>=0);
+  (async()=>{ let n=0; const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
+    for(const [f,t] of TK){ n++; if(f-1!==fi||!D()) load(f-1,t); await new Promise(r=>setTimeout(r,400)); if(!await until(()=>D()>0&&v.readyState>=2,25000)) continue;
+      await seek(v,t); await until(()=>v.readyState>=2,15000); await capture(); say(umsg,n+' / '+TK.length); } if(n) say(umsg,shots.length+' / '+TK.length+(shots.length===TK.length? '' : ' · '+T.noRead)); })();
 })();
 JS;
   exit; }
