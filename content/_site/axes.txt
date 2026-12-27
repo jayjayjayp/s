@@ -1,2 +1,10 @@
 # Axes of symmetric pictures, written by hand: work picture[.screen] axis (share of the width of the picture or of that screen), or none.
 # Example: afterimage 2.1 0.5   (picture 2, its first screen, axis in the middle)
+afterimage 2.1 0.6
+afterimage 2.2 0.37
+afterimage 3.1 0.62
+afterimage 3.2 0.24
+afterimage 4.2 0.4
+afterimage 6.2 0.363
+afterimage 8.1 0.49
+afterimage 8.2 0.31
