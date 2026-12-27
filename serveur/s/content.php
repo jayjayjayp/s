@@ -716,6 +716,18 @@ function clipSlug($str) {
   $str = preg_replace('/[^a-z0-9-]/', '', preg_replace('/[\s_]+/', '-', $str)) ?? $str;
   return trim(preg_replace('/-+/', '-', $str), '-');
 }
+/* the reel's order (JJ, 27/12): a 3-star work opens it and another is fifth, 2-star works second to fourth, then 2, 1 and 0 stars mixed, one 0
+   among them, in the middle. Which works take these places changes at each visit. $first: the work that must open it, if already chosen */
+function arrange($works, $star, $first = null) {
+  $q = [[], [], [], []]; shuffle($works);
+  foreach ($works as $s) if ($s !== $first) $q[max(0, min(3, (int)$star($s)))][] = $s;
+  $tails = [[1, 2, 1, 0, 2], [1, 2, 0, 1, 2], [2, 1, 1, 0, 2], [1, 0, 2, 1, 2]];
+  $slots = array_merge([3, 2, 2, 2, 3], $tails[array_rand($tails)]);
+  $near = [[0, 1, 2], [1, 0, 2], [2, 1, 0], [3, 2, 1, 0]]; $out = [];
+  if ($first !== null) { $out[] = $first; array_shift($slots); }
+  foreach ($slots as $want) foreach ($near[$want] as $k) if ($q[$k]) { $out[] = array_shift($q[$k]); break; }
+  return array_slice(array_merge($out, $q[0], $q[1], $q[2], $q[3]), 0, 10);
+}
 function reel() {
   $keep = ['2030-1500'];                                   /* titles with a hyphen that must not be cut */
   $clips = [];
@@ -742,20 +754,16 @@ function reel() {
     foreach (['title', 'title-en', 'title-fr'] as $k) if (!empty($w[$k])) $known[$norm($w[$k])] = 1;
   }
   if ($known) $clips = array_values(array_filter($clips, fn($c) => isset($known[$norm(basename($c['link']))]) || isset($known[$norm($c['projectName'])])));
-  /* the draw: 10 different works. One of the 3-star works opens it, about 9 visits in 10; then the others by weight, more stars, more often.
+  /* the draw: 10 different works, in the order of arrange().
      The stars come from the CMS (IMPORTANCE in site.txt); a work not set there takes the number of its clip name (0: 2 stars, 1: 1, 2 and 3: 0) */
   $slugOf = [];
   foreach ($inreel as $slug) { $w = $data['works'][$slug] ?? null; if (!$w) continue;
     foreach (array_merge([$slug], array_map(fn($o) => basename(trim($o, '/')), $w['old'] ?? []), array_filter([$w['title'] ?? '', $w['title-en'] ?? '', $w['title-fr'] ?? ''])) as $k) $slugOf[$norm($k)] = $slug; }
   $by = [];
   foreach ($clips as $c) { $s = $slugOf[$norm(basename($c['link']))] ?? $slugOf[$norm($c['projectName'])] ?? null; if ($s) $by[$s][] = $c; }
-  $stars = []; $W = [0 => .5, 1 => .85, 2 => 1, 3 => 4];
+  $stars = [];
   foreach ($by as $s => $list) $stars[$s] = $data['site']['importance'][$s] ?? [0 => 2, 1 => 1, 2 => 0, 3 => 0][min(array_map(fn($c) => $c['importance'], $list))] ?? 1;
-  $key = fn($s) => pow(mt_rand(1, PHP_INT_MAX) / PHP_INT_MAX, 1 / $W[$stars[$s]]);   /* a weighted draw: the highest keys win */
-  $works = array_keys($by); $first = null; $tops = array_values(array_filter($works, fn($s) => $stars[$s] === 3));
-  if ($tops && mt_rand(1, 100) <= 85) $first = $tops[array_rand($tops)];
-  $keys = []; foreach ($works as $s) if ($s !== $first) $keys[$s] = $key($s); arsort($keys);
-  $order = array_slice(array_merge($first ? [$first] : [], array_keys($keys)), 0, 10);
+  $order = arrange(array_keys($by), fn($s) => $stars[$s]);
   $out = []; foreach ($order as $s) $out[] = $by[$s][array_rand($by[$s])];   /* one of its clips */
   $GLOBALS['CLIPBY'] = $by; $GLOBALS['CLIPSTARS'] = $stars;
   return $out;
@@ -786,13 +794,13 @@ foreach ($PL as $l) {
     preg_replace('/[^\w,.\-À-ÿ\']/u', '', $p[5] ?? ''), preg_match('/^[xy]\d{1,3}$/', $p[6] ?? '') ? $p[6] : '', strpos($p[5] ?? '', '~') === 0 ? 1 : 0];   /* ~clip: it takes that clip's place, but its picture is not the same (no still taken from it) */   /* x40: the part of a wider film the clip showed, 40 % from its left (y: from its top) */   /* the 5-second clip it lengthens, if it comes from one: drawn with that clip */   /* its first picture, if the CMS made it: under the passage while it comes */   /* noir: the words over this passage in black (a passage white nearly all over) */
 }
 
-/* the reel drawn from the films (no clip file): 10 works, a 3-star work first about 9 visits in 10, then the others by weight, as the clips were drawn;
+/* the reel drawn from the films (no clip file): 10 works, in the order of arrange(), as the clips are drawn;
    each plays one of its passages, drawn at random. A clip never found in its film stays in the draw as it is, until it is found; the first one is always
    a passage with its first picture, which the page announces at once (index.php) */
 function reelp() {
   global $data;
   $P = $data['site']['passages'] ?? []; if (!$P) return [];
-  $by = $GLOBALS['CLIPBY'] ?? []; $stars = $GLOBALS['CLIPSTARS'] ?? []; $W = [0 => .5, 1 => .85, 2 => 1, 3 => 4];
+  $by = $GLOBALS['CLIPBY'] ?? []; $stars = $GLOBALS['CLIPSTARS'] ?? [];
   $items = [];
   foreach (array_diff(array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? [])), $data['site']['reeloff'] ?? []) as $s) {   /* the works chosen, and the hidden ones put in the reel only */
     if (empty($data['works'][$s])) continue; $it = [];
@@ -805,11 +813,10 @@ function reelp() {
   $still = fn($s) => array_values(array_filter($items[$s], fn($x) => isset($x['p']) && ($P[$s][$x['p']][4] !== '' || ($P[$s][$x['p']][5] !== '' && empty($P[$s][$x['p']][7])))));
   $works = array_keys($items); $can = array_values(array_filter($works, fn($s) => $still($s)));
   $tops = array_values(array_filter($can, fn($s) => $star($s) === 3));
-  $first = $tops && mt_rand(1, 100) <= 85 ? $tops[array_rand($tops)] : ($can ? $can[array_rand($can)] : null);
-  $keys = []; foreach ($works as $s) if ($s !== $first) $keys[$s] = pow(mt_rand(1, PHP_INT_MAX) / PHP_INT_MAX, 1 / $W[max(0, min(3, $star($s)))]); arsort($keys);
+  $first = $tops ? $tops[array_rand($tops)] : null;   /* if no 3-star work has a first picture, a 3-star work opens it all the same */
+  $order = arrange($works, $star, $first);
   $out = [];
-  if ($first) { $c = $still($first); $out[] = $c[array_rand($c)]; }
-  foreach (array_slice(array_keys($keys), 0, 10 - count($out)) as $s) $out[] = $items[$s][array_rand($items[$s])];
+  foreach ($order as $i => $s) { $c = $i === 0 && $still($s) ? $still($s) : $items[$s]; $out[] = $c[array_rand($c)]; }
   return $out;
 }
 $data['reelp'] = reelp();
