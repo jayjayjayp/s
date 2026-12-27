@@ -830,6 +830,8 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   if(c.dataset.crop&&!clip){ const [x0,x1,R]=c.dataset.crop.split(',').map(Number), pw=x1-x0;   /* show one screen of the picture, covering the square */
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; if(c.dataset.ax) L=Math.min(-x0*W,Math.max(-(x1*W-w),-x0*W-(+c.dataset.ax*pw*W-w/2))); }   /* a symmetric screen: its axis in the middle */
+    if(c.dataset.ax){ const ax=+c.dataset.ax, hw=Math.min(ax,1-ax)*pw, W2=Math.max(W,w/(2*hw)), lim=c.dataset.px? +c.dataset.px/pw*1.02/gridDpr() : Infinity;   /* the axis cannot sit in the middle by sliding: come a little closer, as long as the picture keeps one pixel per pixel */
+      if(Math.abs(L+(x0+ax*pw)*W-w/2)>1&&hw>.001&&W2<=lim){ W=W2; H=W/R; L=w/2-(x0+ax*pw)*W; T=-(H-h)/2; } }
     Object.assign(m.style,{inset:'auto',left:Math.round(L)+'px',top:Math.round(T)+'px',width:Math.round(W)+'px',height:Math.round(H)+'px',maxWidth:'none',objectFit:'fill'}); }
   else if(c.dataset.ax&&!clip){ const R=+c.dataset.r||1.6, ax=+c.dataset.ax;
     if(w/h<R){ const v=(w/h)/R, s0=ax-v/2; if(s0<-.005||s0>1-v+.005) m.style.objectFit='contain'; else m.style.objectPosition=(Math.max(0,Math.min(1,s0/(1-v)))*100).toFixed(2)+'% 50%'; }   /* the axis cannot sit in the middle: the whole picture rather than one pushed aside */
