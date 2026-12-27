@@ -678,6 +678,7 @@ let GRIDDPR=0, GRIDOLD=false, GRIDEST=false, GRIDCHK=false;   /* ?gridcheck only
 /* the rule "never larger than its pixels": the limit is the picture's width in CSS pixels, whatever the screen's density.
    To compare (test only): ?grid=dpr counts the screen's density (&dpr=3 imitates a phone) */
 const GRIDMODE=(location.search.match(/[?&]grid=(css|dpr)\b/)||[])[1]||'css', DPRFORCE=+((location.search.match(/[?&]dpr=([\d.]+)/)||[])[1]||0);
+const AXDBG=/[?&]axdbg/.test(location.search);
 const gridDpr=()=> GRIDDPR || (GRIDMODE==='css'? 1 : DPRFORCE || Math.min(3,Math.max(1,devicePixelRatio||1)));   /* the screen's density counts: never larger than the file's own pixels on this screen (JJ, 27/12) */
 const MAXPIC=16;   /* the most pictures and clips on a planche: beyond, they are drawn among those of the folder, a new draw at each visit */
 const ORDER={};                                    /* the draw of a planche lasts as long as the visit */
@@ -832,6 +833,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; if(c.dataset.ax) L=Math.min(-x0*W,Math.max(-(x1*W-w),-x0*W-(+c.dataset.ax*pw*W-w/2))); }   /* a symmetric screen: its axis in the middle */
     if(c.dataset.ax){ const ax=+c.dataset.ax, hw=Math.min(ax,1-ax)*pw, W2=Math.max(W,w/(2*hw)), lim=c.dataset.px? +c.dataset.px/pw*1.02/gridDpr() : Infinity;   /* the axis cannot sit in the middle by sliding: come a little closer, as long as the picture keeps one pixel per pixel */
       if(Math.abs(L+(x0+ax*pw)*W-w/2)>1&&hw>.001&&W2<=lim){ W=W2; H=W/R; L=w/2-(x0+ax*pw)*W; T=-(H-h)/2; } }
+    if(AXDBG) c.dataset.axx=c.dataset.ax? Math.round(L+(x0+(+c.dataset.ax)*pw)*W) : '';
     Object.assign(m.style,{inset:'auto',left:Math.round(L)+'px',top:Math.round(T)+'px',width:Math.round(W)+'px',height:Math.round(H)+'px',maxWidth:'none',objectFit:'fill'}); }
   else if(c.dataset.ax&&!clip){ const R=+c.dataset.r||1.6, ax=+c.dataset.ax;
     if(w/h<R){ const v=(w/h)/R, s0=ax-v/2; if(s0<-.005||s0>1-v+.005) m.style.objectFit='contain'; else m.style.objectPosition=(Math.max(0,Math.min(1,s0/(1-v)))*100).toFixed(2)+'% 50%'; }   /* the axis cannot sit in the middle: the whole picture rather than one pushed aside */
@@ -845,6 +847,9 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     if(seg>w*1.15&&H>h*1.15){ let fx=(x0+x1)/2, fy=.5; if(c.dataset.f&&!cr){ const f=c.dataset.f.split(',').map(Number); fx=(f[0]+f[2])/2; fy=(f[1]+f[3])/2; } if(c.dataset.ax) fx= cr? cr[0]+(+c.dataset.ax)*(cr[1]-cr[0]) : +c.dataset.ax;   /* a detail of a symmetric picture stays on its axis: it may go up or down, never aside */
       const L=Math.min(-x0*full,Math.max(w-x1*full,w/2-fx*full)), T=Math.min(0,Math.max(h-H,h/2-fy*H));
       Object.assign(m.style,{inset:'auto',left:Math.round(L)+'px',top:Math.round(T)+'px',width:Math.round(full)+'px',height:Math.round(H)+'px',maxWidth:'none',objectFit:'fill',objectPosition:''}); c.dataset.zw=Math.round(full); } }
+  if(AXDBG&&!clip){ const t=document.createElement('i'); t.style.cssText='position:absolute;left:2px;bottom:2px;z-index:9;font:10px monospace;color:#f33;background:#000;padding:1px 3px;font-style:normal'; t.textContent=(c.dataset.pn||'')+(c.dataset.crop?' crop '+c.dataset.crop.split(',').slice(0,2).map(x=>(+x).toFixed(2)).join('-'):'')+(c.dataset.ax?' ax '+c.dataset.ax:'')+' '+Math.round(w)+'x'+Math.round(h); c.appendChild(t);
+    if(c.dataset.axx){ const l=document.createElement('i'); l.style.cssText='position:absolute;top:0;bottom:0;width:1px;background:#f33;z-index:9;left:'+c.dataset.axx+'px'; c.appendChild(l); }
+    const mid=document.createElement('i'); mid.style.cssText='position:absolute;top:0;height:12px;width:1px;background:#3f3;z-index:9;left:'+Math.round(w/2)+'px'; c.appendChild(mid); }   /* ?axdbg: red line where the axis falls, green tick at the middle of the square */
   const src=clip? u : cellSrc(c);
   if(src!==u){ const err=m.onerror; m.onerror=()=>{ m.onerror=err; m.src=u; }; }   /* a size not made yet: the picture itself */
   c.appendChild(m); m.src=src; }
