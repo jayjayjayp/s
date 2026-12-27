@@ -365,6 +365,8 @@ if (isset($_GET['vinfo']) && preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['vinf
   $base = 'https://vz-50877253-d2a.b-cdn.net/' . $_GET['vinfo'] . '/'; $o = ['qualities' => [], 'original' => null];
   $pl = (string)@file_get_contents($base . 'playlist.m3u8', false, stream_context_create(['http' => ['timeout' => 8, 'header' => "Referer: https://jjpo.us/\r\n"]]));
   if (preg_match_all('/RESOLUTION=(\d+x\d+)/', $pl, $m)) $o['qualities'] = array_values(array_unique($m[1]));
+  if (preg_match('/^(?!#)(\S+\.m3u8)\s*$/m', $pl, $m)) { $v = (string)@file_get_contents($base . $m[1], false, stream_context_create(['http' => ['timeout' => 8, 'header' => "Referer: https://jjpo.us/\r\n"]]));
+    if (preg_match_all('/#EXTINF:([\d.]+)/', $v, $mm)) $o['duration'] = round(array_sum($mm[1]), 2); }   /* the length, from the pieces of one quality */
   foreach (['bytes=0-2097151', 'bytes=-4194304'] as $rg) { $b = (string)@file_get_contents($base . 'original', false, stream_context_create(['http' => ['timeout' => 15, 'header' => "Range: $rg\r\nReferer: https://jjpo.us/\r\n"]]));
     $off = 0; while (($i = strpos($b, 'tkhd', $off)) !== false) { $sz = unpack('N', substr($b, $i - 4, 4))[1] ?? 0; $off = $i + 4;
       if ($sz >= 84 && $i - 4 + $sz <= strlen($b)) { $wh = unpack('Nw/Nh', substr($b, $i - 4 + $sz - 8, 8)); $w = $wh['w'] >> 16; $h = $wh['h'] >> 16; if ($w && $h) { $o['original'] = $w . 'x' . $h; break 2; } } } }
