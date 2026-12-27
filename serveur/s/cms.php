@@ -1,4 +1,5 @@
 <?php
+if (!headers_sent()) { header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin'); header('X-Frame-Options: DENY'); if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=31536000'); }
 ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
 /* jjpo.us/s/cms.php : the site's CMS, on a phone as on a computer.
    The texts are the work.txt files of the GitHub repository: this page opens them as they are, saves them on GitHub,
@@ -748,12 +749,12 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           if ($F['error'][$i] !== UPLOAD_ERR_OK) { $msg = $F['error'][$i] === UPLOAD_ERR_INI_SIZE ? tr('A file is larger than the server allows (' . ini_get('upload_max_filesize') . ').', 'Un fichier dépasse la taille permise par le serveur (' . ini_get('upload_max_filesize') . ').', '서버가 허용하는 크기(' . ini_get('upload_max_filesize') . ')보다 큰 파일이 있습니다.') : tr('A file did not arrive.', "Un fichier n'est pas arrivé.", '파일 하나가 도착하지 않았습니다.'); continue; }
           $ext = strtolower(pathinfo($F['name'][$i], PATHINFO_EXTENSION));
           $dest = $dir . '/jean-julien-pous--' . $name . '--' . (++$n);
-          if ($ext === 'mp4') { move_uploaded_file($tmp, "$dest.mp4"); $added++; continue; }
+          if ($ext === 'mp4') { $hd_ = (string)@file_get_contents($tmp, false, null, 0, 12); if (substr($hd_, 4, 4) !== 'ftyp') { $msg = $F['name'][$i] . tr(' is not a real MP4.', ' n’est pas un vrai MP4.', ': 진짜 MP4 파일이 아닙니다.'); $n--; continue; } move_uploaded_file($tmp, "$dest.mp4"); $added++; continue; }   /* judged by what it holds, not by its name */
           $z = @getimagesize($tmp); $im = false; @ini_set('memory_limit', '1024M');   /* its size first: a picture too large for the memory is reduced by Imagick, or kept as it is for the site to prepare, never opened whole */
           $ml = (string)ini_get('memory_limit'); $mn = (int)$ml * (stripos($ml, 'g') ? 1 << 30 : (stripos($ml, 'm') ? 1 << 20 : 1)); $left = $ml === '-1' ? 4 << 30 : $mn - memory_get_usage(true);
           if ($z && $z[0] * $z[1] * 5.2 + filesize($tmp) * 2 + (24 << 20) < $left) $im = @imagecreatefromstring(file_get_contents($tmp));
           elseif (class_exists('Imagick')) { try { $mk = new Imagick(); $mk->setOption('jpeg:size', '3840x3840'); $mk->readImage($tmp); $mk->thumbnailImage(min(3840, $mk->getImageWidth()), 0); $mk->setImageFormat('png'); $im = @imagecreatefromstring($mk->getImageBlob()); $mk->clear(); } catch (\Throwable $e) { $im = false; } }
-          if (!$im && $z && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { move_uploaded_file($tmp, $dest . '.' . ($ext === 'jpeg' ? 'jpg' : $ext)); $added++; $msg = $F['name'][$i] . tr(' is very large: kept as it is, the site makes its web sizes when it can.', ' est très grande : gardée telle quelle, le site en fait les tailles web quand il le peut.', ': 매우 큰 이미지입니다. 원본 그대로 보관하고, 사이트가 웹용 크기를 만듭니다.'); continue; }
+          if (!$im && $z && in_array($z[2] ?? 0, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { move_uploaded_file($tmp, $dest . '.' . ($ext === 'jpeg' ? 'jpg' : $ext)); $added++; $msg = $F['name'][$i] . tr(' is very large: kept as it is, the site makes its web sizes when it can.', ' est très grande : gardée telle quelle, le site en fait les tailles web quand il le peut.', ': 매우 큰 이미지입니다. 원본 그대로 보관하고, 사이트가 웹용 크기를 만듭니다.'); continue; }
           if (!$im && $ext === 'tif' || !$im && $ext === 'tiff') { $msg = $F['name'][$i] . tr(' is a TIFF, which this server cannot read: send it as JPG.', ' est un TIFF, que ce serveur ne sait pas lire : envoie-la en JPG.', ': 이 서버는 TIFF를 읽을 수 없습니다. JPG로 보내주세요.'); $n--; continue; }
           if (!$im) { $msg = $F['name'][$i] . tr(' is not a picture I can read (JPG, PNG or WebP).', " n'est pas une image que je sais lire (JPG, PNG ou WebP).", ': 읽을 수 없는 이미지입니다 (JPG, PNG, WebP만 가능).'); $n--; continue; }
           if (!imageistruecolor($im)) imagepalettetotruecolor($im);

@@ -1,5 +1,13 @@
 <?php
 ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
+
+/* the tools of the CMS (diagnostics, inventories) answer only someone signed in to the CMS: its cookie, checked with the key of secrets.php */
+if (!function_exists('cms_signed')) { function cms_signed() { static $ok = null; if ($ok !== null) return $ok; $ok = false;
+  $f = __DIR__ . '/secrets.php'; if (!is_file($f)) return false; $sec = @include $f; if (!is_array($sec) || empty($sec['key'])) return false;
+  $c = explode('.', (string)($_COOKIE['cms'] ?? '')); if (count($c) !== 3 || (int)$c[0] <= time()) return false;
+  return $ok = hash_equals(hash_hmac('sha256', $c[0] . '.' . $c[1], hex2bin($sec['key'])), $c[2]); } }
+/* a few protections for every answer: no guessing of types, no full address sent to other sites, https only */
+if (!headers_sent()) { header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: strict-origin-when-cross-origin'); if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=31536000'); }
 /* jjpo.us/s/ : the site in one answer. This page keeps a copy of index.html from GitHub, refreshed every minute,
    and puts the texts and pictures of content.php inside it, so the visitor waits for nothing else before the first image.
    To look at a version on a branch of GitHub before it goes on the site: jjpo.us/s/index.php?b=name-of-the-branch
@@ -9,6 +17,14 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    for that day only, forgotten the next day (so a visitor who comes back another day counts again). The robots, and the visits of
    someone signed in to the CMS, are not counted. One file per day in cache/stats/ (not readable from outside). cms.php reads them
    (cms.php?stats) and sends the report by mail. ---------- */
+function guard_dirs() { $root = dirname(__DIR__); $f = __DIR__ . '/cache/guard.txt'; if (is_file($f) && time() - filemtime($f) < 86400) return; @touch($f);
+  $noexec = "# written by the site: no script runs in this folder\n<FilesMatch \"\\.(php|phtml|phar|php\\d|pht|cgi|pl|py|sh)$\">\n  Require all denied\n</FilesMatch>\nOptions -ExecCGI\n";
+  foreach ([__DIR__ . '/img', $root . '/img', $root . '/files'] as $d) if (is_dir($d) && !is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", $noexec);
+  foreach ([__DIR__ . '/cache', __DIR__ . '/maj-sauvegarde'] as $d) if (is_dir($d) && !is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", "Require all denied\nDeny from all\n");
+  /* the files of keys and settings answer nobody from outside (they show nothing anyway, being PHP) */
+  $h = __DIR__ . '/.htaccess'; $t = is_file($h) ? (string)file_get_contents($h) : '';
+  if (strpos($t, '# BEGIN private files') === false) @file_put_contents($h, rtrim($t) . "\n\n# BEGIN private files\n<FilesMatch \"^(secrets|config|code-installation)\\.php$\">\n  Require all denied\n</FilesMatch>\n# END private files\n", LOCK_EX); }
+guard_dirs();
 function st_dir() { $d = __DIR__ . '/cache/stats'; if (!is_dir($d)) @mkdir($d, 0755, true); return $d; }
 function st_day($t = null) { $d = new DateTime('@' . ($t ?? time())); $d->setTimezone(new DateTimeZone('Asia/Seoul')); return $d->format('Y-m-d'); }
 function st_bot($ua) { return $ua === '' || preg_match('/bot\b|bot\/|crawl|spider|slurp|yeti|daumoa|facebookexternalhit|meta-externalagent|preview|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|java\/|go-http|okhttp|httpclient|scrapy|phantom|selenium|puppeteer|playwright|embedly|kakaotalk-scrap|whatsapp\/|telegrambot|discordbot|gptbot|claude|perplexity|bytespider|petalbot|semrush|ahrefs|mj12/i', $ua); }
@@ -373,38 +389,18 @@ $ATROOT = !isset($PAGE_BASE) && strpos((string)($_SERVER['REQUEST_URI'] ?? ''), 
 $ASKED = '';
 if (!isset($PAGE_BASE) && !$ATROOT && $BASE !== '/' && $PAGE === '') { $r_ = trim(substr(rawurldecode((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH)), strlen($BASE)), '/');   /* s/breath/, s/fr/breath/: the page is in the address (the rule of s/.htaccess, seo_clean) */
   if (preg_match('#^(fr|kr|en)(/|$)#', $r_, $m_)) { $PLANG = $m_[1]; $r_ = substr($r_, strlen($m_[0])); } if (preg_match('/^[a-z0-9-]{1,80}$/', $r_) && $r_ !== 'index') $PAGE = $r_; }
-if (isset($_GET['imgls']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['imgls'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* the names of the pictures of one work, in s/img/<work>/ and in the img/<work>/ of the root (names only, to find a picture put in the wrong place) */
+if (isset($_GET['imgls']) && cms_signed() && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['imgls'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* the names of the pictures of one work, in s/img/<work>/ and in the img/<work>/ of the root (names only, to find a picture put in the wrong place) */
   $o_ = []; foreach (['s/img' => "$HERE/img/" . $_GET['imgls'], 'img' => dirname($HERE) . '/img/' . $_GET['imgls']] as $k_ => $d_) $o_[$k_] = is_dir($d_) ? array_values(array_filter((array)@scandir($d_), fn($n) => $n[0] !== '.' && is_file("$d_/$n"))) : null;
   echo json_encode($o_, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 /* the statistics of the old site (Indexhibit), read only: where they are kept, how many rows, from when to when.
    The database access is read by the server from Indexhibit's own configuration and never shown; no address, no single visit, only counts */
-if (isset($_GET['ndximport'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+if (isset($_GET['ndximport']) && cms_signed()) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
   if (isset($_GET['why'])) { echo json_encode(['error' => (string)@file_get_contents(__DIR__ . '/cache/ndx-error.txt')]); exit; }
   $f = __DIR__ . '/cache/ndx-stats.json'; $o = (is_file($f) && time() - filemtime($f) < 600) ? json_decode((string)file_get_contents($f), true) : ndx_import();   /* at most once in ten minutes */
   if (!$o) { $er = (string)@file_get_contents(__DIR__ . '/cache/ndx-error.txt'); echo json_encode(['found' => false, 'error' => preg_replace('/\b\w+@[\w.]+|\bpass\w*\b.*$/i', '…', $er)]); exit; }
   echo json_encode($o ? ['check' => $o['check'], 'first_month' => array_key_first($o['months']), 'last_month' => array_key_last($o['months']), 'days' => count($o['days'])] : ['found' => false]); exit; }
-/* the text of one page of the old site (its own content, read only, from the objects table of Indexhibit): ?ndxpage=<part of its address> */
-if (isset($_GET['ndxpage'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
-  $k = preg_replace('/[^a-z0-9-]/', '', strtolower((string)$_GET['ndxpage'])); [$db, $pre] = ndx_db(); $o = [];
-  if ($db && $k !== '' && ($r = $db->query("SELECT * FROM `" . $db->real_escape_string($pre . 'objects') . "` WHERE url LIKE '%" . $db->real_escape_string($k) . "%' LIMIT 5")))
-    while ($x = $r->fetch_assoc()) { $y = []; foreach ($x as $c => $v) if (preg_match('/^(id|title|url|content|year|section_id|status|hidden|ord|udate|pdate|tags|media_source)$/i', $c)) $y[$c] = $v; $o[] = $y; }
-  echo json_encode(['found' => (bool)$db, 'pages' => $o], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit; }
-/* ?ndxpeek: how the old site writes its visits (the most frequent values of a few columns, with their counts; no address, no single visit) */
-if (isset($_GET['ndxpeek'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
-  [$db, $pre] = ndx_db(); $o = []; if ($db) { $t = '`' . $db->real_escape_string($pre . 'stats') . '`';
-    foreach (['hit_browser', 'hit_os', 'hit_country', 'hit_lang', 'hit_domain'] as $c) { $o[$c] = []; if ($r = $db->query("SELECT LEFT($c, 40) v, COUNT(*) n FROM $t GROUP BY v ORDER BY n DESC LIMIT 15")) while ($x = $r->fetch_row()) $o[$c][(string)$x[0]] = (int)$x[1]; }
-    if ($r = $db->query("SELECT SUM(hit_agent = ''), SUM(hit_agent IS NULL), COUNT(*) FROM $t")) $o['agent_empty_null_all'] = $r->fetch_row(); }
-  echo json_encode($o, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit; }
-if (isset($_GET['ndxinv'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
-  [$db, $pre] = ndx_db(); $o = ['found' => (bool)$db, 'tables' => []];
-  if ($db) { $r = $db->query("SHOW TABLES"); while ($r && ($t = $r->fetch_row())) { $t = $t[0]; if (!preg_match('/stat/i', $t) || (strpos($t, $pre) !== 0 && !preg_match('/^ndxz\w*_stats/', $t))) continue;
-      $cols = []; $cr = $db->query("SHOW COLUMNS FROM `" . $db->real_escape_string($t) . "`"); while ($cr && ($cc = $cr->fetch_assoc())) $cols[$cc['Field']] = $cc['Type'];
-      $n = (int)($db->query("SELECT COUNT(*) FROM `$t`")->fetch_row()[0] ?? 0); $span = null;
-      foreach ($cols as $k => $ty) if (preg_match('/date|time/i', $k . ' ' . $ty)) { $q = $db->query("SELECT MIN(`$k`), MAX(`$k`) FROM `$t`"); if ($q) $span = array_merge([$k], (array)$q->fetch_row()); break; }
-      $o['tables'][] = ['name' => preg_replace('/^' . preg_quote($pre, '/') . '/', '…', $t), 'rows' => $n, 'columns' => array_keys($cols), 'span' => $span]; } }
-  echo json_encode($o, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 /* ?vinfo=<film id>: the sizes of a film on Bunny, read only: the qualities offered (the playlist) and the original file's own size (only its header is read) */
-if (isset($_GET['vinfo']) && preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['vinfo'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+if (isset($_GET['vinfo']) && cms_signed() && preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['vinfo'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
   $base = 'https://vz-50877253-d2a.b-cdn.net/' . $_GET['vinfo'] . '/'; $o = ['qualities' => [], 'original' => null];
   $pl = (string)@file_get_contents($base . 'playlist.m3u8', false, stream_context_create(['http' => ['timeout' => 8, 'header' => "Referer: https://jjpo.us/\r\n"]]));
   if (preg_match_all('/RESOLUTION=(\d+x\d+)/', $pl, $m)) $o['qualities'] = array_values(array_unique($m[1]));
@@ -414,7 +410,7 @@ if (isset($_GET['vinfo']) && preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['vinf
     $off = 0; while (($i = strpos($b, 'tkhd', $off)) !== false) { $sz = unpack('N', substr($b, $i - 4, 4))[1] ?? 0; $off = $i + 4;
       if ($sz >= 84 && $i - 4 + $sz <= strlen($b)) { $wh = unpack('Nw/Nh', substr($b, $i - 4 + $sz - 8, 8)); $w = $wh['w'] >> 16; $h = $wh['h'] >> 16; if ($w && $h) { $o['original'] = $w . 'x' . $h; break 2; } } } }
   echo json_encode($o); exit; }
-if (isset($_GET['seoclean'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo (string)@file_get_contents("$HERE/cache/seo-clean.log") ?: '{}'; exit; }
+if (isset($_GET['seoclean']) && cms_signed()) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo (string)@file_get_contents("$HERE/cache/seo-clean.log") ?: '{}'; exit; }
 /* once the root shows the new site, the test addresses lead there (for a while, 302): /s/breath/ to /breath/, /s/fr/ to /fr/, /s/index.php to / */
 if ($RTNEW && !$ATROOT && $BASE !== '/' && !array_intersect(array_keys($_GET), ['hit', 'pdf', 'sitemap', 'b', 'json', 'pfinfo', 'maj', 'refresh'])) {
   header('Location: ' . seo_url('/', $PLANG, $PAGE), true, 302); exit; }

@@ -1,4 +1,11 @@
 <?php
+/* the tools of the CMS (diagnostics, inventories) answer only someone signed in to the CMS: its cookie, checked with the key of secrets.php */
+if (!function_exists('cms_signed')) { function cms_signed() { static $ok = null; if ($ok !== null) return $ok; $ok = false;
+  $f = __DIR__ . '/secrets.php'; if (!is_file($f)) return false; $sec = @include $f; if (!is_array($sec) || empty($sec['key'])) return false;
+  $c = explode('.', (string)($_COOKIE['cms'] ?? '')); if (count($c) !== 3 || (int)$c[0] <= time()) return false;
+  return $ok = hash_equals(hash_hmac('sha256', $c[0] . '.' . $c[1], hex2bin($sec['key'])), $c[2]); } }
+/* a few protections for every answer: no guessing of types, no full address sent to other sites, https only */
+if (!headers_sent()) { header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: strict-origin-when-cross-origin'); if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=31536000'); }
 ini_set('display_errors', '0');   /* a notice of the server's PHP must never get into the page or the data */
 /* jjpo.us : the content of the site, from plain text files.
    Each work is a folder content/<slug>/ with a work.txt (Field: value, fields separated by a line "----").
@@ -27,7 +34,7 @@ function get($url) {
    Inside a visit (index.php sets $DEFER_NET) the page never waits for GitHub: it is built from the copy here,
    and index.php runs content_sync() after the page has left; the next visit has the new texts */
 $src = $HERE . '/content';
-$SYM_ALL = isset($_GET['symall']) || isset($_GET['symdbg']); if ($SYM_ALL) @set_time_limit(180);   /* every axis at once (see sym_pass) */
+$SYM_ALL = (isset($_GET['symall']) || isset($_GET['symdbg'])) && cms_signed(); if ($SYM_ALL) @set_time_limit(180);   /* every axis at once (see sym_pass) */
 function content_sync() {
   global $CFG, $CACHE;
   $src = $CACHE . '/content';
@@ -791,7 +798,7 @@ function reelp() {
 }
 $data['reelp'] = reelp();
 /* content.php?symdbg=<work>: a board of every picture and screen of a work with the axis found (white: kept, grey: refused, and its two scores) */
-if (isset($_GET['symdbg']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['symdbg']) && function_exists('imagecreatetruecolor')) {
+if (isset($_GET['symdbg']) && cms_signed() && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['symdbg']) && function_exists('imagecreatetruecolor')) {
   $w_ = $data['works'][$_GET['symdbg']] ?? null; $dir_ = $CFG['img'] . '/' . ($w_['dir'] ?? ''); $cells = [];
   foreach ((array)($w_['pictures'] ?? []) as $p_) { $b_ = isset($p_['cuts']) ? array_merge([0], $p_['cuts'], [1]) : [0, 1];
     for ($i = 0; $i < count($b_) - 1; $i++) $cells[] = [$p_, $b_[$i], $b_[$i + 1], $i, count($b_) > 2]; }
@@ -805,11 +812,11 @@ if (isset($_GET['symdbg']) && preg_match('/^[a-z0-9-]{1,80}$/', (string)$_GET['s
     imagestring($out_, 3, $ox + 2, $oy + $TH + 6, $p_['n'] . ($multi ? '.' . ($i + 1) : '') . '  a ' . $r_[0] . '  s ' . $r_[1] . '  r ' . $r_[2] . ($kept ? '  KEPT' : ''), $kept ? $wh : $gr); }
   header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
 /* content.php?toobig: the pictures set aside for being too large, and what the server can do (memory, Imagick) */
-if (isset($_GET['toobig'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $ml0 = ini_get('memory_limit'); mem_left();
+if (isset($_GET['toobig']) && cms_signed()) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $ml0 = ini_get('memory_limit'); mem_left();
   echo json_encode(['memory_limit_before' => $ml0, 'memory_limit_now' => ini_get('memory_limit'), 'imagick' => class_exists('Imagick'), 'set_aside' => @json_decode(@file_get_contents($CACHE . '/toobig.json'), true) ?: (object)[]]); exit; }
 /* content.php?coverhunt[=<film id>]: for each film's cover, the closest pictures among those of the site (the works' folders, never the folders inside them)
    and of the old site (files/gimgs): to find a cover's own picture without its title. Read only; text out */
-if (isset($_GET['coverhunt']) && function_exists('imagecreatetruecolor')) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); @set_time_limit(300);
+if (isset($_GET['coverhunt']) && cms_signed() && function_exists('imagecreatetruecolor')) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); @set_time_limit(300);
   $want = preg_match('/^[0-9a-f-]{36}$/', (string)$_GET['coverhunt']) ? $_GET['coverhunt'] : '';
   $cand = []; foreach (glob($CFG['img'] . '/*', GLOB_ONLYDIR) ?: [] as $d_) { if (basename($d_)[0] === '_') continue; foreach (glob($d_ . '/*.{jpg,jpeg,png,JPG}', GLOB_BRACE) ?: [] as $f_) $cand[] = $f_; }
   foreach (glob($CFG['img'] . '/*.{jpg,jpeg,png,JPG}', GLOB_BRACE) ?: [] as $f_) $cand[] = $f_;
@@ -823,7 +830,7 @@ if (isset($_GET['coverhunt']) && function_exists('imagecreatetruecolor')) { head
     echo "$sl_ $g_: " . ($best ? implode('  ', array_map(fn($f_, $dd_) => str_replace([$CFG['img'] . '/', dirname(__DIR__) . '/'], ['img/', ''], $f_) . ' ' . round($dd_, 2), array_keys(array_slice($best, 0, 3, true)), array_slice($best, 0, 3, true))) : '-') . "\n"; }
   exit; }
 /* content.php?posterboard: every film's cover as the site shows it, with its work and film id (to find the ones with a title written over) */
-if (isset($_GET['posterboard']) && function_exists('imagecreatetruecolor')) {
+if (isset($_GET['posterboard']) && cms_signed() && function_exists('imagecreatetruecolor')) {
   $cells = []; foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['plocal'] ?? []) as $g_ => $st_) $cells[] = [$sl_, $g_, $st_];
   $pg_ = max(0, (int)$_GET['posterboard'] - 1); $cells = array_slice($cells, $pg_ * 24, 24);
   $TW = 288; $TH = 162; $cols = 4; $rows = max(1, (int)ceil(count($cells) / $cols)); $out_ = imagecreatetruecolor($cols * ($TW + 8), $rows * ($TH + 30)); $wh = imagecolorallocate($out_, 255, 255, 255);
@@ -831,7 +838,7 @@ if (isset($_GET['posterboard']) && function_exists('imagecreatetruecolor')) {
     imagecopyresampled($out_, $src_, $ox, $oy, 0, 0, $TW, $TH, imagesx($src_), imagesy($src_)); imagestring($out_, 3, $ox + 2, $oy + $TH + 2, $sl_ . (strpos($st_, '-own') ? ' (own)' : ''), $wh); imagestring($out_, 2, $ox + 2, $oy + $TH + 15, $g_, $wh); imagedestroy($src_); }
   header('Content-Type: image/png'); header('Cache-Control: no-store'); imagepng($out_); exit; }
 /* content.php?symall: every work at once; the axes kept, as text to copy (work n[.screen] axis) */
-if (isset($_GET['symall'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
+if (isset($_GET['symall']) && cms_signed()) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
   foreach ($data['works'] as $sl_ => $w_) foreach ((array)($w_['pictures'] ?? []) as $p_) {
     if (isset($p_['axs'])) foreach ($p_['axs'] as $i => $a_) { if ($a_ > 0) echo "$sl_ {$p_['n']}." . ($i + 1) . " $a_\n"; }
     elseif (isset($p_['ax'])) echo "$sl_ {$p_['n']} {$p_['ax']}\n";

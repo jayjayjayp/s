@@ -5,6 +5,7 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    Open it once after putting new pictures in img/ (the CMS calls it by itself after an upload).
    It works by rounds of 20 seconds and starts again by itself until everything is ready. */
 $BUDGET = 20; $PENDING = 0;
+@mkdir(__DIR__ . '/cache', 0755, true); $LOCK_ = @fopen(__DIR__ . '/cache/prepare.lock', 'c'); if (!$LOCK_ || !flock($LOCK_, LOCK_EX | LOCK_NB)) { header('Content-Type: text/plain'); exit('busy'); }   /* one round at a time: a robot cannot pile them up */
 @set_time_limit(60);
 $INCLUDED = true; ob_start(); include __DIR__ . '/content.php'; ob_end_clean();
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
