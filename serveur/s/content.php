@@ -184,7 +184,7 @@ function work($file) {
   /* in Korean, the names of the credits are written in Korean, from content/_site/names.txt */
   global $NAMES;
   $w['credits-kr'] = array_map(function ($line) use ($NAMES) {
-    $p = strpos($line, ' - '); if ($p === false || !$NAMES) return $line;
+    $p = strpos($line, ' - '); if (!$NAMES) return $line; if ($p === false) return $NAMES[trim($line)] ?? $line;   /* a name alone on its line (Afterimage: Emmanuel Wolfs, under With) */
     $who = array_map(fn($n) => $NAMES[trim($n)] ?? trim($n), preg_split('/\s*(?:,|&)\s*/', substr($line, 0, $p)));
     return implode(', ', $who) . substr($line, $p);
   }, $w['credits-kr']);
