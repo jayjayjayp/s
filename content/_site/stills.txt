@@ -77,3 +77,6 @@ retablir-la-communication-par-la-confiance | 3 | e219835b-6ce1-4e92-a41b-14d40f7
 retablir-la-communication-par-la-confiance | 6 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 81.324
 retablir-la-communication-par-la-confiance | 5 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 64.603
 retablir-la-communication-par-la-confiance | 7 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 118.059
+retablir-la-communication-par-la-confiance | 8 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 135.54
+retablir-la-communication-par-la-confiance | 9 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 180.383
+retablir-la-communication-par-la-confiance | 12 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 234.092
