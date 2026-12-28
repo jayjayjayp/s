@@ -463,10 +463,12 @@ function ed_config($slug, $txt) { $EF = [];
     $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
   $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug); $have = array_column(pics($name), 'n'); $SI = [];
   foreach (stills_of($slug) as $n => [$g, $t]) if (in_array($n, $have, true)) foreach ($EF as $i => $x) if ($x['g'] === $g) { $SI[] = ['n' => $n, 'f' => $i + 1, 't' => $t]; break; }
-  /* the captures brought in from grille/<name>/<second>.jpg are red lines too: content.php noted which file each one became (cache/grille.json).
-     They were taken from the first film; those of Vessels of Light come from screen versions that are not the film shown, and have no moment here. */
-  global $CACHE; $st_ = stills_of($slug); if ($name !== 'vessels-of-light' && $EF[0]['g'] !== '') foreach ((array)@json_decode((string)@file_get_contents("$CACHE/grille.json"), true) as $src => $file)
-    if (preg_match('#^grille/' . preg_quote($name, '#') . '/(\d+)\.jpg$#', $src, $m) && preg_match('/--(\d+)[abc]?\.jpg$/i', (string)$file, $mm) && in_array((int)$mm[1], $have, true) && !isset($st_[(int)$mm[1]])) $SI[] = ['n' => (int)$mm[1], 'f' => 1, 't' => (float)$m[1]];
+  /* the captures of grille/<name>/<second>.jpg are red lines too: a picture of the work that is that very file (same fingerprint as on GitHub) was taken at that second,
+     whatever number it has here. They come from the first film; those of Vessels of Light come from screen versions that are not the film shown, and have no moment here. */
+  $st_ = stills_of($slug); $at_ = [];
+  if ($name !== 'vessels-of-light' && $EF[0]['g'] !== '') foreach ((array)gh_tree() as $src => $sha) if (preg_match('#^grille/' . preg_quote($name, '#') . '/(\d+)\.jpg$#', $src, $m)) $at_[$sha] = (float)$m[1];
+  if ($at_) foreach (pics($name) as $x) { global $IMG; if ($x['n'] < 1 || $x['ext'] === 'mp4' || isset($st_[$x['n']])) continue; $c = (string)@file_get_contents("$IMG/$name/" . $x['file']); $h = sha1('blob ' . strlen($c) . "\0" . $c);
+    if (isset($at_[$h])) $SI[] = ['n' => $x['n'], 'f' => 1, 't' => $at_[$h]]; }
   [$sx] = read_file('content/_site/site.txt');
   return ['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
