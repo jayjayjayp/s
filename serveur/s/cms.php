@@ -429,6 +429,7 @@ function openfile($f) { $p = @fileperms($f); if ($p !== false && !($p & 0004)) @
 /* what a clip holds, said under its name: its size and the codec of its pictures (a browser plays H.264 everywhere, not ProRes, and H.265 only on some machines) */
 function clip_info($f) { $n = (int)@filesize($f); if (!$n) return ' · 0 Mo'; $b = (string)@file_get_contents($f, false, null, 0, 4000000); if ($n > 4000000) $b .= (string)@file_get_contents($f, false, null, max(4000000, $n - 4000000));
   $c = ''; foreach (['avc1' => 'H.264', 'avc3' => 'H.264', 'hvc1' => 'H.265', 'hev1' => 'H.265', 'av01' => 'AV1', 'vp09' => 'VP9', 'mp4v' => 'MPEG-4', 'apch' => 'ProRes', 'apcn' => 'ProRes', 'ap4h' => 'ProRes'] as $k => $v) if (strpos($b, $k) !== false) { $c = $v; break; }
+  if ($c === 'H.264' && ($i = strpos($b, 'avcC')) !== false && isset($b[$i + 5])) { $pr = ord($b[$i + 5]); $c .= ' ' . ([66 => 'Baseline', 77 => 'Main', 100 => 'High', 110 => 'High 10 bits', 122 => 'High 4:2:2', 244 => 'High 4:4:4'][$pr] ?? "profil $pr"); }   /* browsers count on 8 bits 4:2:0 (Baseline, Main, High) */
   return ' · ' . max(0.1, round($n / 1e6, 1)) . ' Mo' . ($c !== '' ? ' · ' . $c : ''); }
 /* the making-of and the installation views (-making-1.jpg, -space-1.jpg…): [file, what], in number order, as on the site */
 function extras($name) { global $IMG; $out = ['making' => [], 'space' => []]; if (!$name || !is_dir("$IMG/$name")) return $out;
@@ -1577,7 +1578,8 @@ if ($slug || $site) {
       document.querySelectorAll('#grid video').forEach(v=>{
         let said=false;
         const why=()=>{ if(said) return; said=true; const p=document.createElement('small'); p.style.cssText='display:block;color:#f66'; v.closest('figure').appendChild(p);
-          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?> : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; if(r.status===403) fetch('cms.php?why='+encodeURIComponent(new URL(v.src).pathname.replace(/^.*\/(img\/)/,'$1')),{cache:'no-store',credentials:'same-origin'}).then(a=>a.text()).then(t=>{ const d=document.createElement('pre'); d.style.cssText='font-size:11px;white-space:pre-wrap;max-width:600px;color:#aaa;user-select:all'; d.textContent=t; p.after(d); }); },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
+          const er=v.error? ' ('+v.error.code+(v.error.message? ' : '+v.error.message : '')+')' : ' ('+v.networkState+')';
+          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?>+er : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; if(r.status===403) fetch('cms.php?why='+encodeURIComponent(new URL(v.src).pathname.replace(/^.*\/(img\/)/,'$1')),{cache:'no-store',credentials:'same-origin'}).then(a=>a.text()).then(t=>{ const d=document.createElement('pre'); d.style.cssText='font-size:11px;white-space:pre-wrap;max-width:600px;color:#aaa;user-select:all'; d.textContent=t; p.after(d); }); },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
         v.addEventListener('error',why); if(v.error||v.networkState===3) why();
         v.muted=true; v.play().catch(()=>{});
       });
