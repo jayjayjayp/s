@@ -497,8 +497,8 @@ function ed_config($slug, $txt) { $EF = [];
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'loose' => tr('Without a moment: show it in the film, then click the picture.', 'Sans moment : affiche-la dans le film, puis clique sur l’image.', ''), 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
     'saving' => tr('Saving…', 'Enregistrement…', ''), 'saved' => tr('Saved.', 'Enregistré.', ''), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', ''), 'leave' => tr('Not saved. Close anyway?', 'Pas enregistré. Fermer quand même ?', ''),
     'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
-/* a picture replaced or taken away is kept aside (img/_avant/<work>/), and its sizes are made again */
-function still_away($name, $file) { global $IMG; $b = "$IMG/_avant/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
+/* a picture replaced or taken away is kept aside (img/_trash/<work>/), and its sizes are made again */
+function still_away($name, $file) { global $IMG; $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
 /* a picture with transparency: some pixel not fully opaque, looked for on a small copy */
 function has_alpha($im) {
   $w = imagesx($im); $h = imagesy($im); $k = min(1, 96 / max($w, $h)); $W = max(1, (int)round($w * $k)); $H = max(1, (int)round($h * $k));
@@ -631,7 +631,7 @@ if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8')
    its names, and one timeline: in yellow the passages of the reel (a cue and the seconds kept, the same length for all, Settings), in red the pictures of the grid
    taken from the film. A touch or a slide looks through the film; the + under it add a passage or a picture at the moment shown; a band or a red line is dragged
    to move it, × takes it away. Nothing is written before Save: the pictures are then taken, one by one, from the film's original file when this browser reads it,
-   else from the best level of the stream; a picture moved keeps its number and its place in the grid, the one before is kept aside on the server (img/_avant/).
+   else from the best level of the stream; a picture moved keeps its number and its place in the grid, the one before is kept aside on the server (img/_trash/).
    Keys: Space plays and pauses, the arrows step one frame (a red line chosen follows), with Shift one second; Delete takes the chosen one away. */
 window.JJED=function(box,C){
   const T=C.T, L=+C.len||10, U=C.base||'cms.php', $=s=>box.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -1080,7 +1080,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
-        if ($p && !empty($_POST['del'])) {         /* the bin: the picture goes to img/_avant/<work>/, never erased; its star, eye and place in the film go with it */
+        if ($p && !empty($_POST['del'])) {         /* the bin: the picture goes to img/_trash/<work>/, never erased; its star, eye and place in the film go with it */
           $film = false;
           if (!still_away($name, $p['file'])) $msg = tr('The server did not let the picture be removed.', 'Le serveur n’a pas laissé supprimer l’image.', '');
           elseif (!array_filter(all_pics($name), fn($x) => $x['key'] === $p['key'])) {   /* no other file holds the same number (a clip and a picture can share one) */
@@ -1451,7 +1451,7 @@ if ($slug || $site) {
         /* the pictures of the film in the order of the film (the first film, then the next); those without a known moment stay first, as numbered */
         $at_ = []; foreach (($EC['stills'] ?? []) as $w_) $at_[$w_['n']] = [$w_['f'], $w_['t']];
         usort($by_['grid'], fn($a, $b) => (($a['clip'] ? null : ($at_[$a['n']] ?? null)) ?? [0, 0]) <=> (($b['clip'] ? null : ($at_[$b['n']] ?? null)) ?? [0, 0])); ?>
-      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin moves the picture to img/_avant. Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est rangée dans img/_avant. Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
+      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin moves the picture to img/_trash. Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est rangée dans img/_trash. Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
       <div id="grid">
       <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];

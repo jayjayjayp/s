@@ -181,7 +181,7 @@ function grille_import($tree) {
     $top = 0; $q = preg_quote($name, '/');
     foreach (array_merge(glob($dir . '/*') ?: [], glob($CFG['img'] . '/*' . $name . '-*') ?: []) as $e)
       if (preg_match('/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)[ABCabc]?(\d+)[abcABC]?\.\w+$/i', basename($e), $mm)) $top = max($top, (int)$mm[1]);
-    foreach (array_merge(glob($dir . '/*.jpg') ?: [], glob($CFG['img'] . '/_avant/' . $name . '/*.jpg') ?: []) as $e) if (filesize($e) - (tm_read($e)[1] ?? 0) === strlen($jpg) && md5(tm_strip((string)file_get_contents($e))) === md5($jpg)) { $done[$f['path']] = basename($e); continue 2; }   /* already there: a lost list never brings it in twice */
+    foreach (array_merge(glob($dir . '/*.jpg') ?: [], glob($CFG['img'] . '/_trash/' . $name . '/*.jpg') ?: [], glob($CFG['img'] . '/_avant/' . $name . '/*.jpg') ?: []) as $e) if (filesize($e) - (tm_read($e)[1] ?? 0) === strlen($jpg) && md5(tm_strip((string)file_get_contents($e))) === md5($jpg)) { $done[$f['path']] = basename($e); continue 2; }   /* already there: a lost list never brings it in twice */
     $dest = $dir . '/jean-julien-pous--' . $name . '--' . ($top + 1) . '.jpg';
     if (file_exists($dest) || @file_put_contents($dest, $jpg, LOCK_EX) === false) continue;
     $done[$f['path']] = basename($dest);
@@ -491,7 +491,7 @@ $LOOKS = @json_decode(@file_get_contents($CACHE . '/looks.json'), true) ?: []; $
 register_shutdown_function(function () { global $LOOKS, $NEWLOOKS, $CACHE; if ($NEWLOOKS) @file_put_contents($CACHE . '/looks.json', json_encode($LOOKS)); });
 /* $ext: 'img' for the pictures (JPG, PNG or WebP), 'mp4' for the clips */
 /* twice the same picture of the grid, byte for byte, under two numbers (JJ, 28/12): one stays (one marked a, b, c first, else the
-   lowest number), the others are put aside in img/_avant/<work>/, never erased */
+   lowest number), the others are put aside in img/_trash/<work>/, never erased */
 function dedupe($dir, $aside, $name) {
   $re = '/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)[abc]?(\d+)([abc]?)\.(?:jpe?g|png|webp)$/i'; $by = [];
   foreach (scandir($dir) ?: [] as $b) if (preg_match($re, $b, $m) && is_file("$dir/$b")) $by[filesize("$dir/$b") - (tm_read("$dir/$b")[1] ?? 0)][] = [$m[2] === '' ? 1 : 0, (int)$m[1], $b];
@@ -503,7 +503,7 @@ function pictures($name, $exclude, $ext, $names = []) {
   $out = []; $seen = [];
   if (!$name) return $out;
   $dir = imgdir($name); $q = preg_quote($name, '/'); $img = $ext === 'img'; $re = $img ? '(' . PICEXT . ')' : '(mp4)';
-  if ($img && $dir !== '') dedupe($CFG['img'] . '/' . $dir, $CFG['img'] . '/_avant/' . $name, $name);
+  if ($img && $dir !== '') dedupe($CFG['img'] . '/' . $dir, $CFG['img'] . '/_trash/' . $name, $name);
   /* only the files of the work's folder itself: a folder put inside it is never read (glob does not go down into it, and is_file leaves out a folder whose name looks like a picture) */
   $files = array_filter(glob($CFG['img'] . "/" . $dir . ($dir !== '' ? '*.*' : "*$name-*.*")) ?: [], 'is_file');   /* in the work's own folder, every file, whatever its name (27/12) */ $loose = 0;
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */

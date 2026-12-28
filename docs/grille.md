@@ -15,7 +15,7 @@ Ces règles valent pour toutes les œuvres. Le code qui les applique : `index.ht
 7. Une image marquée `a` (`--3a.jpg`) peut prendre toute la largeur, dans la limite de la règle 3 bis ; une seule par planche, les autres images marquées `a` prennent de grandes cases parmi les autres (jamais une pile d'images pleine largeur).
 8. Les sous-dossiers de `img` ne sont jamais chargés.
 9. Une grille vise 8 images (JJ, 28/12) : une par fichier, tirées parmi celles de l'œuvre ; une de plus seulement quand il le faut pour ne laisser aucun vide.
-10. Deux fichiers identiques sous deux numéros : un seul reste, les autres sont mis de côté dans `img/_avant/<œuvre>/`.
+10. Deux fichiers identiques sous deux numéros : un seul reste, les autres sont mis de côté dans `img/_trash/<œuvre>/`.
 
 11. Une case carrée recadre l'image là où le carré a été posé dans le CMS (`content/_site/squares.txt`) ; ce choix passe avant le sujet trouvé par le serveur et avant l'axe. Il ne change ni la mise en page ni les affiches.
 
