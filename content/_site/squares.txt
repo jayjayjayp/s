@@ -37,3 +37,4 @@ voyage-et-rencontre-de-la-delegation-diplomatique | 6 | 0.7406 | 0.5000
 voyage-et-rencontre-de-la-delegation-diplomatique | 7 | 0.3781 | 0.5000
 voyage-et-rencontre-de-la-delegation-diplomatique | 8 | 0.4125 | 0.5000
 voyage-et-rencontre-de-la-delegation-diplomatique | 9 | 0.7760 | 0.5000
+voyage-et-rencontre-de-la-delegation-diplomatique | 10 | 0.4677 | 0.5000
