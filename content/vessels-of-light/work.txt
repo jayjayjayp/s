@@ -65,8 +65,5 @@ Emmanuel Wolfs - 공동 작업
 IMAGES
 vessels-of-light
 
-HIDE
-3
-
 OLD URL
 installations/vessels-of-light
