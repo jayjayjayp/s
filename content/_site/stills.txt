@@ -97,3 +97,11 @@ a-collectors-mind | 2 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 145.75
 a-collectors-mind | 4 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 210.977
 a-collectors-mind | 5 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 215.486
 a-collectors-mind | 6 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 221.193
+a-collectors-mind | 7 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 226.302
+a-collectors-mind | 8 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 247.416
+a-collectors-mind | 9 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 254.568
+a-collectors-mind | 10 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 267.169
+a-collectors-mind | 11 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 299.863
+a-collectors-mind | 12 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 305.312
+a-collectors-mind | 13 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 330.172
+a-collectors-mind | 15 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 351.628
