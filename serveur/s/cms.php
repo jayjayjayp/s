@@ -839,6 +839,21 @@ if (isset($_GET['edges'])) { header('Content-Type: application/json; charset=utf
       if ($C_[$k_]) $o_[$x_['file']] = $C_[$k_]; }
     if ($new_) @file_put_contents($cf_, json_encode($C_), LOCK_EX); }
   echo json_encode((object)$o_); exit; }
+/* why the server refuses a clip: cms.php?why=img/<work>/<file>.mp4, for JJ only: the rights of the file and its folders, what the server answers to itself,
+   and the lines of the .htaccess files above it that can refuse */
+if (isset($_GET['why'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); if (!signed_in()) { http_response_code(403); exit; }
+  if (!preg_match('#^img/([a-z0-9\-]+)/([\w\-]+\.mp4)$#i', (string)$_GET['why'], $m_)) exit('-');
+  $f_ = "$IMG/$m_[1]/$m_[2]"; $o_ = [];
+  foreach (['file' => $f_, 'folder' => "$IMG/$m_[1]", 'img' => $IMG] as $k_ => $p_) $o_[] = "$k_ " . (file_exists($p_) ? substr(sprintf('%o', fileperms($p_)), -3) : 'missing');
+  $dir_ = rtrim(dirname((string)$_SERVER['SCRIPT_NAME']), '/');
+  foreach (['mp4' => "img/$m_[1]/$m_[2]", 'jpg' => ($j_ = glob("$IMG/$m_[1]/*.jpg")) ? "img/$m_[1]/" . basename($j_[0]) : ''] as $k_ => $u_) { if ($u_ === '') continue;
+    foreach (['' => '', ' with referer' => "Referer: https://jjpo.us$dir_/cms.php\r\n"] as $rk_ => $rh_) { $http_response_header = [];
+      @file_get_contents("https://jjpo.us$dir_/$u_", false, stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true, 'header' => "Range: bytes=0-99\r\nUser-Agent: Mozilla/5.0\r\n" . $rh_]]), 0, 100);
+      $o_[] = "$k_$rk_: " . ($http_response_header[0] ?? 'no answer'); } }
+  foreach (["$IMG/$m_[1]", $IMG, __DIR__, dirname(__DIR__)] as $i_ => $d_) { $h_ = "$d_/.htaccess"; if (!is_file($h_)) continue;
+    $L_ = preg_grep('/mp4|media|video|referer|deny|require|forbid|\[.*\bF\b.*\]|403|FilesMatch|<Files/i', (array)file($h_, FILE_IGNORE_NEW_LINES));
+    $o_[] = '.htaccess ' . ['of the work', 'of img', 'of s', 'of the site'][$i_] . ':'; foreach (array_slice($L_, 0, 30) as $l_) $o_[] = '  ' . mb_substr(trim($l_), 0, 160); }
+  echo implode("\n", $o_); exit; }
 /* the old text of a work, read (never written) in Indexhibit: cms.php?oldtext=<part of its address>, for JJ only, to bring a work over to the new site */
 if (isset($_GET['oldtext'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex'); if (!signed_in()) { http_response_code(403); exit; }
   $w_ = preg_replace('/[^a-z0-9-]/', '', strtolower((string)$_GET['oldtext'])); if (strlen($w_) < 4 || !function_exists('ndx_db')) exit('-');
@@ -1558,7 +1573,7 @@ if ($slug || $site) {
       document.querySelectorAll('#grid video').forEach(v=>{
         let said=false;
         const why=()=>{ if(said) return; said=true; const p=document.createElement('small'); p.style.cssText='display:block;color:#f66'; v.closest('figure').appendChild(p);
-          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?> : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
+          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?> : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; if(r.status===403) fetch('cms.php?why='+encodeURIComponent(new URL(v.src).pathname.replace(/^.*\/(img\/)/,'$1')),{cache:'no-store',credentials:'same-origin'}).then(a=>a.text()).then(t=>{ const d=document.createElement('pre'); d.style.cssText='font-size:11px;white-space:pre-wrap;max-width:600px;color:#aaa;user-select:all'; d.textContent=t; p.after(d); }); },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
         v.addEventListener('error',why); if(v.error||v.networkState===3) why();
         v.muted=true; v.play().catch(()=>{});
       });
