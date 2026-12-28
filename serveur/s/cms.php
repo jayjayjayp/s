@@ -215,15 +215,29 @@ if (isset($_GET['pdf'])) {
 
 /* ---------- GitHub ---------- */
 function gh($method, $path, $body = null, $timeout = 15) {
-  global $TOKEN;
-  $ctx = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => $timeout,
-    'header' => "User-Agent: jjpo.us cms\r\nAccept: application/vnd.github+json\r\nAuthorization: Bearer $TOKEN\r\nContent-Type: application/json\r\n",
-    'content' => $body === null ? null : json_encode($body)]]);
-  $r = @file_get_contents('https://api.github.com/repos/' . REPO . '/' . $path, false, $ctx);
+  global $TOKEN; static $ch = null;
+  if ($method !== 'GET') gh_tree(true);   /* something is being written: the list of the files is read again */
+  $head = ['User-Agent: jjpo.us cms', 'Accept: application/vnd.github+json', "Authorization: Bearer $TOKEN", 'Content-Type: application/json'];
+  $url = 'https://api.github.com/repos/' . REPO . '/' . $path;
+  if (function_exists('curl_init')) {   /* the same connection for every call of a page: only the first one has to open it */
+    if ($ch === null) $ch = curl_init(); else curl_reset($ch);
+    curl_setopt_array($ch, [CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $head, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_ENCODING => '']);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    $r = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    return [$code, $r ? json_decode($r, true) : null];
+  }
+  $ctx = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => $timeout, 'header' => implode("\r\n", $head) . "\r\n", 'content' => $body === null ? null : json_encode($body)]]);
+  $r = @file_get_contents($url, false, $ctx);
   $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);   /* the old variable is deprecated in PHP 8.5 */
   $code = isset($hd[0]) && preg_match('/\s(\d{3})\s/', $hd[0], $m) ? (int)$m[1] : 0;
   return [$code, $r ? json_decode($r, true) : null];
 }
+/* every file of the repository and its fingerprint, asked once per page: a file whose text is already here is not asked again.
+   null when GitHub does not give the whole list (read_file then asks for the file itself) */
+function gh_tree($forget = false) { static $t = false; if ($forget) { $t = false; return null; }
+  if ($t === false) { [$c, $j] = gh('GET', 'git/trees/' . BRANCH . '?recursive=1'); $t = null;
+    if ($c === 200 && isset($j['tree']) && empty($j['truncated'])) { $t = []; foreach ($j['tree'] as $f) if ($f['type'] === 'blob') $t[$f['path']] = $f['sha']; } }
+  return $t; }
 /* the translation routine (a Claude routine's Fire address and its own token, given in the settings): called once, about two minutes after the last
    save that leaves a translation waiting, never while the previous call is recent; tried again once after 15 minutes if something still waits.
    It only says that the list changed: no text is sent. cache/fire.json keeps the times */
@@ -273,9 +287,13 @@ function tr_queue($s) { global $CACHE; $q = [];
 if (!function_exists('put_whole')) { function put_whole($dest, $txt) { @mkdir(dirname($dest), 0755, true); $tmp = $dest . '.tmp-' . bin2hex(random_bytes(4));
   if (@file_put_contents($tmp, $txt) !== strlen($txt) || !@rename($tmp, $dest)) { @unlink($tmp); return false; } return true; } }
 function read_file($path) {                       /* [text, sha], or [null, null] when the file is not there */
+  global $CACHE; $tree = gh_tree();
+  if ($tree !== null) { if (!isset($tree[$path])) return [null, null]; $sha = $tree[$path];
+    foreach (["$CACHE/blobs/$sha", "$CACHE/$path"] as $f) if (is_file($f)) { $c = (string)file_get_contents($f); if (sha1('blob ' . strlen($c) . "\0" . $c) === $sha) return [$c, $sha]; } }
   [$code, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
   if ($code !== 200 || !isset($j['content'])) return [null, null];
-  return [base64_decode($j['content']), $j['sha']];
+  $c = base64_decode($j['content']); put_whole("$CACHE/blobs/{$j['sha']}", $c);
+  return [$c, $j['sha']];
 }
 function write_file($path, $text, $sha, $msg) {
   global $CACHE;
@@ -475,13 +493,14 @@ function sets_put($a) { global $CACHE; $c = st_settings(); foreach ($a as $k => 
 const PDFN = ['portfolio' => 'Portfolio', 'cv' => 'CV'];
 function pdf_name($k, $l) { return 'Jean-Julien-Pous-' . PDFN[$k] . '-' . strtoupper($l) . '.pdf'; }
 function pdf_state() {
-  global $CACHE; $f = "$CACHE/pdfstate.json"; $j = json_decode((string)@file_get_contents($f), true);
-  if (is_array($j) && time() - ($j['t'] ?? 0) < 900) return $j['p'];
-  $p = []; $any = false;
-  foreach (array_keys(PDFN) as $k) foreach (['fr', 'en', 'kr'] as $l) {
-    [$c, $r] = gh('GET', 'commits?path=' . rawurlencode('pdf/' . pdf_name($k, $l)) . '&sha=' . BRANCH . '&per_page=1');
-    $d = $c === 200 && isset($r[0]['commit']['committer']['date']) ? strtotime($r[0]['commit']['committer']['date']) : 0; $p["$k-$l"] = $d; if ($d) $any = true; }
-  if ($any) file_put_contents($f, json_encode(['t' => time(), 'p' => $p]));
+  global $CACHE; $f = "$CACHE/pdfdates.json"; $j = json_decode((string)@file_get_contents($f), true) ?: []; $tree = gh_tree(); $p = []; $ch = false;
+  foreach (array_keys(PDFN) as $k) foreach (['fr', 'en', 'kr'] as $l) { $path = 'pdf/' . pdf_name($k, $l); $was = $j["$k-$l"] ?? null;
+    $sha = $tree === null ? ($was[0] ?? '') : ($tree[$path] ?? '');
+    if ($was && $was[0] === $sha && $was[1]) { $p["$k-$l"] = $was[1]; continue; }
+    if ($sha === '') { $p["$k-$l"] = 0; continue; }
+    [$c, $r] = gh('GET', 'commits?path=' . rawurlencode($path) . '&sha=' . BRANCH . '&per_page=1');
+    $d = $c === 200 && isset($r[0]['commit']['committer']['date']) ? strtotime($r[0]['commit']['committer']['date']) : 0; $p["$k-$l"] = $d; if ($d) { $j["$k-$l"] = [$sha, $d]; $ch = true; } }
+  if ($ch) file_put_contents($f, json_encode($j));
   return $p;
 }
 /* one language at a time: FR EN 한 above the fields, the other languages kept in the form (hidden), so nothing is lost when saving.
@@ -528,10 +547,13 @@ function new_maj() {
   if (strpos($h, 'MAJ-PAGE-OK') === false && is_file("$bak/maj.php.bak")) $put(file_get_contents("$bak/maj.php.bak"));
 }
 /* the last version on GitHub and the one installed: a dot on the update sign when they differ (GitHub read at most every ten minutes) */
-function maj_state() { global $HERE, $CACHE; $f = "$CACHE/latest.json"; $j = json_decode((string)@file_get_contents($f), true);
-  if (!is_array($j) || time() - (int)($j['t'] ?? 0) > 600) { $j = ['t' => time(), 'sha' => git_head() ?: ($j['sha'] ?? '')]; @file_put_contents($f, json_encode($j)); }
+function maj_state($ask = false) { global $HERE, $CACHE; $f = "$CACHE/latest.json"; $j = json_decode((string)@file_get_contents($f), true); if (!is_array($j)) $j = ['t' => 0, 'sha' => ''];
+  $old = time() - (int)($j['t'] ?? 0) > 600;
+  if ($ask && $old) { $j = ['t' => time(), 'sha' => git_head() ?: ($j['sha'] ?? '')]; @file_put_contents($f, json_encode($j)); }
   $v = json_decode((string)@file_get_contents("$HERE/maj-sauvegarde/version.json"), true); $have = is_array($v) ? (string)($v['sha'] ?? '') : '';
-  return ['latest' => $j['sha'], 'have' => $have]; }
+  return ['latest' => $j['sha'], 'have' => $have, 'old' => $old && !$ask]; }
+/* cms.php?latest: asked by the page once it is shown, when what is kept is more than ten minutes old */
+if (isset($_GET['latest']) && signed_in()) { $m_ = maj_state(true); header('Content-Type: application/json'); echo json_encode(['new' => (bool)($m_['latest'] && $m_['latest'] !== $m_['have'])]); exit; }
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */
 if (($_GET['maj'] ?? '') === 'json' && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); @unlink("$CACHE/latest.json");   /* the dot of the update sign looks again */ header('Content-Type: application/json'); echo json_encode(['ok' => true]); exit; }
 if (isset($_GET['maj']) && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Location: maj.php'); exit; }
@@ -578,7 +600,7 @@ function bunny_state() {
 }
 
 /* ---------- the passage and picture editor of a work page: its script (cms.php?js=editor), the same for all ---------- */
-if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: public, max-age=300'); header('X-Content-Type-Options: nosniff');
+if (isset($_GET['js'])) { header('Content-Type: text/javascript; charset=utf-8'); header('Cache-Control: public, max-age=' . (isset($_GET['v']) ? '31536000, immutable' : '300')); header('X-Content-Type-Options: nosniff');
   echo <<<'JS'
 /* The film of a work, corrected where it plays: on its page of the site (the pencil over the player) and in the CMS. JJED(box, config) puts there the film,
    its names, and one timeline: in yellow the passages of the reel (a cue and the seconds kept, the same length for all, Settings), in red the pictures of the grid
@@ -1279,7 +1301,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
-  echo langbar(); echo '<button type="button" id="undo"' . (undo_state() ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
+  echo langbar(); echo '<button type="button" id="undo"' . (undo_state() ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? tr('Install the CMS', 'Installer le CMS', 'CMS 설치') : tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰'); ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -1378,7 +1400,7 @@ if ($slug || $site) {
       <div id="grid">
       <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
-        if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/1600/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
+        if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/960/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         $u_ .= '?v=' . (int)@filemtime("$IMG/$name/" . $x['file']);
         echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
