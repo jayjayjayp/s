@@ -136,7 +136,7 @@ function grille_import($tree) {
     $top = 0; $q = preg_quote($name, '/');
     foreach (array_merge(glob($dir . '/*') ?: [], glob($CFG['img'] . '/*' . $name . '-*') ?: []) as $e)
       if (preg_match('/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)[ABCabc]?(\d+)[abcABC]?\.\w+$/i', basename($e), $mm)) $top = max($top, (int)$mm[1]);
-    foreach (glob($dir . '/*.jpg') ?: [] as $e) if (filesize($e) === strlen($jpg) && md5_file($e) === md5($jpg)) { $done[$f['path']] = basename($e); continue 2; }   /* already there: a lost list never brings it in twice */
+    foreach (array_merge(glob($dir . '/*.jpg') ?: [], glob($CFG['img'] . '/_avant/' . $name . '/*.jpg') ?: []) as $e) if (filesize($e) === strlen($jpg) && md5_file($e) === md5($jpg)) { $done[$f['path']] = basename($e); continue 2; }   /* already there: a lost list never brings it in twice */
     $dest = $dir . '/jean-julien-pous--' . $name . '--' . ($top + 1) . '.jpg';
     if (file_exists($dest) || @file_put_contents($dest, $jpg, LOCK_EX) === false) continue;
     $done[$f['path']] = basename($dest);

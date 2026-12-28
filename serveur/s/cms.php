@@ -993,7 +993,22 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
-        if ($p) {
+        if ($p && !empty($_POST['del'])) {         /* the bin: the picture goes to img/_avant/<work>/, never erased; its star, eye and place in the film go with it */
+          $film = false;
+          if (!still_away($name, $p['file'])) $msg = tr('The server did not let the picture be removed.', 'Le serveur n’a pas laissé supprimer l’image.', '');
+          elseif (!array_filter(all_pics($name), fn($x) => $x['key'] === $p['key'])) {   /* no other file holds the same number (a clip and a picture can share one) */
+            $files = []; $was = []; $t2 = $txt; foreach (['HIDE', 'STAR'] as $H) { $l = marks($t2, $H); if (in_array($p['key'], $l, true)) $t2 = set_field($t2, $H, implode(', ', array_diff($l, [$p['key']]))); }
+            if ($t2 !== $txt) { $files["content/$slug/work.txt"] = $t2; $was["content/$slug/work.txt"] = $sha; }
+            if ($p['n'] > 0 && !$p['clip']) { [$st, $ssha] = read_file('content/_site/stills.txt'); $lines = preg_split('/\r\n|\n|\r/', rtrim((string)$st));
+              $keep = array_values(array_filter($lines, function ($l) use ($slug, $p) { $c = array_map('trim', explode('|', $l)); return !(count($c) > 1 && $c[0] === $slug && (int)$c[1] === $p['n']); }));
+              if (count($keep) < count($lines)) { $film = true; $files['content/_site/stills.txt'] = implode("\n", $keep) . "\n"; $was['content/_site/stills.txt'] = $ssha; } }
+            if ($files) { $GLOBALS['NOUNDO'] = 1; $msg = write_files($files, "CMS: $slug picture removed", $was); if (!$msg) $txt = $t2; }
+          }
+          if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+            echo json_encode($msg ? ['ok' => false, 'msg' => $msg, 'gone' => !is_file("$dir/" . $p['file'])] : ['ok' => true, 'film' => $film], JSON_UNESCAPED_UNICODE); exit; }
+          if (!$msg) { header("Location: cms.php?w=$slug#pictures"); exit; }
+        }
+        elseif ($p) {
           foreach (['hide' => 'HIDE', 'star' => 'STAR'] as $k => $H) if (isset($_POST[$k])) {   /* the eye (hidden) and the star (important): one tap puts the number in or takes it out */
             $l = marks($txt, $H); $l = in_array($p['key'], $l, true) ? array_values(array_diff($l, [$p['key']])) : array_merge($l, [$p['key']]); natsort($l);
             $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, $H, implode(', ', $l)), $sha, "CMS: $slug " . $k);
@@ -1145,6 +1160,8 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 #undo{all:unset;cursor:pointer;color:#999;font-size:14px;margin-left:1.4em}#undo[hidden]{display:none}#undo:hover{color:#fff}#autos{color:#999;font-size:13px;margin-left:1em;transition:opacity .4s;opacity:0}
 .pics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.pics figure{margin:0}.pics figure>div{position:relative;height:170px;min-width:96px;background:#111}.pics img,.pics video{height:170px;width:auto;max-width:100%;display:block;object-fit:contain}
 .pics span{position:absolute;right:0;bottom:0;display:flex;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #0009)}.pics span button{all:unset;cursor:pointer;width:22px;height:22px;padding:11px;line-height:0;color:#fff;opacity:.85}.pics span button:hover{opacity:1}.pics svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.pics .on svg{fill:currentColor}.pics .x{display:none}.pics .off .x{display:inline}.pics .off img,.pics .off video{opacity:.25}
+#grid .pics{display:block}#grid .pics figure{margin:0 0 22px}#grid .pics figure>div{height:auto;width:fit-content;max-width:100%;min-width:140px;overflow:hidden}#grid .pics img,#grid .pics video{height:auto;width:auto;max-width:100%;max-height:85vh}
+#grid .pics .sq{display:none;position:absolute;box-sizing:border-box;border:1px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.5);cursor:grab}#grid .pics .sq:active{cursor:grabbing}#grid .pics span{z-index:2}
 .pics select{all:unset;cursor:pointer;color:#888;font-size:13px;line-height:26px}.pics select:hover{color:#fff}.pics option{background:#111;color:#fff}
 .fields .fld{margin:0 0 24px}.fields label{display:block;color:#aaa;font-size:14px;margin-bottom:6px}.fields .fld>label{display:inline}
 .lt{display:flex;gap:1.1em;margin:.3em 0 .7em;font-size:15px}.lt button{all:unset;cursor:pointer;color:#777;padding:2px 0}.lt button.on{color:#fff;border-bottom:1px solid #fff}.lt i{font-style:normal;color:#666;font-size:12px;margin-left:.35em}
@@ -1318,24 +1335,36 @@ if ($slug || $site) {
       </script>
       <?php /* every picture, by kind, with the same star and eye as on the page; the size on the grid under it */
         $STAR_ = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>'; $EYE_ = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line class="x" x1="4" y1="20" x2="20" y2="4"/></svg>';
+        $BIN_ = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>';
         $hd_ = marks($txt, 'HIDE'); $st_ = marks($txt, 'STAR'); $by_ = ['grid' => [], 'space' => [], 'making' => []]; foreach (all_pics($name) as $x) $by_[$x['kind']][] = $x; ?>
-      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?></small></p>
+      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin moves the picture to img/_avant. The square is only a preview of a square crop: drag it, nothing is saved.', 'Corbeille : l’image est rangée dans img/_avant. Le carré est un simple aperçu de recadrage : fais-le glisser, rien n’est enregistré.', '') ?></small></p>
       <div id="grid">
       <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
-        $of_ = in_array($x['key'], $hd_, true); $u_ = $x['clip'] ? "img/$name/" . $x['file'] : thumb($name, $x['file']);
+        $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
+        if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/1600/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
-          . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button></span></div>';
+          . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
         if ($x['n'] && !$x['clip']) { echo '<select aria-label="' . tr('Size', 'Taille', '') . '">'; foreach (['' => tr('Normal size', 'Taille normale', ''), 'b' => tr('Large', 'Grande', ''), 'a' => tr('Full width', 'Pleine largeur', ''), 'c' => tr('Small', 'Petite', '')] as $v_ => $l_) echo '<option value="' . $v_ . '"' . ($x['p'] === $v_ ? ' selected' : '') . '>' . $l_ . '</option>'; echo '</select>'; }
         echo '</figure>'; } echo '</div>'; } ?>
       </div>
       <script>
-      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>;
+      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove this picture?', 'Supprimer cette image ?', '이 이미지를 삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
         const say=t=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=.7; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,1800); };
         let q=Promise.resolve();   /* one at a time: each one is a new version of the same file */
-        const send=(fg,k,v,back)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);
-          try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
+        const send=(fg,k,v,back,done)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);
+          try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(a.gone) fg.remove(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; if(done) done(a); say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
           catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO); } }); };
-        box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'), hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
+        box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'); if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ fg.remove(); if(a.film) location.reload(); }); } return; }
+          const hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
+        /* the square: as large as the picture allows, slid along its free side; sizes in %, so it follows the window */
+        box.querySelectorAll('figure>div>img').forEach(im=>{ const sq=document.createElement('i'); sq.className='sq'; im.after(sq);
+          const set=()=>{ const W=im.naturalWidth, H=im.naturalHeight; if(!W) return; const w=Math.min(1,H/W)*100, h=Math.min(1,W/H)*100;
+            Object.assign(sq.style,{display:'block',width:w+'%',height:h+'%',left:(100-w)/2+'%',top:(100-h)/2+'%',touchAction:W>H?'pan-y':'none'}); };
+          im.addEventListener('load',set); if(im.complete) set();
+          sq.addEventListener('pointerdown',e=>{ e.preventDefault(); sq.setPointerCapture(e.pointerId); const r=im.getBoundingClientRect(), x=e.clientX, y=e.clientY, l=parseFloat(sq.style.left), t=parseFloat(sq.style.top), mx=100-parseFloat(sq.style.width), my=100-parseFloat(sq.style.height);
+            const move=m=>{ sq.style.left=Math.max(0,Math.min(mx,l+(m.clientX-x)/r.width*100))+'%'; sq.style.top=Math.max(0,Math.min(my,t+(m.clientY-y)/r.height*100))+'%'; };
+            const up=()=>{ sq.removeEventListener('pointermove',move); sq.removeEventListener('pointerup',up); sq.removeEventListener('pointercancel',up); };
+            sq.addEventListener('pointermove',move); sq.addEventListener('pointerup',up); sq.addEventListener('pointercancel',up); }); });
         box.addEventListener('change',e=>{ const s=e.target; if(s.tagName!=='SELECT') return; const o=[...s.options].find(x=>x.defaultSelected); send(s.closest('figure'),'size',s.value,()=>{ if(o) s.value=o.value; }); }); })();
       </script>
       <?php if (isset($_GET['prep'])) { ?><script>
