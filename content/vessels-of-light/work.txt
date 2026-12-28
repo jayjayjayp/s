@@ -66,7 +66,7 @@ IMAGES
 vessels-of-light
 
 HIDE
-3, 4
+3
 
 OLD URL
 installations/vessels-of-light
