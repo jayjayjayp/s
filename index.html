@@ -359,7 +359,7 @@ const AB=window.SITE_ASSETS||(location.hostname==='jjpo.us'?'/s/':BASE);   /* th
 const IMG=AB+'img/';
 /* the pictures exist in several sizes (img/_t/<width>/, made by content.php): the smallest that fills px pixels of screen */
 let WEBP=false; const DPR=Math.min(2,devicePixelRatio||1);
-const sized=(fn,sizes,px,a,nb)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR; const w=sizes.find(s=>s>=px*0.92)||(nb? sizes[sizes.length-1] : 0);   /* nb: a very large original, never sent: its largest size */
+const sized=(fn,sizes,px,a,nb)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR; const top=sizes[sizes.length-1], w=sizes.find(s=>s>=px*0.92)||(nb||top>=1600? top : 0);   /* from 1600 up, the heavy original is never sent (JJ, 28/12) */   /* nb: a very large original, never sent: its largest size */
   return w? IMG+'_t/'+w+'/'+fn.replace(/\.(jpe?g|png|webp)$/i, WEBP?'.webp':a?'.png':'.jpg') : ''; };   /* larger than the largest size: the picture itself; with transparency, PNG where WebP is not read */
 const pad=n=>String(n).padStart(2,'0');
 const L={
@@ -927,10 +927,10 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   (function tick(now){ const want= loaded?1 : 0.85*(1-Math.exp(-(now-t0)/2200)); shown+=Math.max(0,want-shown)*0.07; if(loaded&&want-shown<0.004) shown=1;
     draw(shown);
     if(shown>=1){ fin(); return; } requestAnimationFrame(tick); })(t0);
-  let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; draw(1); m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); later(()=>{ const sv=$('svg',c); if(sv) sv.remove(); if(!clip) m.decoding='sync'; },800); };   /* once there, nothing of the loading stays: no line to draw again */
+  let m; const fin=()=>{ if(c.classList.contains('done')) return; shown=1; draw(1); m.classList.add('ok'); c.classList.add('done'); if(clip) vidObs.observe(m); const sv=$('svg',c); if(sv) sv.remove(); later(()=>{ if(!clip) m.decoding='sync'; },800); };   /* once there, nothing of the loading stays: no line to draw again */
   if(clip){ m=document.createElement('video'); if(c.dataset.poster){ m.poster=c.dataset.poster; m.classList.add('ok'); } m.muted=true; m.loop=true; m.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>m.setAttribute(x,'')); m.preload='auto'; m.setAttribute('aria-label',c.dataset.alt);
-    m.addEventListener(IOS? 'loadedmetadata' : 'loadeddata',()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.poster){ const im=new Image(); im.className='ok'; im.alt=c.dataset.alt; im.src=c.dataset.poster; m.replaceWith(im); c.classList.add('done'); } else if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
-  else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220){ m.classList.add('now'); fin(); } else later(fin,1500); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
+    m.addEventListener(IOS? 'loadedmetadata' : 'loadeddata',()=>{ loaded=true; if(performance.now()-t0<220) m.classList.add('now'); fin(); },{once:true}); m.addEventListener('error',()=>{ if(c.dataset.poster){ const im=new Image(); im.className='ok'; im.alt=c.dataset.alt; im.src=c.dataset.poster; m.replaceWith(im); c.classList.add('done'); } else if(c.dataset.reel){ const im=new Image(); im.className='ok'; im.src=c.dataset.u.replace(/\.mp4$/,'.jpg'); m.replaceWith(im); c.classList.add('done'); } else c.remove(); },{once:true}); }
+  else { m=new Image(); m.alt=c.dataset.alt; m.decoding='async'; m.onload=()=>{ loaded=true; if(performance.now()-t0<220) m.classList.add('now'); fin(); }; m.onerror=()=>{ if(c.dataset.u2&&m.src!==c.dataset.u2) m.src=c.dataset.u2; else c.remove(); }; }
   if(c.dataset.aff&&!clip) m.style.objectFit='contain';   /* a poster carries text: always whole in its square, never cropped (27/12) */
   else if(c.dataset.crop&&!clip){ const [x0,x1,R]=c.dataset.crop.split(',').map(Number), pw=x1-x0;   /* show one screen of the picture, covering the square */
     let W,H,L,T; if(w/h>pw*R){ W=w/pw; H=W/R; L=-x0*W; T=-(H-h)/2; } else { H=h; W=h*R; L=-x0*W-(pw*W-w)/2; T=0; if(c.dataset.ax) L=Math.min(-x0*W,Math.max(-(x1*W-w),-x0*W-(+c.dataset.ax*pw*W-w/2))); }   /* a symmetric screen: its axis in the middle */

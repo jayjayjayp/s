@@ -374,7 +374,7 @@ function sizes($f, $rel, $alpha = false) {
   $when = max((int)filemtime($f), (int)@filectime($f));   /* when it came on this server too: a picture put by FTP over another keeps its own, older, date */
   $todo = []; $old = []; $fb = $alpha ? '.png' : '.jpg';                        /* the size for browsers without WebP */
   foreach (SIZES as $w) {
-    if ($w >= $z[0] * 0.9) break;                                    /* never larger than the picture itself */
+    if ($w > $z[0]) break;   /* never larger than the picture itself; at its own width too, much lighter than the original */
     $base = preg_replace('/\.\w+$/', '', $CFG['img'] . "/_t/$w/$rel");
     if (is_file($base . $fb) && filemtime($base . $fb) >= $when && (!$WEBP || is_file($base . '.webp'))) $out[] = $w;
     else { $todo[] = $w; if (is_file($base . $fb)) $old[] = $w; }
