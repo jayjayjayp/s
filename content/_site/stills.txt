@@ -185,3 +185,4 @@ winter-time | 1 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 75.669
 winter-time | 2 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 129.869
 winter-time | 3 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 143.243
 winter-time | 5 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 161.544 | keep
+winter-time | 6 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 273.815
