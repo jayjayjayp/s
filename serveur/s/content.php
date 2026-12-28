@@ -662,6 +662,23 @@ function clip_frame($dir, $file) { global $CFG; $rel = '_t/clips/' . $dir . preg
   return $m && $m >= (int)@filemtime($CFG['img'] . '/' . $dir . $file) ? $rel . '?v=' . $m : ''; }
 $SQ = [];   /* the square crops chosen in the CMS (content/_site/squares.txt: work | number | x | y) */
 foreach (@file($src . '/_site/squares.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4) $SQ[$c[0]][is_numeric($c[1]) ? (int)$c[1] : $c[1]] = [(float)$c[2], (float)$c[3]]; }
+/* the works, with everything read from their pictures, are kept in cache/works.ser: a visit takes them from there and never reads the
+   pictures itself. They are built again outside visits (index.php?refresh, prepare.php, content.php), and at once for JJ signed in to the CMS.
+   When a text or a folder of pictures has changed, the visit gets the copy and the page asks for a new one. The reel is still drawn at each visit */
+function works_sig() { global $CFG, $src; $o = [];
+  foreach (array_merge(glob($src . '/*/*.txt') ?: [], [$CFG['img']], glob($CFG['img'] . '/*', GLOB_ONLYDIR) ?: [], glob($CFG['img'] . '/_t/clips/*', GLOB_ONLYDIR) ?: []) as $f) $o[] = $f . ':' . (int)@filemtime($f);
+  return md5(implode('|', $o)); }
+$WF = $CACHE . '/works.ser'; $CODE = md5_file(__FILE__); $kept = false;
+if (!empty($DEFER_NET) && !(function_exists('cms_signed') && cms_signed())) {
+  $k = @unserialize((string)@file_get_contents($WF), ['allowed_classes' => false]);
+  if (is_array($k) && ($k['code'] ?? '') === $CODE && !empty($k['works'])) {
+    $data['works'] = $k['works']; $kept = true;
+    if (!empty($k['pending'])) $PENDING = ($PENDING ?? 0) + $k['pending'];
+    if (($k['sig'] ?? '') !== works_sig() || time() - ($k['t'] ?? 0) > $CFG['ttl']) $SYNC_DUE = true;
+  }
+}
+if (!$kept) {
+$sig_ = works_sig(); $before_ = $PENDING ?? 0;
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
@@ -703,6 +720,8 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $data['works'][$slug] = $w;
 }
 file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
+put_whole($WF, serialize(['code' => $CODE, 'sig' => $sig_, 't' => time(), 'pending' => ($PENDING ?? 0) - $before_, 'works' => $data['works']]));
+}
 
 /* the portfolio, content/_site/portfolio.txt, read by the Google script that makes the decks and the PDFs.
    First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
@@ -763,6 +782,7 @@ function clipList() {
   $f = $CACHE . '/clips.json'; $old = @json_decode(@file_get_contents($f), true);
   $want = isset($_GET['refresh']) && $_GET['refresh'] === 'clips' && (!$old || time() - ($old['t'] ?? 0) > 60);
   if ($old && !$want && time() - ($old['t'] ?? 0) < 30 * 86400) return $old['files'];
+  if ($old && !empty($GLOBALS['DEFER_NET'])) { $GLOBALS['SYNC_DUE'] = true; return $old['files']; }   /* a visit never waits for Bunny */
   if (empty($CONF['bunny_storage_key'])) return $old['files'] ?? [];
   $ctx = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true,
     'header' => "AccessKey: {$CONF['bunny_storage_key']}\r\naccept: application/json\r\n"]]);

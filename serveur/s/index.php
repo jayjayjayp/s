@@ -486,7 +486,8 @@ if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered
 /* the texts and pictures, as content.php gives them. A visit never waits for pictures being prepared (their sizes, where their subject is):
    it gets at once what is ready, and what is left is made after the page is sent (see the end) */
 $BUDGET = 0; $INCLUDED = true; $DEFER_NET = true;   /* nothing heavy during a visit: no sizes made, no call to GitHub or Bunny */
-ob_start(); include $HERE . '/content.php'; $json = ob_get_clean();
+$SERVE_T0 = microtime(true); ob_start(); include $HERE . '/content.php'; $json = ob_get_clean();
+header('Server-Timing: content;dur=' . round((microtime(true) - $SERVE_T0) * 1000) . ';desc="' . (!empty($kept) ? 'kept' : 'built') . '"');
 if (isset($_GET['sitemap'])) { header('Content-Type: application/xml; charset=utf-8'); echo seo_sitemap($json, $BASE); exit; }
 if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($PAGE !== 'about' && $PAGE !== 'index' && !isset(json_decode($json, true)['works'][$PAGE])))) {
   $D_ = json_decode($json, true); $to = null;   /* an old address: the work whose OLD URL it is, for good (301); else this page answers 404 and shows the site */
