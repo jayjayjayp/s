@@ -1584,10 +1584,12 @@ if ($slug || $site) {
       <script>
       /* the clips play in a loop; one that cannot be played says why under its name */
       document.querySelectorAll('#grid video').forEach(v=>{
-        let said=false;
-        const why=()=>{ if(said) return; said=true; const p=document.createElement('small'); p.style.cssText='display:block;color:#f66'; v.closest('figure').appendChild(p);
+        let said=false, again=0;
+        /* a clip that plays says nothing; one that fails is loaded once more before it is reported */
+        v.addEventListener('playing',()=>{ said=false; v.closest('figure').querySelectorAll('.why').forEach(x=>x.remove()); });
+        const why=()=>{ if(!again){ again=1; setTimeout(()=>{ v.load(); v.muted=true; v.play().catch(()=>{}); },800); return; } if(said) return; said=true; const p=document.createElement('small'); p.className='why'; p.style.cssText='display:block;color:#f66'; v.closest('figure').appendChild(p);
           const er=v.error? ' ('+v.error.code+(v.error.message? ' : '+v.error.message : '')+')' : ' ('+v.networkState+')';
-          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?>+er : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; if(r.status===403) fetch('cms.php?why='+encodeURIComponent(new URL(v.src).pathname.replace(/^.*\/(img\/)/,'$1')),{cache:'no-store',credentials:'same-origin'}).then(a=>a.text()).then(t=>{ const d=document.createElement('pre'); d.style.cssText='font-size:11px;white-space:pre-wrap;max-width:600px;color:#aaa;user-select:all'; d.textContent=t; p.after(d); }); },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
+          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?>+er : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; if(r.status===403) fetch('cms.php?why='+encodeURIComponent(new URL(v.src).pathname.replace(/^.*\/(img\/)/,'$1')),{cache:'no-store',credentials:'same-origin'}).then(a=>a.text()).then(t=>{ const d=document.createElement('pre'); d.className='why'; d.style.cssText='font-size:11px;white-space:pre-wrap;max-width:600px;color:#aaa;user-select:all'; d.textContent=t; p.after(d); }); },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
         v.addEventListener('error',why); if(v.error||v.networkState===3) why();
         v.muted=true; v.play().catch(()=>{});
       });
