@@ -192,3 +192,5 @@ winter-time | 9 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 345.679
 winter-time | 12 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 398.482 | keep
 winter-time | 4 | 45b5df4e-2679-4f46-af4c-bc3caadece62 | 216.49
 chollo-chollo | 1 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 72.931
+chollo-chollo | 2 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 47.005
+chollo-chollo | 3 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 62.129
