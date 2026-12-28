@@ -73,4 +73,4 @@ OLD URL
 installations/barren-garden
 
 STAR
-12
+10, 12
