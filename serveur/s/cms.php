@@ -283,7 +283,7 @@ function write_file($path, $text, $sha, $msg) {
   $was_ = empty($GLOBALS['NOUNDO']) ? undo_was($path, $sha) : null;
   $body = ['message' => $msg, 'content' => base64_encode($text), 'branch' => BRANCH]; if ($sha) $body['sha'] = $sha;
   [$code, $j] = gh('PUT', 'contents/' . $path, $body);
-  if (!in_array($code, [200, 201]) || empty($j['content']['sha'])) return $code === 409 ? tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.') : tr("GitHub refused to save it (code $code).", "GitHub a refusé l'enregistrement (code $code).", "GitHub에서 저장을 거부했습니다 (코드 $code).");
+  if (!in_array($code, [200, 201]) || empty($j['content']['sha'])) return $code === 409 ? tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.') : ($code === 403 ? tr('The GitHub token may read but not write. On GitHub: Permissions, Contents, Read and write (then Settings here if the token is new).', 'Le jeton GitHub peut lire mais pas écrire. Sur GitHub : Permissions, Contents, Read and write (puis Réglages ici si le jeton est nouveau).', 'GitHub 토큰에 쓰기 권한이 없습니다. GitHub에서 Contents 권한을 Read and write로 바꿔 주세요.') : tr("GitHub refused to save it (code $code).", "GitHub a refusé l'enregistrement (code $code).", "GitHub에서 저장을 거부했습니다 (코드 $code)."));
   /* the site's copy is updated at once, so that it does not wait for GitHub's cache */
   $dest = $CACHE . '/' . $path; put_whole($dest, $text);
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: []; $shas[$path] = $j['content']['sha'];
@@ -1370,11 +1370,11 @@ if ($slug || $site) {
       </div>
       <script>
       (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove this picture?', 'Supprimer cette image ?', '이 이미지를 삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
-        const say=t=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=.7; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,1800); };
+        const say=(t,bad)=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=bad?1:.7; s.style.color=bad?'#ff6b60':''; s.style.fontSize=bad?'16px':'13px'; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,bad?12000:1800); };
         let q=Promise.resolve();   /* one at a time: each one is a new version of the same file */
         const send=(fg,k,v,back,done)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);
           try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(a.gone) fg.remove(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; if(done) done(a); say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
-          catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO); } }); };
+          catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO,1); } }); };
         box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'); if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ fg.remove(); if(a.film) location.reload(); }); } return; }
           const hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
         /* the square: as large as the picture allows, slid along its free side; sizes in %, so it follows the window */
