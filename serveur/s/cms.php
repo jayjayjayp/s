@@ -765,9 +765,12 @@ window.JJED=function(box,C){
   /* Bunny's small pictures of the film (sheets of 6 x 6, one every 2 s, 1 s under 10 s): shown in place of the film while the timeline is looked through, until the sharp frame is there */
   const sb=document.createElement('canvas'), sheets={}; let sbT=null, hov=false; sb.className='ed-sb'; sb.hidden=true; v.after(sb);
   const every=()=>D()<10? 1 : 2, sheet=k=>{ const u=C.stream+C.films[fi].g+'/seek/_'+k+'.jpg'; let m=sheets[u]; if(!m){ m=sheets[u]=new Image(); m.onload=()=>{ if(sbT!=null) peek(sbT); }; m.src=u; } return m; };
-  const peek=t=>{ if(!D()) return; sbT=t; const i=Math.max(0,Math.floor(t/every())), m=sheet(Math.floor(i/36)); if(!m.complete||!m.naturalWidth) return;
-    const w=m.naturalWidth/6, h=v.videoWidth? w*v.videoHeight/v.videoWidth : m.naturalHeight/6; sb.width=Math.round(w); sb.height=Math.round(h); sb.getContext('2d').drawImage(m,(i%6)*w,Math.floor(i%36/6)*h,w,h,0,0,sb.width,sb.height); sb.hidden=false; };
-  const unpeek=()=>{ sbT=null; sb.hidden=true; }, settle=()=>{ if(!hov&&!(G&&G.mv)&&!v.seeking&&want==null&&v.readyState>=2) unpeek(); };
+  /* under the timeline, a small one follows the hand; it takes the film's place only while the film itself has no picture yet: a sharp frame is never covered */
+  const th=document.createElement('canvas'); th.className='ed-th'; th.hidden=true; tl.appendChild(th);
+  const paint=(c,t)=>{ const i=Math.max(0,Math.floor(t/every())), m=sheet(Math.floor(i/36)); if(!m.complete||!m.naturalWidth) return false;
+    const w=m.naturalWidth/6, h=v.videoWidth? w*v.videoHeight/v.videoWidth : m.naturalHeight/6; c.width=Math.round(w); c.height=Math.round(h); c.getContext('2d').drawImage(m,(i%6)*w,Math.floor(i%36/6)*h,w,h,0,0,c.width,c.height); return true; };
+  const peek=t=>{ if(!D()) return; sbT=t; const x=t/D()*100; if(paint(th,t)){ th.style.left='clamp(120px,'+x+'%,calc(100% - 120px))'; th.hidden=false; } if(v.readyState<2){ if(paint(sb,t)) sb.hidden=false; } else sb.hidden=true; };
+  const unpeek=()=>{ sbT=null; sb.hidden=true; th.hidden=true; }, settle=()=>{ if(v.readyState>=2) sb.hidden=true; if(!hov&&!(G&&G.mv)) { sbT=null; th.hidden=true; } };
   v.addEventListener('seeked',settle); v.addEventListener('loadeddata',settle); v.addEventListener('playing',()=>{ if(!hov) unpeek(); });
   v.addEventListener('durationchange',()=>{ for(let k=0;D()&&k<Math.ceil(D()/every()/36);k++) sheet(k); });
   tl.addEventListener('pointerleave',()=>{ hov=false; settle(); });
@@ -791,6 +794,7 @@ window.JJED=function(box,C){
   const seek=(m,t)=>new Promise(ok=>{ const end=r=>{ clearTimeout(w); m.removeEventListener('seeked',f); ok(r); }, f=()=>end(true), w=setTimeout(()=>end(false),20000); m.addEventListener('seeked',f); m.currentTime=t; });
   const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
   const grab=m=>{ const c=document.createElement('canvas'); c.width=m.videoWidth; c.height=m.videoHeight; const x=c.getContext('2d'); x.drawImage(m,0,0); x.getImageData(0,0,1,1); return c; };   /* getImageData throws if the picture may not be read */
+  const light=c=>{ const k=document.createElement('canvas'); k.width=k.height=32; const x=k.getContext('2d'); x.drawImage(c,0,0,32,32); const d=x.getImageData(0,0,32,32).data; let n=0; for(let i=0;i<d.length;i+=4) n+=d[i]+d[i+1]+d[i+2]; return n/3072; };   /* how light a frame is, 0 to 255 */
   let O=null;   /* the original, opened once per film */
   async function fromOrig(g,t){ if(!C.orig) return null;
     if(!O||O.g!==g){ note('jOpen',.1); const o=document.createElement('video'); o.crossOrigin='anonymous'; o.muted=true; o.preload='auto'; o.playsInline=true; o.src=C.stream+g+'/'+C.orig;
@@ -834,7 +838,8 @@ window.JJED=function(box,C){
       const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
       jobOn(todo.length+1);
       for(const p of todo){ ++i; if(!pics.includes(p)) continue; const f=p.f, t=p.t, g=C.films[f-1].g; J.i=i-1; J.head=T.taking+' '+i+' / '+todo.length+' ('+fmt(t)+')'; J.what=''; note('jSeek',0);
-        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(!c) try{ c=await fromStream(g,t); }catch(e){ shut(); note('jStream',.2); try{ c=await fromStream(g,t); }catch(e2){ throw new Error(T.noRead); } }
+        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(c&&light(c)<6){ try{ const c2=await fromStream(g,t); if(light(c2)>light(c)*2+4) c=c2; }catch(e){} }   /* black from the original: the stream may see it better */
+        if(!c) try{ c=await fromStream(g,t); }catch(e){ shut(); note('jStream',.2); try{ c=await fromStream(g,t); }catch(e2){ throw new Error(T.noRead); } }
         const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=(note('jSend',.75),p.u=p.u||Date.now().toString(36)+Math.random().toString(36).slice(2,8),await post('still',{f:b,n:p.n||0,u:p.u})); p.n=j.n; p.st={f,t}; p.mv=p.f!==f||p.t!==t; again=true;
         if(!pics.includes(p)){ if(!del.includes(j.n)) del.push(j.n); id=true; } }   /* taken away while it was being made */
       J.i=J.n-1; J.head=T.saving; note('jTimes',0); const gone=del.slice(), rows_=pics.filter(p=>p.n).map(p=>{ const s=p.mv&&p.st? p.st : p; return {n:p.n,g:C.films[s.f-1].g,t:s.t}; });
@@ -851,7 +856,7 @@ window.JJED=function(box,C){
 const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
 .jjed button{font:14px/1.2 inherit;font-family:inherit;background:none;border:1px solid #555;border-radius:0;color:#fff;padding:7px 14px;margin:0;cursor:pointer}.jjed button:hover{border-color:#fff}.jjed.busy .ed-tl,.jjed.busy button{opacity:.45;pointer-events:none}
 .jjed.wait video{aspect-ratio:16/9}.jjed.wait .ed-v::after{content:'';position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;animation:jjln 7s cubic-bezier(.1,.7,.2,1) forwards;pointer-events:none}@keyframes jjln{to{width:85%}}.edsk i{display:block;height:30px;margin-top:6px}.edsk i:first-child{position:relative;height:auto;aspect-ratio:16/9;max-height:44vh;width:100%}.edsk i:first-child::after{content:'';position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;animation:jjln 7s cubic-bezier(.1,.7,.2,1) forwards}@keyframes jjln{to{width:85%}}
-.jjed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}.jjed .ed-sb{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}.jjed .ed-sb[hidden]{display:none}.jjed video{width:100%;max-height:72vh;display:block;object-fit:contain;background:#000}.jjed .ed-pp{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;pointer-events:none;transition:opacity .3s;filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}.jjed.playing .ed-pp{opacity:0}
+.jjed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}.jjed .ed-sb{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}.jjed .ed-sb[hidden]{display:none}.jjed .ed-th{position:absolute;top:calc(100% + 6px);width:240px;transform:translateX(-50%);z-index:6;pointer-events:none;background:#000;border:1px solid #555}.jjed .ed-th[hidden]{display:none}.jjed video{width:100%;max-height:72vh;display:block;object-fit:contain;background:#000}.jjed .ed-pp{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;pointer-events:none;transition:opacity .3s;filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}.jjed.playing .ed-pp{opacity:0}
 .jjed .ed-pp *,.jjed .ed-pl svg *{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}.jjed line{shape-rendering:crispEdges}
 .jjed .ed-pp .ps,.jjed.started .ed-pp .pl,.jjed .ed-pl .ps,.jjed.playing .ed-pl .pl{display:none}.jjed.started .ed-pp .ps,.jjed.playing .ed-pl .ps{display:inline}
 .jjed button.ed-pl{border:0;padding:6px 4px 6px 0;line-height:0;opacity:.8}.jjed button.ed-pl:hover{opacity:1}.jjed .ed-pl svg{width:16px;height:16px;display:block;overflow:visible}
