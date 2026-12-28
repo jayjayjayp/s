@@ -1250,6 +1250,9 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   .nolist .pg-work #secs{padding-left:var(--m)}.nolist .pg-work #cont{padding-left:var(--m)}.nolist .pg-work #cont:has(#page:not([hidden])){padding-left:0}
   .pg-work #secs #lt{all:unset;cursor:pointer;align-self:center;line-height:0;padding:6px 0}#lt svg{width:20px;height:14px;stroke:#fff;stroke-width:1.4;fill:none}
   #edp{margin:6px 0 22px}#edp .jjed video{max-height:44vh}
+  /* three steps: folded, the names alone, everything (year, reel, stars, eye) */
+  .names .pg-work #rail{--lw:clamp(230px,19vw,320px)}.names .pg-work #list .row{grid-template-columns:1fr}.names .pg-work #list .row>:not(a){display:none}
+  html:not(.names) .pg-work #list .yr{display:block}html:not(.names) .pg-work #list .row{grid-template-columns:1fr 40px 38px 60px 38px}
   .still .app #rail{opacity:1;transition:none}.still .pg-work #cont{animation:fi .3s}.sw #cont,.sw #secs{opacity:.25;transition:opacity .2s}@keyframes fi{from{opacity:.2}}
   
   .setw .fields,.setw .tr-forms form{max-width:760px}.setw #about .fields{max-width:1000px}.setw #passages .fields,.setw #site .fields{max-width:620px}
@@ -1264,7 +1267,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #names .tbl:not(.nh) tr:first-child{grid-column:1/-1;width:calc(50% - 12px)}
   .pg-sub #cont textarea{min-height:calc(100dvh - 260px)}
 }
-@media (min-width:900px) and (max-width:1399px){.pg-work #rail{--lw:320px;grid-template-columns:var(--lw) 100%}}
+@media (min-width:900px) and (max-width:1399px){.pg-work #rail{--lw:440px;grid-template-columns:var(--lw) 100%}.names .pg-work #rail{--lw:250px}.nolist .pg-work #rail{--lw:0px}}
 @media (max-width:899px){
   #lt{display:none}#edp{margin:6px 0 22px}
   .app{padding-bottom:110px}.app header{height:auto;min-height:56px;gap:.2em .85em;flex-wrap:wrap;padding-top:12px;font-size:15.5px}.app header .lang{margin-left:0;font-size:13px}.app header .lang a{padding:8px 3px}#side,#cont{padding:6px var(--m) 30px}.pg-index #side{display:none}
@@ -1722,9 +1725,10 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
   const secs=$$('#cont .sec, .setw>*').filter(x=>$('h2',x)).map((x,i)=>({x,o:+getComputedStyle(x).order||0,i})).sort((a,b)=>a.o-b.o||a.i-b.i).map(a=>a.x), side=$('#secs'); let cur=null;
   secs.forEach(x=>x.classList.add('sec'));
   if(wide()&&!/[?&]take=/.test(location.search)&&secs.some(x=>x.id==='page')){ const i=secs.findIndex(x=>x.id==='film'); if(i>=0) secs.splice(i,1)[0].remove(); }   /* the timelines are in the page, under each player */
-  const lt=$('#lt'); if(lt){ const H=document.documentElement, narrow=()=>innerWidth<1400, fold=on=>H.classList.toggle('nolist',on);
-    fold(narrow()||get('nolist')==='1'); lt.onclick=()=>{ const on=!H.classList.contains('nolist'); fold(on); if(!narrow()) put('nolist',on?'1':'0'); setTimeout(()=>dispatchEvent(new Event('resize')),300); };
-    addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) fold(true); }); }
+  const lt=$('#lt'); if(lt){ const H=document.documentElement, narrow=()=>innerWidth<1400;   /* the three lines: folded, names, everything, and round again */
+    const step=n=>{ H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; }, kept=get('list');
+    step(narrow()? 0 : kept==null? 2 : +kept); lt.onclick=()=>{ step((lt._n+1)%3); if(!narrow()) put('list',String(lt._n)); setTimeout(()=>dispatchEvent(new Event('resize')),300); };
+    addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) step(0); }); }
   const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
   const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); };
   const part=(x,anim)=>{ if(!x) return; const same=cur===x; cur=x; secs.forEach(s=>{ s.hidden=s!==x; s._b&&s._b.classList.toggle('on',s===x); }); put('sec:'+PG,x.id);
