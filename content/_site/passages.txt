@@ -64,6 +64,7 @@ seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
 vessels-of-light | 140.63
 vessels-of-light | 204
 instant-karma | 82.88
+instant-karma | 123.99
 instant-karma | 151
 instant-karma | 167
 instant-karma | 128.5 |  | 2
