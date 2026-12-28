@@ -322,6 +322,9 @@ function write_file($path, $text, $sha, $msg) {
 }
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
+/* the room a picture will take in the list, known before it comes */
+function pic_room($f) { $s = @getimagesize($f); return $s ? ' style="width:min(100%,' . $s[0] . 'px,calc(85vh*' . round($s[0] / $s[1], 4) . '));aspect-ratio:' . $s[0] . '/' . $s[1] . '"' : ''; }
+const ED_WAIT = '<div class="edsk"><i></i><i></i><i></i></div>';
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
                'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF'];   /* the last ones: in site.txt */
@@ -651,7 +654,7 @@ window.JJED=function(box,C){
   let armed=!C.quiet; const arm=e=>{ if(C.quiet) armed=box.contains(e.target); }; document.addEventListener('pointerdown',arm,true);   /* several on a page: the keys are for the last one touched */
   const say=t=>{ msg.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
-  function load(i,t){ box.classList.remove('started','playing'); fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
+  function load(i,t){ box.classList.remove('started','playing'); box.classList.add('wait'); if(C.poster&&C.films[i].g===C.film) v.poster=C.poster; else v.removeAttribute('poster'); fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
     const plain=()=>{ if(h){ h.destroy(); h=null; } v.src=v.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); };
     needHls().then(()=>{ if(fi!==i||!box.isConnected) return;
       if(window.Hls&&Hls.isSupported()){ h=new Hls({maxBufferLength:20,startPosition:t||0}); h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const fr=(x.levels||[]).map(l=>l.frameRate||parseFloat((l.attrs||{})['FRAME-RATE'])).find(n=>n>0); if(fr) fps=fr; });
@@ -659,6 +662,7 @@ window.JJED=function(box,C){
       else plain(); });
     draw(); }
   v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(T.noFilm); });
+  const come=()=>box.classList.remove('wait'); ['loadeddata','playing','error'].forEach(n=>v.addEventListener(n,come)); v.addEventListener('loadedmetadata',()=>setTimeout(come,4000));   /* some phones give no frame before the first play */
   let want=null;   /* the moment asked for while sliding: the next one is asked only when the last has come */
   const now=()=>want!=null? want : v.currentTime, scrub=t=>{ want=Math.max(0,Math.min(t,D()-.05)); if(!v.seeking) v.currentTime=want; place(); };
   const place=()=>{ const x=D()? now()/D()*100 : 0; ph.style.left=x+'%'; plus.style.left='clamp(105px,'+x+'%,calc(100% - 105px))'; tm.textContent=fmt(now())+' / '+fmt(D()); plus.hidden=!D()||!!(sel&&sel.img)||now()<=0; };
@@ -741,6 +745,7 @@ window.JJED=function(box,C){
   load(fi,C.t||0); return {close}; };
 const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
 .jjed button{font:14px/1.2 inherit;font-family:inherit;background:none;border:1px solid #555;border-radius:0;color:#fff;padding:7px 14px;margin:0;cursor:pointer}.jjed button:hover{border-color:#fff}.jjed.busy .ed-tl,.jjed.busy button{opacity:.45;pointer-events:none}
+.jjed.wait video{aspect-ratio:16/9;background:#1c1c1c}.jjed.wait .ed-v,.jjed.wait .ed-ly,.jjed.wait .ed-li{background:#1c1c1c}.edsk i{display:block;background:#1c1c1c;height:30px;margin-top:6px}.edsk i:first-child{height:auto;aspect-ratio:16/9;max-height:44vh;width:100%}
 .jjed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}.jjed video{width:100%;max-height:72vh;display:block;object-fit:contain;background:#000}.jjed .ed-pp{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;pointer-events:none;transition:opacity .3s;filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}.jjed.playing .ed-pp{opacity:0}
 .jjed .ed-pp *,.jjed .ed-pl svg *{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}.jjed line{shape-rendering:crispEdges}
 .jjed .ed-pp .ps,.jjed.started .ed-pp .pl,.jjed .ed-pl .ps,.jjed.playing .ed-pl .pl{display:none}.jjed.started .ed-pp .ps,.jjed.playing .ed-pl .ps{display:inline}
@@ -1257,7 +1262,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .bar{position:sticky;bottom:0;background:#000;padding:8px 0;border-top:1px solid #222}
 .msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}
 #undo{all:unset;cursor:pointer;color:#999;font-size:14px;margin-left:1.4em}#undo[hidden]{display:none}#undo:hover{color:#fff}#autos{color:#999;font-size:13px;margin-left:1em;transition:opacity .4s;opacity:0}
-.pics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.pics figure{margin:0}.pics figure>div{position:relative;height:170px;min-width:96px;background:#111}.pics img,.pics video{height:170px;width:auto;max-width:100%;display:block;object-fit:contain}
+.pics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.pics figure{margin:0}.pics figure>div{position:relative;height:170px;min-width:96px;background:#1c1c1c}.edsk i{display:block;background:#1c1c1c;height:30px;margin-top:6px;animation:edsk 1.4s ease-in-out infinite}.edsk i:first-child{height:auto;aspect-ratio:16/9;max-height:44vh;width:100%}@keyframes edsk{50%{opacity:.55}}#page{position:relative}#page.wait::after{content:"";position:absolute;left:var(--m);right:var(--m);top:56px;aspect-ratio:16/9;max-height:70%;background:#1c1c1c;animation:edsk 1.4s ease-in-out infinite;pointer-events:none}.pics img,.pics video{height:170px;width:auto;max-width:100%;display:block;object-fit:contain}
 .pics span{position:absolute;right:0;bottom:0;display:flex;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #0009)}.pics span button{all:unset;cursor:pointer;width:22px;height:22px;padding:11px;line-height:0;color:#fff;opacity:.85}.pics span button:hover{opacity:1}.pics svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.pics .on svg{fill:currentColor}.pics .x{display:none}.pics .off .x{display:inline}.pics .off img,.pics .off video{opacity:.25}
 #grid .pics{display:block}#grid .pics figure{margin:0 0 22px}#grid .pics figure>div{height:auto;width:fit-content;max-width:100%;min-width:140px;overflow:hidden}#grid .pics img,#grid .pics video{height:auto;width:auto;max-width:100%;max-height:85vh}
 #grid .pics .sq{display:none;position:absolute;box-sizing:border-box;border:1px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.5);cursor:grab}#grid .pics .sq:active{cursor:grabbing}#grid .pics span{z-index:2}
@@ -1420,7 +1425,7 @@ if ($slug || $site) {
       /* the page as visitors see it, with its pencils: the texts, the player and the pictures are corrected right there */
       $pn_ = (!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . $slug . '/' : './#/' . $slug;
       echo '<section class="sec" id="page"><h2>Page</h2><iframe title="' . e($slug) . '" data-src="' . e($pn_) . '" allow="fullscreen"></iframe></section>';
-      if (($EC = ed_config($slug, $txt))) echo '<section class="sec" id="film"><h2>Film</h2><div id="ed"></div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
+      if (($EC = ed_config($slug, $txt))) echo '<section class="sec" id="film"><h2>Film</h2><div id="ed">' . ED_WAIT . '</div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
       echo '<section class="sec" id="pictures"><h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
       <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4" onchange="this.form.requestSubmit()">
@@ -1457,7 +1462,7 @@ if ($slug || $site) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
         if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/960/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         $u_ .= '?v=' . (int)@filemtime("$IMG/$name/" . $x['file']);
-        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
+        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
         if ($x['n'] && !$x['clip']) { $lg_ = in_array($x['p'], ['a', 'b'], true); echo '<button type="button" data-w="large" class="lg' . ($lg_ ? ' on' : '') . '" aria-pressed="' . ($lg_ ? 'true' : 'false') . '">' . tr('Large', 'Large', '크게') . '</button>'; }
         echo '</figure>'; } echo '</div>'; } ?>
@@ -1490,9 +1495,9 @@ if ($slug || $site) {
         const redraw=async()=>{ try{ const h=await (await fetch(location.href.split('#')[0],{cache:'no-store',credentials:'same-origin'})).text(), g=new DOMParser().parseFromString(h,'text/html').getElementById('grid'); if(g){ box.innerHTML=g.innerHTML; squares(); } }catch(e){} };
         const again=async()=>{ await redraw(); const f=document.querySelector('#page iframe'); if(f&&f.getAttribute('src')){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } };
         const mount=async()=>{ if(document.getElementById('ed')) return;   /* a narrow window has its own Film part */
-          const n=++turn; let c=window.ED; if(ed){ await ed.close(); ed=null; }
+          const n=++turn; let c=window.ED; if(ed){ await ed.close(); ed=null; } pl.innerHTML=<?= json_encode(ED_WAIT) ?>;
           try{ const j=await (await fetch('cms.php?ed='+encodeURIComponent(c.slug),{cache:'no-store',credentials:'same-origin'})).json(); if(j.ok) c=Object.assign(window.ED,j); }catch(e){}
-          if(n!==turn||!window.JJED||!c.films.some(f=>f.g)) return; pl.innerHTML=''; const d=document.createElement('div'); pl.appendChild(d); ed=JJED(d,Object.assign({},c,{quiet:true,changed:again})); };
+          if(n!==turn) return; pl.innerHTML=''; if(!window.JJED||!c.films.some(f=>f.g)) return; const d=document.createElement('div'); pl.appendChild(d); ed=JJED(d,Object.assign({},c,{quiet:true,changed:again})); };
         box.player=mount;
         document.addEventListener('cmspart',()=>{ const on=!!pl.offsetParent; if(on&&!seen){ if(turn) redraw(); mount(); } seen=on; });
       })();
@@ -1958,7 +1963,9 @@ document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.
   if(document.readyState!=='complete'){ start('doc'); addEventListener('load',()=>done('doc')); }
   addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target==='_blank'||a.closest('.lang')||e.button||e.metaKey||e.ctrlKey||e.shiftKey) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/cms\.php$/.test(u.pathname)||u.search===location.search) return; start('nav'); },true);
   addEventListener('beforeunload',()=>start('nav')); addEventListener('pageshow',e=>{ if(e.persisted){ on.clear(); end(); } });
-  document.querySelectorAll('#page iframe').forEach(f=>{ const see=()=>{ if(f.getAttribute('src')) start('page'); else done('page'); }; new MutationObserver(see).observe(f,{attributes:true,attributeFilter:['src']}); f.addEventListener('load',()=>{ if(f.getAttribute('src')) done('page'); }); see(); });
+  document.querySelectorAll('#page iframe').forEach(f=>{ const sec=f.closest('.sec'); let iv=0; const come=()=>{ clearInterval(iv); sec.classList.remove('wait'); };   /* a grey screen until the page inside shows its film or its pictures */
+    const wait=()=>{ come(); sec.classList.add('wait'); let n=0; iv=setInterval(()=>{ let d=null; try{ d=f.contentDocument; }catch(e){} if(++n>200||d&&d.querySelector('.film .fbox img,.film .jjed,.cell.done')) come(); },150); };
+    const see=()=>{ if(f.getAttribute('src')){ start('page'); wait(); } else { done('page'); come(); } }; new MutationObserver(see).observe(f,{attributes:true,attributeFilter:['src']}); f.addEventListener('load',()=>{ if(f.getAttribute('src')){ done('page'); come(); } }); see(); });
 })();
 </script>
 </body></html>

@@ -179,6 +179,8 @@ h2{font-size:var(--fx);font-weight:400;margin:0 0 1.2em;opacity:.72;letter-spaci
 .tabs button{opacity:.55;transition:opacity .3s;position:relative} .tabs button::after{content:'';position:absolute;inset:-14px -.5em}   /* a 44 px touch area, nothing moves */ .tabs button.on{opacity:1}
 .trow{display:flex;justify-content:flex-start;flex-wrap:wrap;align-items:baseline;column-gap:1.6em;row-gap:.7em;margin-bottom:1em} .trow .tabs{margin-bottom:0;flex-wrap:wrap;row-gap:.7em}   /* every word on the left, in one line that wraps rather than covering the player (JJ, 27/12) */
 .trow .tabs.sp{margin-left:0;justify-content:flex-start} .tabs.sp.solo button{transition:opacity .22s} .trow .tabs.sp .note{order:9;margin:0}
+.framed .fbox,.framed .cell:not(.done){background:#1c1c1c}   /* inside the CMS: dark grey while it comes (JJ, 28/12) */
+.edsk i{display:block;height:30px;margin-top:6px;background:#1c1c1c;animation:edsk 1.4s ease-in-out infinite}@keyframes edsk{50%{opacity:.55}}
 .fbox{position:relative;width:100%;aspect-ratio:var(--fr,1.7778);background:#000;overflow:hidden;cursor:pointer}
 body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(.5625,var(--fr,1.7778),2.3333)}   /* on a phone, a very wide film is cropped to 21:9 at most, or it would be a thin band (full screen shows all of it) */
 .fbox .md{position:absolute;inset:0}
@@ -1304,10 +1306,10 @@ function penMarks(){ if(!page||!pen._j||editing) return;
   const c0=$$('.plan .cell',page).find(c=>!c.dataset.reel&&!c.querySelector('.pn')); if(c0&&pageSlug&&pageSlug!=='about'){ const a=el('a','pn pimg',PENSVG); a.href=AB+'cms.php?w='+encodeURIComponent(pageSlug)+'#grid'; if(FRAMED) a.target='_top'; a.setAttribute('aria-label','Edit the pictures'); a.addEventListener('click',e=>e.stopPropagation(),true); if(getComputedStyle(c0).position==='static') c0.style.position='relative'; c0.appendChild(a); } }
 let JJLOAD=null; const EDSHARE={};   /* a page with several players: their timelines share the same passages and pictures */
 async function filmEdit(s,open){ if(s.querySelector('.jjed')) return; const slug=pageSlug, g=s._g(), t=s._t(); if(SPACE&&SPACE.close&&SPACE.host&&s.contains(SPACE.host)) SPACE.close(); s._stop(); s.classList.remove('idle');
-  const kids=[...s.children].filter(x=>x.tagName!=='H2'), was=kids.map(x=>x.style.display), h=s.offsetHeight; kids.forEach(x=>x.style.display='none'); const box=el('div'); box.style.minHeight=h+'px'; box.textContent='…'; s.appendChild(box);
+  const kids=[...s.children].filter(x=>x.tagName!=='H2'), was=kids.map(x=>x.style.display), still=$('.fbox img',s), box=el('div'); box.appendChild(el('div','edsk','<i></i><i></i>')); s.appendChild(box);
   const end=ch=>{ box.remove(); kids.forEach((x,i)=>x.style.display=was[i]); if(ch) location.reload(); };
   try{ JJLOAD=JJLOAD||new Promise((ok,no)=>{ const c=document.createElement('script'); c.src=AB+'cms.php?js=editor&t='+Math.floor(Date.now()/3e5); c.onload=ok; c.onerror=no; document.head.appendChild(c); });
-    const [c]=await Promise.all([fetch(AB+'cms.php?ed='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.json()),JJLOAD]); if(!c.ok) throw 0; box.style.minHeight=''; box.textContent='';
+    const [c]=await Promise.all([fetch(AB+'cms.php?ed='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'}).then(r=>r.json()),JJLOAD]); if(!c.ok) throw 0; kids.forEach(x=>x.style.display='none'); box.textContent=''; if(still&&still.complete&&still.naturalWidth) c.poster=still.currentSrc||still.src;
     const nf=c.films.filter(f=>f.g).length; if(open&&nf>1&&$$('.film',s.parentNode).filter(x=>x._g).length===nf&&c.films.some(f=>f.g===g)) box.classList.add('solo');   /* one player per film: each timeline is its own film's */
     JJED(box,Object.assign(c,{base:AB+'cms.php',film:g,t,onclose:open? null : end},open? {quiet:true,share:EDSHARE[slug]||(EDSHARE[slug]={all:new Set(),last:null})} : {})); }catch(e){ JJLOAD=null; end(false); } }
 /* for JJ only (the CMS open in this browser): a star (important, always in the grid) and an eye (hidden) on each picture of the grid, one tap each.
