@@ -88,3 +88,4 @@ winter-time | 3 | 0.4490 | 0.5000
 winter-time | 5 | 0.6438 | 0.5000
 winter-time | 6 | 0.7844 | 0.5000
 winter-time | 8 | 0.3125 | 0.5000
+winter-time | 7 | 0.7708 | 0.5000
