@@ -1678,7 +1678,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 let cmsAt=0;
 function cmsBox(){ let e=document.getElementById('state'); if(!e){ e=document.createElement('span'); e.id='state'; e.setAttribute('role','status'); }
   const h=document.querySelector('header'), u=document.getElementById('autos')||document.getElementById('upd'); if(u){ if(e.nextSibling!==u) u.before(e); } else if(h){ if(h.lastElementChild!==e) h.appendChild(e); } else document.body.appendChild(e); return e; }
-function cmsDot(t,p){ const e=cmsBox(); if(e.dataset.t!==t){ e.dataset.t=t; e.setAttribute('aria-label',t); } e.style.background='hsl('+Math.round(p>=1? 120 : 55*p)+',85%,50%)'; }   /* green says ready, and nothing else: all the rest goes from red to yellow */
+function cmsDot(t,p){ const e=cmsBox(); if(e.dataset.t!==t){ e.dataset.t=t; e.setAttribute('aria-label',t); } e.style.background='hsl('+Math.round(p>=1? 120 : 120*Math.min(p,.8))+',85%,50%)'; }   /* 0 red, a quarter orange, half yellow, three quarters yellow-green; full green says ready, and nothing else */
 /* how far along (0 to 1): it only goes forward until all is ready */
 function cmsStep(t,p){ cmsAt=Math.max(cmsAt,p===undefined? Math.min(.55,cmsAt+.1) : p); cmsDot(t+'…',cmsAt); }
 /* what is being asked of the server, so that the dot can say it: every request in progress, with its picture and since when */
@@ -1689,27 +1689,27 @@ const cmsNow=new Set();
     else { const q=String(u).match(/[?&](ed|edges|bname)=|prepare\.php|maj\.php/); if(q) k={a:q[1]||(/prepare/.test(q[0])? 'prep' : 'maj'), n:'', w:''}; }
     if(k){ k.at=Date.now(); cmsNow.add(k); const end=()=>cmsNow.delete(k); p.then(end,end); } return p; }; })();
 /* the dot says everything that is going on, one thing a line */
-function cmsState(T){ let running=false, j=null, lost=false, most=0, since=0;
+function cmsState(T){ let running=false, j=null, lost=false, most=0, since=0, imgs=0;
   const seen=x=>{ const r=x.getBoundingClientRect(); return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth; };
   const sec=at=>' · '+Math.round((Date.now()-at)/1000)+' s';
-  const show=()=>{ const L=[]; let p=.95;
-    if(document.readyState!=='complete'){ L.push(T.page); p=.4; }
-    cmsNow.forEach(k=>{ L.push((T.req[k.a]||T.req.other+' ('+k.a+')')+(k.n? ' · '+T.pic+' '+k.n : '')+(k.w? ' → '+k.w : '')+sec(k.at)); p=Math.min(p,.5); });
+  const show=()=>{ const L=[], P=[];   /* P: how far each thing that can be measured has got (0 to 1); the dot shows the least advanced */
+    if(document.readyState!=='complete') L.push(T.page);
+    cmsNow.forEach(k=>{ L.push((T.req[k.a]||T.req.other+' ('+k.a+')')+(k.n? ' · '+T.pic+' '+k.n : '')+(k.w? ' → '+k.w : '')+sec(k.at)); });
     /* the CMS's own steps (taking pictures, sending them), in their own words */
-    document.querySelectorAll('.ed-msg,#prep').forEach(x=>{ if(/…|\d %/.test(x.textContent)){ L.push(x.textContent.trim()); p=Math.min(p,.55); } });
-    if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)){ L.push(T.film); p=Math.min(p,.7); }
-    const im=[...document.images].filter(i=>!i.complete&&seen(i)); if(im.length){ const make=im.filter(i=>/pv=/.test(i.src)).length;
+    document.querySelectorAll('.ed-msg,#prep').forEach(x=>{ if(/…|\d %/.test(x.textContent)){ const s=x.textContent.trim(), a=s.match(/(\d+) %/), b=x.id==='prep'&&s.match(/(\d+)\D+(\d+)/); L.push(s); if(a) P.push(a[1]/100); else if(b) P.push((b[1]-1)/b[2]); } });
+    if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen))L.push(T.film);
+    const im=[...document.images].filter(i=>!i.complete&&seen(i)); if(!im.length) imgs=0; else { imgs=Math.max(imgs,im.length); P.push(1-im.length/imgs); const make=im.filter(i=>/pv=/.test(i.src)).length;
       const names=im.map(i=>(decodeURIComponent(i.src).match(/--(\d+[a-c]?)(?:--([a-z-]+))?\.\w+/i)||[]).slice(1).filter(Boolean).join(' ')).filter(Boolean);
-      L.push(T.imgs+' : '+im.length+(names.length? ' ('+names.slice(0,8).join(', ')+(names.length>8? '…' : '')+')' : '')); if(make) L.push(T.make+' : '+make); p=Math.min(p,.8); }
-    if(lost){ L.push(T.lost); p=0; }
-    else if(!j){ L.push(T.ask); p=Math.min(p,.8); }
+      L.push(T.imgs+' : '+im.length+(names.length? ' ('+names.slice(0,8).join(', ')+(names.length>8? '…' : '')+')' : '')); if(make) L.push(T.make+' : '+make); }
+    if(lost){ L.push(T.lost); P.push(0); }
+    else if(!j) L.push(T.ask);
     else if(running||j.busy||j.pending>0||!j.fresh){ if(!since) since=Date.now(); most=Math.max(most,j.pending||0);
       L.push(T.server+(running||j.busy? '' : ' ('+T.wait+')')+sec(since));
-      if(j.pending>0) L.push(T.left+' : '+j.pending+(most>j.pending? ' / '+most : '')+' ('+T.what+')'); else if(!j.fresh) L.push(T.stale); p=Math.min(p,.9); }
+      if(j.pending>0) L.push(T.left+' : '+j.pending+(most>j.pending? ' / '+most : '')+' ('+T.what+')'); else if(!j.fresh) L.push(T.stale); if(most) P.push(1-j.pending/most); }
     else { since=0; most=0; }
     const tr=j&&j.tr>0? T.tr+' : '+j.tr : '';
     if(!L.length) return cmsDot(T.ready+(tr? '\n'+tr : ''),1);
-    if(tr) L.push(tr); cmsDot(L.join('\n'),p); };
+    if(tr) L.push(tr); cmsDot(L.join('\n'),P.length? Math.min(...P) : 0); };
   async function look(){ let next=30000; try{ j=await (await fetch('cms.php?state',{cache:'no-store',credentials:'same-origin'})).json(); lost=false;
       if(running||j.busy||j.pending>0||!j.fresh){ next=4000; if(!running&&!j.busy){ running=true; fetch('prepare.php?json=1',{cache:'no-store'}).catch(function(){}).finally(function(){ running=false; }); } } }
     catch(x){ lost=true; }
