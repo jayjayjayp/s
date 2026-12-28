@@ -1439,7 +1439,10 @@ small{color:#999;font-size:14px;line-height:1.5}
 .setw{display:flex;flex-direction:column}.setw>#about{order:11}.setw>#order{order:12}.setw>#pdfs{order:13}.setw>#names{order:14}.setw>#passages{order:21}.setw>#subtitles{order:22}.setw>#traduction{order:31}.setw>#report{order:32}.setw>#verif{order:33}.setw>#acces{order:34}.setw>#site{order:36}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 /* ---------- the frame: titles in Georgia, small words in sans serif; levels side by side, the - and the + slide from one to the next ---------- */
 :root{--m:clamp(18px,2.6vw,48px);--ez:cubic-bezier(.65,0,.35,1);--se:Georgia,'Times New Roman','Noto Serif KR','Nanum Myeongjo',serif}
-h1,h2,#secs button,.works .row>a,#order .row>a,header .hs{font-family:var(--se);font-weight:normal;letter-spacing:0}
+h1,h2,#secs button,.works .row>a,#order .row>a,header .hs{font-weight:normal;letter-spacing:0}
+/* Georgia: the titles of the works, and what is written on the site, only (JJ, 28/12) */
+.wt,.works .row>a,#order .row>a,#texts .fld input[type=text],#texts .fld textarea,#about textarea,#passages textarea,#names input[type=text]{font-family:var(--se)!important}
+#texts .fld[data-h="BUNNY ID"] input,#texts .fld[data-h="OLD URL"] input,#texts .fld[data-h="PLAYER"] input{font-family:inherit!important}
 h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:1.3;margin:0 0 .5em}h3{font-size:14px;font-weight:600;color:#fff;margin:16px 0 6px}p{margin:.5em 0}
 .app{font-size:15px;line-height:1.5;max-width:none;padding:0}
 .app header{height:60px;padding:0 var(--m);flex:none;flex-wrap:nowrap;font-size:16px}.app header .lang{white-space:nowrap}.app header .lang a{padding:8px 4px}
@@ -1454,13 +1457,13 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 #pm{position:fixed;z-index:8;display:flex;height:0}#pm button{all:unset;cursor:pointer;position:absolute;top:0;padding:12px;transform:translate(-50%,-50%);line-height:0;transition:opacity .35s}#pm .mi{left:-26px}#pm .pl{left:26px}
 #pm svg{width:26px;height:26px;overflow:visible;transition:width .4s cubic-bezier(.22,.8,.3,1),height .4s cubic-bezier(.22,.8,.3,1)}#pm path{stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;fill:none;shape-rendering:crispEdges}
 #pm .no{opacity:0;pointer-events:none}#pm button:focus-visible{outline:1px solid #888}@media (hover:hover){#pm button:hover svg{width:40px;height:40px}}
-#secs button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;font-family:var(--se);font-size:19px;line-height:1.25;padding:6px 0;color:#fff;opacity:.55;transition:opacity .25s}#secs button:hover,#secs button.on{opacity:1}#secs button:focus-visible{outline:1px solid #888;outline-offset:2px}
+#secs button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;font-size:19px;line-height:1.25;padding:6px 0;color:#fff;opacity:.55;transition:opacity .25s}#secs button:hover,#secs button.on{opacity:1}#secs button:focus-visible{outline:1px solid #888;outline-offset:2px}
 #secs button.on span{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}#secs button.flag::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;margin-left:.5em;vertical-align:middle}
 @media (min-width:900px){#secs{position:sticky;top:-14px;margin-top:-14px;padding:14px 0 1px;background:#000;z-index:1}}#secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}
 .works .row>a{font-size:18px;line-height:1.25;padding:6px 0}.works .row{border-top:0;gap:0 .8em}.works .row{scroll-margin:36px 0 8px}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{padding:7px 3px;margin:0}.works .yr{font-size:13px}.works .stars svg{width:15px;height:15px}
 .works form.wait{opacity:.35;pointer-events:none}.works .row.at>a{background:linear-gradient(#fff,#fff) 0 calc(100% - 3px)/0 1px no-repeat}
 #order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
-.kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-family:var(--se);font-size:30px;line-height:1.2}.note{margin-top:1em}
+.kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-size:30px;line-height:1.2}.note{margin-top:1em}
 .tbl td{padding:2px 8px 2px 0}.app .tbl input{padding:6px 8px}.sec h3:first-child{margin-top:0}
 #updmsg{position:fixed;top:48px;right:var(--m);z-index:9;background:#000;margin:0;padding:6px 0 6px 12px}
 .app header{gap:1.5em;font-size:17px}.app header .hs{opacity:.55;transition:opacity .25s}.app header .hs:hover,.app header .hs.on{opacity:1;text-decoration:none}.app header .hs.on{background:linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat}.app header .lang{margin-left:.6em;font-size:14px}.app header .lang a{color:#999}.app header .lang a:hover{color:#fff;text-decoration:none}.app header .upd svg{width:18px;height:18px}
@@ -1469,7 +1472,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 .app button,.app .bt{border-color:#666}.app button:hover{border-color:#fff}.app .bar{border-top:0}.app .bar button{border-color:#fff}.app .film button{border:0;color:#999;padding:4px 6px;margin:0}.app .film button:hover{color:#fff}
 .app input[type=file]{color:#777;font-size:13px}.app ::file-selector-button{background:none;color:#fff;border:1px solid #666;padding:7px 14px;font:14px inherit;margin-right:10px;cursor:pointer}.app input[type=range]{height:2px;appearance:none;background:#444}.app input[type=range]::-webkit-slider-thumb{appearance:none;width:3px;height:18px;background:#fff}.app input[type=range]::-moz-range-thumb{width:3px;height:18px;background:#fff;border:0;border-radius:0}
 .app .acts{display:flex;align-items:center;gap:8px;margin-top:10px}.app .acts button{margin:0}.app .acts .lnk{border:0;padding:7px 6px;font-size:14px}
-.app .big{font-family:var(--se);font-size:19px}.app details>summary{list-style:none}.app details>summary::-webkit-details-marker{display:none}.app details>summary::after{content:' +'}.app details[open]>summary::after{content:' −'}.app details{margin:10px 0}.app .list.pdfs .row{border-top:0}.app .list.pdfs .row a{font-family:var(--se);font-size:18px;flex:none;min-width:6em;padding:4px 0}.app .list.pdfs .row .lnk{margin-left:1em}
+.app .big{font-size:19px}.app details>summary{list-style:none}.app details>summary::-webkit-details-marker{display:none}.app details>summary::after{content:' +'}.app details[open]>summary::after{content:' −'}.app details{margin:10px 0}.app .list.pdfs .row{border-top:0}.app .list.pdfs .row a{font-size:18px;flex:none;min-width:6em;padding:4px 0}.app .list.pdfs .row .lnk{margin-left:1em}
 @media (min-width:900px){
   body.app{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior-x:none}#pm{left:50%;top:30px}@media (max-width:1240px){#pm{left:auto;right:80px}}
   #rail{flex:1;min-height:0;display:flex}#side{flex:none;width:clamp(230px,20vw,360px);overflow-y:auto;padding:14px 20px 40px var(--m);scrollbar-width:none}
@@ -1574,7 +1577,7 @@ if ($slug || $site) {
   if ($txt === null) { echo '<p class="msg">' . tr('I cannot find this file on GitHub.', 'Je ne trouve pas ce fichier sur GitHub.', 'GitHub에서 이 파일을 찾을 수 없습니다.') . '</p>'; }
   else {
     $label = $slug ? (title_of($txt) ?: $slug) : ['site' => tr('Site settings', 'Réglages du site', '사이트 설정'), 'names' => tr('Names in Korean', 'Noms en coréen', '한국어 이름'), 'subtitles' => tr('Translations of the reel lines', 'Traductions des lignes de la reel', '릴 문구 번역'), 'portfolio' => tr('Portfolio', 'Portfolio', '포트폴리오'), 'cv' => tr('CV', 'CV', '이력서'), 'passages' => tr('Passages of the reel', 'Passages de la reel', '릴 구간')][$site] ?? $site;
-    echo '<h1>' . e($label) . '</h1>';
+    echo '<h1' . ($slug ? ' class="wt"' : '') . '>' . e($label) . '</h1>';
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved. The site is up to date.', 'Enregistré. Le site est à jour.', '저장했습니다. 사이트에 바로 반영됩니다.')) . '</p>'; }
@@ -1941,7 +1944,7 @@ if ($slug || $site) {
     if ($all_c) { $b2 .= '<table class="kv"><tr><td></td><td><small>' . $vl . '</small></td><td><small>' . $fl . '</small></td></tr>';
       foreach (array_slice($all_c, 0, 15) as $c) $b2 .= '<tr><td>' . e(st_cname($c, $LANG)) . '</td><td>' . ($cs[$c] ?? '') . '</td><td>' . (isset($bc['p'][$k]) ? ($cf[$c] ?? '') : '–') . '</td></tr>'; $b2 .= '</table>'; }
     $rows = []; foreach ($S['w'] as $s_ => $nn) { $q = $S['q'][$s_] ?? null; $fp = $S['p'][$s_] ?? 0;
-      $rows[] = [e(st_title($s_)) . ($fp ? '<small>' . $fp . ' ' . tr('films started', 'films lancés', '영상 재생') . ($q && $q[1] ? ', ' . round($q[0] / $q[1] * 100) . ' % ' . tr('watched on average', 'regardé en moyenne', '평균 시청') : '') . '</small>' : ''), $nn]; }
+      $rows[] = ['<span class="wt">' . e(st_title($s_)) . '</span>' . ($fp ? '<small>' . $fp . ' ' . tr('films started', 'films lancés', '영상 재생') . ($q && $q[1] ? ', ' . round($q[0] / $q[1] * 100) . ' % ' . tr('watched on average', 'regardé en moyenne', '평균 시청') : '') . '</small>' : ''), $nn]; }
     $b2 .= $kv(tr('Works most viewed on the site', 'Œuvres les plus vues sur le site', '사이트에서 가장 많이 본 작품'), $first && $first <= $t ? $rows : []);
     $grp = ['s' => [], 'o' => [], 'l' => [], 'd' => []]; foreach ($S['r'] as $kk => $nn) { [$g, $nm] = explode('|', $kk, 2); $grp[$g][$nm] = $nn; }
     $og = ['s' => [], 'o' => [], 'l' => []]; foreach ($N['refd'] ?? [] as $d => $x) if ($d >= $f && $d <= $t) foreach ($x as $kk => $nn) { [$g, $nm] = explode('|', $kk, 2); $og[$g][$nm] = ($og[$g][$nm] ?? 0) + $nn; }   /* the old site (Indexhibit) */
