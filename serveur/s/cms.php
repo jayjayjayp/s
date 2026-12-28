@@ -640,9 +640,9 @@ window.JJED=function(box,C){
   let fi=g0>=0? g0 : Math.max(0,C.films.findIndex(f=>f.g)), h=null, fps=25, loopS=null, sel=null, rows=(C.rows||[]).map(r=>({...r})), pics=(C.stills||[]).map(p=>({...p,img:1,st:{f:p.f,t:p.t}})), del=[], pd=false, id=false, run=null, again=false;
   const pad=n=>String(n).padStart(2,'0'), fmt=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+pad(Math.floor(t%60)); };
   box.innerHTML=(C.films.filter(f=>f.g).length>1? '<div class="ed-fs">'+C.films.map((f,i)=>f.g? '<button type="button" data-f="'+i+'">'+esc(f.l)+'<sup></sup><sup class="r"></sup></button>' : '').join('')+'</div>' : '')
-    +'<div class="ed-v"><video playsinline muted preload="auto"></video><i class="ed-pp"></i></div>'
+    +'<div class="ed-v"><video playsinline muted preload="auto"></video><svg class="ed-pp" viewBox="0 0 84 84" aria-hidden="true"><polygon class="pl" points="34,29 55,42 34,55"/><g class="ps"><line x1="37" y1="30" x2="37" y2="54"/><line x1="47" y1="30" x2="47" y2="54"/></g></svg></div>'
     +'<div class="ed-tl"><i class="ed-ly"></i><i class="ed-li"></i><div class="ed-bs"></div><b class="ed-ph"></b><span class="ed-tip"></span><div class="ed-add" hidden><button type="button" data-a="add">+ '+T.add+'</button><button type="button" data-a="img" class="r">+ '+T.img+'</button></div></div>'
-    +'<div class="ed-bar"><button type="button" data-a="play">'+T.play+'</button><span class="ed-t"></span><small>'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
+    +'<div class="ed-bar"><button type="button" data-a="play" class="ed-pl" aria-label="'+T.play+'"><svg viewBox="0 0 16 16"><polygon class="pl" points="4,2.5 13.5,8 4,13.5"/><g class="ps"><line x1="5.5" y1="2.5" x2="5.5" y2="13.5"/><line x1="10.5" y1="2.5" x2="10.5" y2="13.5"/></g></svg></button><span class="ed-t"></span><small>'+T.len+L+' s</small><button type="button" data-a="save" class="ed-save" hidden>'+T.save+'</button><small class="ed-msg"></small>'
     +(C.onclose? '<button type="button" data-a="close" class="ed-x">'+T.close+'</button>' : '')+'</div><div class="ed-lo" hidden><small>'+esc(T.loose||'')+'</small><div></div></div>';
   const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), plus=$('.ed-add'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg');
   /* several timelines on one page (inside the CMS): what one changes, the others take, so that a Save never writes over it */
@@ -651,7 +651,7 @@ window.JJED=function(box,C){
   let armed=!C.quiet; const arm=e=>{ if(C.quiet) armed=box.contains(e.target); }; document.addEventListener('pointerdown',arm,true);   /* several on a page: the keys are for the last one touched */
   const say=t=>{ msg.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
-  function load(i,t){ fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
+  function load(i,t){ box.classList.remove('started','playing'); fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
     const plain=()=>{ if(h){ h.destroy(); h=null; } v.src=v.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); };
     needHls().then(()=>{ if(fi!==i||!box.isConnected) return;
       if(window.Hls&&Hls.isSupported()){ h=new Hls({maxBufferLength:20,startPosition:t||0}); h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const fr=(x.levels||[]).map(l=>l.frameRate||parseFloat((l.attrs||{})['FRAME-RATE'])).find(n=>n>0); if(fr) fps=fr; });
@@ -665,7 +665,7 @@ window.JJED=function(box,C){
   v.addEventListener('loadedmetadata',()=>{ draw(); }); v.addEventListener('durationchange',()=>draw());
   v.addEventListener('timeupdate',()=>{ if(loopS!=null&&!v.paused&&(v.currentTime>=loopS+L||v.currentTime<loopS-1)) v.currentTime=loopS; place(); });
   v.addEventListener('seeked',()=>{ if(want!=null){ if(Math.abs(v.currentTime-want)>.02){ v.currentTime=want; return; } want=null; } place(); });
-  const state=()=>{ $('[data-a=play]').textContent=v.paused? T.play : T.pause; box.classList.toggle('playing',!v.paused); }; v.addEventListener('play',state); v.addEventListener('pause',state);
+  const state=()=>{ $('[data-a=play]').setAttribute('aria-label',v.paused? T.play : T.pause); box.classList.toggle('playing',!v.paused); if(!v.paused) box.classList.add('started'); }; v.addEventListener('play',state); v.addEventListener('pause',state);
   const r2=t=>Math.round(t*100)/100, play=()=>v.play().catch(()=>{}), toggle=()=>{ if(v.paused){ if(sel&&sel.img){ sel=null; draw(); } play(); } else v.pause(); };
   const step=d=>{ loopS=null; v.pause(); const t=Math.max(0,Math.min(D()-.05,now()+d)); if(sel&&sel.img){ sel.t=Math.round(t*1000)/1000; sel.mv=true; id=true; changed(); } else if(sel) sel=null; draw(); scrub(t); };
   function draw(){ const d=D(); bs.innerHTML=''; const x='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>';
@@ -741,7 +741,10 @@ window.JJED=function(box,C){
   load(fi,C.t||0); return {close}; };
 const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
 .jjed button{font:14px/1.2 inherit;font-family:inherit;background:none;border:1px solid #555;border-radius:0;color:#fff;padding:7px 14px;margin:0;cursor:pointer}.jjed button:hover{border-color:#fff}.jjed.busy .ed-tl,.jjed.busy button{opacity:.45;pointer-events:none}
-.jjed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}.jjed video{width:100%;max-height:72vh;display:block;object-fit:contain;background:#000}.jjed .ed-pp{position:absolute;left:50%;top:50%;margin:-14px 0 0 -9px;border:solid transparent;border-width:14px 0 14px 24px;border-left-color:#fff;opacity:.9;transition:opacity .2s;pointer-events:none;filter:drop-shadow(0 0 6px #0008)}.jjed.playing .ed-pp{opacity:0}
+.jjed .ed-v{position:relative;cursor:pointer;background:#000;line-height:0}.jjed video{width:100%;max-height:72vh;display:block;object-fit:contain;background:#000}.jjed .ed-pp{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;pointer-events:none;transition:opacity .3s;filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}.jjed.playing .ed-pp{opacity:0}
+.jjed .ed-pp *,.jjed .ed-pl svg *{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}.jjed line{shape-rendering:crispEdges}
+.jjed .ed-pp .ps,.jjed.started .ed-pp .pl,.jjed .ed-pl .ps,.jjed.playing .ed-pl .pl{display:none}.jjed.started .ed-pp .ps,.jjed.playing .ed-pl .ps{display:inline}
+.jjed button.ed-pl{border:0;padding:6px 4px 6px 0;line-height:0;opacity:.8}.jjed button.ed-pl:hover{opacity:1}.jjed .ed-pl svg{width:16px;height:16px;display:block;overflow:visible}
 .jjed .ed-tl{position:relative;height:66px;margin:36px 0 6px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}.jjed .ed-ph{position:absolute;top:-4px;bottom:-4px;width:1px;background:#fff;pointer-events:none;z-index:3}.jjed .ed-tip{position:absolute;top:-19px;transform:translateX(-50%);font-size:12px;line-height:1;color:#999;pointer-events:none;opacity:0}.jjed .ed-tl:hover .ed-tip{opacity:1}
 .jjed .ed-ly,.jjed .ed-li{position:absolute;left:0;right:0;height:30px;background:#161616}.jjed .ed-ly{top:0}.jjed .ed-li{bottom:0}.jjed .ed-b{position:absolute;top:0;height:30px;min-width:4px;background:rgba(255,196,0,.36);border-left:1px solid #ffc400;cursor:grab;box-sizing:border-box}.jjed .ed-b:hover,.jjed .ed-b.on{background:rgba(255,196,0,.6)}
 .jjed .ed-i{position:absolute;bottom:0;height:30px;width:11px;margin-left:-5px;cursor:grab;z-index:2;background:linear-gradient(#ff3b30,#ff3b30) 50% 0/1px 100% no-repeat}.jjed .ed-i:hover,.jjed .ed-i.on{background-size:3px 100%}
