@@ -751,10 +751,14 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9) && (BANDOK || S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15);   /* never a cell taller than wide, nor taller than the screen, nor a band cut out of a picture: wider than 2:1 only for a panorama */   /* never a cell taller than wide, nor taller than the screen */
   const sharp=(it,w,h)=>{ const pw=pxOf(it); return !!it.clip||!pw|| dpr*Math.max(S1(w)/pw,S1(h)/(pw/it.r))<=1.05; };
   const fine=(it,w,h)=> GRIDOLD || sense(it,w,h)&&sharp(it,w,h);
-  const bandH=b=>Math.max(1,Math.round(C/(b.r||1.78)));
-  /* full width: the pictures marked a, when they hold it; on a phone, all of them when there are few (8 at most), as long as they are at least as wide as the screen */
+  /* full width: every starred picture (p 1), where the screen is wide enough for it. On an upright phone it is cropped to a square
+     across the whole width, to take more room (never a poster, which carries words, nor a clip). The others stay ordinary;
+     on a small screen with few pictures (8 at most) they too run across the width, uncut */
+  const tall=portrait&&C<4;
+  const bandH=b=> tall&&b.p===1&&!b.clip&&!b.aff? C : Math.max(1,Math.round(C/(b.r||1.78)));
+  const full=x=>{ const h=bandH(x); return (tall||x.r>=1.05||h===C) && (h===1||S1(h)<=VH) && S1(C)/S1(h)<=Math.max(1,x.r||1.78)*1.15; };
   const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !pxOf(x) || pxOf(x)>=S1(C);
-  const bands= few? all.filter(x=>sense(x,C,bandH(x))&&wideEnough(x)) : all.filter(x=>x.p===1&&fine(x,C,bandH(x))).slice(0,1), list=all.filter(x=>!bands.includes(x));   /* one picture across the whole width at the most: the other pictures marked a are large squares among the others, never a pile of full-width pictures (27/12) */
+  const bands= all.filter(x=> x.p===1&&full(x) || few&&sense(x,C,bandH(x))&&wideEnough(x)), list=all.filter(x=>!bands.includes(x));
   const zone=[C>=5?3 : C===4?2 : C, zrows];
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
@@ -835,7 +839,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   if(rest.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||put.some(t=>t.r<r&&t.r+t.rows>r)||(r<zone[1]);
     const cuts=[]; for(let r=leadEnd;r<=rows;r++) if(!crosses(r)) cuts.push(r);
     const at2=rest.map(b=>{ const nx=placed.filter(p=>(p.it.o??p.it.n)>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });   /* at its place in the film: just before the first picture that comes after it */
-    let shift=[]; rest.forEach((b,i)=>{ const h=Math.max(1,Math.round(C/(b.r||1.78))); shift.push([at2[i],h,b]); });
+    let shift=[]; rest.forEach((b,i)=>{ const h=bandH(b); shift.push([at2[i],h,b]); });
     shift.sort((a,b)=>a[0]-b[0]); let add=0;
     shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add && !p.band) p.r+=h; }); put.forEach(t=>{ if(t.r>=cut+add) t.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
     rowsAll=rows+add; }

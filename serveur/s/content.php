@@ -667,8 +667,8 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'img', $w['hidef']);
   foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star']) || in_array($pic['file'], $w['starf'], true)) $pic['s'] = 1; unset($pic);
-  /* one mark only, the star (JJ, 28/12): the former Large (the letter a or b in the file name) is a star, and a star is large */
-  foreach ($w['pictures'] as &$pic) if (in_array($pic['p'], [1, 2], true)) $pic['s'] = 1; elseif (!empty($pic['s'])) $pic['p'] = 2; unset($pic);
+  /* two states only (JJ, 28/12): ordinary, or full width = the star. The former marks a and b are stars too */
+  foreach ($w['pictures'] as &$pic) if (!empty($pic['s']) || in_array($pic['p'], [1, 2], true)) { $pic['s'] = 1; $pic['p'] = 1; } unset($pic);
   unset($w['star']);
   foreach ($w['pictures'] as &$pic) if (isset($SQ[$slug][$pic['n']])) $pic['sq'] = $SQ[$slug][$pic['n']]; unset($pic);
   $w['dir'] = imgdir($w['images']);
