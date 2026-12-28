@@ -1871,4 +1871,17 @@ document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.
 { const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>{ CMS.sc().scrollTop=y; }); }
 <?php if (!empty($FIRE)) { $fd_ = fire_due(); ?>{ let tm=null; const go=()=>{ const fd=new FormData(); fd.set('a','fire_go'); fd.set('k',<?= json_encode(csrf()) ?>); fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ clearTimeout(tm); tm=setTimeout(go,j.wait>0?j.wait*1000+1000:60000); }).catch(()=>{ tm=setTimeout(go,60000); }); };
   tm=setTimeout(go,<?= $fd_ >= 0 ? (int)$fd_ * 1000 + 500 : 60000 ?>); }   /* the translation routine: one call, two minutes after the last change */<?php } ?></script>
+<script>
+/* the loading line, at the very top: from the click to the next screen, and while the Page part or this one is still coming */
+(function(){ const l=document.createElement('i'); l.id='lb'; l.style.cssText='position:fixed;left:0;top:0;height:2px;width:0;background:#fff;opacity:0;z-index:99;pointer-events:none'; document.body.appendChild(l);
+  const on=new Set(); let t=0, out=0;
+  const start=k=>{ if(!on.size){ clearTimeout(t); l.style.transition='none'; l.style.width='0'; l.style.opacity=1; void l.offsetWidth; l.style.transition='width 9s cubic-bezier(.1,.7,.2,1)'; l.style.width='92%'; } on.add(k); clearTimeout(out); out=setTimeout(()=>{ on.clear(); end(); },30000); };
+  const end=()=>{ l.style.transition='width .2s'; l.style.width='100%'; t=setTimeout(()=>{ l.style.transition='opacity .3s'; l.style.opacity=0; },220); };
+  const done=k=>{ if(on.delete(k)&&!on.size) end(); };
+  if(document.readyState!=='complete'){ start('doc'); addEventListener('load',()=>done('doc')); }
+  addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target==='_blank'||a.closest('.lang')||e.button||e.metaKey||e.ctrlKey||e.shiftKey) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/cms\.php$/.test(u.pathname)||u.search===location.search) return; start('nav'); },true);
+  addEventListener('beforeunload',()=>start('nav')); addEventListener('pageshow',e=>{ if(e.persisted){ on.clear(); end(); } });
+  document.querySelectorAll('#page iframe').forEach(f=>{ const see=()=>{ if(f.getAttribute('src')) start('page'); else done('page'); }; new MutationObserver(see).observe(f,{attributes:true,attributeFilter:['src']}); f.addEventListener('load',()=>{ if(f.getAttribute('src')) done('page'); }); see(); });
+})();
+</script>
 </body></html>
