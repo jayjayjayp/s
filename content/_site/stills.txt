@@ -203,3 +203,4 @@ resonances | 4 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 65.765 | keep
 resonances | 7 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 38.303 | keep
 resonances | 9 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 802.913 | keep
 resonances | 5 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 445.902 | keep
+resonances | 6 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 1641.238 | keep
