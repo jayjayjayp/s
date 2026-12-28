@@ -646,7 +646,7 @@ foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l)   /* shor
   $data['site']['pdf']["$k-$l"] = $k . '/' . ($l === 'en' ? '' : "$l/");
 $data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
 $SQ = [];   /* the square crops chosen in the CMS (content/_site/squares.txt: work | number | x | y) */
-foreach (@file($src . '/_site/squares.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4) $SQ[$c[0]][(int)$c[1]] = [(float)$c[2], (float)$c[3]]; }
+foreach (@file($src . '/_site/squares.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4) $SQ[$c[0]][is_numeric($c[1]) ? (int)$c[1] : $c[1]] = [(float)$c[2], (float)$c[3]]; }
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
@@ -672,6 +672,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
         if (!isset($ratios[$key])) { $z = @getimagesize($f); $ratios[$key] = $z ? round($z[0] / $z[1], 3) : 1.5; }
         $e['r'] = $ratios[$key]; if ($z_ = @getimagesize($f)) $e['w'] = $z_[0];   /* its own width: never shown larger */
       }
+      if ($k === 'making' && isset($SQ[$slug][$e['file']])) $e['sq'] = $SQ[$slug][$e['file']];
       $w[$k][] = $e;
     }
     usort($w[$k], fn($x, $y) => (in_array($y['file'], $w['starf'], true) <=> in_array($x['file'], $w['starf'], true)) ?: (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $y['file']));

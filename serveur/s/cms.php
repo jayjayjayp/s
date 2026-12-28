@@ -460,11 +460,11 @@ function all_pics($name) { global $IMG; $o = []; $in = []; if (!$name || !is_dir
   foreach (['space', 'making'] as $k) foreach ($ex[$k] as $f) $o[] = ['key' => $f, 'file' => $f, 'n' => 0, 'p' => '', 'kind' => $k, 'clip' => preg_match('/\.mp4$/i', $f) ? 1 : 0];
   return $o; }
 /* where the square crop of a picture was put (content/_site/squares.txt: work | number of the picture | x | y, the middle of the square as shares of the picture) */
-function sq_all($slug) { [$t] = read_file('content/_site/squares.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4 && $c[0] === $slug) $o[(int)$c[1]] = [(float)$c[2], (float)$c[3]]; } return $o; }
+function sq_all($slug) { [$t] = read_file('content/_site/squares.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4 && $c[0] === $slug) $o[is_numeric($c[1]) ? (int)$c[1] : $c[1]] = [(float)$c[2], (float)$c[3]]; } return $o; }
 function sq_put($slug, $n, $v) { $msg = '';   /* $v null: forgotten */
   for ($i = 0; $i < 3; $i++) { if ($i) sleep(1);   /* just after a save, GitHub can still answer with the old file for a moment */
-    [$t, $sha] = read_file('content/_site/squares.txt'); $lines = $t === null ? ['# The square crop chosen for a picture: work | number of the picture | x | y'] : preg_split('/\r\n|\n|\r/', rtrim($t));
-    $keep = array_values(array_filter($lines, function ($l) use ($slug, $n) { $c = array_map('trim', explode('|', $l)); return !(count($c) === 4 && $c[0] === $slug && (int)$c[1] === $n); }));
+    [$t, $sha] = read_file('content/_site/squares.txt'); $lines = $t === null ? ['# The square crop chosen for a picture: work | number of the picture (file name for the making of) | x | y'] : preg_split('/\r\n|\n|\r/', rtrim($t));
+    $keep = array_values(array_filter($lines, function ($l) use ($slug, $n) { $c = array_map('trim', explode('|', $l)); return !(count($c) === 4 && $c[0] === $slug && (is_numeric($c[1]) ? (int)$c[1] : $c[1]) === $n); }));
     if ($v === null && count($keep) === count($lines)) return '';
     if ($v !== null) $keep[] = $slug . ' | ' . $n . ' | ' . $v[0] . ' | ' . $v[1];
     if (!($msg = write_file('content/_site/squares.txt', implode("\n", $keep) . "\n", $sha, "CMS: $slug square"))) return ''; }
@@ -1198,6 +1198,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
               $keep = array_values(array_filter($lines, function ($l) use ($slug, $p) { $c = array_map('trim', explode('|', $l)); return !(count($c) > 1 && $c[0] === $slug && (int)$c[1] === $p['n']); }));
               if (count($keep) < count($lines)) { $film = true; $files['content/_site/stills.txt'] = implode("\n", $keep) . "\n"; $was['content/_site/stills.txt'] = $ssha; } }
             if ($p['n'] > 0 && !$p['clip']) sq_put($slug, $p['n'], null);
+            if ($p['kind'] === 'making') sq_put($slug, $p['file'], null);
             if ($files) { $GLOBALS['NOUNDO'] = 1; $msg = write_files($files, "CMS: $slug picture removed", $was); if (!$msg) $txt = $t2; }
           }
           if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
@@ -1205,7 +1206,8 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           if (!$msg) { header("Location: cms.php?w=$slug#pictures"); exit; }
         }
         elseif ($p) {
-          if (isset($_POST['sq']) && $p['n'] > 0 && !$p['clip'] && preg_match('/^(0(?:\.\d+)?|1(?:\.0+)?),(0(?:\.\d+)?|1(?:\.0+)?)$/', (string)$_POST['sq'], $m_)) $msg = sq_put($slug, $p['n'], [$m_[1], $m_[2]]);
+          $sqk_ = $p['kind'] === 'making' ? (strpos($p['file'], '|') === false ? $p['file'] : '') : ($p['n'] > 0 ? $p['n'] : '');   /* the making of is known by its file name */
+          if (isset($_POST['sq']) && $sqk_ !== '' && !$p['clip'] && preg_match('/^(0(?:\.\d+)?|1(?:\.0+)?),(0(?:\.\d+)?|1(?:\.0+)?)$/', (string)$_POST['sq'], $m_)) $msg = sq_put($slug, $sqk_, [$m_[1], $m_[2]]);
           foreach (['hide' => 'HIDE', 'star' => 'STAR'] as $k => $H) if (isset($_POST[$k])) {   /* the eye (hidden) and the star (important): one tap puts the number in or takes it out */
             $l = marks($txt, $H); $l = in_array($p['key'], $l, true) ? array_values(array_diff($l, [$p['key']])) : array_merge($l, [$p['key']]); natsort($l);
             $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, $H, implode(', ', $l)), $sha, "CMS: $slug " . $k);
@@ -1565,7 +1567,7 @@ if ($slug || $site) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
         if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/960/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         $u_ .= '?v=' . (int)@filemtime("$IMG/$name/" . $x['file']);
-        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay controls preload="auto"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
+        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . (!$x['clip'] && ($kd === 'making' || ($kd === 'grid' && $x['n'])) ? ' data-sq="' . (isset($SQ_[$kd === 'making' ? $x['file'] : $x['n']]) ? implode(',', $SQ_[$kd === 'making' ? $x['file'] : $x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay controls preload="auto"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
         if ($x['clip']) echo '<small>' . tr('Video clip', 'Clip vidéo', '') . ' · ' . e($x['file']) . e(clip_info("$IMG/$name/" . $x['file'])) . '</small>';
         if ($x['n'] && !$x['clip']) { $lg_ = in_array($x['p'], ['a', 'b'], true); echo '<button type="button" data-w="large" class="lg' . ($lg_ ? ' on' : '') . '" aria-pressed="' . ($lg_ ? 'true' : 'false') . '">' . tr('Large', 'Large', '크게') . '</button>'; }

@@ -17,7 +17,7 @@ Ces règles valent pour toutes les œuvres. Le code qui les applique : `index.ht
 9. Une grille vise 8 images (JJ, 28/12) : une par fichier, tirées parmi celles de l'œuvre ; une de plus seulement quand il le faut pour ne laisser aucun vide.
 10. Deux fichiers identiques sous deux numéros : un seul reste, les autres sont mis de côté dans `img/_trash/<œuvre>/`.
 
-11. Une case carrée recadre l'image là où le carré a été posé dans le CMS (`content/_site/squares.txt`) ; ce choix passe avant le sujet trouvé par le serveur et avant l'axe. Il ne change ni la mise en page ni les affiches.
+11. Une case carrée recadre l'image là où le carré a été posé dans le CMS (`content/_site/squares.txt`) ; ce choix passe avant le sujet trouvé par le serveur et avant l'axe. Il ne change ni la mise en page ni les affiches. Il vaut aussi pour les cases carrées du making of (repérées par le nom du fichier).
 
 Avant chaque envoi qui touche la grille : comparer toutes les œuvres avant/après (ordinateur densité 1 et 2, téléphone densité 3). Vide sur un bord, case étirée ou image hors axe : pas d'envoi. Une seule modification de grille par envoi.
 
