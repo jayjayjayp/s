@@ -718,10 +718,10 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a,nb:p.nb};
       if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) if(!(p.axs&&p.axs[i]===-2)) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,o:(p.o??p.n)+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R],ax:p.axs&&p.axs[i]>0?p.axs[i]:undefined,sq:p.sq&&p.sq[0]>=b[i]&&p.sq[0]<b[i+1]?[p.sq[0],p.sq[1],R]:undefined}); }   /* ax: the axis of that screen, as a share of it */   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,o:p.o??p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s,ax:p.ax,poster:p.poster,aff:p.aff,sq:p.sq?[p.sq[0],p.sq[1],R]:undefined}); });
-    (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1}); });
+    (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1,frame:c.frame? IMG+c.frame : undefined,poster:c.frame? IMG+c.frame : undefined}); });   /* frame: the still taken at the clip's middle, shown while it loads */
     /* a clip and a picture with the same number: the clip is the moving version of the picture.
        The picture is its poster, shown until the clip plays, and kept if the clip cannot play */
-    items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&!x.crop&&x.n===c.n); if(k<0) return; c.poster=items[k].u; c.r=items[k].r; c.sq=items[k].sq; c.o=items[k].o; items.splice(k,1); });
+    items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&!x.crop&&x.n===c.n); if(k<0) return; c.poster=c.frame||items[k].u; c.r=items[k].r; c.sq=items[k].sq; c.o=items[k].o; items.splice(k,1); });
     /* a draw, then the order of the film. Few pictures (8 at most): all of them, in order.
        More: about half of them (MAXPIC at most), taken at even steps from a random start, so that two neighbours in the film
        never follow each other (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike); the first picture, and those marked a or b, always */
@@ -1020,10 +1020,10 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   if(w.making&&w.making.length){ const s=section('making',T('making')), b=el('div'); b.style.position='relative'; s.appendChild(b);
     const Cm=Math.max(2,C), Um=(Wd-(Cm-1)*G)/Cm; let x=0,y=0,rowH=0; const X=c=>c*(Um+G);
     if(w.making.length===1){ const m=w.making[0], r=/\.mp4$/.test(m.file)?1.7778:(m.r||1.5), c=el('div','cell'); Object.assign(c.style,{left:0,top:0,width:Wd+'px',height:Math.round(Wd/r)+'px'});
-      c.dataset.pf=m.file; c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',1); c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); b.style.height=Math.round(Wd/r)+'px'; inn.appendChild(s); }
+      c.dataset.pf=m.file; c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',1); if(m.frame) c.dataset.poster=IMG+m.frame; c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); b.style.height=Math.round(Wd/r)+'px'; inn.appendChild(s); }
     else { w.making.forEach((m,i)=>{ const clip=/\.mp4$/.test(m.file), r=clip?1.7778:(m.r||1.5), wc= r>=1.3&&Cm>=3?2:1, hc= r<0.77?2:1;
       if(x+wc>Cm){ x=0; y+=rowH; rowH=0; } const c=el('div','cell'); Object.assign(c.style,{left:X(x)+'px',top:(y*(Um+G))+'px',width:(wc*Um+(wc-1)*G)+'px',height:(hc*Um+(hc-1)*G)+'px'});
-      c.dataset.pf=m.file; c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',i+1); if(m.sq) c.dataset.sq=[m.sq[0],m.sq[1],r].join(','); c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); x+=wc; rowH=Math.max(rowH,hc); });
+      c.dataset.pf=m.file; c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',i+1); if(m.sq) c.dataset.sq=[m.sq[0],m.sq[1],r].join(','); if(m.frame) c.dataset.poster=IMG+m.frame; c.innerHTML='<svg><polyline points=""/></svg>'; b.appendChild(c); x+=wc; rowH=Math.max(rowH,hc); });
     b.style.height=((y+rowH)*(Um+G)-G)+'px'; inn.appendChild(s); } }
   /* a making-of film: last of all, under the making-of pictures (one heading for both) */
   if(!tabbed) films(w).filter(isMk).forEach((f,i)=>{ const s=filmBox(w,[f]); if(!i&&!(w.making&&w.making.length)){ const h=el('h2'); h.textContent=T('making'); s.insertBefore(h,s.firstChild); } inn.appendChild(s); });

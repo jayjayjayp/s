@@ -645,6 +645,9 @@ if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* onl
 foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l)   /* short addresses, served by index.php (see there): portfolio/, portfolio/fr/... */
   $data['site']['pdf']["$k-$l"] = $k . '/' . ($l === 'en' ? '' : "$l/");
 $data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
+/* the still of a clip (made in the CMS, img/_t/clips/): its address under img/, when it is newer than the clip */
+function clip_frame($dir, $file) { global $CFG; $rel = '_t/clips/' . $dir . preg_replace('/\.mp4$/i', '.jpg', $file); $m = (int)@filemtime($CFG['img'] . '/' . $rel);
+  return $m && $m >= (int)@filemtime($CFG['img'] . '/' . $dir . $file) ? $rel . '?v=' . $m : ''; }
 $SQ = [];   /* the square crops chosen in the CMS (content/_site/squares.txt: work | number | x | y) */
 foreach (@file($src . '/_site/squares.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4) $SQ[$c[0]][is_numeric($c[1]) ? (int)$c[1] : $c[1]] = [(float)$c[2], (float)$c[3]]; }
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
@@ -658,6 +661,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   poster_marks($w);
   film_order($w);
   $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4', $w['hidef']);
+  foreach ($w['clips'] as &$c_) if (is_array($c_) && !empty($c_['file']) && ($s_ = clip_frame($w['dir'], $c_['file'])) !== '') $c_['frame'] = $s_; unset($c_);
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
@@ -673,6 +677,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
         $e['r'] = $ratios[$key]; if ($z_ = @getimagesize($f)) $e['w'] = $z_[0];   /* its own width: never shown larger */
       }
       if ($k === 'making' && isset($SQ[$slug][$e['file']])) $e['sq'] = $SQ[$slug][$e['file']];
+      elseif (($s_ = clip_frame($w['dir'], $e['file'])) !== '') $e['frame'] = $s_;
       $w[$k][] = $e;
     }
     usort($w[$k], fn($x, $y) => (in_array($y['file'], $w['starf'], true) <=> in_array($x['file'], $w['starf'], true)) ?: (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $y['file']));

@@ -513,7 +513,9 @@ function ed_config($slug, $txt) { $EF = [];
     'saving' => tr('Saving…', 'Enregistrement…', ''), 'saved' => tr('Saved.', 'Enregistré.', ''), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', ''), 'leave' => tr('Not saved. Close anyway?', 'Pas enregistré. Fermer quand même ?', ''),
     'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
 /* a picture replaced or taken away is erased for good (JJ, 28/12), with its sizes; a clip is still kept aside in img/_trash/<work>/ */
-function still_away($name, $file) { global $IMG; if (preg_match('/\.mp4$/i', $file)) { $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); } else $ok = @unlink("$IMG/$name/$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
+function clip_still($name, $file) { global $IMG; return "$IMG/_t/clips/$name/" . preg_replace('/\.mp4$/i', '.jpg', $file); }
+function still_away($name, $file) { global $IMG; if (preg_match('/\.mp4$/i', $file)) { $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); } else $ok = @unlink("$IMG/$name/$file"); if ($ok && preg_match('/\.mp4$/i', $file)) @unlink(clip_still($name, $file));
+  if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
 /* a thin light or coloured line left along an edge of a picture by its export: the sides that have one, with its width ['b' => 1]. Only proposed to JJ, never cut alone.
    A line is 1 to 4 rows from the edge, bright, even from one end to the other, and clearly unlike what lies just inside */
 function band_find($im) {
@@ -1183,6 +1185,12 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         foreach (pics($name) as $p) if ($p['ext'] !== 'mp4') foreach ($rows as $r) if (is_array($r) && (int)($r['n'] ?? 0) === $p['n'] && is_numeric($r['t'] ?? null)) tm_write("$IMG/$name/" . $p['file'], (float)$r['t'], (string)($r['g'] ?? ''));
         $json(['ok' => true]);
       }
+      if ($a === 'clipimg') {                      /* the still of a clip, taken at its middle by JJ's browser: shown on the site while the clip loads */
+        $f = basename((string)($_POST['file'] ?? '')); $t_ = $_FILES['img']['tmp_name'] ?? ''; $ok_ = false;
+        if (preg_match('/\.mp4$/i', $f) && array_filter(all_pics($name), fn($x) => $x['file'] === $f) && $t_ !== '' && is_uploaded_file($t_) && filesize($t_) < 3000000 && ($z_ = @getimagesize($t_)) && $z_[2] === IMAGETYPE_JPEG) {
+          $to_ = clip_still($name, $f); @mkdir(dirname($to_), 0755, true); $ok_ = move_uploaded_file($t_, $to_); if ($ok_) @chmod($to_, 0644); }
+        header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => $ok_]); exit;
+      }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
         if ($p && !empty($_POST['cut'])) {          /* a line along an edge, cut away when JJ says so */
@@ -1568,7 +1576,7 @@ if ($slug || $site) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
         if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/960/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         $u_ .= '?v=' . (int)@filemtime("$IMG/$name/" . $x['file']);
-        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . (!$x['clip'] && ($kd === 'making' || ($kd === 'grid' && $x['n'])) ? ' data-sq="' . (isset($SQ_[$kd === 'making' ? $x['file'] : $x['n']]) ? implode(',', $SQ_[$kd === 'making' ? $x['file'] : $x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay controls preload="auto"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
+        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . (!$x['clip'] && ($kd === 'making' || ($kd === 'grid' && $x['n'])) ? ' data-sq="' . (isset($SQ_[$kd === 'making' ? $x['file'] : $x['n']]) ? implode(',', $SQ_[$kd === 'making' ? $x['file'] : $x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '"' . (@filemtime(clip_still($name, $x['file'])) >= (int)@filemtime("$IMG/$name/" . $x['file']) ? ' poster="' . e("img/_t/clips/$name/" . preg_replace('/\.mp4$/i', '.jpg', $x['file']) . '?v=' . (int)@filemtime(clip_still($name, $x['file']))) . '"' : ' data-np="1"') . ' muted loop playsinline autoplay controls preload="auto"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
         if ($x['clip']) echo '<small>' . tr('Video clip', 'Clip vidéo', '') . ' · ' . e($x['file']) . e(clip_info("$IMG/$name/" . $x['file'])) . '</small>';
         if ($x['n'] && !$x['clip']) { $lg_ = in_array($x['p'], ['a', 'b'], true); echo '<button type="button" data-w="large" class="lg' . ($lg_ ? ' on' : '') . '" aria-pressed="' . ($lg_ ? 'true' : 'false') . '">' . tr('Large', 'Large', '크게') . '</button>'; }
@@ -1583,6 +1591,15 @@ if ($slug || $site) {
         v.addEventListener('error',why); if(v.error||v.networkState===3) why();
         v.muted=true; v.play().catch(()=>{});
       });
+      /* a clip without its still: one is taken at its middle and sent, one clip after the other, without a word */
+      (async()=>{ for(const v of document.querySelectorAll('#grid video[data-np]')){ try{
+            const s=document.createElement('video'); s.muted=true; s.playsInline=true; s.preload='auto';
+            const wait=ev=>new Promise((ok,no)=>{ const t=setTimeout(no,30000); s.addEventListener(ev,()=>{ clearTimeout(t); ok(); },{once:true}); s.addEventListener('error',()=>{ clearTimeout(t); no(); },{once:true}); });
+            let p=wait('loadeddata'); s.src=v.src; await p; p=wait('seeked'); s.currentTime=s.duration/2; await p;
+            const k=Math.min(1,1280/s.videoWidth), c=document.createElement('canvas'); c.width=Math.round(s.videoWidth*k); c.height=Math.round(s.videoHeight*k); c.getContext('2d').drawImage(s,0,0,c.width,c.height);
+            const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.86)), d=new FormData(); d.append('k',<?= json_encode($k) ?>); d.append('a','clipimg'); d.append('file',v.closest('figure').dataset.f); d.append('img',b,'still.jpg');
+            await fetch(location.href.split('#')[0],{method:'POST',body:d,credentials:'same-origin'}); v.poster=URL.createObjectURL(b); s.removeAttribute('src'); s.load();
+          }catch(e){} } })();
       </script>
       </div>
       <script>
@@ -1993,7 +2010,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
 <script>/* the fields of a work save by themselves: at once when a field is left, or after a pause in the typing. Undo, at the top, puts back what the last save replaced (every save of the CMS, not only the fields) */
 (()=>{ const T=<?= json_encode(['ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'no' => tr('Not saved', 'Pas enregistré', '')], JSON_UNESCAPED_UNICODE) ?>, st=document.getElementById('autos'), un=document.getElementById('undo'); let tm=0, hide=0, q=Promise.resolve();
   const say=(t,keep)=>{ if(!st) return; st.textContent=t; st.style.color=t===T.ok? '' : '#ff3b30'; st.style.opacity=1; clearTimeout(hide); if(!keep) hide=setTimeout(()=>{ st.style.opacity=0; },2200); };
-  const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|fire_go|still|stills)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
+  const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|fire_go|still|stills|clipimg)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
   document.querySelectorAll('#page iframe').forEach(f=>f.addEventListener('load',()=>{ try{ wrap(f.contentWindow); }catch(e){} }));
   const F=[...document.querySelectorAll('form.fields')].find(f=>f.querySelector('input[name=a][value=fields]')), G=[...document.querySelectorAll('#cont form')].filter(f=>f!==F&&/^(names|subs|about|passlen|report|verif|save)$/.test((f.querySelector('input[name=a]')||{}).value||'')), jobs=[], post=(fd)=>fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin',keepalive:true});
   if(F){ F.dataset.auto=1; F.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); }); F.querySelector('.bar button').hidden=true;
