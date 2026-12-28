@@ -206,3 +206,4 @@ resonances | 5 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 445.902 | keep
 resonances | 6 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 1641.238 | keep
 resonances | 8 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 52.757 | keep
 drift-away | 9 | 568ed438-a8f0-4eec-9c41-82cfbefa10cc | 207.767
+drift-away | 10 | 568ed438-a8f0-4eec-9c41-82cfbefa10cc | 262.058
