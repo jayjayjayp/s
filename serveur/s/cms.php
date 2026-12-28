@@ -671,7 +671,7 @@ window.JJED=function(box,C){
   function draw(){ const d=D(); bs.innerHTML=''; const x='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>';
     if(d) rows.concat(pics).forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className=(r.img? 'ed-i' : 'ed-b')+(r===sel?' on':''); e._r=r; e.title=fmt(r.t)+(r.img&&r.n? ' · '+r.n : ''); e.style.left=r.t/d*100+'%'; if(!r.img) e.style.width=Math.min(L,d-r.t)/d*100+'%'; e.innerHTML=x; bs.appendChild(e); });
     box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=l=>l.filter(r=>r.f-1===i).length||'', s=b.querySelectorAll('sup'); b.classList.toggle('on',i===fi); s[0].textContent=n(rows); s[1].textContent=n(pics); });
-    const lo=(C.loose||[]).filter(l=>!pics.some(p=>p.n===l.n)&&!del.includes(l.n)); $('.ed-lo').hidden=!lo.length; $('.ed-lo div').innerHTML=lo.map(l=>'<button type="button" data-lo="'+l.n+'"><img alt="'+l.n+'" loading="lazy" src="'+esc(U.replace(/cms\.php$/,'')+l.src)+'"></button>').join(''); place(); }
+    const lo=(C.loose||[]).filter(l=>!pics.some(p=>p.n===l.n)&&!del.includes(l.n)); $('.ed-lo').hidden=!lo.length; const nt=document.querySelector('#s-'+C.slug+' .nt'); if(nt) nt.hidden=!lo.length; $('.ed-lo div').innerHTML=lo.map(l=>'<button type="button" data-lo="'+l.n+'"><img alt="'+l.n+'" loading="lazy" src="'+esc(U.replace(/cms\.php$/,'')+l.src)+'"></button>').join(''); place(); }
   /* every change saves by itself: the passages almost at once, the pictures of the film after a pause (each one is taken again from the film) */
   let tmr=0, chain=Promise.resolve();
   const later_=()=>{ clearTimeout(tmr); if(dirty()) tmr=setTimeout(()=>{ if(G||run){ later_(); return; } save(); },id? 3500 : 900); };
@@ -1193,6 +1193,15 @@ if (PG === 'index' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !array_dif
 function works_list() { global $CACHE; $all = []; $YR = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $wt = (string)file_get_contents($f); $all[$s] = title_of($wt) ?: $s;
     $YR[$s] = preg_match('/^YEAR\s*\R\s*(\d{4})/m', $wt, $mm) ? (int)$mm[1] : 0; }
   $list = array_keys($all); usort($list, fn($a_, $b_) => [$YR[$b_], mb_strtolower($all[$a_])] <=> [$YR[$a_], mb_strtolower($all[$b_])]); return [$list, $all, $YR]; }
+/* a work with a film and a picture of the grid whose moment in it is not known (stills.txt, else what the picture itself holds, near its start) */
+function no_moment($s) { global $CACHE, $IMG; static $all = null; $wt = (string)@file_get_contents("$CACHE/content/$s/work.txt");
+  $films = []; foreach (field($wt, 'BUNNY ID') as $fl) { $g = trim(explode('|', preg_replace('/^\(hidden\)\s*/i', '', trim($fl)))[0]); if (preg_match('/^[0-9a-f-]{36}$/', $g)) $films[$g] = 1; }
+  if (!$films) return false;
+  if ($all === null) { $all = []; [$t] = read_file('content/_site/stills.txt'); foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && is_numeric($p[3])) $all[$p[0]][(int)$p[1]] = $p[2]; } }
+  $name = preg_replace('/[^a-z0-9\-]/', '', field($wt, 'IMAGES')[0] ?? $s);
+  foreach (pics($name) as $x) { if ($x['ext'] === 'mp4' || $x['n'] < 1 || isset($films[$all[$s][$x['n']] ?? ''])) continue;
+    $tm = tm_find((string)@file_get_contents("$IMG/$name/" . $x['file'], false, null, 0, 4096)); if (!$tm || !isset($films[$tm[3]])) return true; }
+  return false; }
 /* ---------- the list of the works, on the left of an open work, or alone on a phone ---------- */
 function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
   /* ---------- the list of the works: the stars (how often in the reel), the title, the eye (shown on the site or not) ---------- */
@@ -1209,7 +1218,7 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
   $RO = field((string)$site_txt, 'REEL ONLY'); $RX = field((string)$site_txt, 'REEL OFF');
   foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !in_array($s, $RX, true) && ($on || in_array($s, $RO, true));
     $sw = fn($a, $v, $l, $tt) => '<form method="post" class="sw"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '"><input type="hidden" name="w" value="' . e($s) . '"><button aria-pressed="' . ($v ? 'true' : 'false') . '" title="' . e($tt) . '">' . $l . '</button></form>';
-    echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . ($s === $cur ? ' at' : '') . '" id="s-' . e($s) . '" data-i="1"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
+    echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . ($s === $cur ? ' at' : '') . '" id="s-' . e($s) . '" data-i="1"><a href="cms.php?w=' . e($s) . '">' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . (no_moment($s) ? '<i class="nt" title="' . e(tr('Pictures without a known moment in the film', 'Des images sans moment connu dans le film', '')) . '"></i>' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
     echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . '</div>'; }
   echo '</div>';
@@ -1220,6 +1229,7 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
 ?><!DOCTYPE html><html lang="<?= $LANG === 'kr' ? 'en' : $LANG ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>CMS · Jean-Julien Pous</title>
 <style>
+.works .nt{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff3b30;margin-left:7px;vertical-align:middle}.works .nt[hidden]{display:none}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#000;color:#ddd;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:0 5vw 20vh;max-width:920px;letter-spacing:.005em}
 a{color:#fff;text-decoration:none}a:hover{text-decoration:underline}
