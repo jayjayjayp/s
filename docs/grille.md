@@ -14,5 +14,7 @@ Ces règles valent pour toutes les œuvres. Le code qui les applique : `index.ht
 6. Une case chargée ne réaffiche jamais d'état de chargement. La page n'est reconstruite que si la largeur change.
 7. Une image marquée `a` (`--3a.jpg`) peut prendre toute la largeur, dans la limite de la règle 3 bis ; une seule par planche, les autres images marquées `a` prennent de grandes cases parmi les autres (jamais une pile d'images pleine largeur).
 8. Les sous-dossiers de `img` ne sont jamais chargés.
+9. Une grille vise 8 images (JJ, 28/12) : une par fichier, tirées parmi celles de l'œuvre ; une de plus seulement quand il le faut pour ne laisser aucun vide.
+10. Deux fichiers identiques sous deux numéros : un seul reste, les autres sont mis de côté dans `img/_avant/<œuvre>/`.
 
 Avant chaque envoi qui touche la grille : comparer toutes les œuvres avant/après (ordinateur densité 1 et 2, téléphone densité 3). Vide sur un bord, case étirée ou image hors axe : pas d'envoi. Une seule modification de grille par envoi.
