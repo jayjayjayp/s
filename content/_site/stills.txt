@@ -198,6 +198,7 @@ chollo-chollo | 4 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 85.223
 chollo-chollo | 6 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 236.661
 chollo-chollo | 5 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 197.218
 chollo-chollo | 7 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 37.809
-resonances | 7 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 38.303 | keep
-resonances | 4 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 65.765 | keep
 resonances | 2 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 16.622 | keep
+resonances | 4 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 65.765 | keep
+resonances | 7 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 38.303 | keep
+resonances | 9 | adc610ab-9d86-4f90-9708-63769d8d1bf3 | 802.913 | keep
