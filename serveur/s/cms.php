@@ -937,17 +937,17 @@ window.JJED=function(box,C){
     if(!j) throw new Error(a+' : HTTP '+r.status+' · '+(x.replace(/<(style|script)[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,220)||'∅'));
     if(!j.ok){ const e=new Error(j.msg||T.err); e.said=true; throw e; } return j; };
   const post=async(a,o)=>{ for(let n=0;;n++){ try{ return await once(a,o); }catch(e){ if(e.said||n>=3) throw e;
-        const t=T.jAgain+' ('+(n+1)+' / 3) · '+((e&&e.message)||'').slice(0,160); say(t); if(J) J.el.textContent=t; await wait_([2000,6000,15000][n]);
+        const t=T.jAgain+' ('+(n+1)+' / 3) · '+((e&&e.message)||'').slice(0,160); say(t); await wait_([2000,6000,15000][n]);
         let k=null; try{ k=await (await fetch(U+'?ed='+encodeURIComponent(C.slug),{cache:'no-store',credentials:'same-origin'})).json(); }catch(x){ if(/HTTP (401|403)/.test(e.message)) throw new Error(T.jLogin); }
         if(k&&k.k) C.k=k.k; } } };
   /* passages alone: sent without stopping the film or the hands */
   const sendRows=()=>chain=chain.then(async()=>{ if(!pd) return; pd=false; say(T.saving); try{ await post('passages',{rows:JSON.stringify(rows.slice().sort((a,b)=>a.f-b.f||a.t-b.t))}); $('.ed-save').hidden=true; say(T.saved); }catch(e){ pd=true; $('.ed-save').hidden=false; say((e&&e.message)||T.err); } tell(); });
   /* what is being done: the step, a percentage of the whole and the seconds spent on it, kept at the bottom of the screen */
   let J=null;
-  const tick=()=>{ if(!J) return; const t=J.head+' · '+J.what+' · '+J.pct+' % · '+Math.round((Date.now()-J.at)/1000)+' s'; say(t); J.el.textContent=t; };
+  const tick=()=>{ if(!J) return; const t=J.head+' · '+J.what+' · '+J.pct+' % · '+Math.round((Date.now()-J.at)/1000)+' s'; say(t); };
   const note=(key,f,extra)=>{ if(!J) return; const what=T[key]+(extra||''); if(what!==J.what){ J.what=what; J.at=Date.now(); } J.pct=Math.min(99,Math.round((J.i+f)/J.n*100)); tick(); };
-  const jobOn=n=>{ const el=document.createElement('div'); el.style.cssText='position:fixed;left:16px;bottom:16px;max-width:calc(100% - 32px);box-sizing:border-box;z-index:99999;background:#000;border:1px solid #ff3b30;color:#ff3b30;font:14px/1.45 system-ui,sans-serif;padding:8px 12px'; document.body.appendChild(el); J={el,n,i:0,head:T.saving,what:'',pct:0,at:Date.now(),iv:setInterval(tick,1000)}; };
-  const jobOff=()=>{ if(!J) return; clearInterval(J.iv); J.el.remove(); J=null; };
+  const jobOn=n=>{ J={n,i:0,head:T.saving,what:'',pct:0,at:Date.now(),iv:setInterval(tick,1000)}; };
+  const jobOff=()=>{ if(!J) return; clearInterval(J.iv); J=null; };
   /* the pictures are taken one after the other while the timeline stays free: what is chosen meanwhile is taken at the next round */
   function save(){ if(run) return run; clearTimeout(tmr); if(!id) return sendRows(); run=doSave().finally(()=>{ run=null; }); return run; }
   async function doSave(){ let bad=''; $('.ed-save').hidden=true;
