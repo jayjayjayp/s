@@ -852,6 +852,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     if(!p.it.clip&&pxOf(p.it)){ c.dataset.px=Math.round(pxOf(p.it)); c.dataset.r=p.it.crop? (p.it.crop[1]-p.it.crop[0])*p.it.crop[2] : p.it.r; }
     if(p.it.fn&&!p.it.reel) c.dataset.pf=String(p.it.fn).split('/').pop();
     if(p.w===1&&p.h===1&&!p.band) c.dataset.sm=1;
+    if(p.band&&p.it.p===1) c.dataset.full=1;   /* a starred picture fills the width even when it is short of pixels (full width wins, docs/grille.md 2) */
     c.dataset.alt=altOf(w,'image',p.it.n||''); c.innerHTML='<svg><polyline points=""/></svg>'; box.appendChild(c); });
   return {h:rowsAll*U+(rowsAll-1)*G, zone:[S(zone[0]),S(zone[1])], placed, S1, dpr, pxOf, side:side? put : null}; }
 
@@ -928,7 +929,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     if(c.dataset.crop&&!clip){ const [x0,x1]=c.dataset.crop.split(',').map(Number), pw=x1-x0; let W,H; if(w/h>pw*R){ W=w/pw; H=W/R; } else { H=h; W=h*R; }
       Object.assign(m.style,{left:Math.round(mid(w/2-sx*W,w-x1*W,-x0*W))+'px',top:Math.round(mid(h/2-sy*H,h-H,0))+'px',width:Math.round(W)+'px',height:Math.round(H)+'px'}); }
     else { const v=(w/h)/R, at=(s,v)=>v<.999? (mid(s-v/2,0,1-v)/(1-v)*100).toFixed(2) : 50; m.style.objectFit=''; m.style.objectPosition=at(sx,v)+'% '+at(sy,1/v)+'%'; } }
-  if(c.dataset.px&&!clip&&!c.dataset.crop){ const d=gridDpr(), pw=+c.dataset.px/d, ph=pw/(+c.dataset.r||1.6);
+  if(c.dataset.px&&!clip&&!c.dataset.crop&&!c.dataset.full){ const d=gridDpr(), pw=+c.dataset.px/d, ph=pw/(+c.dataset.r||1.6);
     if(Math.max(w/pw,h/ph)>1.05) Object.assign(m.style,{inset:'auto',left:Math.round((w-pw)/2)+'px',top:Math.round((h-ph)/2)+'px',width:Math.round(pw)+'px',height:Math.round(ph)+'px',maxWidth:'none',objectFit:'fill'}); }   /* one square is the least a picture takes: a smaller picture stays at its own size, in the middle of it */
   if(portrait&&c.dataset.sm&&c.dataset.px&&!clip&&!c.dataset.reel&&!c.dataset.aff){   /* an upright phone: a small square shows a detail at almost the picture's own size (JJ, December 26), around its subject */
     const d=Math.max(1,devicePixelRatio||1), R=+c.dataset.ir||+c.dataset.r||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
