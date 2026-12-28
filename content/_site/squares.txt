@@ -45,4 +45,4 @@ voyage-et-rencontre-de-la-delegation-diplomatique | jean-julien-pous--voyage-et-
 retablir-la-communication-par-la-confiance | 2 | 0.5427 | 0.5000
 retablir-la-communication-par-la-confiance | 3 | 0.5188 | 0.5000
 retablir-la-communication-par-la-confiance | 4 | 0.4813 | 0.5000
-retablir-la-communication-par-la-confiance | 12 | 0.3125 | 0.5000
+retablir-la-communication-par-la-confiance | 12 | 0.4250 | 0.5000
