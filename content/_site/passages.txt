@@ -52,7 +52,6 @@ voyage-et-rencontre-de-la-delegation-diplomatique | 84.9 |  |  |  | 0-installati
 voyage-et-rencontre-de-la-delegation-diplomatique | 190.61 |  |  |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-2 | x47
 voyage-et-rencontre-de-la-delegation-diplomatique | 243.4 |  |  |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-4 | x47
 voyage-et-rencontre-de-la-delegation-diplomatique | 286 |  |  |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-3 | x60
-voyage-et-rencontre-de-la-delegation-diplomatique | 406.64 |  | 2 |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-5
 retablir-la-communication-par-la-confiance | 219.29 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-2
 retablir-la-communication-par-la-confiance | 249.94 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-3
 retablir-la-communication-par-la-confiance | 12.52 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-1
