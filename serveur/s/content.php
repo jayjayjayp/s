@@ -532,12 +532,22 @@ function pictures($name, $exclude, $ext, $names = []) {
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
-    if ($img && ($tm_ = tm_read($f))) $item['t'] = $tm_[2];
+    if ($img && ($tm_ = tm_read($f))) { $item['t'] = $tm_[2]; $item['g'] = $tm_[3]; }
     $out[] = $item;
   }
   usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
   if ($img) { splits($out, $CFG['img'] . '/' . $dir); sym_pass($out, $CFG['img'] . '/' . $dir, $name); }
   return $out;
+}
+
+/* the pictures taken from the films follow the films (the first film, then the next, each in its time). Only they move, among their own places:
+   the others (no known moment, photographs) stay where their number puts them. 'o' is the place in the order; 'n' stays the name of the picture */
+function film_order(&$w) {
+  $films = []; foreach ((array)($w['films'] ?? []) as $i => $f) { $g = preg_replace('/^\(hidden\)\s*/i', '', trim((string)$f)); $films[trim(explode('|', $g)[0])] = $i; }
+  $slots = []; $timed = [];
+  foreach ($w['pictures'] as $i => $p) { if (isset($p['g'], $films[$p['g']])) { $slots[] = $i; $timed[] = [$films[$p['g']], $p['t'], $i]; } unset($w['pictures'][$i]['g']); }
+  sort($timed);
+  foreach ($timed as $k => [, , $i]) if ($i !== $slots[$k]) $w['pictures'][$i]['o'] = $w['pictures'][$slots[$k]]['n'];
 }
 
 /* split screens: some pictures are two or three screens side by side (Winter Time). The site must never crop across the line
@@ -646,6 +656,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   foreach ($w['pictures'] as &$pic) if (isset($SQ[$slug][$pic['n']])) $pic['sq'] = $SQ[$slug][$pic['n']]; unset($pic);
   $w['dir'] = imgdir($w['images']);
   poster_marks($w);
+  film_order($w);
   $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4', $w['hidef']);
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
