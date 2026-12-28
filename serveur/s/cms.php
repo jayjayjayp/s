@@ -1671,7 +1671,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
   .works .row>a{padding:9px 0}.works .stars button{padding:10px 3px}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
 }
-#state{position:relative;align-self:center;flex:none;display:inline-block;width:9px;height:9px;margin-left:-.3em;border-radius:50%;background:#f33;transition:background .6s}#state::before{content:'';position:absolute;inset:-9px}#state:hover::after{content:attr(data-t);position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:99;white-space:nowrap;background:#000;border:1px solid #333;color:#ddd;font:13px/1.3 system-ui,sans-serif;padding:4px 9px}
+#state{position:relative;align-self:center;flex:none;display:inline-block;width:9px;height:9px;margin-left:-.3em;border-radius:50%;background:#f33;transition:background .6s}#state::before{content:'';position:absolute;inset:-9px}#state:hover::after{content:attr(data-t);position:absolute;left:-60px;top:18px;z-index:99;white-space:pre;text-align:left;background:#000;border:1px solid #333;color:#ddd;font:13px/1.3 system-ui,sans-serif;padding:4px 9px}
 </style><script>
 /* the state of the server, at the bottom left of every page of the CMS; while something is left to do, the page also has it done */
 /* the state is a dot after the last word of the header: red, orange, yellow while something is being done, green when all is ready; what is being done shows under the mouse */
@@ -1681,19 +1681,35 @@ function cmsBox(){ let e=document.getElementById('state'); if(!e){ e=document.cr
 function cmsDot(t,p){ const e=cmsBox(); if(e.dataset.t!==t){ e.dataset.t=t; e.setAttribute('aria-label',t); } e.style.background='hsl('+Math.round(p>=1? 120 : 55*p)+',85%,50%)'; }   /* green says ready, and nothing else: all the rest goes from red to yellow */
 /* how far along (0 to 1): it only goes forward until all is ready */
 function cmsStep(t,p){ cmsAt=Math.max(cmsAt,p===undefined? Math.min(.55,cmsAt+.1) : p); cmsDot(t+'…',cmsAt); }
-function cmsState(T){ let running=false, j=null, lost=false, most=0, imgs=0;
-  /* what this page is still doing: itself, the film, the pictures in sight; then what the server is doing */
+/* what is being asked of the server, so that the dot can say it: every request in progress, with its picture and since when */
+const cmsNow=new Set();
+(()=>{ const o=window.fetch.bind(window); window.fetch=(u,x)=>{ const p=o(u,x); let k=null; const b=x&&x.body;
+    if(x&&x.method==='POST'&&b&&b.get){ const a=String(b.get('a')||''), f=String(b.get('file')||''), n=(f.match(/--(\d+)/)||[])[1]||b.get('n')||'';
+      k={a:a==='pic'? ['tag','sq','star','hide','del','crop','cut'].find(y=>b.get(y)!==null)||'pic' : a, n:n==='0'? '' : n, w:b.get('tag')||''}; }
+    else { const q=String(u).match(/[?&](ed|edges|bname)=|prepare\.php|maj\.php/); if(q) k={a:q[1]||(/prepare/.test(q[0])? 'prep' : 'maj'), n:'', w:''}; }
+    if(k){ k.at=Date.now(); cmsNow.add(k); const end=()=>cmsNow.delete(k); p.then(end,end); } return p; }; })();
+/* the dot says everything that is going on, one thing a line */
+function cmsState(T){ let running=false, j=null, lost=false, most=0, since=0;
   const seen=x=>{ const r=x.getBoundingClientRect(); return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth; };
-  /* the CMS's own work, said in red words (saving, taking pictures, sending them): they end in … or give a percentage */
-  const working=()=>[...document.querySelectorAll('.ed-msg,#autos,#prep')].some(x=>/…|\d %/.test(x.textContent));
-  const show=()=>{ if(document.readyState!=='complete') return cmsStep(T[5],.6);
-    if(working()) return cmsDot(T[0]+'…',.6);
-    if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)) return cmsStep(T[6],.7);
-    const n=[...document.images].filter(i=>!i.complete&&seen(i)).length; if(n){ imgs=Math.max(imgs,n); return cmsStep(T[7]+' ('+n+')',.75+.2*(1-n/imgs)); }
-    imgs=0; if(lost) return cmsDot(T[4],0); if(!j) return cmsStep(T[5],.9);
-    const tr=j.tr>0? j.tr+' '+T[3] : '';
-    if(running||j.busy||j.pending>0||!j.fresh){ most=Math.max(most,j.pending||0); return cmsStep(T[0]+(j.pending>0?' · '+j.pending+' '+T[1]:''), most? .95-.6*(j.pending/most) : .9); }
-    cmsAt=0; most=0; cmsDot(T[2]+(tr?' · '+tr:''),1); };
+  const sec=at=>' · '+Math.round((Date.now()-at)/1000)+' s';
+  const show=()=>{ const L=[]; let p=.95;
+    if(document.readyState!=='complete'){ L.push(T.page); p=.4; }
+    cmsNow.forEach(k=>{ L.push((T.req[k.a]||T.req.other+' ('+k.a+')')+(k.n? ' · '+T.pic+' '+k.n : '')+(k.w? ' → '+k.w : '')+sec(k.at)); p=Math.min(p,.5); });
+    /* the CMS's own steps (taking pictures, sending them), in their own words */
+    document.querySelectorAll('.ed-msg,#prep').forEach(x=>{ if(/…|\d %/.test(x.textContent)){ L.push(x.textContent.trim()); p=Math.min(p,.55); } });
+    if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)){ L.push(T.film); p=Math.min(p,.7); }
+    const im=[...document.images].filter(i=>!i.complete&&seen(i)); if(im.length){ const make=im.filter(i=>/pv=/.test(i.src)).length;
+      const names=im.map(i=>(decodeURIComponent(i.src).match(/--(\d+[a-c]?)(?:--([a-z-]+))?\.\w+/i)||[]).slice(1).filter(Boolean).join(' ')).filter(Boolean);
+      L.push(T.imgs+' : '+im.length+(names.length? ' ('+names.slice(0,8).join(', ')+(names.length>8? '…' : '')+')' : '')); if(make) L.push(T.make+' : '+make); p=Math.min(p,.8); }
+    if(lost){ L.push(T.lost); p=0; }
+    else if(!j){ L.push(T.ask); p=Math.min(p,.8); }
+    else if(running||j.busy||j.pending>0||!j.fresh){ if(!since) since=Date.now(); most=Math.max(most,j.pending||0);
+      L.push(T.server+(running||j.busy? '' : ' ('+T.wait+')')+sec(since));
+      if(j.pending>0) L.push(T.left+' : '+j.pending+(most>j.pending? ' / '+most : '')+' ('+T.what+')'); else if(!j.fresh) L.push(T.stale); p=Math.min(p,.9); }
+    else { since=0; most=0; }
+    const tr=j&&j.tr>0? T.tr+' : '+j.tr : '';
+    if(!L.length) return cmsDot(T.ready+(tr? '\n'+tr : ''),1);
+    if(tr) L.push(tr); cmsDot(L.join('\n'),p); };
   async function look(){ let next=30000; try{ j=await (await fetch('cms.php?state',{cache:'no-store',credentials:'same-origin'})).json(); lost=false;
       if(running||j.busy||j.pending>0||!j.fresh){ next=4000; if(!running&&!j.busy){ running=true; fetch('prepare.php?json=1',{cache:'no-store'}).catch(function(){}).finally(function(){ running=false; }); } } }
     catch(x){ lost=true; }
@@ -1703,7 +1719,7 @@ function cmsState(T){ let running=false, j=null, lost=false, most=0, imgs=0;
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
-  echo '<script>addEventListener("DOMContentLoaded",function(){cmsState(' . json_encode([tr('Calculating', 'Calculs', '계산 중'), tr('left', 'restants', '남음'), tr('Ready', 'Prêt', '준비 완료'), tr('to translate', 'à traduire', '번역 대기'), tr('Offline', 'Hors ligne', '오프라인'), tr('Page', 'Page', '페이지'), tr('Film', 'Film', '영상'), tr('Pictures', 'Images', '이미지')]) . ')});cmsStep(' . json_encode(tr('List', 'Liste', '목록'), JSON_UNESCAPED_UNICODE) . ')</script>';
+  echo '<script>addEventListener("DOMContentLoaded",function(){cmsState(' . json_encode(['page' => tr('The page is still arriving', 'La page arrive encore', '페이지를 불러오는 중'), 'film' => tr('The video is loading', 'La vidéo se charge', '영상을 불러오는 중'), 'imgs' => tr('Pictures loading', 'Images en train de se charger', '이미지를 불러오는 중'), 'make' => tr('of which reduced copies being made on the server', 'dont copies réduites en fabrication sur le serveur', '서버에서 축소본을 만드는 중'), 'lost' => tr('The server does not answer', 'Le serveur ne répond pas', '서버가 응답하지 않습니다'), 'ask' => tr('Asking the server where it stands', 'Demande au serveur où il en est', '서버 상태 확인 중'), 'server' => tr('The server is preparing the site', 'Le serveur prépare le site', '서버가 사이트를 준비하는 중'), 'wait' => tr('about to start', 'il va commencer', '곧 시작'), 'left' => tr('Still to do', 'Reste à faire', '남은 작업'), 'what' => tr('picture sizes, picture analysis, film stills', 'tailles d’images, analyse des images, vignettes des films', '이미지 크기, 분석, 영상 썸네일'), 'stale' => tr('Something changed: the list of the works is being read again', 'Quelque chose a changé : la liste des œuvres est relue', '변경 사항을 다시 읽는 중'), 'tr' => tr('Texts to translate', 'Textes à traduire', '번역할 글'), 'ready' => tr('Ready: nothing in progress', 'Prêt : rien en cours', '준비 완료'), 'pic' => tr('picture', 'image', '이미지'), 'req' => ['tag' => tr('Renaming', 'Renommage', '이름 바꾸는 중'), 'sq' => tr('Saving the square', 'Enregistrement du carré', '정사각형 저장 중'), 'star' => tr('Saving the star', 'Enregistrement de l’étoile', '별표 저장 중'), 'hide' => tr('Showing or hiding', 'Affichage ou masquage', '표시 변경 중'), 'del' => tr('Deleting', 'Suppression', '삭제 중'), 'crop' => tr('Cropping', 'Recadrage', '자르는 중'), 'cut' => tr('Removing the line', 'Suppression de la bande', '선 제거 중'), 'pic' => tr('Changing a picture', 'Modification d’une image', '이미지 변경 중'), 'still' => tr('Sending a picture taken from the film', 'Envoi d’une image prise dans le film', '영상 이미지를 보내는 중'), 'stills' => tr('Saving the moments of the pictures', 'Enregistrement des moments des images', '이미지 시점 저장 중'), 'passages' => tr('Saving the reel clips', 'Enregistrement des extraits de la reel', '릴 구간 저장 중'), 'fields' => tr('Saving the texts', 'Enregistrement des textes', '글 저장 중'), 'upload' => tr('Sending a file', 'Envoi d’un fichier', '파일 보내는 중'), 'undo' => tr('Undoing', 'Annulation', '되돌리는 중'), 'redo' => tr('Redoing', 'Rétablissement', '다시 실행 중'), 'ed' => tr('Reading the film and its pictures again', 'Relecture du film et de ses images', '영상과 이미지를 다시 읽는 중'), 'edges' => tr('Looking for lines along the edges', 'Recherche de bandes au bord des images', '가장자리 선 찾는 중'), 'bname' => tr('Reading a video name from Bunny', 'Lecture du nom d’une vidéo chez Bunny', 'Bunny 영상 이름 읽는 중'), 'prep' => tr('The server prepares the pictures (20 s rounds)', 'Le serveur prépare les images (par tranches de 20 s)', '서버가 이미지를 준비하는 중'), 'maj' => tr('Updating the site', 'Mise à jour du site', '사이트 업데이트 중'), 'other' => tr('Request', 'Demande au serveur', '요청')]], JSON_UNESCAPED_UNICODE) . ')});cmsStep(' . json_encode(tr('List', 'Liste', '목록'), JSON_UNESCAPED_UNICODE) . ')</script>';
   echo langbar(); $hs_ = hist_load(); echo '<button type="button" id="redo"' . ($hs_['redo'] ? '' : ' hidden') . ' title="' . tr('Redo what was undone', 'Rétablir ce qui a été annulé', '') . '">' . tr('Redo', 'Rétablir', '') . '</button><button type="button" id="undo"' . ($hs_['done'] ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
