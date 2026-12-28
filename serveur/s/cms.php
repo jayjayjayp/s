@@ -1011,8 +1011,7 @@ if (isset($_GET['edges'])) { header('Content-Type: application/json; charset=utf
     if ($new_) @file_put_contents($cf_, json_encode($C_), LOCK_EX); }
   echo json_encode((object)$o_); exit; }
 if (isset($_GET['pv'])) { if (!signed_in()) { http_response_code(403); exit; }
-  $l_ = @fopen(__DIR__ . '/cache/pv.lock', 'c'); if ($l_) flock($l_, LOCK_EX);   /* several large originals at once are more than the server holds */
-  $f_ = preview((string)$_GET['pv'], (int)($_GET['w'] ?? 0)); if ($l_) flock($l_, LOCK_UN); if ($f_ === '') { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); exit($GLOBALS['pv_why'] ?? 'missing'); }
+  $f_ = preview((string)$_GET['pv'], (int)($_GET['w'] ?? 0)); if ($f_ === '') { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); exit($GLOBALS['pv_why'] ?? 'missing'); }
   header('Content-Type: image/' . (substr($f_, -3) === 'png' ? 'png' : 'jpeg')); header('Cache-Control: private, max-age=31536000, immutable'); header_remove('Pragma'); header('Content-Length: ' . filesize($f_)); readfile($f_); exit; }
 /* why the server refuses a clip: cms.php?why=img/<work>/<file>.mp4, for JJ only: the rights of the file and its folders, what the server answers to itself,
    and the lines of the .htaccess files above it that can refuse */
