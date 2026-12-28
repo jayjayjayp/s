@@ -71,3 +71,6 @@ HIDE
 
 OLD URL
 installations/barren-garden
+
+STAR
+12
