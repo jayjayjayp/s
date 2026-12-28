@@ -481,6 +481,13 @@ function tm_write($f, $t, $g) { if (!preg_match('/\.jpe?g$/i', $f) || !preg_matc
 }
 }
 function stills_of($slug) { [$t] = read_file('content/_site/stills.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && $p[0] === $slug && is_numeric($p[3])) $o[(int)$p[1]] = [$p[2], (float)$p[3]]; } return $o; }
+/* the lines JJ chose to hide on a film: content/_site/trim.txt, "film | top | right | bottom | left | width | height" (pixels of a frame of that size) */
+function trim_all() { [$t] = read_file('content/_site/trim.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 7 && preg_match('/^[0-9a-f-]{36}$/', $c[0])) $o[$c[0]] = array_map('intval', array_slice($c, 1)); } return $o; }
+function trim_put($g, $v) { $msg = '';   /* $v null: shown again */
+  for ($i = 0; $i < 3; $i++) { if ($i) sleep(1); [$t, $sha] = read_file('content/_site/trim.txt'); $lines = $t === null ? ['# The lines hidden on the edges of a film: film | top | right | bottom | left | width | height'] : preg_split('/\r\n|\n|\r/', rtrim($t));
+    $keep = array_values(array_filter($lines, fn($l) => trim(explode('|', $l)[0]) !== $g)); if ($v !== null) $keep[] = $g . ' | ' . implode(' | ', $v); elseif (count($keep) === count($lines)) return '';
+    if (!($msg = write_file('content/_site/trim.txt', implode("\n", $keep) . "\n", $sha, 'CMS: film edge'))) return ''; }
+  return $msg; }
 function ed_config($slug, $txt) { $EF = [];
   foreach (field($txt, 'BUNNY ID') as $fl) { $hdn = (bool)preg_match('/^\(hidden\)\s*/i', $fl); $fl = preg_replace('/^\(hidden\)\s*/i', '', trim($fl)); [$fg, $fn] = array_pad(array_map('trim', explode('|', $fl, 2)), 2, '');
     $EF[] = ['g' => preg_match('/^[0-9a-f-]{36}$/', $fg) ? $fg : '', 'l' => ($fn !== '' ? $fn : 'Film ' . (count($EF) + 1)) . ($hdn ? ' · ' . tr('hidden', 'caché', '숨김') : '')]; }
@@ -500,7 +507,7 @@ function ed_config($slug, $txt) { $EF = [];
     $in = false; if ($w) foreach ($EF as $i => $e_) if ($e_['g'] === $w[0]) { $SI[] = ['n' => $x['n'], 'f' => $i + 1, 't' => (float)$w[1]]; tm_write($f, $w[1], $w[0]); $in = true; break; }
     if (!$in && $x['n'] > 0) $LO[] = ['n' => $x['n'], 'src' => "img/$name/" . rawurlencode($x['file'])]; }
   [$sx] = read_file('content/_site/site.txt');
-  return ['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'loose' => $LO, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
+  return ['slug' => $slug, 'trim' => (object)trim_all(), 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'loose' => $LO, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'loose' => tr('Without a moment: show it in the film, then click the picture: it is taken again at that exact frame. The cross removes it.', 'Sans moment : affiche-la dans le film, puis clique sur l’image : elle est refaite à cet instant précis. La croix la supprime.', ''), 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
     'saving' => tr('Saving…', 'Enregistrement…', ''), 'saved' => tr('Saved.', 'Enregistré.', ''), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', ''), 'leave' => tr('Not saved. Close anyway?', 'Pas enregistré. Fermer quand même ?', ''),
     'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
@@ -700,6 +707,23 @@ window.JJED=function(box,C){
       else plain(); });
     draw(); }
   v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(T.noFilm); });
+  /* a thin light line along an edge of the film, looked for on the frame shown (same rule as for the pictures): proposed, never hidden alone */
+  const trims=C.trim||(C.trim={}), band=document.createElement('button'), seen={}; band.type='button'; band.hidden=true; band.style.cssText='display:block;margin:6px 0;color:#f66';
+  const SIDE={t:'en haut',b:'en bas',l:'à gauche',r:'à droite'};
+  const find=()=>{ const W=v.videoWidth, H=v.videoHeight, out={}; if(W<40||H<40) return out; const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d',{willReadFrequently:true}); x.drawImage(v,0,0);
+    ['t','b','l','r'].forEach(s=>{ const flat=s==='t'||s==='b', len=flat?W:H, m=Math.min(400,len), D_=8;
+      const d=flat? x.getImageData(0,s==='t'?0:H-D_,W,D_).data : x.getImageData(s==='l'?0:W-D_,0,D_,H).data;
+      const at=(k,i)=>{ const dp=(s==='t'||s==='l')? k : D_-1-k, o=flat? (dp*W+i)*4 : (i*D_+dp)*4; return [d[o],d[o+1],d[o+2]]; };
+      const row=k=>{ let hit=0,sum=0,sq=0,far=0; for(let j=0;j<m;j++){ const i=Math.floor((j+.5)*len/m), p=at(k,i), q=at(7,i), df=Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2]), l=(p[0]+p[1]+p[2])/3; far+=df; sum+=l; sq+=l*l; if(df>70&&Math.max(...p)>70) hit++; }
+        return [hit/m, Math.sqrt(Math.max(0,sq/m-(sum/m)**2)), far/m]; };
+      let n=0; while(n<5){ const [f,sd]=row(n); if(f<.9||sd>40) break; n++; } if(n<1||n>4) return; if(row(n)[2]>45) n++; out[s]=n; });
+    return out; };
+  let found=null, at_=0;
+  const show=()=>{ const g=C.films[fi].g, on=trims[g]; found=seen[g]||null; band.hidden=!on&&!found; if(on) band.textContent='Bande masquée sur le site : la montrer de nouveau'; else if(found) band.textContent='Bande '+Object.keys(found.s).map(k=>SIDE[k]+' ('+found.s[k]+' px)').join(', ')+' : la masquer sur le site'; };
+  const look=()=>{ const g=C.films[fi].g; if(!band.isConnected) box.querySelector('.ed-bar').after(band); if(!seen[g]&&!trims[g]&&Date.now()-at_>700&&v.readyState>1){ at_=Date.now(); try{ const s=find(); if(Object.keys(s).length) seen[g]={s,w:v.videoWidth,h:v.videoHeight}; }catch(e){} } show(); };
+  ['loadeddata','seeked','timeupdate'].forEach(n=>v.addEventListener(n,look));
+  band.onclick=async()=>{ const g=C.films[fi].g, off=!!trims[g], q=seen[g]; if(!off&&!q) return; const z=off? [0,0,0,0,0,0] : [q.s.t||0,q.s.r||0,q.s.b||0,q.s.l||0,q.w,q.h];
+    band.disabled=true; try{ await post('trim',{g,t:z[0],r:z[1],b:z[2],l:z[3],w:z[4],h:z[5]}); if(off){ delete trims[g]; delete seen[g]; } else trims[g]=z; say('✓'); }catch(e){ say(e.message); } band.disabled=false; show(); };
   const come=()=>box.classList.remove('wait'); ['loadeddata','playing','error'].forEach(n=>v.addEventListener(n,come)); v.addEventListener('loadedmetadata',()=>setTimeout(come,4000));   /* some phones give no frame before the first play */
   let want=null;   /* the moment asked for while sliding: the next one is asked only when the last has come */
   const now=()=>want!=null? want : v.currentTime, scrub=t=>{ want=Math.max(0,Math.min(t,D()-.05)); if(!v.seeking) v.currentTime=want; place(); };
@@ -1074,7 +1098,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         $msg = write_file("content/$s/work.txt", $txt, null, "CMS: new work $s");
         if (!$msg) { @mkdir("$IMG/$s", 0755, true); header("Location: cms.php?w=$s&ok=1"); exit; } } }
   }
-  if (in_array($a, ['upload', 'pic', 'still', 'stills'], true) && $slug) {
+  if (in_array($a, ['upload', 'pic', 'still', 'stills', 'trim'], true) && $slug) {
     [$txt, $sha] = read_file("content/$slug/work.txt");
     if ($txt === null) $msg = tr('I cannot find this work on GitHub.', 'Je ne trouve pas cette œuvre sur GitHub.', 'GitHub에서 이 작품을 찾을 수 없습니다.');
     else {
@@ -1116,6 +1140,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if ($old) sq_put($slug, $n, null);
         if (!is_dir($dir)) @mkdir($dir, 0755, true); if (imagesx($im) > 3840) $im = imagescale($im, 3840);
         $json(imagejpeg($im, "$dir/$to", 90) ? ['ok' => true, 'n' => $n, 'file' => $to] : ['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
+      }
+      if ($a === 'trim') {                         /* a line along an edge of a film: hidden in the players of the site, the film on Bunny untouched */
+        header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $g_ = (string)($_POST['g'] ?? '');
+        $v_ = array_map('intval', [$_POST['t'] ?? 0, $_POST['r'] ?? 0, $_POST['b'] ?? 0, $_POST['l'] ?? 0, $_POST['w'] ?? 0, $_POST['h'] ?? 0]);
+        $ok_ = preg_match('/^[0-9a-f-]{36}$/', $g_) && max(array_slice($v_, 0, 4)) <= 6 && min($v_) >= 0;
+        $er_ = !$ok_ ? 'bad' : trim_put($g_, max(array_slice($v_, 0, 4)) && $v_[4] > 40 && $v_[5] > 40 ? $v_ : null);
+        echo json_encode(['ok' => $er_ === '', 'msg' => $er_], JSON_UNESCAPED_UNICODE); exit;
       }
       if ($a === 'stills') {                       /* where each picture was taken (stills.txt), and those taken away */
         $json = function ($x) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($x, JSON_UNESCAPED_UNICODE); exit; };

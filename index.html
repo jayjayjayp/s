@@ -1159,7 +1159,12 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   fetch(STREAM+F[0].g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; if(m&&!(SPACES[w.slug]||{}).first) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
   { const f1=(SPACES[w.slug]||{}).first; if(f1){ im.src=IMG+'jean-julien-pous-'+w.slug+'-'+f1+'.jpg'; im.style.objectFit='contain'; } }
   const tc=x=>{ x=Math.max(0,x||0); return pad(Math.floor(x/60))+':'+pad(Math.floor(x%60)); };
-  function load(i,t,play){ k=i; const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
+  /* a line left on an edge of a film by its export, hidden when JJ said so (site.trim): cut from what is shown, at any size of the player */
+  const cut=()=>{ const z=(SITE.trim||{})[F[k].g]; [v,im].forEach(m=>{ if(!z){ if(m.style.clipPath) m.style.clipPath=''; return; } const [t,r,b,l,W,H]=z, ew=m.clientWidth, eh=m.clientHeight; if(!ew||!eh) return;
+      const c=getComputedStyle(m).objectFit==='contain', q=c? Math.min(ew/W,eh/H) : Math.max(ew/W,eh/H), ox=(ew-W*q)/2, oy=(eh-H*q)/2, px=(n,o)=>n? Math.max(0,o+n*q+.5)+'px' : '0';
+      m.style.clipPath='inset('+px(t,oy)+' '+px(r,ox)+' '+px(b,oy)+' '+px(l,ox)+')'; }); };
+  if(window.ResizeObserver) new ResizeObserver(cut).observe(v); v.addEventListener('loadedmetadata',cut); im.addEventListener('load',cut);
+  function load(i,t,play){ k=i; cut(); const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
     if(hls){ hls.destroy(); hls=null; }
     const go=()=>{ if(t) try{ v.currentTime=t; }catch(e){} if(play) start(); };
     if(!hlsDone){ needHls().then(()=>{ if(k===i&&!v._go) load(i,t,play); }); return; }   /* the film player (hls.js) is fetched with the first film played, then used as before; if it cannot load, the browser plays the film itself */

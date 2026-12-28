@@ -848,6 +848,9 @@ function reel() {
 }
 /* the passages of the films shown in the reel: content/_site/passages.txt, "work | start in seconds | length in seconds | film | noir" (film: its Bunny id,
    or empty for the work's first film), a line each, as many as wanted for a work; the reel plays them right in the film, no clip file */
+/* the lines JJ chose to hide on the edges of a film (cms.php writes content/_site/trim.txt): film => [top, right, bottom, left, width, height] */
+$TR_ = []; foreach (@file($src . '/_site/trim.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 7 && preg_match('/^[0-9a-f-]{36}$/', $c[0])) $TR_[$c[0]] = array_map('intval', array_slice($c, 1)); }
+$data['site']['trim'] = (object)$TR_;
 $data['site']['passages'] = [];
 $PL = @file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [];
 foreach ($PL as $l) { $l = trim($l); if ($l === '' || $l[0] === '#') continue; if (preg_match('/^(off|non|aucun)$/i', $l)) $PL = []; break; }
