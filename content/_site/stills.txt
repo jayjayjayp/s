@@ -147,3 +147,5 @@ de-pierre-et-de-lumiere | 2 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 19.28 | kee
 de-pierre-et-de-lumiere | 3 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 29.562
 de-pierre-et-de-lumiere | 4 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 36.203
 de-pierre-et-de-lumiere | 8 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 79.904
+de-pierre-et-de-lumiere | 9 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 93.399
+de-pierre-et-de-lumiere | 10 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 133.672
