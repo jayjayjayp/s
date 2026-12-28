@@ -740,6 +740,14 @@ function maj_state($ask = false) { global $HERE, $CACHE; $f = "$CACHE/latest.jso
   return ['latest' => $j['sha'], 'have' => $have, 'old' => $old && !$ask]; }
 /* cms.php?latest: asked by the page once it is shown, when what is kept is more than ten minutes old */
 if (isset($_GET['latest']) && signed_in()) { $m_ = maj_state(true); header('Content-Type: application/json'); echo json_encode(['new' => (bool)($m_['latest'] && $m_['latest'] !== $m_['have'])]); exit; }
+/* cms.php?state: what the server still has to do, read only: a preparation running, calculations left, the copy the visitors get up to date
+   (the same fingerprint as works_sig() in content.php), translations waiting */
+if (isset($_GET['state']) && signed_in()) { header('Content-Type: application/json'); header('Cache-Control: no-store'); clearstatcache();
+  $l_ = @fopen("$CACHE/prepare.lock", 'c'); $busy_ = $l_ && !flock($l_, LOCK_EX | LOCK_NB); if ($l_) fclose($l_);
+  $k_ = @unserialize((string)@file_get_contents("$CACHE/works.ser"), ['allowed_classes' => false]); $o_ = [];
+  foreach (array_merge(glob("$CACHE/content/*/*.txt") ?: [], [$IMG], glob("$IMG/*", GLOB_ONLYDIR) ?: [], glob("$IMG/_t/clips/*", GLOB_ONLYDIR) ?: []) as $f_) $o_[] = $f_ . ':' . (int)@filemtime($f_);
+  $fresh_ = is_array($k_) && ($k_['code'] ?? '') === md5_file("$HERE/content.php") && ($k_['sig'] ?? '') === md5(implode('|', $o_));
+  echo json_encode(['busy' => $busy_, 'pending' => (int)($k_['pending'] ?? 0), 'fresh' => $fresh_, 'tr' => count((array)json_decode(tr_queue(tr_state()), true))]); exit; }
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */
 if (($_GET['maj'] ?? '') === 'json' && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); @unlink("$CACHE/latest.json");   /* the dot of the update sign looks again */ header('Content-Type: application/json'); echo json_encode(['ok' => true]); exit; }
 if (isset($_GET['maj']) && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); header('Location: maj.php'); exit; }
@@ -1647,10 +1655,22 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
   .works .row>a{padding:9px 0}.works .stars button{padding:10px 3px}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
 }
-</style><script>try{ if(sessionStorage.getItem('cms:still')){ sessionStorage.removeItem('cms:still'); document.documentElement.className='still'; } }catch(e){}</script></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
+#state{position:fixed;left:10px;bottom:10px;z-index:99;background:#000;color:#999;font-size:13px;line-height:1.3;padding:4px 8px;pointer-events:none}#state.work{color:#fff}
+</style><script>
+/* the state of the server, at the bottom left of every page of the CMS; while something is left to do, the page also has it done */
+function cmsState(T){ const e=document.createElement('div'); e.id='state'; e.setAttribute('aria-live','polite'); document.body.appendChild(e); let running=false;
+  async function look(){ let next=30000; try{ const j=await (await fetch('cms.php?state',{cache:'no-store',credentials:'same-origin'})).json();
+      const work=running||j.busy||j.pending>0||!j.fresh; e.className=work?'work':'';
+      e.textContent=(work? '● '+T[0]+(j.pending>0?' · '+j.pending+' '+T[1]:'')+'…' : '✓ '+T[2])+(j.tr>0?' · '+j.tr+' '+T[3]:'');
+      if(work){ next=4000; if(!running&&!j.busy){ running=true; fetch('prepare.php?json=1',{cache:'no-store'}).catch(function(){}).finally(function(){ running=false; }); } } }
+    catch(x){ e.className=''; e.textContent=T[4]; }
+    setTimeout(look,next); }
+  look(); }
+</script><script>try{ if(sessionStorage.getItem('cms:still')){ sessionStorage.removeItem('cms:still'); document.documentElement.className='still'; } }catch(e){}</script></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
+  echo '<script>addEventListener("DOMContentLoaded",function(){cmsState(' . json_encode([tr('Preparing', 'Préparation en cours', ''), tr('calculations left', 'calculs restants', ''), tr('All ready, you can test', 'Tout est prêt, tu peux tester', ''), tr('translations waiting', 'traductions en attente', ''), tr('State unknown', 'État inconnu', '')]) . ')})</script>';
   echo langbar(); $hs_ = hist_load(); echo '<button type="button" id="redo"' . ($hs_['redo'] ? '' : ' hidden') . ' title="' . tr('Redo what was undone', 'Rétablir ce qui a été annulé', '') . '">' . tr('Redo', 'Rétablir', '') . '</button><button type="button" id="undo"' . ($hs_['done'] ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
