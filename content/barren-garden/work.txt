@@ -67,7 +67,7 @@ IMAGES
 barren-garden
 
 HIDE
-4, 11, 14
+4, 14
 
 OLD URL
 installations/barren-garden
