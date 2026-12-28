@@ -55,6 +55,7 @@ voyage-et-rencontre-de-la-delegation-diplomatique | 286 |  |  |  | 0-installatio
 retablir-la-communication-par-la-confiance | 219.29 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-2
 retablir-la-communication-par-la-confiance | 249.94 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-3
 retablir-la-communication-par-la-confiance | 12.52 | 10 | | | 0-installations-RétablirLaCommunicationParLaConfiance-VideoInstallation,SeoulMuseumOfHistory-1
+resonances | 31.08 |  | 2
 resonances | 230.37 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-1
 resonances | 368.77 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-5
 resonances | 466.54 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-2
