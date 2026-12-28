@@ -1678,13 +1678,16 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 let cmsAt=0;
 function cmsBox(){ let e=document.getElementById('state'); if(!e){ e=document.createElement('span'); e.id='state'; e.setAttribute('role','status'); }
   const h=document.querySelector('header'), u=document.getElementById('autos')||document.getElementById('upd'); if(u){ if(e.nextSibling!==u) u.before(e); } else if(h){ if(h.lastElementChild!==e) h.appendChild(e); } else document.body.appendChild(e); return e; }
-function cmsDot(t,p){ const e=cmsBox(); if(e.dataset.t!==t){ e.dataset.t=t; e.setAttribute('aria-label',t); } e.style.background='hsl('+Math.round(120*p)+',85%,50%)'; }
+function cmsDot(t,p){ const e=cmsBox(); if(e.dataset.t!==t){ e.dataset.t=t; e.setAttribute('aria-label',t); } e.style.background='hsl('+Math.round(p>=1? 120 : 55*p)+',85%,50%)'; }   /* green says ready, and nothing else: all the rest goes from red to yellow */
 /* how far along (0 to 1): it only goes forward until all is ready */
 function cmsStep(t,p){ cmsAt=Math.max(cmsAt,p===undefined? Math.min(.55,cmsAt+.1) : p); cmsDot(t+'…',cmsAt); }
 function cmsState(T){ let running=false, j=null, lost=false, most=0, imgs=0;
   /* what this page is still doing: itself, the film, the pictures in sight; then what the server is doing */
   const seen=x=>{ const r=x.getBoundingClientRect(); return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth; };
+  /* the CMS's own work, said in red words (saving, taking pictures, sending them): they end in … or give a percentage */
+  const working=()=>[...document.querySelectorAll('.ed-msg,#autos,#prep')].some(x=>/…|\d %/.test(x.textContent));
   const show=()=>{ if(document.readyState!=='complete') return cmsStep(T[5],.6);
+    if(working()) return cmsDot(T[0]+'…',.6);
     if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)) return cmsStep(T[6],.7);
     const n=[...document.images].filter(i=>!i.complete&&seen(i)).length; if(n){ imgs=Math.max(imgs,n); return cmsStep(T[7]+' ('+n+')',.75+.2*(1-n/imgs)); }
     imgs=0; if(lost) return cmsDot(T[4],0); if(!j) return cmsStep(T[5],.9);
