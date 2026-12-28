@@ -89,3 +89,6 @@ HIDE
 
 OLD URL
 installations/winter-time
+
+STAR
+4
