@@ -81,5 +81,4 @@ chollo-chollo | 40.26
 chollo-chollo | 80.11
 chollo-chollo | 107.66
 chollo-chollo | 213.36
-drift-away | 69.52
 drift-away | 78.16
