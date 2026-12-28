@@ -9,6 +9,18 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    Nothing to edit in this file. */
 const REPO = 'jayjayjayp/s', BRANCH = 'main';
 $HERE = __DIR__; $CACHE = $HERE . '/cache'; $IMG = $HERE . '/img'; @mkdir($CACHE, 0755, true);
+/* the moment of a picture taken from a film is written in the JPEG itself (a comment: "jjpo t=<seconds> film=<film on Bunny>"), so it follows the file when it is
+   renamed or sent again by FTP. The picture is not compressed again. */
+if (!function_exists('tm_find')) {
+  function tm_find($b) {   /* [where the comment starts, its length, seconds, film] or null */
+    if (substr($b, 0, 2) !== "\xFF\xD8") return null;
+    for ($i = 2, $n = strlen($b); $i + 4 <= $n && $b[$i] === "\xFF" && $b[$i + 1] !== "\xDA"; $i += 2 + $l) {
+      $l = (ord($b[$i + 2]) << 8) | ord($b[$i + 3]); if ($l < 2) break;
+      if ($b[$i + 1] === "\xFE" && preg_match('/^jjpo t=([\d.]+) film=([0-9a-f-]{36})$/', (string)substr($b, $i + 4, $l - 2), $m)) return [$i, $l + 2, (float)$m[1], $m[2]]; }
+    return null; }
+  function tm_read($f) { return tm_find((string)@file_get_contents($f, false, null, 0, 131072)); }
+  function tm_strip($b) { $x = tm_find($b); return $x ? substr($b, 0, $x[0]) . substr($b, $x[0] + $x[1]) : $b; }
+}
 $CONF = is_file($HERE . '/config.php') ? (include $HERE . '/config.php') : [];
 define('STATS_LIB', 1); include $HERE . '/index.php';   /* the visit counts (st_ functions), shared with the site's page */
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
@@ -452,6 +464,13 @@ function sq_put($slug, $n, $v) { $msg = '';   /* $v null: forgotten */
   return $msg; }
 function marks($txt, $H) { return array_values(array_unique(array_filter(array_map('trim', explode(',', implode(',', field($txt, $H)))), 'strlen'))); }
 /* what the film editor needs of a work: its films, the passages of the reel, the pictures taken from the films (content/_site/stills.txt: work | number of the picture | film on Bunny | seconds) */
+function tm_write($f, $t, $g) { if (!preg_match('/\.jpe?g$/i', $f) || !preg_match('/^[0-9a-f-]{36}$/', $g)) return;
+  $old = tm_read($f); if ($old && abs($old[2] - $t) < 0.001 && $old[3] === $g) return;
+  $b = @file_get_contents($f); if ($b === false || substr($b, 0, 2) !== "\xFF\xD8") return; $b = tm_strip($b);
+  $at = substr($b, 2, 2) === "\xFF\xE0" ? 4 + ((ord($b[4]) << 8) | ord($b[5])) : 2;   /* after the JFIF header, which must stay first */
+  $c = 'jjpo t=' . round((float)$t, 3) . ' film=' . $g; $when = filemtime($f);
+  if (put_whole($f, substr($b, 0, $at) . "\xFF\xFE" . pack('n', strlen($c) + 2) . $c . substr($b, $at))) @touch($f, $when);   /* same date: the newest of two files stays the newest */
+}
 function stills_of($slug) { [$t] = read_file('content/_site/stills.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && $p[0] === $slug && is_numeric($p[3])) $o[(int)$p[1]] = [$p[2], (float)$p[3]]; } return $o; }
 function ed_config($slug, $txt) { $EF = [];
   foreach (field($txt, 'BUNNY ID') as $fl) { $hdn = (bool)preg_match('/^\(hidden\)\s*/i', $fl); $fl = preg_replace('/^\(hidden\)\s*/i', '', trim($fl)); [$fg, $fn] = array_pad(array_map('trim', explode('|', $fl, 2)), 2, '');
@@ -462,13 +481,14 @@ function ed_config($slug, $txt) { $EF = [];
     $f = 1; if (preg_match('/^\d{1,2}$/', $pp[3] ?? '')) $f = (int)$pp[3]; elseif (($pp[3] ?? '') !== '') foreach ($EF as $i => $x) if ($x['g'] === $pp[3]) $f = $i + 1;
     $ER[] = ['t' => (float)$pp[1], 'f' => $f, 'noir' => preg_match('/^(noir|black)$/i', $pp[4] ?? '') ? true : false, 'clip' => $pp[5] ?? '', 'pos' => $pp[6] ?? '']; }
   $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug); $have = array_column(pics($name), 'n'); $SI = [];
-  foreach (stills_of($slug) as $n => [$g, $t]) if (in_array($n, $have, true)) foreach ($EF as $i => $x) if ($x['g'] === $g) { $SI[] = ['n' => $n, 'f' => $i + 1, 't' => $t]; break; }
-  /* the captures of grille/<name>/<second>.jpg are red lines too: a picture of the work that is that very file (same fingerprint as on GitHub) was taken at that second,
-     whatever number it has here. They come from the first film; those of Vessels of Light come from screen versions that are not the film shown, and have no moment here. */
-  $st_ = stills_of($slug); $at_ = [];
+  /* where each picture was taken: what stills.txt says, else what the picture itself holds, else the capture of grille/<name>/<second>.jpg that is that very
+     file (those come from the first film; those of Vessels of Light come from screen versions that are not the film shown). What is found is written in the picture. */
+  global $IMG; $st_ = stills_of($slug); $at_ = [];
   if ($name !== 'vessels-of-light' && $EF[0]['g'] !== '') foreach ((array)gh_tree() as $src => $sha) if (preg_match('#^grille/' . preg_quote($name, '#') . '/(\d+)\.jpg$#', $src, $m)) $at_[$sha] = (float)$m[1];
-  if ($at_) foreach (pics($name) as $x) { global $IMG; if ($x['n'] < 1 || $x['ext'] === 'mp4' || isset($st_[$x['n']])) continue; $c = (string)@file_get_contents("$IMG/$name/" . $x['file']); $h = sha1('blob ' . strlen($c) . "\0" . $c);
-    if (isset($at_[$h])) $SI[] = ['n' => $x['n'], 'f' => 1, 't' => $at_[$h]]; }
+  foreach (pics($name) as $x) { if ($x['ext'] === 'mp4') continue; $f = "$IMG/$name/" . $x['file']; $w = $st_[$x['n']] ?? null;
+    if (!$w && ($tm = tm_read($f))) $w = [$tm[3], $tm[2]];
+    if (!$w && $at_ && $x['n'] > 0) { $c = (string)@file_get_contents($f); $h = sha1('blob ' . strlen($c) . "\0" . $c); if (isset($at_[$h])) $w = [$EF[0]['g'], $at_[$h]]; }
+    if ($w) foreach ($EF as $i => $e_) if ($e_['g'] === $w[0]) { $SI[] = ['n' => $x['n'], 'f' => $i + 1, 't' => (float)$w[1]]; tm_write($f, $w[1], $w[0]); break; } }
   [$sx] = read_file('content/_site/site.txt');
   return ['slug' => $slug, 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
@@ -1036,6 +1056,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if ($del) { $t2 = $txt; foreach (['HIDE', 'STAR'] as $H) { $l = marks($txt, $H); if (array_intersect($l, $del)) $t2 = set_field($t2, $H, implode(', ', array_diff($l, $del))); } if ($t2 !== $txt) { $files["content/$slug/work.txt"] = $t2; $was["content/$slug/work.txt"] = $sha; } }
         $er = write_files($files, "CMS: $slug pictures of the film", $was); if ($er) $json(['ok' => false, 'msg' => $er]);
         foreach (pics($name) as $p) if (in_array($p['n'], $del, true) && $p['ext'] !== 'mp4') still_away($name, $p['file']);
+        foreach (pics($name) as $p) if ($p['ext'] !== 'mp4') foreach ($rows as $r) if (is_array($r) && (int)($r['n'] ?? 0) === $p['n'] && is_numeric($r['t'] ?? null)) tm_write("$IMG/$name/" . $p['file'], (float)$r['t'], (string)($r['g'] ?? ''));
         $json(['ok' => true]);
       }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */

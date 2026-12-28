@@ -31,6 +31,18 @@ function get($url) {
 }
 
 /* a file written whole or not at all: beside it first, then in its place; a write cut short (no room left, a process stopped) never leaves an empty text on the site */
+/* the moment of a picture taken from a film is written in the JPEG itself (a comment: "jjpo t=<seconds> film=<film on Bunny>"), so it follows the file when it is
+   renamed or sent again by FTP. The picture is not compressed again. */
+if (!function_exists('tm_find')) {
+  function tm_find($b) {   /* [where the comment starts, its length, seconds, film] or null */
+    if (substr($b, 0, 2) !== "\xFF\xD8") return null;
+    for ($i = 2, $n = strlen($b); $i + 4 <= $n && $b[$i] === "\xFF" && $b[$i + 1] !== "\xDA"; $i += 2 + $l) {
+      $l = (ord($b[$i + 2]) << 8) | ord($b[$i + 3]); if ($l < 2) break;
+      if ($b[$i + 1] === "\xFE" && preg_match('/^jjpo t=([\d.]+) film=([0-9a-f-]{36})$/', (string)substr($b, $i + 4, $l - 2), $m)) return [$i, $l + 2, (float)$m[1], $m[2]]; }
+    return null; }
+  function tm_read($f) { return tm_find((string)@file_get_contents($f, false, null, 0, 131072)); }
+  function tm_strip($b) { $x = tm_find($b); return $x ? substr($b, 0, $x[0]) . substr($b, $x[0] + $x[1]) : $b; }
+}
 if (!function_exists('put_whole')) { function put_whole($dest, $txt) { @mkdir(dirname($dest), 0755, true); $tmp = $dest . '.tmp-' . bin2hex(random_bytes(4));
   if (@file_put_contents($tmp, $txt) !== strlen($txt) || !@rename($tmp, $dest)) { @unlink($tmp); return false; } return true; } }
 /* 1. bring the texts from GitHub when they changed (the last good copy stays if GitHub does not answer).
@@ -136,7 +148,7 @@ function grille_import($tree) {
     $top = 0; $q = preg_quote($name, '/');
     foreach (array_merge(glob($dir . '/*') ?: [], glob($CFG['img'] . '/*' . $name . '-*') ?: []) as $e)
       if (preg_match('/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)[ABCabc]?(\d+)[abcABC]?\.\w+$/i', basename($e), $mm)) $top = max($top, (int)$mm[1]);
-    foreach (array_merge(glob($dir . '/*.jpg') ?: [], glob($CFG['img'] . '/_avant/' . $name . '/*.jpg') ?: []) as $e) if (filesize($e) === strlen($jpg) && md5_file($e) === md5($jpg)) { $done[$f['path']] = basename($e); continue 2; }   /* already there: a lost list never brings it in twice */
+    foreach (array_merge(glob($dir . '/*.jpg') ?: [], glob($CFG['img'] . '/_avant/' . $name . '/*.jpg') ?: []) as $e) if (filesize($e) - (tm_read($e)[1] ?? 0) === strlen($jpg) && md5(tm_strip((string)file_get_contents($e))) === md5($jpg)) { $done[$f['path']] = basename($e); continue 2; }   /* already there: a lost list never brings it in twice */
     $dest = $dir . '/jean-julien-pous--' . $name . '--' . ($top + 1) . '.jpg';
     if (file_exists($dest) || @file_put_contents($dest, $jpg, LOCK_EX) === false) continue;
     $done[$f['path']] = basename($dest);
@@ -449,9 +461,9 @@ register_shutdown_function(function () { global $LOOKS, $NEWLOOKS, $CACHE; if ($
    lowest number), the others are put aside in img/_avant/<work>/, never erased */
 function dedupe($dir, $aside, $name) {
   $re = '/^(?:[1-3]-)?(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)[abc]?(\d+)([abc]?)\.(?:jpe?g|png|webp)$/i'; $by = [];
-  foreach (scandir($dir) ?: [] as $b) if (preg_match($re, $b, $m) && is_file("$dir/$b")) $by[filesize("$dir/$b")][] = [$m[2] === '' ? 1 : 0, (int)$m[1], $b];
+  foreach (scandir($dir) ?: [] as $b) if (preg_match($re, $b, $m) && is_file("$dir/$b")) $by[filesize("$dir/$b") - (tm_read("$dir/$b")[1] ?? 0)][] = [$m[2] === '' ? 1 : 0, (int)$m[1], $b];
   foreach ($by as $group) { if (count($group) < 2) continue; sort($group); $seen = [];
-    foreach ($group as [, , $b]) { $h = md5_file("$dir/$b"); if ($h === false) continue; if (!isset($seen[$h])) { $seen[$h] = 1; continue; }
+    foreach ($group as [, , $b]) { $c = @file_get_contents("$dir/$b"); if ($c === false) continue; $h = md5(tm_strip($c)); if (!isset($seen[$h])) { $seen[$h] = 1; continue; }
       if (!is_dir($aside)) @mkdir($aside, 0755, true); @rename("$dir/$b", "$aside/" . date('Ymd-His') . "-$b"); } } }
 function pictures($name, $exclude, $ext, $names = []) {
   global $CFG, $ratios, $LOOKS, $NEWLOOKS;
