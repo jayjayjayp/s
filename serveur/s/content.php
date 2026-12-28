@@ -453,6 +453,10 @@ function zvec($f) { $src = img_open($f); if (!$src) return '';
 function zdist($a, $b) { $A = unpack('c*', (string)base64_decode($a)); $B = unpack('c*', (string)base64_decode($b)); if (count($A) !== 576 || count($B) !== 576) return 9;
   $d = []; for ($i = 1; $i <= 576; $i++) if (max(abs($A[$i]), abs($B[$i])) > 16) $d[] = min(abs($A[$i] - $B[$i]) / 16, 4);   /* only where one of the two has something to see */
   if (count($d) < 80) return 9; sort($d); $d = array_slice($d, 0, (int)(count($d) * .75)); return array_sum($d) / count($d); }   /* the closest three quarters: a title over a part does not count */   /* the middle of the differences: a title over a part of the picture does not count */
+if (!function_exists('pic_tag')) { function pic_tag($b) {   /* [name without the tag, tag, kind]: a word typed by JJ at the end, …--13--poster.jpg (letters and dashes only) */
+  if (!preg_match('/^(.*\d[abcABC]?)--([a-z]+(?:-[a-z]+)*)(\.\w+)$/i', $b, $m)) return [$b, '', ''];
+  $t = strtolower($m[2]); $k = $t === 'making' || $t === 'making-of' ? 'making' : (in_array($t, ['space', 'view', 'in-space'], true) ? 'space' : ($t === 'poster' || $t === 'affiche' ? 'poster' : ''));
+  return [$m[1] . $m[3], $t, $k]; } }
 function dham($a, $b) { if (strlen($a) !== 16 || strlen($b) !== 16) return 64; $n = 0; for ($i = 0; $i < 16; $i++) { $x = hexdec($a[$i]) ^ hexdec($b[$i]); $n += substr_count(decbin($x), '1'); } return $n; }
 /* the poster first (JJ, December 27): the film's own poster on Bunny, or a picture of the same shot, opens the grid, never last beside the player;
    a picture named ...--affiche-... or ...--poster-... (the poster of the film or of the exhibition) comes before it */
@@ -460,7 +464,7 @@ function poster_marks(&$w) {
   global $CFG, $LOOKS, $NEWLOOKS, $SYM_ALL;
   $dir = $CFG['img'] . '/' . ($w['dir'] ?? ''); $g = trim(explode('|', (string)($w['films'][0] ?? ''))[0]); $pl = $w['plocal'][$g] ?? ''; $ph = '';
   if ($pl && is_file($pf = $CFG['img'] . '/_t/posters/' . $pl . '.jpg')) { $k = 'pz:' . $pl; if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = zvec($pf); $NEWLOOKS++; } $ph = $LOOKS[$k] ?? ''; }
-  foreach ($w['pictures'] as &$p) { if (preg_match('/--(affiche|poster)\b/i', $p['file'] ?? '')) { $p['aff'] = 1; continue; }
+  foreach ($w['pictures'] as &$p) { if (preg_match('/--(affiche|poster)\b/i', $p['file'] ?? '')) { $p['aff'] = 1; $p['s'] = 1; if (empty($p['p'])) $p['p'] = 1; continue; }   /* a poster: first, starred, large */
     if ($ph === '' || isset($p['cuts'])) continue; $f = $dir . $p['file']; if (!is_file($f)) continue; $k = 'zv:' . $p['file'] . '@' . filemtime($f);
     if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = zvec($f); $NEWLOOKS++; }
     if (isset($LOOKS[$k]) && $LOOKS[$k] !== '' && zdist($LOOKS[$k], $ph) < .5) $p['poster'] = 1; }
@@ -516,6 +520,7 @@ function pictures($name, $exclude, $ext, $names = []) {
   usort($files, fn($x, $y) => filemtime($y) <=> filemtime($x));   /* the newest first: of two files with the same number (a JPG and a PNG), the newer one stays */
   foreach ($files as $f) { if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);   /* sent by FTP without the right to be read: refused to every visitor (403) */
     $b = basename($f); if (in_array($b, $names, true)) continue;
+    $whole = $b; [$b, $tag_, $kind_] = pic_tag($b); if ($kind_ === 'making' || $kind_ === 'space') continue;   /* read without its tag */
     if ($img && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--(?:affiche|poster)-?\d*[abc]?\.' . $re . '$/i', $b)) $b_ = $b; else $b_ = '';
     if ($img && $b_ === '' && preg_match('/^(?:jean-julien-pous--?)?' . $q . '--photo-?(\d+)([abc])?\.' . $re . '$/i', $b, $mp)) { $m = [0, '', '', (string)(100 + (int)$mp[1]), $mp[2] ?? '']; $b_ = '+'; }   /* JJ's photographs of the work (…--photo-1a.jpg): in the grid after the pictures of the film */   /* JJ's own poster of the film (…--poster-1.jpg): a picture of the grid, number 0, before all the others */
     if ($b_ === '+') {} elseif ($b_ !== '') $m = [0, '', '', '0', '']; elseif (!preg_match('/^(?:([1-3])-)?(?:jean-julien-pous--?)?' . $q . '(?:--|-)([ABCabc])?(\d+)([abcABC])?\.' . $re . '$/i', $b, $m)) {
@@ -527,7 +532,7 @@ function pictures($name, $exclude, $ext, $names = []) {
     $m[1] = $l !== '' ? (string)(stripos('abc', $l) + 1) : $m[1];
     if (in_array($n, $exclude)) continue;
     if (isset($seen[(string)$n])) continue; $seen[(string)$n] = 1;
-    $item = ['n' => $n, 'file' => $b, 'p' => (int)$m[1]];
+    $b = $whole; $item = ['n' => $n, 'file' => $b, 'p' => (int)$m[1]];
     if ($img) {
       $key = $b . '@' . filemtime($f);
       if (!isset($ratios[$key]) || !isset($ratios['px:' . $key]) || !isset($ratios['a:' . $key])) { $s = @getimagesize($f); $ratios[$key] = $s ? round($s[0] / $s[1], 3) : 1.778; $ratios['px:' . $key] = $s ? (int)$s[0] : 0; $ratios['a:' . $key] = alpha_of($f) ? 1 : 0; }
@@ -671,11 +676,13 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   foreach ($w['clips'] as &$c_) if (is_array($c_) && !empty($c_['file']) && ($s_ = clip_frame($w['dir'], $c_['file'])) !== '') $c_['frame'] = $s_; unset($c_);
   /* installation views: -space-NN.jpg (or -view-NN.jpg), full width after the description.
      making-of: -making-NN.jpg and -making-NN.mp4 (short clips), after the film, in number order. */
-  foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,mp4}']] as $k => [$tag, $ext]) {
+  foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,jpeg,png,webp,mp4,JPG,JPEG,PNG}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
     $own = imgdir($w['images']) !== '';   /* in the work's own folder, any name that ends in -space-1.jpg (or .png, .webp) counts, whatever comes before */
     foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f) || in_array(basename($f), $w['hidef'], true)) continue;   /* never a folder */ if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);
-      if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))
+      [, $tg_, $kd_] = pic_tag(basename($f));
+      if ($tg_ !== '') { if ($kd_ !== ($k === 'making' ? 'making' : 'space')) continue; }
+      elseif (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))
         && !($own && preg_match('/^[\w.\-]{0,120}(?:--|-|_)(space|view|making)(?:--|-|_)?[ABCabc]?\d+[abcABC]?\.(jpe?g|png|webp|mp4)$/i', basename($f)))) continue;
       $e = ['file' => basename($f)];
       if (preg_match('/\.(jpe?g|png|webp)$/i', $f)) {
@@ -687,7 +694,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
       elseif (($s_ = clip_frame($w['dir'], $e['file'])) !== '') $e['frame'] = $s_;
       $w[$k][] = $e;
     }
-    usort($w[$k], fn($x, $y) => (in_array($y['file'], $w['starf'], true) <=> in_array($x['file'], $w['starf'], true)) ?: (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $x['file']) <=> (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', $y['file']));
+    usort($w[$k], fn($x, $y) => (in_array($y['file'], $w['starf'], true) <=> in_array($x['file'], $w['starf'], true)) ?: (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', pic_tag($x['file'])[0]) <=> (int)preg_replace('/^.*?(\d+)[a-cA-C]?\.\w+$/', '$1', pic_tag($y['file'])[0]));
   }
   unset($w['hidef'], $w['starf']); $w['slug'] = $slug;
   $data['works'][$slug] = $w;
