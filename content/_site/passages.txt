@@ -41,8 +41,8 @@ a-room-of-quiet-contemplation | 30.73 |  |  |  | 1-installations-ARoomOfQuietCon
 a-room-of-quiet-contemplation | 108.01 |  |  |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-5
 a-room-of-quiet-contemplation | 283.27 |  |  |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-6
 a-room-of-quiet-contemplation | 17.21 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-1
-a-room-of-quiet-contemplation | 34.69 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-2
-a-room-of-quiet-contemplation | 142.42 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-3
+a-room-of-quiet-contemplation | 50.96 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-2
+a-room-of-quiet-contemplation | 128.4 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-3
 seeking-you | 49.5 | 10 | | | 1-installations-SeekingYou-AnimationShort-1
 seeking-you | 63.19 | 10 | | | 1-installations-SeekingYou-AnimationShort-2
 seeking-you | 103.13 | 10 | | | 1-installations-SeekingYou-AnimationShort-4
