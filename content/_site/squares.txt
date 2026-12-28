@@ -59,3 +59,4 @@ soil-water-hand | 3 | 0.6229 | 0.5000
 soil-water-hand | 4 | 0.4833 | 0.5000
 soil-water-hand | 9 | 0.4583 | 0.5000
 soil-water-hand | 1 | 0.6875 | 0.5000
+barren-garden | 11 | 0.3187 | 0.5000
