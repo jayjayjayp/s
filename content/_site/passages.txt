@@ -61,6 +61,7 @@ resonances | 466.54 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,Fra
 resonances | 516.73 |  | 2
 resonances | 559.59 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-3
 resonances | 797.5 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-4
+resonances | 1311.69 |  | 2
 afterimage | 265.1 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-4
 seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
 vessels-of-light | 140.63
