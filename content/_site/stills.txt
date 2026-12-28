@@ -12,7 +12,7 @@ a-room-of-quiet-contemplation | 24 | d152ba78-d349-4e2f-84d9-13b70a24fbab | 217
 breath | 3 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 92.623
 breath | 4 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 103.661
 breath | 5 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 148
-breath | 6 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 184
+breath | 6 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 184.353
 breath | 7 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 226
 breath | 8 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 242
 breath | 1 | 05d6d5be-0da7-4ef7-9d50-3ad84cf00980 | 21.067
