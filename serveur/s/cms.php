@@ -506,6 +506,39 @@ function ed_config($slug, $txt) { $EF = [];
     'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
 /* a picture replaced or taken away is kept aside (img/_trash/<work>/), and its sizes are made again */
 function still_away($name, $file) { global $IMG; $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
+/* a thin light or coloured line left along an edge of a picture by its export: the sides that have one, with its width ['b' => 1]. Only proposed to JJ, never cut alone.
+   A line is 1 to 4 rows from the edge, bright, even from one end to the other, and clearly unlike what lies just inside */
+function band_find($im) {
+  $W = imagesx($im); $H = imagesy($im); $out = []; if ($W < 40 || $H < 40) return $out;
+  foreach (['t', 'b', 'l', 'r'] as $s) {
+    $len = ($s === 't' || $s === 'b') ? $W : $H; $m = min(400, $len);
+    $at = function ($d, $i) use ($im, $s, $W, $H) { $c = imagecolorat($im, $s === 'l' ? $d : ($s === 'r' ? $W - 1 - $d : $i), $s === 't' ? $d : ($s === 'b' ? $H - 1 - $d : $i)); return [($c >> 16) & 255, ($c >> 8) & 255, $c & 255]; };
+    $in = []; for ($k = 0; $k < $m; $k++) $in[$k] = $at(7, (int)(($k + .5) * $len / $m));
+    $row = function ($d) use ($at, $in, $m, $len) { $hit = 0; $sum = 0; $sq = 0; $far = 0;
+      for ($k = 0; $k < $m; $k++) { $p = $at($d, (int)(($k + .5) * $len / $m)); $x = abs($p[0] - $in[$k][0]) + abs($p[1] - $in[$k][1]) + abs($p[2] - $in[$k][2]); $l = ($p[0] + $p[1] + $p[2]) / 3; $far += $x; $sum += $l; $sq += $l * $l; if ($x > 70 && max($p) > 70) $hit++; }
+      return [$hit / $m, sqrt(max(0, $sq / $m - ($sum / $m) ** 2)), $far / $m]; };
+    $n = 0; while ($n < 5) { [$f, $sd] = $row($n); if ($f < 0.9 || $sd > 40) break; $n++; }
+    if ($n < 1 || $n > 4) continue;
+    if ($row($n)[2] > 45) $n++;   /* its soft edge, left by the compression */
+    $out[$s] = $n;
+  }
+  return $out;
+}
+/* a picture as it is seen: opened, and turned as its camera says */
+function band_open($f) { @ini_set('memory_limit', '1024M'); $z = @getimagesize($f); if (!$z || $z[0] * $z[1] > 40000000) return null; $im = @imagecreatefromstring((string)file_get_contents($f)); if (!$im) return null;
+  if (!imageistruecolor($im)) imagepalettetotruecolor($im);
+  if ($z[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) { $o = (int)(@exif_read_data($f)['Orientation'] ?? 1); $a = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0; if ($a) $im = imagerotate($im, $a, 0); }
+  return $im; }
+/* cuts the lines away for good; the picture as it was goes to img/_trash/<work>/, its moment in the film stays written in it */
+function band_cut($name, $file) { global $IMG; $f = "$IMG/$name/$file"; $im = band_open($f); if (!$im) return false; $b = band_find($im); if (!$b) return false;
+  $x = $b['l'] ?? 0; $y = $b['t'] ?? 0; $cut = imagecrop($im, ['x' => $x, 'y' => $y, 'width' => imagesx($im) - $x - ($b['r'] ?? 0), 'height' => imagesy($im) - $y - ($b['b'] ?? 0)]); if (!$cut) return false;
+  $keep = "$IMG/_trash/$name"; if (!is_dir($keep)) @mkdir($keep, 0755, true); if (!@copy($f, "$keep/" . date('Ymd-His') . "-$file")) return false;
+  $tm = tm_read($f); $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION)); $tmp = "$f.tmp";
+  if ($ext === 'png') { imagealphablending($cut, false); imagesavealpha($cut, true); $ok = imagepng($cut, $tmp, 6); } elseif ($ext === 'webp') { imagesavealpha($cut, true); $ok = imagewebp($cut, $tmp, 95); } else $ok = imagejpeg($cut, $tmp, 95);
+  if (!$ok || !rename($tmp, $f)) { @unlink($tmp); return false; }
+  if ($tm) tm_write($f, $tm[2], $tm[3]);
+  foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t);
+  return true; }
 /* a picture with transparency: some pixel not fully opaque, looked for on a small copy */
 function has_alpha($im) {
   $w = imagesx($im); $h = imagesy($im); $k = min(1, 96 / max($w, $h)); $W = max(1, (int)round($w * $k)); $H = max(1, (int)round($h * $k));
@@ -769,6 +802,15 @@ JS;
 
 if (isset($_GET['ed'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['ed']); $ec_ = null;
   if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); if ($et_ !== null) $ec_ = ed_config($sl_, $et_); } echo json_encode($ec_ ? ['ok' => true] + $ec_ : ['ok' => false], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+/* the pictures of a work that have a line along an edge: cms.php?edges=<work>, for JJ only; what was found is remembered until the file changes */
+if (isset($_GET['edges'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['edges']); $o_ = [];
+  if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); $n_ = preg_replace('/[^a-z0-9\-]/', '', (string)(field((string)$et_, 'IMAGES')[0] ?? ''));
+    $cf_ = "$CACHE/edges.json"; $C_ = json_decode((string)@file_get_contents($cf_), true) ?: []; $t0_ = microtime(true); $new_ = 0;
+    foreach (all_pics($n_) as $x_) { if ($x_['clip']) continue; $f_ = "$IMG/$n_/" . $x_['file']; $k_ = "$n_/" . $x_['file'] . '@' . filemtime($f_) . '/' . filesize($f_);
+      if (!isset($C_[$k_])) { if (microtime(true) - $t0_ > 20) continue; $im_ = band_open($f_); $C_[$k_] = $im_ ? band_find($im_) : []; unset($im_); $new_++; }
+      if ($C_[$k_]) $o_[$x_['file']] = $C_[$k_]; }
+    if ($new_) @file_put_contents($cf_, json_encode($C_), LOCK_EX); }
+  echo json_encode((object)$o_); exit; }
 /* the old text of a work, read (never written) in Indexhibit: cms.php?oldtext=<part of its address>, for JJ only, to bring a work over to the new site */
 if (isset($_GET['oldtext'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex'); if (!signed_in()) { http_response_code(403); exit; }
   $w_ = preg_replace('/[^a-z0-9-]/', '', strtolower((string)$_GET['oldtext'])); if (strlen($w_) < 4 || !function_exists('ndx_db')) exit('-');
@@ -1090,6 +1132,10 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
+        if ($p && !empty($_POST['cut'])) {          /* a line along an edge, cut away when JJ says so */
+          $ok_ = !preg_match('/\.mp4$/i', $p['file']) && band_cut($name, $p['file']);
+          if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => $ok_, 'msg' => $ok_ ? '' : tr('The picture could not be cut.', 'L’image n’a pas pu être recadrée.', '')], JSON_UNESCAPED_UNICODE); exit; }
+        }
         if ($p && !empty($_POST['del'])) {         /* the bin: the picture goes to img/_trash/<work>/, never erased; its star, eye and place in the film go with it */
           $film = false;
           if (!still_away($name, $p['file'])) $msg = tr('The server did not let the picture be removed.', 'Le serveur n’a pas laissé supprimer l’image.', '');
@@ -1509,10 +1555,16 @@ if ($slug || $site) {
         const see=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ see.unobserve(e.target); e.target.classList.add('going'); } }),{rootMargin:'300px 0px'});
         const lines=()=>box.querySelectorAll('figure>div').forEach(d=>{ const m=d.querySelector('img,video'); if(!m) return; const done=()=>d.classList.add('done'), video=m.tagName==='VIDEO';
           if(video? m.readyState>=2 : m.complete) return done(); see.observe(d); m.addEventListener(video? 'loadeddata' : 'load',done,{once:true}); m.addEventListener('error',done,{once:true}); });
-        squares(); lines();
+        /* a line found along an edge: a button under the picture; nothing is cut without it */
+        const edges=async()=>{ let j; try{ j=await (await fetch('cms.php?edges='+encodeURIComponent(<?= json_encode($slug) ?>),{cache:'no-store',credentials:'same-origin'})).json(); }catch(e){ return; }
+          const S={t:<?= json_encode(tr('top', 'en haut', '')) ?>,b:<?= json_encode(tr('bottom', 'en bas', '')) ?>,l:<?= json_encode(tr('left', 'à gauche', '')) ?>,r:<?= json_encode(tr('right', 'à droite', '')) ?>};
+          box.querySelectorAll('figure[data-f]').forEach(fg=>{ const s=j[fg.dataset.f]; if(!s||fg.querySelector('.cut')) return; const b=document.createElement('button'); b.type='button'; b.className='cut'; b.style.cssText='display:block;margin-top:4px;color:#f66';
+            b.textContent=<?= json_encode(tr('Line', 'Bande', '')) ?>+' '+Object.keys(s).map(k=>S[k]+' ('+s[k]+' px)').join(', ')+' : '+<?= json_encode(tr('remove', 'supprimer', '')) ?>;
+            b.onclick=()=>{ b.disabled=true; send(fg,'cut','1',()=>b.disabled=false,()=>again()); }; fg.appendChild(b); }); };
+        squares(); lines(); edges();
         /* the film over the pictures: the same timeline as on the page. What it changes shows in the grid under it; it is read again at each visit of this part */
         const pl=document.getElementById('edp'); if(!pl) return; let ed=null, seen=false, turn=0;
-        const redraw=async()=>{ try{ const h=await (await fetch(location.href.split('#')[0],{cache:'no-store',credentials:'same-origin'})).text(), g=new DOMParser().parseFromString(h,'text/html').getElementById('grid'); if(g){ box.innerHTML=g.innerHTML; squares(); lines(); } }catch(e){} };
+        const redraw=async()=>{ try{ const h=await (await fetch(location.href.split('#')[0],{cache:'no-store',credentials:'same-origin'})).text(), g=new DOMParser().parseFromString(h,'text/html').getElementById('grid'); if(g){ box.innerHTML=g.innerHTML; squares(); lines(); edges(); } }catch(e){} };
         const again=async()=>{ await redraw(); const f=document.querySelector('#page iframe'); if(f&&f.getAttribute('src')){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } };
         const mount=async()=>{ if(document.getElementById('ed')) return;   /* a narrow window has its own Film part */
           const n=++turn; let c=window.ED; if(ed){ await ed.close(); ed=null; } pl.innerHTML=<?= json_encode(ED_WAIT) ?>;
