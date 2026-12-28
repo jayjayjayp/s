@@ -509,6 +509,8 @@ function dedupe($dir, $aside, $name) {
   foreach ($by as $group) { if (count($group) < 2) continue; sort($group); $seen = [];
     foreach ($group as [, , $b]) { $c = @file_get_contents("$dir/$b"); if ($c === false) continue; $h = md5(tm_strip($c)); if (!isset($seen[$h])) { $seen[$h] = 1; continue; }
       if (!is_dir($aside)) @mkdir($aside, 0755, true); @rename("$dir/$b", "$aside/" . date('Ymd-His') . "-$b"); } } }
+/* a picture of a photo series (tag "photo", or an older …--photo-1.jpg): not from the film, so it has no moment and comes before the film's pictures (JJ, 28/12) */
+if (!function_exists('is_photo')) { function is_photo($f) { return (bool)preg_match('/--photos?(?:-?\d+[abc]?(?:--[a-z-]+)?)?\.\w+$/i', $f); } }
 function pictures($name, $exclude, $ext, $names = []) {
   global $CFG, $ratios, $LOOKS, $NEWLOOKS;
   $out = []; $seen = [];
@@ -544,7 +546,8 @@ function pictures($name, $exclude, $ext, $names = []) {
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
-    if ($img && ($tm_ = tm_read($f))) { $item['t'] = $tm_[2]; $item['g'] = $tm_[3]; }
+    if ($img && is_photo($b)) $item['ph'] = 1;
+    elseif ($img && ($tm_ = tm_read($f))) { $item['t'] = $tm_[2]; $item['g'] = $tm_[3]; }
     $out[] = $item;
   }
   usort($out, fn($a, $b) => $a['n'] <=> $b['n']);
@@ -558,6 +561,7 @@ function film_order(&$w) {
   $films = []; foreach ((array)($w['films'] ?? []) as $i => $f) { $g = preg_replace('/^\(hidden\)\s*/i', '', trim((string)$f)); $films[trim(explode('|', $g)[0])] = $i; }
   $slots = []; $timed = [];
   foreach ($w['pictures'] as $i => $p) { if (isset($p['g'], $films[$p['g']])) { $slots[] = $i; $timed[] = [$films[$p['g']], $p['t'], $i]; } unset($w['pictures'][$i]['g']); }
+  foreach ($w['pictures'] as $i => $p) if (!empty($p['ph'])) { $w['pictures'][$i]['o'] = $p['n'] - 100000; unset($w['pictures'][$i]['ph']); }   /* a photo series: before the film's pictures, in its own numbers */
   sort($timed);
   foreach ($timed as $k => [, , $i]) if ($i !== $slots[$k]) $w['pictures'][$i]['o'] = $w['pictures'][$slots[$k]]['n'];
 }
