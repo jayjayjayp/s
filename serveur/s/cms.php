@@ -422,6 +422,16 @@ function all_pics($name) { global $IMG; $o = []; $in = []; if (!$name || !is_dir
   foreach (scandir("$IMG/$name") as $b) if (!isset($in[$b]) && $b[0] !== '.' && is_file("$IMG/$name/$b") && preg_match('/\.(jpe?g|png|webp|mp4)$/i', $b) && !preg_match($re, $b)) $o[] = ['key' => $b, 'file' => $b, 'n' => 0, 'p' => '', 'kind' => 'grid', 'clip' => preg_match('/\.mp4$/i', $b) ? 1 : 0];
   foreach (['space', 'making'] as $k) foreach ($ex[$k] as $f) $o[] = ['key' => $f, 'file' => $f, 'n' => 0, 'p' => '', 'kind' => $k, 'clip' => preg_match('/\.mp4$/i', $f) ? 1 : 0];
   return $o; }
+/* where the square crop of a picture was put (content/_site/squares.txt: work | number of the picture | x | y, the middle of the square as shares of the picture) */
+function sq_all($slug) { [$t] = read_file('content/_site/squares.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4 && $c[0] === $slug) $o[(int)$c[1]] = [(float)$c[2], (float)$c[3]]; } return $o; }
+function sq_put($slug, $n, $v) { $msg = '';   /* $v null: forgotten */
+  for ($i = 0; $i < 3; $i++) { if ($i) sleep(1);   /* just after a save, GitHub can still answer with the old file for a moment */
+    [$t, $sha] = read_file('content/_site/squares.txt'); $lines = $t === null ? ['# The square crop chosen for a picture: work | number of the picture | x | y'] : preg_split('/\r\n|\n|\r/', rtrim($t));
+    $keep = array_values(array_filter($lines, function ($l) use ($slug, $n) { $c = array_map('trim', explode('|', $l)); return !(count($c) === 4 && $c[0] === $slug && (int)$c[1] === $n); }));
+    if ($v === null && count($keep) === count($lines)) return '';
+    if ($v !== null) $keep[] = $slug . ' | ' . $n . ' | ' . $v[0] . ' | ' . $v[1];
+    if (!($msg = write_file('content/_site/squares.txt', implode("\n", $keep) . "\n", $sha, "CMS: $slug square"))) return ''; }
+  return $msg; }
 function marks($txt, $H) { return array_values(array_unique(array_filter(array_map('trim', explode(',', implode(',', field($txt, $H)))), 'strlen'))); }
 /* what the film editor needs of a work: its films, the passages of the reel, the pictures taken from the films (content/_site/stills.txt: work | number of the picture | film on Bunny | seconds) */
 function stills_of($slug) { [$t] = read_file('content/_site/stills.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && $p[0] === $slug && is_numeric($p[3])) $o[(int)$p[1]] = [$p[2], (float)$p[3]]; } return $o; }
@@ -976,6 +986,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if (!$im) $json(['ok' => false, 'msg' => tr('The picture did not arrive.', 'L’image n’est pas arrivée.', '')]);
         $n = (int)($_POST['n'] ?? 0); $old = null; $max = 0; foreach (pics($name) as $p) { $max = max($max, $p['n']); if ($n > 0 && $p['n'] === $n && $p['ext'] !== 'mp4') $old = $p; }
         if ($old) { $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); if (!still_away($name, $old['file'])) $json(['ok' => false, 'msg' => tr('The server did not let the picture be replaced.', 'Le serveur n’a pas laissé remplacer l’image.', '')]); } else { $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
+        if ($old) sq_put($slug, $n, null);
         if (!is_dir($dir)) @mkdir($dir, 0755, true); if (imagesx($im) > 3840) $im = imagescale($im, 3840);
         $json(imagejpeg($im, "$dir/$to", 90) ? ['ok' => true, 'n' => $n, 'file' => $to] : ['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
       }
@@ -1002,6 +1013,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
             if ($p['n'] > 0 && !$p['clip']) { [$st, $ssha] = read_file('content/_site/stills.txt'); $lines = preg_split('/\r\n|\n|\r/', rtrim((string)$st));
               $keep = array_values(array_filter($lines, function ($l) use ($slug, $p) { $c = array_map('trim', explode('|', $l)); return !(count($c) > 1 && $c[0] === $slug && (int)$c[1] === $p['n']); }));
               if (count($keep) < count($lines)) { $film = true; $files['content/_site/stills.txt'] = implode("\n", $keep) . "\n"; $was['content/_site/stills.txt'] = $ssha; } }
+            if ($p['n'] > 0 && !$p['clip']) sq_put($slug, $p['n'], null);
             if ($files) { $GLOBALS['NOUNDO'] = 1; $msg = write_files($files, "CMS: $slug picture removed", $was); if (!$msg) $txt = $t2; }
           }
           if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
@@ -1009,6 +1021,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           if (!$msg) { header("Location: cms.php?w=$slug#pictures"); exit; }
         }
         elseif ($p) {
+          if (isset($_POST['sq']) && $p['n'] > 0 && !$p['clip'] && preg_match('/^(0(?:\.\d+)?|1(?:\.0+)?),(0(?:\.\d+)?|1(?:\.0+)?)$/', (string)$_POST['sq'], $m_)) $msg = sq_put($slug, $p['n'], [$m_[1], $m_[2]]);
           foreach (['hide' => 'HIDE', 'star' => 'STAR'] as $k => $H) if (isset($_POST[$k])) {   /* the eye (hidden) and the star (important): one tap puts the number in or takes it out */
             $l = marks($txt, $H); $l = in_array($p['key'], $l, true) ? array_values(array_diff($l, [$p['key']])) : array_merge($l, [$p['key']]); natsort($l);
             $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, $H, implode(', ', $l)), $sha, "CMS: $slug " . $k);
@@ -1336,13 +1349,13 @@ if ($slug || $site) {
       <?php /* every picture, by kind, with the same star and eye as on the page; the size on the grid under it */
         $STAR_ = '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>'; $EYE_ = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line class="x" x1="4" y1="20" x2="20" y2="4"/></svg>';
         $BIN_ = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>';
-        $hd_ = marks($txt, 'HIDE'); $st_ = marks($txt, 'STAR'); $by_ = ['grid' => [], 'space' => [], 'making' => []]; foreach (all_pics($name) as $x) $by_[$x['kind']][] = $x; ?>
-      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin moves the picture to img/_avant. The square is only a preview of a square crop: drag it, nothing is saved.', 'Corbeille : l’image est rangée dans img/_avant. Le carré est un simple aperçu de recadrage : fais-le glisser, rien n’est enregistré.', '') ?></small></p>
+        $SQ_ = sq_all($slug); $hd_ = marks($txt, 'HIDE'); $st_ = marks($txt, 'STAR'); $by_ = ['grid' => [], 'space' => [], 'making' => []]; foreach (all_pics($name) as $x) $by_[$x['kind']][] = $x; ?>
+      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin moves the picture to img/_avant. Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est rangée dans img/_avant. Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
       <div id="grid">
       <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
         if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/1600/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
-        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
+        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
         if ($x['n'] && !$x['clip']) { echo '<select aria-label="' . tr('Size', 'Taille', '') . '">'; foreach (['' => tr('Normal size', 'Taille normale', ''), 'b' => tr('Large', 'Grande', ''), 'a' => tr('Full width', 'Pleine largeur', ''), 'c' => tr('Small', 'Petite', '')] as $v_ => $l_) echo '<option value="' . $v_ . '"' . ($x['p'] === $v_ ? ' selected' : '') . '>' . $l_ . '</option>'; echo '</select>'; }
         echo '</figure>'; } echo '</div>'; } ?>
@@ -1357,13 +1370,16 @@ if ($slug || $site) {
         box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'); if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ fg.remove(); if(a.film) location.reload(); }); } return; }
           const hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
         /* the square: as large as the picture allows, slid along its free side; sizes in %, so it follows the window */
-        box.querySelectorAll('figure>div>img').forEach(im=>{ const sq=document.createElement('i'); sq.className='sq'; im.after(sq);
+        box.querySelectorAll('figure[data-sq]>div>img').forEach(im=>{ const fg=im.closest('figure'); const sq=document.createElement('i'); sq.className='sq'; im.after(sq);
           const set=()=>{ const W=im.naturalWidth, H=im.naturalHeight; if(!W) return; const w=Math.min(1,H/W)*100, h=Math.min(1,W/H)*100;
-            Object.assign(sq.style,{display:'block',width:w+'%',height:h+'%',left:(100-w)/2+'%',top:(100-h)/2+'%',touchAction:W>H?'pan-y':'none'}); };
+            const c=fg.dataset.sq? fg.dataset.sq.split(',').map(Number) : [.5,.5], at=(v,s)=>Math.max(0,Math.min(100-s,v*100-s/2));
+            Object.assign(sq.style,{display:'block',width:w+'%',height:h+'%',left:at(c[0],w)+'%',top:at(c[1],h)+'%',touchAction:W>H?'pan-y':'none'}); };
           im.addEventListener('load',set); if(im.complete) set();
           sq.addEventListener('pointerdown',e=>{ e.preventDefault(); sq.setPointerCapture(e.pointerId); const r=im.getBoundingClientRect(), x=e.clientX, y=e.clientY, l=parseFloat(sq.style.left), t=parseFloat(sq.style.top), mx=100-parseFloat(sq.style.width), my=100-parseFloat(sq.style.height);
             const move=m=>{ sq.style.left=Math.max(0,Math.min(mx,l+(m.clientX-x)/r.width*100))+'%'; sq.style.top=Math.max(0,Math.min(my,t+(m.clientY-y)/r.height*100))+'%'; };
-            const up=()=>{ sq.removeEventListener('pointermove',move); sq.removeEventListener('pointerup',up); sq.removeEventListener('pointercancel',up); };
+            const up=()=>{ sq.removeEventListener('pointermove',move); sq.removeEventListener('pointerup',up); sq.removeEventListener('pointercancel',up);
+              const L=parseFloat(sq.style.left), T=parseFloat(sq.style.top); if(Math.abs(L-l)<.05&&Math.abs(T-t)<.05) return;
+              const was=fg.dataset.sq, v=((L+parseFloat(sq.style.width)/2)/100).toFixed(4)+','+((T+parseFloat(sq.style.height)/2)/100).toFixed(4); fg.dataset.sq=v; send(fg,'sq',v,()=>{ fg.dataset.sq=was; set(); }); };
             sq.addEventListener('pointermove',move); sq.addEventListener('pointerup',up); sq.addEventListener('pointercancel',up); }); });
         box.addEventListener('change',e=>{ const s=e.target; if(s.tagName!=='SELECT') return; const o=[...s.options].find(x=>x.defaultSelected); send(s.closest('figure'),'size',s.value,()=>{ if(o) s.value=o.value; }); }); })();
       </script>

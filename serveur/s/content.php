@@ -589,12 +589,15 @@ if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* onl
 foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l)   /* short addresses, served by index.php (see there): portfolio/, portfolio/fr/... */
   $data['site']['pdf']["$k-$l"] = $k . '/' . ($l === 'en' ? '' : "$l/");
 $data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
+$SQ = [];   /* the square crops chosen in the CMS (content/_site/squares.txt: work | number | x | y) */
+foreach (@file($src . '/_site/squares.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4) $SQ[$c[0]][(int)$c[1]] = [(float)$c[2], (float)$c[3]]; }
 foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $slug = basename(dirname($file));
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'img', $w['hidef']);
   foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star']) || in_array($pic['file'], $w['starf'], true)) $pic['s'] = 1; unset($pic);
   unset($w['star']);
+  foreach ($w['pictures'] as &$pic) if (isset($SQ[$slug][$pic['n']])) $pic['sq'] = $SQ[$slug][$pic['n']]; unset($pic);
   $w['dir'] = imgdir($w['images']);
   poster_marks($w);
   $w['clips'] = pictures($w['images'], $w['exclude'], 'mp4', $w['hidef']);
