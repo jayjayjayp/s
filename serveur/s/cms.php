@@ -637,7 +637,7 @@ window.JJED=function(box,C){
   const T=C.T, L=+C.len||10, U=C.base||'cms.php', $=s=>box.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
   if(!document.getElementById('jjedcss')){ const st=document.createElement('style'); st.id='jjedcss'; st.textContent=JJEDCSS; document.head.appendChild(st); } box.classList.add('jjed');
   const g0=C.film? C.films.findIndex(f=>f.g===C.film) : -1;
-  let fi=g0>=0? g0 : Math.max(0,C.films.findIndex(f=>f.g)), h=null, fps=25, loopS=null, sel=null, rows=(C.rows||[]).map(r=>({...r})), pics=(C.stills||[]).map(p=>({...p,img:1})), del=[], pd=false, id=false, busy=false, again=false;
+  let fi=g0>=0? g0 : Math.max(0,C.films.findIndex(f=>f.g)), h=null, fps=25, loopS=null, sel=null, rows=(C.rows||[]).map(r=>({...r})), pics=(C.stills||[]).map(p=>({...p,img:1,st:{f:p.f,t:p.t}})), del=[], pd=false, id=false, run=null, again=false;
   const pad=n=>String(n).padStart(2,'0'), fmt=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+pad(Math.floor(t%60)); };
   box.innerHTML=(C.films.filter(f=>f.g).length>1? '<div class="ed-fs">'+C.films.map((f,i)=>f.g? '<button type="button" data-f="'+i+'">'+esc(f.l)+'<sup></sup><sup class="r"></sup></button>' : '').join('')+'</div>' : '')
     +'<div class="ed-v"><video playsinline muted preload="auto"></video><i class="ed-pp"></i></div>'
@@ -661,7 +661,7 @@ window.JJED=function(box,C){
   v.addEventListener('error',()=>{ if(h||!v.src) return; if(/m3u8$/.test(v.src)) v.src=C.stream+C.films[fi].g+'/play_720p.mp4'; else say(T.noFilm); });
   let want=null;   /* the moment asked for while sliding: the next one is asked only when the last has come */
   const now=()=>want!=null? want : v.currentTime, scrub=t=>{ want=Math.max(0,Math.min(t,D()-.05)); if(!v.seeking) v.currentTime=want; place(); };
-  const place=()=>{ const x=D()? now()/D()*100 : 0; ph.style.left=x+'%'; plus.style.left='clamp(105px,'+x+'%,calc(100% - 105px))'; tm.textContent=fmt(now())+' / '+fmt(D()); plus.hidden=!D()||!!(sel&&sel.img)||busy||now()<=0; };
+  const place=()=>{ const x=D()? now()/D()*100 : 0; ph.style.left=x+'%'; plus.style.left='clamp(105px,'+x+'%,calc(100% - 105px))'; tm.textContent=fmt(now())+' / '+fmt(D()); plus.hidden=!D()||!!(sel&&sel.img)||now()<=0; };
   v.addEventListener('loadedmetadata',()=>{ draw(); }); v.addEventListener('durationchange',()=>draw());
   v.addEventListener('timeupdate',()=>{ if(loopS!=null&&!v.paused&&(v.currentTime>=loopS+L||v.currentTime<loopS-1)) v.currentTime=loopS; place(); });
   v.addEventListener('seeked',()=>{ if(want!=null){ if(Math.abs(v.currentTime-want)>.02){ v.currentTime=want; return; } want=null; } place(); });
@@ -674,29 +674,29 @@ window.JJED=function(box,C){
     const lo=(C.loose||[]).filter(l=>!pics.some(p=>p.n===l.n)&&!del.includes(l.n)); $('.ed-lo').hidden=!lo.length; $('.ed-lo div').innerHTML=lo.map(l=>'<button type="button" data-lo="'+l.n+'"><img alt="'+l.n+'" loading="lazy" src="'+esc(U.replace(/cms\.php$/,'')+l.src)+'"></button>').join(''); place(); }
   /* every change saves by itself: the passages almost at once, the pictures of the film after a pause (each one is taken again from the film) */
   let tmr=0, chain=Promise.resolve();
-  const later_=()=>{ clearTimeout(tmr); if(dirty()) tmr=setTimeout(()=>{ if(G||busy){ later_(); return; } save(); },id? 3500 : 900); };
-  const changed=()=>{ $('.ed-save').hidden=true; if(dirty()) say(''); tell(); later_(); };
+  const later_=()=>{ clearTimeout(tmr); if(dirty()) tmr=setTimeout(()=>{ if(G||run){ later_(); return; } save(); },id? 3500 : 900); };
+  const changed=()=>{ $('.ed-save').hidden=true; if(dirty()&&!run) say(''); tell(); later_(); };
   const pick=r=>{ sel=r; loopS=r.img? null : r.t; draw(); if(r.img){ v.pause(); scrub(r.t); } else { want=null; v.currentTime=r.t; play(); } };
   const drop=r=>{ if(r.img){ pics=pics.filter(x=>x!==r); if(r.n) del.push(r.n); id=true; } else { rows=rows.filter(x=>x!==r); pd=true; } if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
   const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); pd=true; changed(); pick(r); };
   const addPic=(t,f)=>{ const p={img:1,n:0,f:f||fi+1,t:Math.round(t*1000)/1000}; pics.push(p); id=true; changed(); return p; };
   const at=e=>{ const b=tl.getBoundingClientRect(); return Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*D(); };
   let G=null;   /* the gesture in hand: a band or a red line moved, or the film looked through; a touch that did not slide on one of them chooses it */
-  tl.addEventListener('pointerdown',e=>{ if(!D()||busy||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b,.ed-i'); G={x:e.clientX,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; if(!b){ v.pause(); loopS=null; sel=null; draw(); scrub(at(e)); } try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
+  tl.addEventListener('pointerdown',e=>{ if(!D()||e.button||e.target.closest('button')) return; const b=e.target.closest('.ed-b,.ed-i'); G={x:e.clientX,r:b&&b._r,off:b? at(e)-b._r.t : 0,mv:false}; if(!b){ v.pause(); loopS=null; sel=null; draw(); scrub(at(e)); } try{ tl.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
   tl.addEventListener('pointermove',e=>{ const t=at(e); if(D()&&e.pointerType!=='touch'){ tip.style.left=t/D()*100+'%'; tip.textContent=fmt(t); }
     if(!G) return; if(!G.mv&&Math.abs(e.clientX-G.x)<4) return; if(!G.mv){ G.mv=true; v.pause(); loopS=null; sel=G.r||null; }
     const r=G.r; if(!r){ scrub(t); return; } r.t=r.img? Math.max(0,Math.min(D()-.05,t-G.off)) : r2(Math.max(0,Math.min(last(),t-G.off))); draw(); scrub(r.t); });
   tl.addEventListener('pointerup',()=>{ const g=G; G=null; if(!g||!g.r) return; if(g.mv){ if(g.r.img){ g.r.t=Math.round(g.r.t*1000)/1000; g.r.mv=true; id=true; } else pd=true; changed(); } pick(g.r); });
   tl.addEventListener('pointercancel',()=>{ G=null; });
-  const key=e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey||t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)||!box.isConnected||!box.offsetParent||busy||!armed) return;   /* another part of the page is shown */
+  const key=e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey||t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)||!box.isConnected||!box.offsetParent||!armed) return;   /* another part of the page is shown */
     if(e.key==='ArrowLeft'||e.key==='ArrowRight') step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/fps)); else if(e.key===' ') toggle(); else if((e.key==='Delete'||e.key==='Backspace')&&sel) drop(sel); else if(e.key==='Escape'&&sel){ sel=null; loopS=null; draw(); } else return;
     e.preventDefault(); e.stopImmediatePropagation(); };
-  const leave=e=>{ if(dirty()&&box.isConnected){ e.preventDefault(); e.returnValue=''; } }, part=()=>{ if(!box.offsetParent) v.pause(); };
+  const leave=e=>{ if((dirty()||run)&&box.isConnected){ e.preventDefault(); e.returnValue=''; } }, part=()=>{ if(!box.offsetParent) v.pause(); };
   document.addEventListener('keydown',key,true); addEventListener('beforeunload',leave); document.addEventListener('cmspart',part);
-  async function close(){ if(busy) return; if(dirty()) await save(); if(dirty()&&!confirm(T.leave)) return; clearTimeout(tmr); document.removeEventListener('keydown',key,true); removeEventListener('beforeunload',leave); document.removeEventListener('cmspart',part); v.pause(); if(h) h.destroy(); h=null; v.removeAttribute('src'); O=null; C.onclose&&C.onclose(again); }
+  async function close(){ if(run) await run; if(dirty()) await save(); if(dirty()&&!confirm(T.leave)) return; clearTimeout(tmr); document.removeEventListener('keydown',key,true); removeEventListener('beforeunload',leave); document.removeEventListener('cmspart',part); shut(); v.pause(); if(h) h.destroy(); h=null; v.removeAttribute('src'); O=null; C.onclose&&C.onclose(again); }
   ['touchstart','touchend','click'].forEach(n=>box.addEventListener(n,e=>e.stopPropagation(),{passive:true}));   /* the gestures of the page (next work, close) are not for here */
-  box.addEventListener('click',e=>{ if(busy) return; if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b,.ed-i');
-    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.lo!=null){ if(!D()) return; v.pause(); const p={img:1,n:+d.lo,f:fi+1,t:Math.round(now()*1000)/1000}; pics.push(p); id=true; changed(); pick(p); } else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
+  box.addEventListener('click',e=>{ if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b,.ed-i');
+    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.lo!=null){ if(!D()) return; v.pause(); const t_=Math.round(now()*1000)/1000, p={img:1,n:+d.lo,f:fi+1,t:t_,st:{f:fi+1,t:t_}}; pics.push(p); id=true; changed(); pick(p); } else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
   /* a picture: the original file when this browser reads it (H.265 is not read everywhere), else the stream's best level, at the same time */
   const seek=(m,t)=>new Promise(ok=>{ const f=()=>{ m.removeEventListener('seeked',f); ok(); }; m.addEventListener('seeked',f); setTimeout(f,20000); m.currentTime=t; });
   const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
@@ -706,22 +706,34 @@ window.JJED=function(box,C){
     if(!O||O.g!==g){ const o=document.createElement('video'); o.crossOrigin='anonymous'; o.muted=true; o.preload='auto'; o.playsInline=true; o.src=C.stream+g+'/'+C.orig;
       const ok=await new Promise(r=>{ o.onloadeddata=()=>r(true); o.onerror=()=>r(false); setTimeout(()=>r(false),15000); }); O={g,o:ok&&o.videoWidth? o : null}; }
     if(!O.o) return null; await seek(O.o,t); try{ return O.o.videoWidth? grab(O.o) : null; }catch(e){ O.o=null; return null; } }
-  async function fromStream(i,t){ if(i!==fi||!D()) load(i,t); await new Promise(r=>setTimeout(r,300)); if(!await until(()=>D()>0&&v.readyState>=2,25000)) throw 0; await seek(v,t);
-    if(h&&h.levels&&h.levels.length){ const top=h.levels.reduce((b,l,j)=>l.height>h.levels[b].height?j:b,0), H=h.levels[top].height;
-      if(v.videoHeight!==H){ h.currentLevel=top; await seek(v,t); await until(()=>v.videoHeight===H,10000); await seek(v,t); } }
-    await until(()=>v.readyState>=2,10000); return grab(v); }
+  let W=null;   /* a second player, never shown: the one on the page stays in the hands */
+  const shut=()=>{ if(W&&W.h) W.h.destroy(); if(W){ W.m.removeAttribute('src'); W.m.load(); } W=null; };
+  async function fromStream(g,t){
+    if(!W||W.g!==g){ shut(); await needHls(); const m=document.createElement('video'), b=C.stream+g, u=b+'/playlist.m3u8'; m.crossOrigin='anonymous'; m.muted=true; m.preload='auto'; m.playsInline=true; const w={g,m,h:null,H:0}; W=w;
+      const plain=()=>{ if(w.h){ w.h.destroy(); w.h=null; } w.H=0; m.src=m.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; };
+      if(window.Hls&&Hls.isSupported()){ w.h=new Hls({maxBufferLength:4,startPosition:t}); w.h.on(Hls.Events.MANIFEST_PARSED,()=>{ const l=w.h.levels, top=l.reduce((k,x,j)=>x.height>l[k].height?j:k,0); w.H=l[top].height; w.h.currentLevel=top; });
+        w.h.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) plain(); }); w.h.loadSource(u); w.h.attachMedia(m); }
+      else plain(); }
+    const m=W.m; if(!await until(()=>m.duration>0&&m.readyState>=1,25000)) throw 0; await seek(m,t);
+    if(W.H&&m.videoHeight!==W.H){ await until(()=>m.videoHeight===W.H,10000); await seek(m,t); }
+    if(!await until(()=>m.readyState>=2,10000)) throw 0; return grab(m); }
   const post=async(a,o)=>{ const f=new FormData(); f.append('k',C.k); f.append('a',a); Object.entries(o).forEach(([k,x])=>x instanceof Blob? f.append(k,x,'still.jpg') : f.append(k,x)); const r=await fetch(U+'?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}); const j=await r.json(); if(!j.ok) throw new Error(j.msg||T.err); return j; };
   /* passages alone: sent without stopping the film or the hands */
   const sendRows=()=>chain=chain.then(async()=>{ if(!pd) return; pd=false; say(T.saving); try{ await post('passages',{rows:JSON.stringify(rows.slice().sort((a,b)=>a.f-b.f||a.t-b.t))}); $('.ed-save').hidden=true; say(T.saved); }catch(e){ pd=true; $('.ed-save').hidden=false; say((e&&e.message)||T.err); } tell(); });
-  async function save(){ if(busy) return; clearTimeout(tmr); if(!id) return sendRows(); busy=true; const kept=sel; v.pause(); loopS=null; sel=null; draw(); box.classList.add('busy'); say(T.saving); let bad='';
-    try{ await chain; if(pd){ rows.sort((a,b)=>a.f-b.f||a.t-b.t); await post('passages',{rows:JSON.stringify(rows)}); pd=false; }
-      if(id){ const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
-        for(const p of todo){ say(T.taking+' '+(++i)+' / '+todo.length); let c=null; try{ c=await fromOrig(C.films[p.f-1].g,p.t); }catch(e){} if(!c) try{ c=await fromStream(p.f-1,p.t); }catch(e){ throw new Error(T.noRead); }
-          const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=await post('still',{f:b,n:p.n||0}); p.n=j.n; p.mv=false; again=true; }
-        say(T.saving); await post('stills',{rows:JSON.stringify(pics.map(p=>({n:p.n,g:C.films[p.f-1].g,t:p.t}))),del:JSON.stringify(del)}); if(del.length) again=true; del=[]; id=false;
-        if(again) for(let n=0;n<40;n++){ say(T.prep); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; } } }
-    catch(e){ bad=(e&&e.message)||T.err; }
-    busy=false; box.classList.remove('busy'); if(!bad&&C.changed) C.changed(); $('.ed-save').hidden=!(bad&&dirty()); if(kept&&(rows.includes(kept)||pics.includes(kept))&&kept.f-1===fi) sel=kept; draw(); if(sel&&sel.img) scrub(sel.t); say(bad||T.saved); tell(); }
+  /* the pictures are taken one after the other while the timeline stays free: what is chosen meanwhile is taken at the next round */
+  function save(){ if(run) return run; clearTimeout(tmr); if(!id) return sendRows(); run=doSave().finally(()=>{ run=null; }); return run; }
+  async function doSave(){ let bad=''; $('.ed-save').hidden=true;
+    try{ if(pd) sendRows(); id=false;
+      const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
+      for(const p of todo){ ++i; if(!pics.includes(p)) continue; say(T.taking+' '+i+' / '+todo.length); const f=p.f, t=p.t, g=C.films[f-1].g;
+        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(!c) try{ c=await fromStream(g,t); }catch(e){ throw new Error(T.noRead); }
+        const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=await post('still',{f:b,n:p.n||0}); p.n=j.n; p.st={f,t}; p.mv=p.f!==f||p.t!==t; again=true;
+        if(!pics.includes(p)){ if(!del.includes(j.n)) del.push(j.n); id=true; } }   /* taken away while it was being made */
+      say(T.saving); const gone=del.slice(), rows_=pics.filter(p=>p.n).map(p=>{ const s=p.mv&&p.st? p.st : p; return {n:p.n,g:C.films[s.f-1].g,t:s.t}; });
+      await (chain=chain.catch(()=>{}).then(()=>post('stills',{rows:JSON.stringify(rows_),del:JSON.stringify(gone)}))); if(gone.length) again=true; del=del.filter(n=>!gone.includes(n));
+      if(again) for(let n=0;n<40;n++){ say(T.prep); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; } }
+    catch(e){ bad=(e&&e.message)||T.err; id=true; chain=chain.catch(()=>{}); }
+    if(!bad&&C.changed) C.changed(); $('.ed-save').hidden=!bad; draw(); say(bad||T.saved); tell(); if(!bad&&dirty()) later_(); }
   /* ?take=1:50,2:8.5 (film:seconds) in the address: these moments put in red by themselves, to look at before Save */
   (new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).forEach(([f,t])=>{ if(C.films[f-1]&&C.films[f-1].g&&t>=0) addPic(t,f); });
   clearTimeout(tmr);   /* ?take= is only for looking: nothing leaves by itself */
