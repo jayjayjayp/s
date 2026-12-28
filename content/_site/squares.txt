@@ -64,3 +64,4 @@ barren-garden | 4 | 0.5125 | 0.5000
 barren-garden | 8 | 0.4469 | 0.5000
 a-room-of-quiet-contemplation | 5 | 0.5000 | 0.5521
 a-room-of-quiet-contemplation | 6 | 0.6212 | 0.5000
+a-room-of-quiet-contemplation | 7 | 0.5000 | 0.3336
