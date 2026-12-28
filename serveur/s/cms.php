@@ -1657,19 +1657,26 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
   .works .row>a{padding:9px 0}.works .stars button{padding:10px 3px}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
 }
-#state.ok{color:#3ecf6e}#state{position:relative;top:-.8em;margin-left:-.6em;color:#999;font-size:11px;line-height:1.3;white-space:nowrap;pointer-events:none}#state.work{color:#fff}
+#state{position:relative;align-self:center;flex:none;display:inline-block;width:9px;height:9px;margin-left:-.3em;border-radius:50%;background:#f33;transition:background .6s}#state::before{content:'';position:absolute;inset:-9px}#state:hover::after{content:attr(data-t);position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:99;white-space:nowrap;background:#000;border:1px solid #333;color:#ddd;font:13px/1.3 system-ui,sans-serif;padding:4px 9px}
 </style><script>
 /* the state of the server, at the bottom left of every page of the CMS; while something is left to do, the page also has it done */
-/* the state sits at the top right of the last word of the header */
-function cmsBox(){ let e=document.getElementById('state'); if(!e){ e=document.createElement('span'); e.id='state'; e.setAttribute('aria-live','polite'); }
+/* the state is a dot after the last word of the header: red, orange, yellow while something is being done, green when all is ready; what is being done shows under the mouse */
+let cmsAt=0;
+function cmsBox(){ let e=document.getElementById('state'); if(!e){ e=document.createElement('span'); e.id='state'; e.setAttribute('role','status'); }
   const h=document.querySelector('header'), u=document.getElementById('autos')||document.getElementById('upd'); if(u){ if(e.nextSibling!==u) u.before(e); } else if(h){ if(h.lastElementChild!==e) h.appendChild(e); } else document.body.appendChild(e); return e; }
-function cmsStep(t){ const e=cmsBox(), s='● '+t+'…'; e.className='work'; if(e.textContent!==s) e.textContent=s; }
-function cmsState(T){ const e=cmsBox(); let running=false, j=null, lost=false;
+function cmsDot(t,p){ const e=cmsBox(); if(e.dataset.t!==t){ e.dataset.t=t; e.setAttribute('aria-label',t); } e.style.background='hsl('+Math.round(120*p)+',85%,50%)'; }
+/* how far along (0 to 1): it only goes forward until all is ready */
+function cmsStep(t,p){ cmsAt=Math.max(cmsAt,p===undefined? Math.min(.55,cmsAt+.1) : p); cmsDot(t+'…',cmsAt); }
+function cmsState(T){ let running=false, j=null, lost=false, most=0, imgs=0;
   /* what this page is still doing: itself, the film, the pictures in sight; then what the server is doing */
   const seen=x=>{ const r=x.getBoundingClientRect(); return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth; };
-  const here=()=>{ if(document.readyState!=='complete') return T[5]; if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)) return T[6]; const n=[...document.images].filter(i=>!i.complete&&seen(i)).length; return n? T[7]+' ('+n+')' : ''; };
-  const show=()=>{ const h=here(); if(h){ cmsStep(h); return; } if(lost){ e.className=''; e.textContent=T[4]; return; } if(!j){ cmsStep(T[5]); return; }
-    const work=running||j.busy||j.pending>0||!j.fresh, s=(work? '● '+T[0]+(j.pending>0?' · '+j.pending+' '+T[1]:'')+'…' : '✓ '+T[2])+(j.tr>0?' · '+j.tr+' '+T[3]:''); e.className=work?'work':'ok'; if(e.textContent!==s) e.textContent=s; };
+  const show=()=>{ if(document.readyState!=='complete') return cmsStep(T[5],.6);
+    if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)) return cmsStep(T[6],.7);
+    const n=[...document.images].filter(i=>!i.complete&&seen(i)).length; if(n){ imgs=Math.max(imgs,n); return cmsStep(T[7]+' ('+n+')',.75+.2*(1-n/imgs)); }
+    imgs=0; if(lost) return cmsDot(T[4],0); if(!j) return cmsStep(T[5],.9);
+    const tr=j.tr>0? j.tr+' '+T[3] : '';
+    if(running||j.busy||j.pending>0||!j.fresh){ most=Math.max(most,j.pending||0); return cmsStep(T[0]+(j.pending>0?' · '+j.pending+' '+T[1]:''), most? .95-.6*(j.pending/most) : .9); }
+    cmsAt=0; most=0; cmsDot(T[2]+(tr?' · '+tr:''),1); };
   async function look(){ let next=30000; try{ j=await (await fetch('cms.php?state',{cache:'no-store',credentials:'same-origin'})).json(); lost=false;
       if(running||j.busy||j.pending>0||!j.fresh){ next=4000; if(!running&&!j.busy){ running=true; fetch('prepare.php?json=1',{cache:'no-store'}).catch(function(){}).finally(function(){ running=false; }); } } }
     catch(x){ lost=true; }
