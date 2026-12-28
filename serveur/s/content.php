@@ -25,6 +25,13 @@ $CACHE = $HERE . '/cache';
 $CONF = is_file($HERE . '/config.php') ? (include $HERE . '/config.php') : [];   /* keys, on the server only */
 @mkdir($CACHE, 0755, true);
 
+/* once (JJ, 28/12): the pictures 11 to 15 of the Journey are making-of pictures; they are only renamed, with --making- before their number */
+if (!is_file("$CACHE/once-voyage-making")) {
+  $v_ = 'voyage-et-rencontre-de-la-delegation-diplomatique'; $b_ = $CFG['img'] . "/$v_/jean-julien-pous--$v_"; $left_ = 0;
+  foreach (range(11, 15) as $n_) if (is_file("$b_--$n_.jpg") && !file_exists("$b_--making-$n_.jpg") && !@rename("$b_--$n_.jpg", "$b_--making-$n_.jpg")) $left_++;
+  if (!$left_) @touch("$CACHE/once-voyage-making");
+}
+
 function get($url) {
   $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 8]]);
   return @file_get_contents($url, false, $ctx);
