@@ -1477,15 +1477,18 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #side~#cont .sec>h2,#side~#cont .sec>form>h2{display:none}
   /* the works on the left, the one open on the right, its parts above it */
   .pg-index #cont{flex:0 0 clamp(380px,34vw,600px);padding-right:20px}.pg-work #rail{display:grid;grid-template:auto minmax(0,1fr)/clamp(380px,34vw,600px) minmax(0,1fr)}.pg-work #side{display:contents}
-  #list{grid-area:1/1/3/2;overflow-y:auto;padding:14px 20px 40px var(--m);scrollbar-width:thin;scrollbar-color:#222 transparent}.pg-work #cont{grid-area:2/2;padding-top:4px}
+  #list{grid-area:1/1/3/2;overflow-y:auto;padding:4px 20px 40px var(--m);scrollbar-width:thin;scrollbar-color:#222 transparent}.pg-work #cont{grid-area:2/2;padding-top:4px}
   .pg-work #secs{grid-area:1/2;position:static;margin:0;padding:12px var(--m) 14px 28px;display:flex;gap:26px;align-items:baseline}.pg-work #secs h1{display:none}.pg-work #secs button{width:auto;padding:0}.pg-work #secs .see{order:9;margin:0 0 0 auto}
   #list .row>a{font-size:17px}#list .row.at>a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;color:#fff}
   @media (max-width:1320px){#list .yr{display:none}#list .row{grid-template-columns:1fr 38px 60px 38px}}
   /* the list of works folds (the three lines): on a narrow window the page keeps its width and slides to the right */
   .pg-work #rail{--lw:clamp(380px,34vw,600px);grid-template-columns:var(--lw) minmax(0,1fr);transition:grid-template-columns .25s;overflow:hidden}
   .pg-work #list{min-width:0;transition:padding .25s,visibility .25s}.nolist .pg-work #rail{--lw:0px}.nolist .pg-work #list{padding-left:0;padding-right:0;visibility:hidden}
-  .nolist .pg-work #secs{padding-left:var(--m)}.nolist .pg-work #cont{padding-left:var(--m)}.nolist .pg-work #cont:has(#page:not([hidden])){padding-left:0}
-  .pg-work #secs #lt{all:unset;cursor:pointer;align-self:center;line-height:0;padding:6px 0}#lt svg{width:20px;height:14px;stroke:#fff;stroke-width:1.4;fill:none}
+  .nolist .pg-work #secs{padding-left:calc(var(--m) + 52px)}.nolist .pg-work #cont{padding-left:var(--m)}.nolist .pg-work #cont:has(#page:not([hidden])){padding-left:0}
+  /* the button stays at the same place, above the list, whatever its width; one dot after each line: the names, two: everything */
+  .pg-work #rail{position:relative}.pg-work #list{grid-area:2/1}
+  .pg-work #secs #lt{all:unset;position:absolute;left:var(--m);top:13px;z-index:2;cursor:pointer;line-height:0;padding:6px 4px 6px 0}#lt svg{width:28px;height:14px;stroke:#fff;stroke-width:1.4;fill:none}
+  #lt .d{stroke:none;fill:#fff;visibility:hidden}#lt[data-n="1"] .d1,#lt[data-n="2"] .d{visibility:visible}
   #edp{margin:6px 0 22px}#edp .jjed video{max-height:44vh}
   /* three steps: folded, the names alone, everything (year, reel, stars, eye) */
   .names .pg-work #rail{--lw:clamp(230px,19vw,320px)}.names .pg-work #list .row{grid-template-columns:1fr}.names .pg-work #list .row>:not(a){display:none}
@@ -1557,7 +1560,7 @@ if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token t
 /* the rail: on the left the parts of what is open (their titles never move), on the right the part chosen. The - and the + slide along it, as on the site */
 $BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : 'cms.php?settings#' . (in_array($site, ['portfolio', 'cv'], true) ? 'pdfs' : ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
 echo '<div id="pm"><button type="button" class="mi" aria-label="' . tr('Back', 'Revenir', '뒤로') . '"' . ($BACKTO !== '' ? ' data-to="' . e($BACKTO) . '"' : '') . '><svg viewBox="-1 -1 2 2"><path d="M-1 0H1"/></svg></button><button type="button" class="pl" aria-label="' . tr('Open', 'Ouvrir', '열기') . '"><svg viewBox="-1 -1 2 2"><path d="M-1 0H1M0 -1V1"/></svg></button></div><i id="wait"></i><noscript><style>body.app #rail{opacity:1!important}</style></noscript><main id="rail">';
-if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="secs">' . (PG === 'work' ? '<button type="button" id="lt" aria-label="' . tr('List of works', 'Liste des œuvres', '작품 목록') . '"><svg viewBox="0 0 20 14"><path d="M0 1h20M0 7h20M0 13h20"/></svg></button>' : '') . '</div>';
+if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="secs">' . (PG === 'work' ? '<button type="button" id="lt" aria-label="' . tr('List of works', 'Liste des œuvres', '작품 목록') . '"><svg viewBox="0 0 28 14"><path d="M0 1h18M0 7h18M0 13h18"/><path class="d d1" d="M21 0h2v2h-2zM21 6h2v2h-2zM21 12h2v2h-2z"/><path class="d d2" d="M25.5 0h2v2h-2zM25.5 6h2v2h-2zM25.5 12h2v2h-2z"/></svg></button>' : '') . '</div>';
   if (PG === 'work') { echo '<div id="list">'; works_html($slug); echo '</div>'; }
   echo '</nav>'; }
 echo '<div id="cont">';
@@ -2002,7 +2005,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
   secs.forEach(x=>x.classList.add('sec'));
   if(wide()&&!/[?&]take=/.test(location.search)&&secs.some(x=>x.id==='page')){ const i=secs.findIndex(x=>x.id==='film'); if(i>=0) secs.splice(i,1)[0].remove(); }   /* the timelines are in the page, under each player */
   const lt=$('#lt'); if(lt){ const H=document.documentElement, narrow=()=>innerWidth<1400;   /* the three lines: folded, names, everything, and round again */
-    const step=n=>{ H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; }, kept=get('list');
+    const step=n=>{ H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; lt.dataset.n=n; }, kept=get('list');
     step(narrow()? 0 : kept==null? 2 : +kept); lt.onclick=()=>{ step((lt._n+1)%3); if(!narrow()) put('list',String(lt._n)); setTimeout(()=>dispatchEvent(new Event('resize')),300); };
     addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) step(0); }); }
   const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
