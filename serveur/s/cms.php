@@ -520,7 +520,7 @@ function ed_config($slug, $txt) { $EF = [];
   return ['slug' => $slug, 'trim' => (object)trim_all(), 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'loose' => $LO, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'loose' => tr('Without a moment: show it in the film, then click the picture: it is taken again at that exact frame. The cross removes it.', 'Sans moment : affiche-la dans le film, puis clique sur l’image : elle est refaite à cet instant précis. La croix la supprime.', ''), 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
     'saving' => tr('Saving…', 'Enregistrement…', ''), 'saved' => tr('Saved.', 'Enregistré.', ''), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', ''), 'leave' => tr('Not saved. Close anyway?', 'Pas enregistré. Fermer quand même ?', ''),
-    'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
+    'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'jOpen' => tr('opening the original film', 'ouverture du film original', '원본 영상을 여는 중'), 'jStream' => tr('loading the HD film from Bunny', 'chargement du film HD depuis Bunny', 'Bunny에서 HD 영상을 불러오는 중'), 'jSeek' => tr('going to the exact frame', 'recherche de l’image exacte', '정확한 프레임을 찾는 중'), 'jSend' => tr('sending to the server', 'envoi au serveur', '서버로 보내는 중'), 'jTimes' => tr('saving the moments', 'enregistrement des instants', '시점을 저장하는 중'), 'jLeft' => tr('left', 'restantes', '남음'), 'jAgain' => tr('it did not go through, trying again', 'ça n’est pas passé, nouvel essai', '실패하여 다시 시도하는 중'), 'jLogin' => tr('Session closed: sign in again in another tab, then click Save.', 'Session fermée : reconnecte-toi dans un autre onglet, puis clique sur Enregistrer.', '세션이 만료되었습니다. 다른 탭에서 다시 로그인한 뒤 저장을 누르세요.'), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
 /* a picture replaced or taken away is erased for good (JJ, 28/12), with its sizes; a clip is still kept aside in img/_trash/<work>/ */
 function clip_still($name, $file) { global $IMG; return "$IMG/_t/clips/$name/" . preg_replace('/\.mp4$/i', '.jpg', $file); }
 function still_away($name, $file) { global $IMG; if (preg_match('/\.mp4$/i', $file)) { $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); } else $ok = @unlink("$IMG/$name/$file"); if ($ok && preg_match('/\.mp4$/i', $file)) @unlink(clip_still($name, $file));
@@ -788,41 +788,60 @@ window.JJED=function(box,C){
   box.addEventListener('click',e=>{ if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b,.ed-i');
     if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.lo!=null){ if(!D()) return; v.pause(); const t_=Math.round(now()*1000)/1000, p={img:1,n:+d.lo,f:fi+1,t:t_,st:{f:fi+1,t:t_},mv:true}; pics.push(p); id=true; changed(); pick(p); } else if(d.lx!=null){ if(!confirm('Supprimer définitivement cette image ?')) return; const n_=+d.lx; GONE.add(C.slug+':'+n_); del.push(n_); id=true; changed(); draw(); } else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
   /* a picture: the original file when this browser reads it (H.265 is not read everywhere), else the stream's best level, at the same time */
-  const seek=(m,t)=>new Promise(ok=>{ const f=()=>{ m.removeEventListener('seeked',f); ok(); }; m.addEventListener('seeked',f); setTimeout(f,20000); m.currentTime=t; });
+  const seek=(m,t)=>new Promise(ok=>{ const end=r=>{ clearTimeout(w); m.removeEventListener('seeked',f); ok(r); }, f=()=>end(true), w=setTimeout(()=>end(false),20000); m.addEventListener('seeked',f); m.currentTime=t; });
   const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
   const grab=m=>{ const c=document.createElement('canvas'); c.width=m.videoWidth; c.height=m.videoHeight; const x=c.getContext('2d'); x.drawImage(m,0,0); x.getImageData(0,0,1,1); return c; };   /* getImageData throws if the picture may not be read */
   let O=null;   /* the original, opened once per film */
   async function fromOrig(g,t){ if(!C.orig) return null;
-    if(!O||O.g!==g){ const o=document.createElement('video'); o.crossOrigin='anonymous'; o.muted=true; o.preload='auto'; o.playsInline=true; o.src=C.stream+g+'/'+C.orig;
-      const ok=await new Promise(r=>{ o.onloadeddata=()=>r(true); o.onerror=()=>r(false); setTimeout(()=>r(false),15000); }); O={g,o:ok&&o.videoWidth? o : null}; }
-    if(!O.o) return null; await seek(O.o,t); try{ return O.o.videoWidth? grab(O.o) : null; }catch(e){ O.o=null; return null; } }
+    if(!O||O.g!==g){ note('jOpen',.1); const o=document.createElement('video'); o.crossOrigin='anonymous'; o.muted=true; o.preload='auto'; o.playsInline=true; o.src=C.stream+g+'/'+C.orig;
+      const ok=await new Promise(r=>{ o.onloadeddata=()=>r(true); o.onerror=()=>r(false); setTimeout(()=>r(false),15000); }); O={g,o:ok&&o.videoWidth? o : null}; if(!O.o){ o.removeAttribute('src'); o.load(); } }   /* left alone, it would go on downloading */
+    if(!O.o) return null; note('jSeek',.4); if(!await seek(O.o,t)){ O.o.removeAttribute('src'); O.o.load(); O.o=null; return null; } try{ return O.o.videoWidth? grab(O.o) : null; }catch(e){ O.o=null; return null; } }
   let W=null;   /* a second player, never shown: the one on the page stays in the hands */
   const shut=()=>{ if(W&&W.h) W.h.destroy(); if(W){ W.m.removeAttribute('src'); W.m.load(); } W=null; };
   async function fromStream(g,t){
-    if(!W||W.g!==g){ shut(); await needHls(); const m=document.createElement('video'), b=C.stream+g, u=b+'/playlist.m3u8'; m.crossOrigin='anonymous'; m.muted=true; m.preload='auto'; m.playsInline=true; const w={g,m,h:null,H:0}; W=w;
+    if(!W||W.g!==g){ note('jStream',.2); shut(); await needHls(); const m=document.createElement('video'), b=C.stream+g, u=b+'/playlist.m3u8'; m.crossOrigin='anonymous'; m.muted=true; m.preload='auto'; m.playsInline=true; const w={g,m,h:null,H:0}; W=w;
       const plain=()=>{ if(w.h){ w.h.destroy(); w.h=null; } w.H=0; m.src=m.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; };
       if(window.Hls&&Hls.isSupported()){ w.h=new Hls({maxBufferLength:4,startPosition:t}); w.h.on(Hls.Events.MANIFEST_PARSED,()=>{ const l=w.h.levels, top=l.reduce((k,x,j)=>x.height>l[k].height?j:k,0); w.H=l[top].height; w.h.currentLevel=top; });
         w.h.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) plain(); }); w.h.loadSource(u); w.h.attachMedia(m); }
       else plain(); }
-    const m=W.m; if(!await until(()=>m.duration>0&&m.readyState>=1,25000)) throw 0; await seek(m,t);
-    if(W.H&&m.videoHeight!==W.H){ await until(()=>m.videoHeight===W.H,10000); await seek(m,t); }
+    const m=W.m; if(!await until(()=>m.duration>0&&m.readyState>=1,25000)) throw 0; note('jSeek',.5); if(!await seek(m,t)) throw 0;
+    if(W.H&&m.videoHeight!==W.H){ await until(()=>m.videoHeight===W.H,10000); if(!await seek(m,t)) throw 0; }
     if(!await until(()=>m.readyState>=2,10000)) throw 0; return grab(m); }
-  const post=async(a,o)=>{ const f=new FormData(); f.append('k',C.k); f.append('a',a); Object.entries(o).forEach(([k,x])=>x instanceof Blob? f.append(k,x,'still.jpg') : f.append(k,x)); const r=await fetch(U+'?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}); const j=await r.json(); if(!j.ok) throw new Error(j.msg||T.err); return j; };
+  /* a request that fails is sent again, three times, after mending what can be: the form's key is read again, words printed before the data are passed over.
+     A new picture carries a mark of its own, so that sending it twice never makes two */
+  const wait_=ms=>new Promise(r=>setTimeout(r,ms));
+  const once=async(a,o)=>{ const f=new FormData(); f.append('k',C.k); f.append('a',a); Object.entries(o).forEach(([k,x])=>x instanceof Blob? f.append(k,x,'still.jpg') : f.append(k,x));
+    const r=await fetch(U+'?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin',signal:window.AbortSignal&&AbortSignal.timeout? AbortSignal.timeout(120000) : undefined}), x=await r.text();
+    let j=null; try{ j=JSON.parse(x); }catch(e){ const i=x.lastIndexOf('{"ok"'); if(i>=0) try{ j=JSON.parse(x.slice(i)); }catch(e2){} }
+    if(!j) throw new Error(a+' : HTTP '+r.status+' · '+(x.replace(/<(style|script)[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,220)||'∅'));
+    if(!j.ok){ const e=new Error(j.msg||T.err); e.said=true; throw e; } return j; };
+  const post=async(a,o)=>{ for(let n=0;;n++){ try{ return await once(a,o); }catch(e){ if(e.said||n>=3) throw e;
+        const t=T.jAgain+' ('+(n+1)+' / 3) · '+((e&&e.message)||'').slice(0,160); say(t); if(J) J.el.textContent=t; await wait_([2000,6000,15000][n]);
+        let k=null; try{ k=await (await fetch(U+'?ed='+encodeURIComponent(C.slug),{cache:'no-store',credentials:'same-origin'})).json(); }catch(x){ if(/HTTP (401|403)/.test(e.message)) throw new Error(T.jLogin); }
+        if(k&&k.k) C.k=k.k; } } };
   /* passages alone: sent without stopping the film or the hands */
   const sendRows=()=>chain=chain.then(async()=>{ if(!pd) return; pd=false; say(T.saving); try{ await post('passages',{rows:JSON.stringify(rows.slice().sort((a,b)=>a.f-b.f||a.t-b.t))}); $('.ed-save').hidden=true; say(T.saved); }catch(e){ pd=true; $('.ed-save').hidden=false; say((e&&e.message)||T.err); } tell(); });
+  /* what is being done: the step, a percentage of the whole and the seconds spent on it, kept at the bottom of the screen */
+  let J=null;
+  const tick=()=>{ if(!J) return; const t=J.head+' · '+J.what+' · '+J.pct+' % · '+Math.round((Date.now()-J.at)/1000)+' s'; say(t); J.el.textContent=t; };
+  const note=(key,f,extra)=>{ if(!J) return; const what=T[key]+(extra||''); if(what!==J.what){ J.what=what; J.at=Date.now(); } J.pct=Math.min(99,Math.round((J.i+f)/J.n*100)); tick(); };
+  const jobOn=n=>{ const el=document.createElement('div'); el.style.cssText='position:fixed;left:16px;bottom:16px;max-width:calc(100% - 32px);box-sizing:border-box;z-index:99999;background:#000;border:1px solid #ff3b30;color:#ff3b30;font:14px/1.45 system-ui,sans-serif;padding:8px 12px'; document.body.appendChild(el); J={el,n,i:0,head:T.saving,what:'',pct:0,at:Date.now(),iv:setInterval(tick,1000)}; };
+  const jobOff=()=>{ if(!J) return; clearInterval(J.iv); J.el.remove(); J=null; };
   /* the pictures are taken one after the other while the timeline stays free: what is chosen meanwhile is taken at the next round */
   function save(){ if(run) return run; clearTimeout(tmr); if(!id) return sendRows(); run=doSave().finally(()=>{ run=null; }); return run; }
   async function doSave(){ let bad=''; $('.ed-save').hidden=true;
     try{ if(pd) sendRows(); id=false;
       const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
-      for(const p of todo){ ++i; if(!pics.includes(p)) continue; say(T.taking+' '+i+' / '+todo.length); const f=p.f, t=p.t, g=C.films[f-1].g;
-        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(!c) try{ c=await fromStream(g,t); }catch(e){ throw new Error(T.noRead); }
-        const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=await post('still',{f:b,n:p.n||0}); p.n=j.n; p.st={f,t}; p.mv=p.f!==f||p.t!==t; again=true;
+      jobOn(todo.length+1);
+      for(const p of todo){ ++i; if(!pics.includes(p)) continue; const f=p.f, t=p.t, g=C.films[f-1].g; J.i=i-1; J.head=T.taking+' '+i+' / '+todo.length+' ('+fmt(t)+')'; J.what=''; note('jSeek',0);
+        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(!c) try{ c=await fromStream(g,t); }catch(e){ shut(); note('jStream',.2); try{ c=await fromStream(g,t); }catch(e2){ throw new Error(T.noRead); } }
+        const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=(note('jSend',.75),p.u=p.u||Date.now().toString(36)+Math.random().toString(36).slice(2,8),await post('still',{f:b,n:p.n||0,u:p.u})); p.n=j.n; p.st={f,t}; p.mv=p.f!==f||p.t!==t; again=true;
         if(!pics.includes(p)){ if(!del.includes(j.n)) del.push(j.n); id=true; } }   /* taken away while it was being made */
-      say(T.saving); const gone=del.slice(), rows_=pics.filter(p=>p.n).map(p=>{ const s=p.mv&&p.st? p.st : p; return {n:p.n,g:C.films[s.f-1].g,t:s.t}; });
+      J.i=J.n-1; J.head=T.saving; note('jTimes',0); const gone=del.slice(), rows_=pics.filter(p=>p.n).map(p=>{ const s=p.mv&&p.st? p.st : p; return {n:p.n,g:C.films[s.f-1].g,t:s.t}; });
       await (chain=chain.catch(()=>{}).then(()=>post('stills',{rows:JSON.stringify(rows_),del:JSON.stringify(gone)}))); if(gone.length) again=true; del=del.filter(n=>!gone.includes(n));
-      if(again) for(let n=0;n<40;n++){ say(T.prep); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; } }
+      if(again) for(let n=0,left='';n<40;n++){ note('prep',.5,left); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; left=' ('+j.pending+' '+T.jLeft+')'; } }
     catch(e){ bad=(e&&e.message)||T.err; id=true; chain=chain.catch(()=>{}); }
+    jobOff();
     if(!bad&&C.changed) C.changed(); $('.ed-save').hidden=!bad; draw(); say(bad||T.saved); tell(); if(!bad&&dirty()) later_(); }
   /* ?take=1:50,2:8.5 (film:seconds) in the address: these moments put in red by themselves, to look at before Save */
   (new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).forEach(([f,t])=>{ if(C.films[f-1]&&C.films[f-1].g&&t>=0) addPic(t,f); });
@@ -1174,8 +1193,10 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         $json = function ($x) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($x, JSON_UNESCAPED_UNICODE); exit; };
         @ini_set('memory_limit', '1024M'); $tmp = (string)($_FILES['f']['tmp_name'] ?? ''); $im = $tmp !== '' && is_uploaded_file($tmp) ? @imagecreatefromstring((string)file_get_contents($tmp)) : false;
         if (!$im) $json(['ok' => false, 'msg' => tr('The picture did not arrive.', 'L’image n’est pas arrivée.', '')]);
-        $n = (int)($_POST['n'] ?? 0); $old = null; $max = 0; foreach (pics($name) as $p) { $max = max($max, $p['n']); if ($n > 0 && $p['n'] === $n && $p['ext'] !== 'mp4') $old = $p; }
-        if ($old) $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); else { $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
+        $n = (int)($_POST['n'] ?? 0); $u_ = preg_replace('/[^a-z0-9]/', '', (string)($_POST['u'] ?? '')); $um_ = $u_ !== '' ? "$CACHE/still-" . md5("$name|$u_") : '';   /* a new picture sent twice keeps one number */
+        if ($n <= 0 && $um_ !== '' && is_file($um_)) $n = (int)file_get_contents($um_); $old = null; $max = 0; foreach (pics($name) as $p) { $max = max($max, $p['n']); if ($n > 0 && $p['n'] === $n && $p['ext'] !== 'mp4') $old = $p; }
+        if ($old) $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); else { if ($n <= 0) $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
+        if ($um_ !== '') @file_put_contents($um_, (string)$n);
         if (!is_dir($dir)) @mkdir($dir, 0755, true); if (imagesx($im) > 3840) $im = imagescale($im, 3840);
         $fail_ = fn() => $json(['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
         if (!imagejpeg($im, "$dir/$to.new", 90)) { @unlink("$dir/$to.new"); $fail_(); }   /* the new one first: the old one is erased only when it is there */
