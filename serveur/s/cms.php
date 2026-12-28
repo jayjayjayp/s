@@ -1489,6 +1489,8 @@ if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? 
 define('PG', $slug ? (isset($_GET['raw']) ? 'sub' : 'work') : ($site ? 'sub' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : 'index'))));
 /* on a computer the list and the work are one page: Works opens the last work seen (cookie cw, set there only) */
 if (PG === 'index' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !array_diff_key($_GET, ['lang' => 1, 'y' => 1]) && signed_in() && $READY && $TOKEN !== '' && preg_match('/^[a-z0-9-]{1,80}$/', (string)($_COOKIE['cw'] ?? '')) && is_file("$CACHE/content/" . $_COOKIE['cw'] . '/work.txt')) { header('Cache-Control: no-store'); header('Location: cms.php?w=' . $_COOKIE['cw'], true, 302); exit; }
+/* what is being done, said at the top while the page is still being made, and everything before it sent */
+function step_($t) { echo '<script>cmsStep(' . json_encode($t, JSON_UNESCAPED_UNICODE) . ')</script>'; while (ob_get_level() > 0 && @ob_end_flush()); @flush(); }
 /* the works, the most recent first, then by title: only the order of this list (the site keeps the order of the settings) */
 function works_list() { global $CACHE; $all = []; $YR = []; foreach (glob($CACHE . '/content/*/work.txt') ?: [] as $f) { $s = basename(dirname($f)); if ($s[0] === '_') continue; $wt = (string)file_get_contents($f); $all[$s] = title_of($wt) ?: $s;
     $YR[$s] = preg_match('/^YEAR\s*\R\s*(\d{4})/m', $wt, $mm) ? (int)$mm[1] : 0; }
@@ -1497,7 +1499,7 @@ function works_list() { global $CACHE; $all = []; $YR = []; foreach (glob($CACHE
 function no_moment($s) { global $CACHE, $IMG; static $all = null; $wt = (string)@file_get_contents("$CACHE/content/$s/work.txt");
   $films = []; foreach (field($wt, 'BUNNY ID') as $fl) { $g = trim(explode('|', preg_replace('/^\(hidden\)\s*/i', '', trim($fl)))[0]); if (preg_match('/^[0-9a-f-]{36}$/', $g)) $films[$g] = 1; }
   if (!$films) return false;
-  if ($all === null) { $all = []; [$t] = read_file('content/_site/stills.txt'); foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && is_numeric($p[3])) $all[$p[0]][(int)$p[1]] = $p[2]; } }
+  if ($all === null) { $all = []; $t = (string)@file_get_contents("$CACHE/content/_site/stills.txt"); foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && is_numeric($p[3])) $all[$p[0]][(int)$p[1]] = $p[2]; } }
   $name = preg_replace('/[^a-z0-9\-]/', '', field($wt, 'IMAGES')[0] ?? $s);
   foreach (pics($name) as $x) { if ($x['ext'] === 'mp4' || $x['n'] < 1 || in_array(tag_of($x['file']), ['poster', 'affiche'], true) || isset($films[$all[$s][$x['n']] ?? ''])) continue;
     $tm = tm_find((string)@file_get_contents("$IMG/$name/" . $x['file'], false, null, 0, 4096)); if (!$tm || !isset($films[$tm[3]])) return true; }
@@ -1655,22 +1657,27 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
   .works .row>a{padding:9px 0}.works .stars button{padding:10px 3px}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
 }
-#state{position:fixed;left:10px;bottom:10px;z-index:99;background:#000;color:#999;font-size:13px;line-height:1.3;padding:4px 8px;pointer-events:none}#state.work{color:#fff}
+#state.ok{color:#3ecf6e}#state{position:fixed;left:10px;top:8px;z-index:99;background:#000;color:#999;font-size:13px;line-height:1.3;padding:4px 8px;pointer-events:none}#state.work{color:#fff}
 </style><script>
 /* the state of the server, at the bottom left of every page of the CMS; while something is left to do, the page also has it done */
-function cmsState(T){ const e=document.createElement('div'); e.id='state'; e.setAttribute('aria-live','polite'); document.body.appendChild(e); let running=false;
-  async function look(){ let next=30000; try{ const j=await (await fetch('cms.php?state',{cache:'no-store',credentials:'same-origin'})).json();
-      const work=running||j.busy||j.pending>0||!j.fresh; e.className=work?'work':'';
-      e.textContent=(work? '● '+T[0]+(j.pending>0?' · '+j.pending+' '+T[1]:'')+'…' : '✓ '+T[2])+(j.tr>0?' · '+j.tr+' '+T[3]:'');
-      if(work){ next=4000; if(!running&&!j.busy){ running=true; fetch('prepare.php?json=1',{cache:'no-store'}).catch(function(){}).finally(function(){ running=false; }); } } }
-    catch(x){ e.className=''; e.textContent=T[4]; }
-    setTimeout(look,next); }
-  look(); }
+function cmsBox(){ let e=document.getElementById('state'); if(!e){ e=document.createElement('div'); e.id='state'; e.setAttribute('aria-live','polite'); document.body.appendChild(e); } return e; }
+function cmsStep(t){ const e=cmsBox(), s='● '+t+'…'; e.className='work'; if(e.textContent!==s) e.textContent=s; }
+function cmsState(T){ const e=cmsBox(); let running=false, j=null, lost=false;
+  /* what this page is still doing: itself, the film, the pictures in sight; then what the server is doing */
+  const seen=x=>{ const r=x.getBoundingClientRect(); return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth; };
+  const here=()=>{ if(document.readyState!=='complete') return T[5]; if([...document.querySelectorAll('.jjed.wait video,#ed .edsk')].some(seen)) return T[6]; const n=[...document.images].filter(i=>!i.complete&&seen(i)).length; return n? T[7]+' ('+n+')' : ''; };
+  const show=()=>{ const h=here(); if(h){ cmsStep(h); return; } if(lost){ e.className=''; e.textContent=T[4]; return; } if(!j){ cmsStep(T[5]); return; }
+    const work=running||j.busy||j.pending>0||!j.fresh, s=(work? '● '+T[0]+(j.pending>0?' · '+j.pending+' '+T[1]:'')+'…' : '✓ '+T[2])+(j.tr>0?' · '+j.tr+' '+T[3]:''); e.className=work?'work':'ok'; if(e.textContent!==s) e.textContent=s; };
+  async function look(){ let next=30000; try{ j=await (await fetch('cms.php?state',{cache:'no-store',credentials:'same-origin'})).json(); lost=false;
+      if(running||j.busy||j.pending>0||!j.fresh){ next=4000; if(!running&&!j.busy){ running=true; fetch('prepare.php?json=1',{cache:'no-store'}).catch(function(){}).finally(function(){ running=false; }); } } }
+    catch(x){ lost=true; }
+    show(); setTimeout(look,next); }
+  setInterval(show,500); show(); look(); }
 </script><script>try{ if(sessionStorage.getItem('cms:still')){ sessionStorage.removeItem('cms:still'); document.documentElement.className='still'; } }catch(e){}</script></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
-  echo '<script>addEventListener("DOMContentLoaded",function(){cmsState(' . json_encode([tr('Preparing', 'Préparation en cours', ''), tr('calculations left', 'calculs restants', ''), tr('All ready, you can test', 'Tout est prêt, tu peux tester', ''), tr('translations waiting', 'traductions en attente', ''), tr('State unknown', 'État inconnu', '')]) . ')})</script>';
+  echo '<script>addEventListener("DOMContentLoaded",function(){cmsState(' . json_encode([tr('Preparing', 'Préparation en cours', ''), tr('calculations left', 'calculs restants', ''), tr('All ready, you can test', 'Tout est prêt, tu peux tester', ''), tr('translations waiting', 'traductions en attente', ''), tr('State unknown', 'État inconnu', ''), tr('Loading the page', 'Chargement de la page', ''), tr('Loading the film', 'Chargement du film', ''), tr('Loading pictures', 'Chargement des images', '')]) . ')});cmsStep(' . json_encode(tr('Opening the list of works', 'Ouverture de la liste des œuvres', ''), JSON_UNESCAPED_UNICODE) . ')</script>';
   echo langbar(); $hs_ = hist_load(); echo '<button type="button" id="redo"' . ($hs_['redo'] ? '' : ' hidden') . ' title="' . tr('Redo what was undone', 'Rétablir ce qui a été annulé', '') . '">' . tr('Redo', 'Rétablir', '') . '</button><button type="button" id="undo"' . ($hs_['done'] ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
@@ -1716,6 +1723,8 @@ if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="se
   if (PG === 'work') { echo '<div id="list">'; works_html($slug); echo '</div>'; }
   echo '</nav>'; }
 echo '<div id="cont">';
+/* the header and the list go to the screen now; the rest follows as it is made */
+if (signed_in() && $READY) { echo '<script>document.body.classList.add("rdy");try{sessionStorage.removeItem("cms:dir")}catch(e){}</script>'; step_(tr('Reading the work', 'Lecture de l’œuvre', '')); }
 if (isset($_GET['saved'])) echo '<p class="msg ok">' . tr('Password and token saved.', 'Mot de passe et jeton enregistrés.', '비밀번호와 토큰을 저장했습니다.') . '</p>';
 if ($msg) echo '<p class="msg">' . e($msg) . '</p>';
 $k = e(csrf());
@@ -1738,7 +1747,9 @@ if ($slug || $site) {
       /* the page as visitors see it, with its pencils: the texts, the player and the pictures are corrected right there */
       $pn_ = (!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . $slug . '/' : './#/' . $slug;
       echo '<section class="sec" id="page"><h2>Page</h2><iframe title="' . e($slug) . '" data-src="' . e($pn_) . '" allow="fullscreen"></iframe></section>';
-      if (($EC = ed_config($slug, $txt))) echo '<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"><section class="sec" id="film"><h2>Film</h2><div id="ed">' . ED_WAIT . '</div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
+      step_(tr('Reading the films and their pictures', 'Lecture des films et de leurs images', ''));
+      if (($EC = ed_config($slug, $txt))) { step_(tr('Loading the player', 'Chargement du lecteur', '')); echo '<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"><section class="sec" id="film"><h2>Film</h2><div id="ed">' . ED_WAIT . '</div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>'; }
+      step_(tr('Preparing the list of pictures', 'Préparation de la liste des images', ''));
       echo '<section class="sec" id="pictures"><h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
       <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4" onchange="this.form.requestSubmit()">
