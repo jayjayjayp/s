@@ -135,14 +135,13 @@ function refresh_copies($sha) { global $CACHE;
   @file_get_contents('https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/content.php?maj=' . time(), false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us maj\r\n", 'timeout' => 60]])); }   /* content.php brings the texts */
 /* maj.php?auto: called by GitHub at each new version (with push) or by content.php, without being signed in. It can only take the last version
    of GitHub, checked, and never the PHP files while the updates are paused. A call with push must name a version that exists and was not
-   the last one named, thirty an hour at the most, so that nobody can make the server work for nothing. */
+   the last one named. No limit per hour (JJ, 28/12). */
 if (isset($_GET['auto'])) {
   header('Content-Type: text/plain; charset=utf-8'); ignore_user_abort(true); @set_time_limit(120); prepare_bak();
   $lock = @fopen("$BAK/auto.lock", 'c'); if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit('busy');
   $s = state(); $push = (string)($_GET['push'] ?? '');
   if ($push !== '') { if (!preg_match('/^[0-9a-f]{40}$/', $push)) exit('bad'); if (($s['push'] ?? '') === $push) exit('same');
-    $hour = array_values(array_filter((array)($s['pushes'] ?? []), fn($t) => $t > time() - 3600)); if (count($hour) >= 30) exit('wait');
-    $hour[] = time(); set_state('pushes', $hour); if (get('https://raw.githubusercontent.com/' . REPO . "/$push/racine.txt") === null) exit('unknown'); }
+    if (get('https://raw.githubusercontent.com/' . REPO . "/$push/racine.txt") === null) exit('unknown'); }
   elseif (time() - (int)($s['checked'] ?? 0) < 600) exit('wait');
   set_state('checked', time());
   if ($push !== '' && !empty($s['paused'])) { $sha = head_sha() ?: latest()[0]; if (!$sha) exit('github'); refresh_copies($sha); set_state('push', $push); exit('paused, texts done'); }
