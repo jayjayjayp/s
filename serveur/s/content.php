@@ -667,6 +667,8 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   $w = work($file);
   $w['pictures'] = pictures($w['images'], $w['exclude'], 'img', $w['hidef']);
   foreach ($w['pictures'] as &$pic) if (in_array($pic['n'], $w['star']) || in_array($pic['file'], $w['starf'], true)) $pic['s'] = 1; unset($pic);
+  /* one mark only, the star (JJ, 28/12): the former Large (the letter a or b in the file name) is a star, and a star is large */
+  foreach ($w['pictures'] as &$pic) if (in_array($pic['p'], [1, 2], true)) $pic['s'] = 1; elseif (!empty($pic['s'])) $pic['p'] = 2; unset($pic);
   unset($w['star']);
   foreach ($w['pictures'] as &$pic) if (isset($SQ[$slug][$pic['n']])) $pic['sq'] = $SQ[$slug][$pic['n']]; unset($pic);
   $w['dir'] = imgdir($w['images']);
@@ -972,7 +974,6 @@ foreach ($data['works'] as &$w_) foreach ($w_['pictures'] as &$p_) unset($p_['sy
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
-if (isset($_GET['larges'])) { $o_ = []; foreach ($data['works'] as $s_ => $w_) foreach ($w_['pictures'] ?? [] as $p_) if (in_array($p_['p'] ?? 0, [1, 2], true) && empty($p_['aff'])) $o_[$s_][] = [$p_['n'], $p_['file'], $p_['p'], !empty($p_['s']) ? 1 : 0]; echo json_encode($o_, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 /* the clips of the grids play (JJ, 28/12): the old rules at the root of jjpo.us refuse every MP4 outside files/vids/; the folder of the pictures
