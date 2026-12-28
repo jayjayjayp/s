@@ -104,3 +104,4 @@ a-collectors-mind | 11 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 299.863
 a-collectors-mind | 12 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 305.312
 a-collectors-mind | 13 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 330.172
 a-collectors-mind | 15 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 351.628
+a-collectors-mind | 17 | bcb1b705-b0ea-478e-965b-241d0ec371cb | 405.099
