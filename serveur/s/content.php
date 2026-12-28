@@ -954,6 +954,10 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
 echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+/* the clips of the grids play (JJ, 28/12): the old rules at the root of jjpo.us refuse every MP4 outside files/vids/; the folder of the pictures
+   alone lets them through (no script runs there, as before; the other rules of the root do not change) */
+if (is_file($h_ = $CFG['img'] . '/.htaccess') && strpos($t_ = (string)@file_get_contents($h_), '# BEGIN clips') === false && $t_ !== '')
+  @file_put_contents($h_, rtrim($t_) . "\n\n# BEGIN clips\n<FilesMatch \"\\.mp4$\">\n  RewriteEngine On\n  RewriteRule ^ - [L]\n</FilesMatch>\n# END clips\n", LOCK_EX);
 /* 6. the site updates itself: after the answer is sent, once an hour at most (a net: GitHub calls it itself at each new version), a short call to maj.php?auto, which installs
    the last version of GitHub when there is a new one (checked, and taken back if the site no longer answers after it).
    Never during maj.php's own check of the site (?maj), nor for the portfolio script. */
