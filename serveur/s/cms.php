@@ -309,6 +309,8 @@ function hist_apply($e, $back) { global $CACHE, $IMG; $from = $back ? 1 : 0; $to
     if (!$s) @unlink($f); else { @mkdir(dirname($f), 0755, true); if (!put_whole($f, (string)file_get_contents("$CACHE/hist/" . $s[0]))) return tr('The server could not write the picture back.', 'Le serveur n’a pas pu réécrire l’image.', ''); @chmod($f, 0644); @touch($f, $s[2]); }
     if (preg_match('#^([^/]+)/(.+)\.\w+$#', $rel, $m)) foreach (glob("$IMG/_t/*/$m[1]/$m[2].*") ?: [] as $th) @unlink($th); }   /* the lighter copies are made again */
   return ''; }
+/* the text of a file as it was before being written over, for the history */
+function undo_was($path, $sha) { global $CACHE; if (!$sha) return null; $c = (string)@file_get_contents("$CACHE/$path"); return $c !== '' && sha1('blob ' . strlen($c) . "\0" . $c) === $sha ? $c : (function () use ($path, $sha) { [$t, $x] = read_file($path); return $x === $sha ? $t : null; })(); }
 /* several files in one commit (git data API), each checked against the version read before ($expect: path => sha) */
 function write_files($files, $msg, $expect = []) {
   global $CACHE;
