@@ -2081,12 +2081,17 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
     if(j&&j.ok){ const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); ['ok','prep','tr','todo'].forEach(x=>u.searchParams.delete(x)); CMS.leave=1; location.replace(u.toString()); } else { say(j&&j.msg||T.no); if(j&&j.left===0) un.hidden=true; } }); })();</script>
 <script>/* the update sign: what is being typed is saved first, maj.php installs the last version, the page comes back at the same place */
 (()=>{ const b=document.getElementById('upd'); if(!b) return; const say=t=>{ const m=document.getElementById('updmsg'); m.textContent=t; m.hidden=!t; };
-  b.addEventListener('click',async()=>{ if(b.classList.contains('busy')) return; b.classList.add('busy'); say('');
-    try{ await CMS.flush(); for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.dataset.auto||f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); const r=await fetch(f.action||location.href,{method:'POST',body:fd,credentials:'same-origin'}); if(!r.ok) throw new Error('save'); }
-      await fetch('cms.php?maj=json&k='+encodeURIComponent(b.dataset.k),{credentials:'same-origin'});
-      const fd=new FormData(); fd.set('k',b.dataset.k); fd.set('do','latest'); const r=await fetch('maj.php?json=1',{method:'POST',body:fd,credentials:'same-origin'}); const j=await r.json();
-      if(!j.ok){ b.classList.remove('busy'); say(j.msg||'?'); return; }
-      const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); CMS.leave=1; location.replace(u.toString());
+  b.addEventListener('click',async()=>{ if(b.classList.contains('busy')) return; b.classList.add('busy'); const step=t=>say(t); step(<?= json_encode(tr('Saving…', 'Enregistrement…', '저장하는 중…'), JSON_UNESCAPED_UNICODE) ?>);
+    /* nothing is waited for without an end: the site installs each version by itself, so after a while the page simply comes back */
+    const within=ms=>window.AbortSignal&&AbortSignal.timeout? AbortSignal.timeout(ms) : undefined, back=()=>{ const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); CMS.leave=1; location.replace(u.toString()); };
+    try{ await Promise.race([CMS.flush(),new Promise((ok,no)=>setTimeout(()=>no(new Error('save')),20000))]); for(const f of document.querySelectorAll('form[data-dirty]')){ if(f.dataset.auto||f.method.toLowerCase()!=='post') continue; const fd=new FormData(f); if(f.classList.contains('fields')) fd.set('ajax','1'); const r=await fetch(f.action||location.href,{method:'POST',body:fd,credentials:'same-origin'}); if(!r.ok) throw new Error('save'); }
+      let neu=true; try{ neu=(await (await fetch('cms.php?latest=1',{credentials:'same-origin',signal:within(15000)})).json()).new; }catch(e){}
+      if(!neu) return back();
+      step(<?= json_encode(tr('Installing the last version…', 'Installation de la dernière version…', '최신 버전을 설치하는 중…'), JSON_UNESCAPED_UNICODE) ?>);
+      let j=null; try{ await fetch('cms.php?maj=json&k='+encodeURIComponent(b.dataset.k),{credentials:'same-origin',signal:within(30000)});
+        const fd=new FormData(); fd.set('k',b.dataset.k); fd.set('do','latest'); j=await (await fetch('maj.php?json=1',{method:'POST',body:fd,credentials:'same-origin',signal:within(45000)})).json(); }catch(e){}
+      if(j&&!j.ok){ b.classList.remove('busy'); say(j.msg||'?'); return; }
+      back();
     }catch(e){ b.classList.remove('busy'); say(<?= json_encode(tr('The update did not go through; the site stays as it was.', 'La mise à jour n’est pas passée ; le site reste comme avant.', '업데이트가 되지 않았습니다. 사이트는 그대로입니다.'), JSON_UNESCAPED_UNICODE) ?>); } }); })();</script>
 <script>/* passkeys: the same code adds a device (Settings, Access) and enters with it (the sign-in page) */
 const PK=(()=>{ const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''), dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
