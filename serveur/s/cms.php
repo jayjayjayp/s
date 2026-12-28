@@ -838,7 +838,7 @@ window.JJED=function(box,C){
       const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
       jobOn(todo.length+1);
       for(const p of todo){ ++i; if(!pics.includes(p)) continue; const f=p.f, t=p.t, g=C.films[f-1].g; J.i=i-1; J.head=T.taking+' '+i+' / '+todo.length+' ('+fmt(t)+')'; J.what=''; note('jSeek',0);
-        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(c&&light(c)<6){ try{ const c2=await fromStream(g,t); if(light(c2)>light(c)*2+4) c=c2; }catch(e){} }   /* black from the original: the stream may see it better */
+        let c=null; try{ c=await fromOrig(g,t); }catch(e){} if(c&&light(c)<12){ try{ const c2=await fromStream(g,t); if(light(c2)>light(c)+1.5) c=c2; }catch(e){} }   /* black from the original: the stream may see it better */
         if(!c) try{ c=await fromStream(g,t); }catch(e){ shut(); note('jStream',.2); try{ c=await fromStream(g,t); }catch(e2){ throw new Error(T.noRead); } }
         const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=(note('jSend',.75),p.u=p.u||Date.now().toString(36)+Math.random().toString(36).slice(2,8),await post('still',{f:b,n:p.n||0,u:p.u})); p.n=j.n; p.st={f,t}; p.mv=p.f!==f||p.t!==t; again=true;
         if(!pics.includes(p)){ if(!del.includes(j.n)) del.push(j.n); id=true; } }   /* taken away while it was being made */
