@@ -814,7 +814,24 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   const holesOf=(placed,put,rows)=>{ const o=new Set(), mark=(r,c,w,h)=>{ for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) o.add(y*C+x); }; mark(0,0,zone[0],zone[1]); placed.forEach(p=>mark(p.r,p.c,p.w,p.h)); put.forEach(t=>mark(t.r,t.c,t.tw,t.rows)); return Math.max(0,rows*C-o.size); };   /* with few pictures, a draw without any empty square is looked for longer */
   const draw=texts=>{ let best=null; for(let k=0;k<(GRIDOLD?1:400);k++){ const t=lay(seeded(seed+k*7919),texts); t.score+=100*t.lost; if(!best||t.score<best.score) best=t; if(!t.score) break; } return best; };
   /* two columns: as many blocks of words as the pictures can stand beside; with fewer pictures, several paragraphs share a block */
-  let best=null; if(side){ for(let n=side.max;n>=1;n--){ const t=draw(side.groups(n)); if(!best||t.lost*100+t.bare<best.lost*100+best.bare) best=t; if(!t.lost&&!t.bare) break; } } else best=draw([]);
+  /* words and pictures on a large screen (JJ, 28/12): always in turn, a block on the left with a picture on the right, then the other way,
+     never one long column. Built in order, not drawn: each block of words has its picture; the pictures left over make whole lines
+     between them, and the starred ones run across the width where the lines allow. */
+  function zigzag(){ const beside=C-zone[0]>0, seen=new Set(list.map(x=>x.u)), extra=(ORDER[key].spare||[]).filter(x=>!seen.has(x.u)&&!bands.includes(x));
+    const need=side.max+(beside?1:0), pool=[...list,...extra.slice(0,Math.max(0,need-list.length))].sort((a,b)=>(a.o??a.n)-(b.o??b.n));
+    const n=Math.min(side.max,pool.length-(beside?1:0)); if(n<1) return null;
+    const blocks=side.groups(n), placed=[], put=[];
+    const hFor=(it,w,min)=>{ if(it.r<1.05) return w; for(let h=Math.max(1,min);h<w;h++) if(S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15) return h; return w; };
+    { let top=zone[1]; leads.forEach(b=>{ const h=bandH(b); placed.push({it:b,r:top,c:0,w:C,h,band:2}); top+=h; }); }
+    if(beside){ const it=pool.shift(); placed.push({it,r:0,c:zone[0],w:C-zone[0],h:zone[1]}); }
+    let y=leadEnd, spare=pool.length-blocks.length;
+    blocks.forEach((t,i)=>{ const it=pool.shift(), w=C-t.tw, h=Math.max(t.rows,hFor(it,w,t.rows));
+      put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h:Math.min(h,hFor(it,w,h))}); y+=h;
+      let take=Math.round(spare/(blocks.length-i)); if(take===1&&spare>1) take=2;
+      while(take>=2){ const k=C>=6&&take===3? 3 : 2, its=pool.splice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>hFor(x,ws[j],1))));
+        let c=0; its.forEach((x,j)=>{ placed.push({it:x,r:y,c,w:ws[j],h:rh}); c+=ws[j]; }); y+=rh; take-=k; spare-=k; } });
+    return {placed,rows:Math.max(y,zone[1]),put}; }
+  let best=side? zigzag() : null; if(!best&&side){ for(let n=side.max;n>=1;n--){ const t=draw(side.groups(n)); if(!best||t.lost*100+t.bare<best.lost*100+best.bare) best=t; if(!t.lost&&!t.bare) break; } } else if(!best) best=draw([]);
   const {placed,rows,put}=best;
   /* no empty square at the end of a line, the last one included: a hole is filled with one more picture of the work, never a stretched one (27/12) */
   { const occ2=[]; placed.forEach(p=>{ for(let y=p.r;y<p.r+p.h;y++){ occ2[y]=occ2[y]||[]; for(let x=p.c;x<p.c+p.w;x++) occ2[y][x]=1; } }); put.forEach(t=>{ for(let y=t.r;y<t.r+t.rows;y++){ occ2[y]=occ2[y]||[]; for(let x=t.c;x<t.c+t.tw;x++) occ2[y][x]=1; } }); for(let y=0;y<zone[1];y++){ occ2[y]=occ2[y]||[]; for(let x=0;x<zone[0];x++) occ2[y][x]=1; }

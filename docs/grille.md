@@ -13,6 +13,7 @@ Ces règles valent pour toutes les œuvres. Le code qui les applique : `index.ht
 5 quater. Un écran d'une image découpée qui ne montre rien seul (un coin de toit) est caché par `<œuvre> <n>.<écran> hide` dans `content/_site/axes.txt`.
 6. Une case chargée ne réaffiche jamais d'état de chargement. La page n'est reconstruite que si la largeur change.
 7. Deux états seulement (JJ, 28/12) : ordinaire, ou étoilée = pleine largeur (les anciennes lettres `a` et `b` valent une étoile). Toutes les étoilées prennent la largeur, même à la suite. Sur un téléphone tenu vertical, elles sont recadrées en carré sur toute la largeur (jamais une affiche ni un clip). Une image en portrait, ou trop haute pour l'écran, reste une grande case.
+7 bis. Grand écran avec texte (JJ, 28/12) : les blocs de texte alternent toujours avec les images, à gauche puis à droite, jamais une longue colonne (`zigzag()` dans `planche()`).
 8. Les sous-dossiers de `img` ne sont jamais chargés.
 9. Une grille vise 8 images (JJ, 28/12) : une par fichier, tirées parmi celles de l'œuvre ; une de plus seulement quand il le faut pour ne laisser aucun vide.
 10. Deux fichiers identiques sous deux numéros : un seul reste, les autres sont mis de côté dans `img/_trash/<œuvre>/`.
