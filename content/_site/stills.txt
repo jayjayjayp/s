@@ -82,3 +82,7 @@ retablir-la-communication-par-la-confiance | 12 | e219835b-6ce1-4e92-a41b-14d40f
 retablir-la-communication-par-la-confiance | 13 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 242.013
 retablir-la-communication-par-la-confiance | 15 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 296.253
 retablir-la-communication-par-la-confiance | 1 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 250.129
+vessels-of-light | 1 | c1acfc09-5617-4491-88ee-502365a35cb4 | 104.705
+vessels-of-light | 2 | c1acfc09-5617-4491-88ee-502365a35cb4 | 144.501
+vessels-of-light | 3 | c1acfc09-5617-4491-88ee-502365a35cb4 | 200.897
+vessels-of-light | 4 | c1acfc09-5617-4491-88ee-502365a35cb4 | 212.815
