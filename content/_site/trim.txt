@@ -1,0 +1,2 @@
+# The lines hidden on the edges of a film: film | top | right | bottom | left | width | height
+bb82f77c-063f-41c0-9bc6-076a2a7263a2 | 0 | 0 | 2 | 0 | 1694 | 721
