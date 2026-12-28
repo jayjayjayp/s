@@ -664,7 +664,7 @@ $SQ = [];   /* the square crops chosen in the CMS (content/_site/squares.txt: wo
 foreach (@file($src . '/_site/squares.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $c = array_map('trim', explode('|', $l)); if (count($c) === 4) $SQ[$c[0]][is_numeric($c[1]) ? (int)$c[1] : $c[1]] = [(float)$c[2], (float)$c[3]]; }
 /* the works, with everything read from their pictures, are kept in cache/works.ser: a visit takes them from there and never reads the
    pictures itself. They are built again outside visits (index.php?refresh, prepare.php, content.php), and at once for JJ signed in to the CMS.
-   When a text or a folder of pictures has changed, the visit gets the copy and the page asks for a new one. The reel is still drawn at each visit */
+   When a text or a folder of pictures has changed, the visit gets the copy: the CMS builds the new one. The reel is still drawn at each visit */
 function works_sig() { global $CFG, $src; $o = [];
   foreach (array_merge(glob($src . '/*/*.txt') ?: [], [$CFG['img']], glob($CFG['img'] . '/*', GLOB_ONLYDIR) ?: [], glob($CFG['img'] . '/_t/clips/*', GLOB_ONLYDIR) ?: []) as $f) $o[] = $f . ':' . (int)@filemtime($f);
   return md5(implode('|', $o)); }
@@ -674,7 +674,6 @@ if (!empty($DEFER_NET) && !(function_exists('cms_signed') && cms_signed())) {
   if (is_array($k) && ($k['code'] ?? '') === $CODE && !empty($k['works'])) {
     $data['works'] = $k['works']; $kept = true;
     if (!empty($k['pending'])) $PENDING = ($PENDING ?? 0) + $k['pending'];
-    if (($k['sig'] ?? '') !== works_sig() || time() - ($k['t'] ?? 0) > $CFG['ttl']) $SYNC_DUE = true;
   }
 }
 if (!$kept) {

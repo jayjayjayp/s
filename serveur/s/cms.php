@@ -746,7 +746,7 @@ if (isset($_GET['state']) && signed_in()) { header('Content-Type: application/js
   $l_ = @fopen("$CACHE/prepare.lock", 'c'); $busy_ = $l_ && !flock($l_, LOCK_EX | LOCK_NB); if ($l_) fclose($l_);
   $k_ = @unserialize((string)@file_get_contents("$CACHE/works.ser"), ['allowed_classes' => false]); $o_ = [];
   foreach (array_merge(glob("$CACHE/content/*/*.txt") ?: [], [$IMG], glob("$IMG/*", GLOB_ONLYDIR) ?: [], glob("$IMG/_t/clips/*", GLOB_ONLYDIR) ?: []) as $f_) $o_[] = $f_ . ':' . (int)@filemtime($f_);
-  $fresh_ = is_array($k_) && ($k_['code'] ?? '') === md5_file("$HERE/content.php") && ($k_['sig'] ?? '') === md5(implode('|', $o_));
+  $fresh_ = is_array($k_) && ($k_['code'] ?? '') === md5_file("$HERE/content.php") && ($k_['sig'] ?? '') === md5(implode('|', $o_)) && time() - (int)($k_['t'] ?? 0) < 3600;
   echo json_encode(['busy' => $busy_, 'pending' => (int)($k_['pending'] ?? 0), 'fresh' => $fresh_, 'tr' => count((array)json_decode(tr_queue(tr_state()), true))]); exit; }
 /* cms.php?maj=json: maj.php brought up to date first, then the page calls maj.php to install (JSON); the version of before comes back if anything fails */
 if (($_GET['maj'] ?? '') === 'json' && signed_in() && hash_equals(csrf(), (string)($_GET['k'] ?? ''))) { @set_time_limit(90); new_maj(); @unlink("$CACHE/latest.json");   /* the dot of the update sign looks again */ header('Content-Type: application/json'); echo json_encode(['ok' => true]); exit; }

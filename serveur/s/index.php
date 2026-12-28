@@ -477,8 +477,9 @@ $HTML_DUE = time() - (int)@filemtime($file) > $TTL;
    This server cannot always go on working after it has answered (no fastcgi_finish_request), hence this second, silent request */
 if (isset($_GET['refresh'])) { @ignore_user_abort(true); @set_time_limit(60); header('Cache-Control: no-store');
   if (time() - (int)@filemtime($file) > $TTL) html_fetch($file, $branch);
-  $INCLUDED = true; $BUDGET = 8; ob_start(); include $HERE . '/content.php'; ob_end_clean();   /* inline: brings the texts if GitHub has new ones, and makes some picture sizes */
-  if (!empty($MAJ_DUE) && @touch($CACHE . '/maj-ping')) @file_get_contents('https://jjpo.us/s/maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed address */
+  /* a visit never makes a calculation (JJ, 28/12): the texts and pictures are built by the CMS (prepare.php) and at each version from GitHub (maj.php) */
+  $mp_ = __DIR__ . '/cache/maj-ping';
+  if (time() - (int)@filemtime($mp_) > 3600 && @touch($mp_)) @file_get_contents('https://jjpo.us/s/maj.php?auto=1', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us auto\r\n", 'timeout' => 3]]));   /* a fixed address */
   http_response_code(204); exit; }
 $html = @file_get_contents($file);
 if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered: the old way */
@@ -487,6 +488,7 @@ if (!$html) { header('Location: index.html'); exit; }   /* GitHub never answered
    it gets at once what is ready, and what is left is made after the page is sent (see the end) */
 $BUDGET = 0; $INCLUDED = true; $DEFER_NET = true;   /* nothing heavy during a visit: no sizes made, no call to GitHub or Bunny */
 $SERVE_T0 = microtime(true); ob_start(); include $HERE . '/content.php'; $json = ob_get_clean();
+unset($SYNC_DUE, $PENDING);   /* nothing a visit sees missing is made because of it */
 header('Server-Timing: content;dur=' . round((microtime(true) - $SERVE_T0) * 1000) . ';desc="' . (!empty($kept) ? 'kept' : 'built') . '"');
 if (isset($_GET['sitemap'])) { header('Content-Type: application/xml; charset=utf-8'); echo seo_sitemap($json, $BASE); exit; }
 if ($ATROOT && $ASKED !== '' && $ASKED !== 'sitemap.xml' && ($PAGE === '' || ($PAGE !== 'about' && $PAGE !== 'index' && !isset(json_decode($json, true)['works'][$PAGE])))) {
