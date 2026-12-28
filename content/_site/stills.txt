@@ -144,3 +144,5 @@ barren-garden | 20 | 18198cb9-a370-4ab4-bd6c-666c48f1d625 | 647.644 | keep
 barren-garden | 14 | 18198cb9-a370-4ab4-bd6c-666c48f1d625 | 665.815 | keep
 de-pierre-et-de-lumiere | 1 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 1.928
 de-pierre-et-de-lumiere | 2 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 19.28 | keep
+de-pierre-et-de-lumiere | 3 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 29.562
+de-pierre-et-de-lumiere | 4 | 3ca0a6db-6947-463e-a808-751827ffb8c3 | 36.203
