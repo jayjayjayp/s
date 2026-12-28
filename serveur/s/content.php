@@ -86,8 +86,41 @@ function content_sync() {
       put_whole($CACHE . '/shas.json', json_encode($shas));
       grille_import($tree['tree']);
       couverture_import($tree['tree']);
+      tm_all($tree['tree']);
     }
     if ($late) @touch($stamp, time() - $CFG['ttl'] + 120);   /* something did not come: tried again in two minutes, not in an hour */
+  }
+}
+
+/* every picture whose moment is known gets it written in itself at once, without waiting for its work to be opened in the CMS:
+   stills.txt first, else the capture of grille/<name>/<second>.jpg that is that very file (first film; not Vessels of Light) */
+if (!function_exists('tm_write')) {
+function tm_write($f, $t, $g) { if (!preg_match('/\.jpe?g$/i', $f) || !preg_match('/^[0-9a-f-]{36}$/', $g)) return;
+  $old = tm_read($f); if ($old && abs($old[2] - $t) < 0.001 && $old[3] === $g) return;
+  $b = @file_get_contents($f); if ($b === false || substr($b, 0, 2) !== "\xFF\xD8") return; $b = tm_strip($b);
+  $at = substr($b, 2, 2) === "\xFF\xE0" ? 4 + ((ord($b[4]) << 8) | ord($b[5])) : 2;   /* after the JFIF header, which must stay first */
+  $c = 'jjpo t=' . round((float)$t, 3) . ' film=' . $g; $when = filemtime($f);
+  if (put_whole($f, substr($b, 0, $at) . "\xFF\xFE" . pack('n', strlen($c) + 2) . $c . substr($b, $at))) @touch($f, $when);   /* same date: the newest of two files stays the newest */
+}
+}
+function tm_all($tree) {
+  global $CFG, $CACHE;
+  if (empty($CFG['img']) || !is_dir($CFG['img'])) return;
+  $stills = [];
+  foreach (preg_split('/\r\n|\n|\r/', (string)@file_get_contents("$CACHE/content/_site/stills.txt")) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && is_numeric($p[3])) $stills[$p[0]][(int)$p[1]] = [$p[2], (float)$p[3]]; }
+  $grab = []; foreach ($tree as $f) if ($f['type'] === 'blob' && preg_match('#^grille/([a-z0-9][a-z0-9-]*)/(\d+)\.jpg$#', $f['path'], $m)) $grab[$m[1]][$f['sha']] = (float)$m[2];
+  foreach (glob("$CACHE/content/*/work.txt") ?: [] as $wf) {
+    $slug = basename(dirname($wf)); $txt = (string)@file_get_contents($wf);
+    $name = preg_match('/^IMAGES[ \t]*\r?\n\s*([a-z0-9\-]+)/m', $txt, $m) ? $m[1] : $slug;
+    $first = preg_match('/^BUNNY ID[ \t]*\r?\n\s*(?:\(hidden\)\s*)?([0-9a-f-]{36})/mi', $txt, $m) ? $m[1] : '';
+    $at = $name !== 'vessels-of-light' && $first !== '' ? ($grab[$name] ?? []) : [];
+    if (empty($stills[$slug]) && !$at) continue;
+    foreach (glob($CFG['img'] . "/$name/*.[jJ]*") ?: [] as $f) {
+      if (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($name, '/') . '(?:--|-)(\d+)[abc]?\.jpe?g$/i', basename($f), $m)) continue;
+      $w = $stills[$slug][(int)$m[1]] ?? null;
+      if (!$w && $at && !tm_read($f)) { $c = (string)@file_get_contents($f); $h = sha1('blob ' . strlen($c) . "\0" . $c); if (isset($at[$h])) $w = [$first, $at[$h]]; }
+      if ($w) tm_write($f, $w[1], $w[0]);
+    }
   }
 }
 
@@ -499,6 +532,7 @@ function pictures($name, $exclude, $ext, $names = []) {
       if (!isset($LOOKS[$key]) && budget() && function_exists('imagecreatefromstring')) { $LOOKS[$key] = looks($f); $NEWLOOKS++; }   /* a few at a time, so that no visit waits long */
       if (!empty($LOOKS[$key])) { $k = $LOOKS[$key]; $item['f'] = $k['box']; $item['fill'] = $k['fill']; $item['l'] = $k['l']; }
     }
+    if ($img && ($tm_ = tm_read($f))) $item['t'] = $tm_[2];
     $out[] = $item;
   }
   usort($out, fn($a, $b) => $a['n'] <=> $b['n']);

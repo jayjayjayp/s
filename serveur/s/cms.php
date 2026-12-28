@@ -464,12 +464,14 @@ function sq_put($slug, $n, $v) { $msg = '';   /* $v null: forgotten */
   return $msg; }
 function marks($txt, $H) { return array_values(array_unique(array_filter(array_map('trim', explode(',', implode(',', field($txt, $H)))), 'strlen'))); }
 /* what the film editor needs of a work: its films, the passages of the reel, the pictures taken from the films (content/_site/stills.txt: work | number of the picture | film on Bunny | seconds) */
+if (!function_exists('tm_write')) {
 function tm_write($f, $t, $g) { if (!preg_match('/\.jpe?g$/i', $f) || !preg_match('/^[0-9a-f-]{36}$/', $g)) return;
   $old = tm_read($f); if ($old && abs($old[2] - $t) < 0.001 && $old[3] === $g) return;
   $b = @file_get_contents($f); if ($b === false || substr($b, 0, 2) !== "\xFF\xD8") return; $b = tm_strip($b);
   $at = substr($b, 2, 2) === "\xFF\xE0" ? 4 + ((ord($b[4]) << 8) | ord($b[5])) : 2;   /* after the JFIF header, which must stay first */
   $c = 'jjpo t=' . round((float)$t, 3) . ' film=' . $g; $when = filemtime($f);
   if (put_whole($f, substr($b, 0, $at) . "\xFF\xFE" . pack('n', strlen($c) + 2) . $c . substr($b, $at))) @touch($f, $when);   /* same date: the newest of two files stays the newest */
+}
 }
 function stills_of($slug) { [$t] = read_file('content/_site/stills.txt'); $o = []; foreach (preg_split('/\r\n|\n|\r/', (string)$t) as $l) { $p = array_map('trim', explode('|', $l)); if (count($p) >= 4 && $p[0] === $slug && is_numeric($p[3])) $o[(int)$p[1]] = [$p[2], (float)$p[3]]; } return $o; }
 function ed_config($slug, $txt) { $EF = [];
