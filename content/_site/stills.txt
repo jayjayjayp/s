@@ -71,3 +71,9 @@ voyage-et-rencontre-de-la-delegation-diplomatique | 7 | 5b84d59c-b0f0-4e37-b72c-
 voyage-et-rencontre-de-la-delegation-diplomatique | 8 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 268.332
 voyage-et-rencontre-de-la-delegation-diplomatique | 9 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 288.985
 voyage-et-rencontre-de-la-delegation-diplomatique | 10 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 321.569
+retablir-la-communication-par-la-confiance | 2 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 19.508
+retablir-la-communication-par-la-confiance | 4 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 51.936
+retablir-la-communication-par-la-confiance | 3 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 41.549
+retablir-la-communication-par-la-confiance | 6 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 81.324
+retablir-la-communication-par-la-confiance | 5 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 64.603
+retablir-la-communication-par-la-confiance | 7 | e219835b-6ce1-4e92-a41b-14d40f7dc13b | 118.059
