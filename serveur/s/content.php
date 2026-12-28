@@ -972,6 +972,7 @@ foreach ($data['works'] as &$w_) foreach ($w_['pictures'] as &$p_) unset($p_['sy
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache');
+if (isset($_GET['larges'])) { $o_ = []; foreach ($data['works'] as $s_ => $w_) foreach ($w_['pictures'] ?? [] as $p_) if (in_array($p_['p'] ?? 0, [1, 2], true) && empty($p_['aff'])) $o_[$s_][] = [$p_['n'], $p_['file'], $p_['p'], !empty($p_['s']) ? 1 : 0]; echo json_encode($o_, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 /* the clips of the grids play (JJ, 28/12): the old rules at the root of jjpo.us refuse every MP4 outside files/vids/; the folder of the pictures
