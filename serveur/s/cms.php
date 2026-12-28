@@ -426,6 +426,10 @@ function tr_seen(&$s, $slug, $text) { $ch = false;
 /* ---------- the pictures of a work, in img/<name>/ ---------- */
 /* a file sent by FTP without the right to be read is refused to everyone (403): put right here */
 function openfile($f) { $p = @fileperms($f); if ($p !== false && !($p & 0004)) @chmod($f, 0644); }
+/* what a clip holds, said under its name: its size and the codec of its pictures (a browser plays H.264 everywhere, not ProRes, and H.265 only on some machines) */
+function clip_info($f) { $n = (int)@filesize($f); if (!$n) return ' · 0 Mo'; $b = (string)@file_get_contents($f, false, null, 0, 4000000); if ($n > 4000000) $b .= (string)@file_get_contents($f, false, null, max(4000000, $n - 4000000));
+  $c = ''; foreach (['avc1' => 'H.264', 'avc3' => 'H.264', 'hvc1' => 'H.265', 'hev1' => 'H.265', 'av01' => 'AV1', 'vp09' => 'VP9', 'mp4v' => 'MPEG-4', 'apch' => 'ProRes', 'apcn' => 'ProRes', 'ap4h' => 'ProRes'] as $k => $v) if (strpos($b, $k) !== false) { $c = $v; break; }
+  return ' · ' . max(0.1, round($n / 1e6, 1)) . ' Mo' . ($c !== '' ? ' · ' . $c : ''); }
 /* the making-of and the installation views (-making-1.jpg, -space-1.jpg…): [file, what], in number order, as on the site */
 function extras($name) { global $IMG; $out = ['making' => [], 'space' => []]; if (!$name || !is_dir("$IMG/$name")) return $out;
   foreach (scandir("$IMG/$name") as $b) if (is_file("$IMG/$name/$b") && preg_match('/(?:--|-|_)(space|view|making)(?:--|-|_)?[ABCabc]?(\d+)[abcABC]?\.(jpe?g|png|webp|mp4)$/i', $b, $m)) { openfile("$IMG/$name/$b"); $out[strtolower($m[1]) === 'making' ? 'making' : 'space'][] = [$b, (int)$m[2]]; }
@@ -1463,11 +1467,21 @@ if ($slug || $site) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
         if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/960/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         $u_ .= '?v=' . (int)@filemtime("$IMG/$name/" . $x['file']);
-        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
+        echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay controls preload="auto"></video>' : '<img loading="lazy" src="' . e($u_) . '"' . pic_room("$IMG/" . preg_replace('/^img\/|\?.*$/', '', $u_)) . ' alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
-        if ($x['clip']) echo '<small>' . tr('Video clip', 'Clip vidéo', '') . ' · ' . e($x['file']) . '</small>';
+        if ($x['clip']) echo '<small>' . tr('Video clip', 'Clip vidéo', '') . ' · ' . e($x['file']) . e(clip_info("$IMG/$name/" . $x['file'])) . '</small>';
         if ($x['n'] && !$x['clip']) { $lg_ = in_array($x['p'], ['a', 'b'], true); echo '<button type="button" data-w="large" class="lg' . ($lg_ ? ' on' : '') . '" aria-pressed="' . ($lg_ ? 'true' : 'false') . '">' . tr('Large', 'Large', '크게') . '</button>'; }
         echo '</figure>'; } echo '</div>'; } ?>
+      <script>
+      /* the clips play in a loop; one that cannot be played says why under its name */
+      document.querySelectorAll('#grid video').forEach(v=>{
+        let said=false;
+        const why=()=>{ if(said) return; said=true; const p=document.createElement('small'); p.style.cssText='display:block;color:#f66'; v.closest('figure').appendChild(p);
+          fetch(v.src,{method:'HEAD'}).then(r=>{ p.textContent=r.ok? <?= json_encode(tr('This browser cannot read this file.', 'Ce navigateur ne sait pas lire ce fichier.', '')) ?> : <?= json_encode(tr('The server refuses this file: error ', 'Le serveur refuse ce fichier : erreur ', '')) ?>+r.status; },()=>{ p.textContent=<?= json_encode(tr('No answer from the server.', 'Pas de réponse du serveur.', '')) ?>; }); };
+        v.addEventListener('error',why); if(v.error||v.networkState===3) why();
+        v.muted=true; v.play().catch(()=>{});
+      });
+      </script>
       </div>
       <script>
       (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove this picture?', 'Supprimer cette image ?', '이 이미지를 삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
