@@ -81,3 +81,6 @@ drift-away
 
 OLD URL
 installations/drift-away
+
+STAR
+12
