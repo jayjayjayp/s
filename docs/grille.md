@@ -23,3 +23,5 @@ Ces règles valent pour toutes les œuvres. Le code qui les applique : `index.ht
 Avant chaque envoi qui touche la grille : comparer toutes les œuvres avant/après (ordinateur densité 1 et 2, téléphone densité 3). Vide sur un bord, case étirée ou image hors axe : pas d'envoi. Une seule modification de grille par envoi.
 
 28/12 : depuis le CMS, une image supprimée, refaite ou recadrée est effacée pour de bon (plus de copie dans `img/_trash/`), à la demande de JJ. Les clips et les doublons écartés automatiquement y vont encore.
+
+Making of (JJ, 28/12) : replié derrière un « + », rien ne se charge avant. Sur 3 colonnes et plus, rangées pleines d’une marge à l’autre, chaque image dans sa forme.
