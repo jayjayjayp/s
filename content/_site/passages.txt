@@ -61,7 +61,8 @@ resonances | 466.54 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,Fr
 resonances | 572.6 | 10 | 2 | | 3-installations-Résonances-ShortDocumentary,France-Korea-3
 afterimage | 265.1 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-4
 seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
-vessels-of-light | 204 |  |  |  |  | 
+vessels-of-light | 140.63
+vessels-of-light | 204
 instant-karma | 151 | 10
 instant-karma | 167 | 10
 instant-karma | 128.5 | 10 | 2
