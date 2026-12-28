@@ -1183,7 +1183,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pics span{position:absolute;right:0;bottom:0;display:flex;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #0009)}.pics span button{all:unset;cursor:pointer;width:22px;height:22px;padding:11px;line-height:0;color:#fff;opacity:.85}.pics span button:hover{opacity:1}.pics svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.pics .on svg{fill:currentColor}.pics .x{display:none}.pics .off .x{display:inline}.pics .off img,.pics .off video{opacity:.25}
 #grid .pics{display:block}#grid .pics figure{margin:0 0 22px}#grid .pics figure>div{height:auto;width:fit-content;max-width:100%;min-width:140px;overflow:hidden}#grid .pics img,#grid .pics video{height:auto;width:auto;max-width:100%;max-height:85vh}
 #grid .pics .sq{display:none;position:absolute;box-sizing:border-box;border:1px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.5);cursor:grab}#grid .pics .sq:active{cursor:grabbing}#grid .pics span{z-index:2}
-.pics select{all:unset;cursor:pointer;color:#888;font-size:13px;line-height:26px}.pics select:hover{color:#fff}.pics option{background:#111;color:#fff}
+.pics .lg{all:unset;cursor:pointer;color:#666;font-size:13px;line-height:26px;padding:4px 0}.pics .lg.on{color:#fff}
 .fields .fld{margin:0 0 24px}.fields label{display:block;color:#aaa;font-size:14px;margin-bottom:6px}.fields .fld>label{display:inline}
 .lt{display:flex;gap:1.1em;margin:.3em 0 .7em;font-size:15px}.lt button{all:unset;cursor:pointer;color:#777;padding:2px 0}.lt button.on{color:#fff;border-bottom:1px solid #fff}.lt i{font-style:normal;color:#666;font-size:12px;margin-left:.35em}
 .fields label.chk{display:inline-block;color:inherit;font-size:inherit;margin-right:1.4em}
@@ -1365,7 +1365,7 @@ if ($slug || $site) {
         if (!$x['clip']) foreach (['jpg', 'png', 'webp'] as $x_) { $t_ = "_t/1600/$name/" . preg_replace('/\.\w+$/', '', $x['file']) . ".$x_"; if (is_file("$IMG/$t_")) { $u_ = "img/$t_"; break; } }
         echo '<figure' . ($x['n'] && !$x['clip'] ? ' id="p' . $x['n'] . '"' : '') . ' class="' . ($of_ ? 'off' : '') . '" data-f="' . e($x['file']) . '"' . ($kd === 'grid' && $x['n'] && !$x['clip'] ? ' data-sq="' . (isset($SQ_[$x['n']]) ? implode(',', $SQ_[$x['n']]) : '') . '"' : '') . '><div>' . ($x['clip'] ? '<video src="' . e($u_) . '" muted loop playsinline autoplay preload="metadata"></video>' : '<img loading="lazy" src="' . e($u_) . '" alt="">')
           . '<span><button type="button" data-w="star" aria-label="' . tr('Star', 'Étoile', '') . '" class="' . (in_array($x['key'], $st_, true) ? 'on' : '') . '">' . $STAR_ . '</button><button type="button" data-w="hide" aria-label="' . tr('Hide', 'Cacher', '') . '">' . $EYE_ . '</button><button type="button" data-w="del" aria-label="' . tr('Remove', 'Supprimer', '삭제') . '" title="' . tr('Remove', 'Supprimer', '삭제') . '">' . $BIN_ . '</button></span></div>';
-        if ($x['n'] && !$x['clip']) { echo '<select aria-label="' . tr('Size', 'Taille', '') . '">'; foreach (['' => tr('Normal size', 'Taille normale', ''), 'b' => tr('Large', 'Grande', ''), 'a' => tr('Full width', 'Pleine largeur', ''), 'c' => tr('Small', 'Petite', '')] as $v_ => $l_) echo '<option value="' . $v_ . '"' . ($x['p'] === $v_ ? ' selected' : '') . '>' . $l_ . '</option>'; echo '</select>'; }
+        if ($x['n'] && !$x['clip']) { $lg_ = in_array($x['p'], ['a', 'b'], true); echo '<button type="button" data-w="large" class="lg' . ($lg_ ? ' on' : '') . '" aria-pressed="' . ($lg_ ? 'true' : 'false') . '">' . tr('Large', 'Large', '크게') . '</button>'; }
         echo '</figure>'; } echo '</div>'; } ?>
       </div>
       <script>
@@ -1375,7 +1375,8 @@ if ($slug || $site) {
         const send=(fg,k,v,back,done)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);
           try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(a.gone) fg.remove(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; if(done) done(a); say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
           catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO,1); } }); };
-        box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'); if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ fg.remove(); if(a.film) location.reload(); }); } return; }
+        box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'); if(b.dataset.w==='large'){ const flip=()=>b.setAttribute('aria-pressed',b.classList.toggle('on')); flip(); send(fg,'size',b.classList.contains('on')?'b':'',flip); return; }   /* one size only: large, or not */
+          if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ fg.remove(); if(a.film) location.reload(); }); } return; }
           const hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
         /* the square: as large as the picture allows, slid along its free side; sizes in %, so it follows the window */
         box.querySelectorAll('figure[data-sq]>div>img').forEach(im=>{ const fg=im.closest('figure'); const sq=document.createElement('i'); sq.className='sq'; im.after(sq);
@@ -1389,7 +1390,7 @@ if ($slug || $site) {
               const L=parseFloat(sq.style.left), T=parseFloat(sq.style.top); if(Math.abs(L-l)<.05&&Math.abs(T-t)<.05) return;
               const was=fg.dataset.sq, v=((L+parseFloat(sq.style.width)/2)/100).toFixed(4)+','+((T+parseFloat(sq.style.height)/2)/100).toFixed(4); fg.dataset.sq=v; send(fg,'sq',v,()=>{ fg.dataset.sq=was; set(); }); };
             sq.addEventListener('pointermove',move); sq.addEventListener('pointerup',up); sq.addEventListener('pointercancel',up); }); });
-        box.addEventListener('change',e=>{ const s=e.target; if(s.tagName!=='SELECT') return; const o=[...s.options].find(x=>x.defaultSelected); send(s.closest('figure'),'size',s.value,()=>{ if(o) s.value=o.value; }); }); })();
+      })();
       </script>
       <?php if (isset($_GET['prep'])) { ?><script>
         /* the new pictures are made in all sizes now, so that no visitor waits for them */
