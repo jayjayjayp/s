@@ -550,7 +550,7 @@ function preview($rel, $w) {
   $im = false;
   if ($z[0] * $z[1] * 5.2 + filesize($o) * 2 + (24 << 20) < $left) $im = @imagecreatefromstring((string)file_get_contents($o));
   elseif (class_exists('Imagick')) { try { $k = new Imagick(); $k->setOption('jpeg:size', (2 * $w) . 'x' . (2 * $w)); $k->readImage($o); $k->thumbnailImage(min($w, $z[0]), 0); $k->setImageFormat('png'); $im = @imagecreatefromstring($k->getImageBlob()); $k->clear(); } catch (\Throwable $e) {} }
-  if (!$im) return '';
+  if (!$im) { $GLOBALS['pv_why'] = $z[0] . '×' . $z[1] . ' px : ' . (error_get_last()['message'] ?? 'too large or unreadable'); return ''; }
   if (!imageistruecolor($im)) imagepalettetotruecolor($im);
   $W = min($w, imagesx($im)); $H = max(1, (int)round(imagesy($im) * $W / imagesx($im))); $s = imagecreatetruecolor($W, $H);
   if ($png) { imagealphablending($s, false); imagesavealpha($s, true); }
@@ -611,7 +611,7 @@ function ed_config($slug, $txt) { $EF = [];
     if (!$w && ($tm = tm_read($f))) $w = [$tm[3], $tm[2]];
     if (!$w && $at_ && $x['n'] > 0) { $c = (string)@file_get_contents($f); $h = sha1('blob ' . strlen($c) . "\0" . $c); if (isset($at_[$h])) $w = [$EF[0]['g'], $at_[$h]]; }
     $in = false; if ($w) foreach ($EF as $i => $e_) if ($e_['g'] === $w[0]) { $SI[] = ['n' => $x['n'], 'f' => $i + 1, 't' => (float)$w[1], 'keep' => !empty($w[2])]; tm_write($f, $w[1], $w[0]); $in = true; break; }
-    if (!$in && $x['n'] > 0 && !in_array(tag_of($x['file']), ['poster', 'affiche'], true)) $LO[] = ['n' => $x['n'], 'f' => $x['file'], 'src' => thumb($name, $x['file'], 960)]; }
+    if (!$in && $x['n'] > 0 && !in_array(tag_of($x['file']), ['poster', 'affiche'], true)) $LO[] = ['n' => $x['n'], 'f' => $x['file'], 't' => pic_tag($x['file'])[1], 'src' => thumb($name, $x['file'], 960)]; }
   [$sx] = read_file('content/_site/site.txt');
   return ['slug' => $slug, 'trim' => (object)trim_all(), 'films' => $EF, 'rows' => $ER, 'stills' => $SI, 'loose' => $LO, 'len' => max(3, min(30, (int)(field((string)$sx, 'REEL SECONDS')[0] ?? 10) ?: 10)), 'k' => csrf(), 'stream' => 'https://vz-50877253-d2a.b-cdn.net/', 'orig' => 'original', 'T' => [
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'loose' => tr('Without a moment', 'Sans moment', '시점 없음'), 'tag' => tr('tag: making, poster…', 'tag : making, poster…', ''), 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
@@ -864,7 +864,7 @@ window.JJED=function(box,C){
   function draw(){ const d=D(); bs.innerHTML=''; const x='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>';
     if(d) rows.concat(pics).forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className=(r.img? 'ed-i' : 'ed-b')+(r===sel?' on':''); e._r=r; e.title=fmt(r.t)+(r.img&&r.n? ' · '+r.n : ''); e.style.left=r.t/d*100+'%'; if(!r.img) e.style.width=Math.min(L,d-r.t)/d*100+'%'; e.innerHTML=x; bs.appendChild(e); });
     box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=l=>l.filter(r=>r.f-1===i).length||'', s=b.querySelectorAll('sup'); b.classList.toggle('on',i===fi); s[0].textContent=n(rows); s[1].textContent=n(pics); });
-    const lo=(C.loose||[]).filter(l=>!pics.some(p=>p.n===l.n)&&!del.includes(l.n)&&!GONE.has(C.slug+':'+l.n)); $('.ed-lo').hidden=!lo.length; const nt=document.querySelector('#s-'+C.slug+' .nt'); if(nt) nt.hidden=!lo.length; keyed($('.ed-lo div'),lo,l=>'<span><button type="button" data-lo="'+l.n+'"><img alt="'+l.n+'" loading="lazy" src="'+esc(U.replace(/cms\.php$/,'')+l.src)+'"></button><label class="ed-lk"><input type="checkbox" data-lk="'+l.n+'"'+(KEEP.has(l.n)? ' checked' : '')+'> garder l’image</label><input type="text" class="ed-tg" data-tg="'+l.n+'" placeholder="'+esc(T.tag||'')+'" maxlength="30" spellcheck="false" autocapitalize="off" enterkeyhint="done" style="width:170px;max-width:100%;font-size:13px;color:#999;margin:4px 0"><button type="button" class="ed-lx" data-lx="'+l.n+'" aria-label="'+esc(T.del||'')+'" title="'+esc(T.del||'')+'">×</button></span>'); place(); }
+    const lo=(C.loose||[]).filter(l=>!pics.some(p=>p.n===l.n)&&!del.includes(l.n)&&!GONE.has(C.slug+':'+l.n)); $('.ed-lo').hidden=!lo.length; const nt=document.querySelector('#s-'+C.slug+' .nt'); if(nt) nt.hidden=!lo.length; keyed($('.ed-lo div'),lo,l=>'<span><button type="button" data-lo="'+l.n+'"><img alt="'+l.n+'" loading="lazy" src="'+esc(U.replace(/cms\.php$/,'')+l.src)+'"></button><label class="ed-lk"><input type="checkbox" data-lk="'+l.n+'"'+(KEEP.has(l.n)? ' checked' : '')+'> garder l’image</label><input type="text" class="ed-tg" data-tg="'+l.n+'" value="'+esc(l.t||'')+'" placeholder="'+esc(T.tag||'')+'" maxlength="30" spellcheck="false" autocapitalize="off" enterkeyhint="done" style="width:170px;max-width:100%;font-size:13px;color:#999;margin:4px 0"><button type="button" class="ed-lx" data-lx="'+l.n+'" aria-label="'+esc(T.del||'')+'" title="'+esc(T.del||'')+'">×</button></span>'); place(); }
   /* every change saves by itself: the passages almost at once, the pictures of the film after a pause (each one is taken again from the film) */
   let tmr=0, chain=Promise.resolve();
   const later_=()=>{ clearTimeout(tmr); if(dirty()) tmr=setTimeout(()=>{ if(G||run){ later_(); return; } save(); },id? 3500 : 900); };
@@ -895,7 +895,7 @@ window.JJED=function(box,C){
   tl.addEventListener('pointercancel',()=>{ G=null; });
   function keyed(w,lo,html){ const have=new Map([...w.children].map(s=>[+s.dataset.n,s]));
     lo.forEach((l,i)=>{ let s=have.get(l.n); if(!s){ const x=document.createElement('template'); x.innerHTML=html(l); s=x.content.firstChild; s.dataset.n=l.n; }
-      else { const im=s.querySelector('img'), src=U.replace(/cms\.php$/,'')+l.src; if(im.getAttribute('src')!==src) im.setAttribute('src',src); s.querySelector('[data-lk]').checked=KEEP.has(l.n); }
+      else { const im=s.querySelector('img'), src=U.replace(/cms\.php$/,'')+l.src; if(im.getAttribute('src')!==src) im.setAttribute('src',src); s.querySelector('[data-lk]').checked=KEEP.has(l.n); const i=s.querySelector('.ed-tg'); if(i!==document.activeElement&&i.value===i.defaultValue) i.value=i.defaultValue=l.t||''; }
       have.delete(l.n); if(w.children[i]!==s) w.insertBefore(s,w.children[i]||null); });
     have.forEach(s=>s.remove()); }
   const key=e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey||t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)||!box.isConnected||!box.offsetParent||!armed) return;   /* another part of the page is shown */
@@ -904,7 +904,7 @@ window.JJED=function(box,C){
   const leave=e=>{ if((dirty()||run)&&box.isConnected){ e.preventDefault(); e.returnValue=''; } }, part=()=>{ if(!box.offsetParent) v.pause(); };
   /* a picture without a moment can be a poster or a making of: the word typed under it goes to the end of its name, as in the grid below */
   $('.ed-lo').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList.contains('ed-tg')){ e.preventDefault(); const all=[...$('.ed-lo').querySelectorAll('.ed-tg')], nx=all[all.indexOf(e.target)+1]; e.target.blur(); if(nx) nx.focus(); } });
-  $('.ed-lo').addEventListener('change',async e=>{ const i=e.target; if(!i.classList.contains('ed-tg')||!i.value.trim()) return; const l=(C.loose||[]).find(x=>x.n===+i.dataset.tg); if(!l) return; i.disabled=true; say(T.saving);
+  $('.ed-lo').addEventListener('change',async e=>{ const i=e.target; if(!i.classList.contains('ed-tg')) return; i.value=i.value.replace(/\d+/g,'').replace(/[\s_-]+$/,'').trim(); if(!i.value) return; const l=(C.loose||[]).find(x=>x.n===+i.dataset.tg); if(!l) return; i.disabled=true; say(T.saving);
     tags=tags.then(async()=>{ try{ if(run) await run; if(dirty()) await save(); await once('pic',{ajax:'1',file:l.f,tag:i.value}); say(T.saved); i.disabled=false; document.dispatchEvent(new Event('cms:pics')); }catch(x){ i.disabled=false; say(x.message); } }); });
   /* something was renamed: the list is asked again, and only what changed is redrawn */
   let tags=Promise.resolve(), ask_=0;
@@ -1009,7 +1009,8 @@ if (isset($_GET['edges'])) { header('Content-Type: application/json; charset=utf
     if ($new_) @file_put_contents($cf_, json_encode($C_), LOCK_EX); }
   echo json_encode((object)$o_); exit; }
 if (isset($_GET['pv'])) { if (!signed_in()) { http_response_code(403); exit; }
-  $f_ = preview((string)$_GET['pv'], (int)($_GET['w'] ?? 0)); if ($f_ === '') { http_response_code(404); exit; }
+  $l_ = @fopen(__DIR__ . '/cache/pv.lock', 'c'); if ($l_) flock($l_, LOCK_EX);   /* several large originals at once are more than the server holds */
+  $f_ = preview((string)$_GET['pv'], (int)($_GET['w'] ?? 0)); if ($l_) flock($l_, LOCK_UN); if ($f_ === '') { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); exit($GLOBALS['pv_why'] ?? 'missing'); }
   header('Content-Type: image/' . (substr($f_, -3) === 'png' ? 'png' : 'jpeg')); header('Cache-Control: private, max-age=31536000, immutable'); header_remove('Pragma'); header('Content-Length: ' . filesize($f_)); readfile($f_); exit; }
 /* why the server refuses a clip: cms.php?why=img/<work>/<file>.mp4, for JJ only: the rights of the file and its folders, what the server answers to itself,
    and the lines of the .htaccess files above it that can refuse */
@@ -1864,7 +1865,7 @@ if ($slug || $site) {
         /* the word at the end of the name: saved on Enter or on leaving the field; the page then sorts the picture where it belongs */
         box.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList.contains('tg')){ e.preventDefault(); const all=[...box.querySelectorAll('.tg')], nx=all[all.indexOf(e.target)+1]; e.target.blur(); if(nx) nx.focus(); } });
         box.queue=f=>{ q=q.then(f); };
-        box.addEventListener('change',e=>{ const i=e.target; if(!i.classList.contains('tg')) return; const fg=i.closest('figure'); fg.style.opacity=.35;
+        box.addEventListener('change',e=>{ const i=e.target; if(!i.classList.contains('tg')) return; i.value=i.value.replace(/\d+/g,'').replace(/[\s_-]+$/,'').trim(); const fg=i.closest('figure'); fg.style.opacity=.35;
           send(fg,'tag',i.value,()=>{ fg.style.opacity=''; i.value=i.defaultValue; },a=>{ fg.style.opacity=''; if(a.same){ i.value=i.defaultValue; return; } i.defaultValue=i.value; document.dispatchEvent(new Event('cms:pics')); }); });
         try{ const y=sessionStorage.getItem('cms:sc'); if(y!==null){ sessionStorage.removeItem('cms:sc'); addEventListener('load',()=>setTimeout(()=>CMS.sc().scrollTop=+y,300)); } }catch(x){}
         /* the square: as large as the picture allows, slid along its free side; sizes in %, so it follows the window */
@@ -2208,6 +2209,11 @@ if ($slug || $site) {
    Settings - Works - a work. On a computer the parts of a work or of the settings are listed on the left, where they never move, and the one chosen opens on the right;
    on a phone they are one more level. Also: a sideways slide of the trackpad or the finger, the keys + and - and Escape, the up and down arrows in the list. */
 const CMS={leave:0,flush:()=>Promise.resolve()};
+/* a picture the CMS could not get is asked again twice; after that the server's reason is written in its place */
+document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='IMG') return; const u=im.getAttribute('src')||''; if(u.indexOf('pv=')<0) return;
+  const n=+((u.match(/&r=(\d)/)||[])[1]||0), base=u.replace(/&r=\d/,'');
+  if(n<2) return void setTimeout(()=>{ if(im.getAttribute('src')===u) im.src=base+'&r='+(n+1); },n? 8000 : 2000);
+  fetch(u,{credentials:'same-origin',cache:'no-store'}).then(r=>r.text().then(x=>{ im.alt=r.status+' : '+x.replace(/<[^>]+>/g,' ').trim().slice(0,160); })).catch(()=>{}); },true);
 (()=>{ const B=document.body, PG=<?= json_encode(PG) ?>, W=<?= json_encode((string)$slug) ?>, $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
   const wide=()=>matchMedia('(min-width:900px)').matches, cont=$('#cont'), mi=$('#pm .mi'), pl=$('#pm .pl');
   CMS.sc=()=>wide()? cont : document.scrollingElement;
