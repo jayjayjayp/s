@@ -195,3 +195,5 @@ chollo-chollo | 1 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 72.931
 chollo-chollo | 2 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 47.005
 chollo-chollo | 3 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 62.129
 chollo-chollo | 4 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 85.223
+chollo-chollo | 6 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 236.661
+chollo-chollo | 5 | 4bdd9a01-2a80-4c5b-8035-be5e744563a6 | 197.218
