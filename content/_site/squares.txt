@@ -44,3 +44,4 @@ voyage-et-rencontre-de-la-delegation-diplomatique | jean-julien-pous--voyage-et-
 voyage-et-rencontre-de-la-delegation-diplomatique | jean-julien-pous--voyage-et-rencontre-de-la-delegation-diplomatique--making-15.jpg | 0.5294 | 0.5000
 retablir-la-communication-par-la-confiance | 2 | 0.5427 | 0.5000
 retablir-la-communication-par-la-confiance | 3 | 0.5188 | 0.5000
+retablir-la-communication-par-la-confiance | 4 | 0.4813 | 0.5000
