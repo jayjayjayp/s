@@ -39,4 +39,4 @@ voyage-et-rencontre-de-la-delegation-diplomatique | 8 | 0.4125 | 0.5000
 voyage-et-rencontre-de-la-delegation-diplomatique | 9 | 0.7760 | 0.5000
 voyage-et-rencontre-de-la-delegation-diplomatique | 10 | 0.4677 | 0.5000
 voyage-et-rencontre-de-la-delegation-diplomatique | jean-julien-pous--voyage-et-rencontre-de-la-delegation-diplomatique--making-11.jpg | 0.7952 | 0.5000
-voyage-et-rencontre-de-la-delegation-diplomatique | jean-julien-pous--voyage-et-rencontre-de-la-delegation-diplomatique--making-12.jpg | 0.6647 | 0.5000
+voyage-et-rencontre-de-la-delegation-diplomatique | jean-julien-pous--voyage-et-rencontre-de-la-delegation-diplomatique--making-12.jpg | 0.1632 | 0.5000
