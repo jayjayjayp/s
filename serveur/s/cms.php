@@ -819,7 +819,7 @@ window.JJED=function(box,C){
   (new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).forEach(([f,t])=>{ if(C.films[f-1]&&C.films[f-1].g&&t>=0) addPic(t,f); });
   clearTimeout(tmr);   /* ?take= is only for looking: nothing leaves by itself */
   if(S){ S.all.add(take); if(S.last) take(S.last); }
-  load(fi,C.t||0); return {close}; };
+  load(fi,C.t||0); return {close,drop:n=>{ pics=pics.filter(p=>p.n!==n); GONE.add(C.slug+':'+n); if(sel&&sel.img&&sel.n===n) sel=null; draw(); }}; };
 const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
 .jjed button{font:14px/1.2 inherit;font-family:inherit;background:none;border:1px solid #555;border-radius:0;color:#fff;padding:7px 14px;margin:0;cursor:pointer}.jjed button:hover{border-color:#fff}.jjed.busy .ed-tl,.jjed.busy button{opacity:.45;pointer-events:none}
 .jjed.wait video{aspect-ratio:16/9}.jjed.wait .ed-v::after{content:'';position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;animation:jjln 7s cubic-bezier(.1,.7,.2,1) forwards;pointer-events:none}@keyframes jjln{to{width:85%}}.edsk i{display:block;height:30px;margin-top:6px}.edsk i:first-child{position:relative;height:auto;aspect-ratio:16/9;max-height:44vh;width:100%}.edsk i:first-child::after{content:'';position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;animation:jjln 7s cubic-bezier(.1,.7,.2,1) forwards}@keyframes jjln{to{width:85%}}
@@ -1621,7 +1621,7 @@ if ($slug || $site) {
           try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(a.gone) fg.remove(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; if(done) done(a); say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
           catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO,1); } }); };
         box.addEventListener('click',e=>{ const b=e.target.closest('button[data-w]'); if(!b) return; const fg=b.closest('figure'); if(b.dataset.w==='large'){ const flip=()=>b.setAttribute('aria-pressed',b.classList.toggle('on')); flip(); send(fg,'size',b.classList.contains('on')?'b':'',flip); return; }   /* one size only: large, or not */
-          if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ fg.remove(); if(a.film&&box.player) box.player(); }); } return; }
+          if(b.dataset.w==='del'){ if(confirm(DEL)){ fg.style.opacity=.35; send(fg,'del','1',()=>fg.style.opacity='',a=>{ const n=+((fg.id||'').slice(1)); fg.remove(); if(a.film&&n&&box.unmark) box.unmark(n); }); } return; }
           const hide=b.dataset.w==='hide', t=()=>hide? fg.classList.toggle('off') : b.classList.toggle('on'); t(); send(fg,b.dataset.w,'1',t); });
         /* the square: as large as the picture allows, slid along its free side; sizes in %, so it follows the window */
         const squares=()=>box.querySelectorAll('figure[data-sq]>div>img').forEach(im=>{ const fg=im.closest('figure'); const sq=document.createElement('i'); sq.className='sq'; im.after(sq);
@@ -1656,6 +1656,8 @@ if ($slug || $site) {
           if(n>1) try{ const j=await (await fetch('cms.php?ed='+encodeURIComponent(c.slug),{cache:'no-store',credentials:'same-origin'})).json(); if(j.ok) c=Object.assign(window.ED,j); }catch(e){}   /* the first time, what the page came with is fresh */
           if(n!==turn) return; pl.innerHTML=''; if(!window.JJED||!c.films.some(f=>f.g)) return; const d=document.createElement('div'); pl.appendChild(d); ed=JJED(d,Object.assign({},c,{quiet:true,changed:again})); };
         box.player=mount;
+        /* a picture erased in the grid: only its red line leaves the timeline, the film stays where it is */
+        box.unmark=n=>{ if(window.ED&&window.ED.stills) window.ED.stills=window.ED.stills.filter(p=>p.n!==n); if(ed) ed.drop(n); };
         document.addEventListener('cmspart',()=>{ const on=!!pl.offsetParent; if(on&&!seen){ if(turn) redraw(); mount(); } seen=on; });
       })();
       </script>
