@@ -70,3 +70,4 @@ voyage-et-rencontre-de-la-delegation-diplomatique | 6 | 5b84d59c-b0f0-4e37-b72c-
 voyage-et-rencontre-de-la-delegation-diplomatique | 7 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 251.59
 voyage-et-rencontre-de-la-delegation-diplomatique | 8 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 268.332
 voyage-et-rencontre-de-la-delegation-diplomatique | 9 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 288.985
+voyage-et-rencontre-de-la-delegation-diplomatique | 10 | 5b84d59c-b0f0-4e37-b72c-0ad31e14af03 | 321.569
