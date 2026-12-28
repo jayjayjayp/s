@@ -696,7 +696,7 @@ window.JJED=function(box,C){
   const S=C.share, take=s=>{ if(!box.isConnected){ S.all.delete(take); return; } rows=s.rows; pics=s.pics; del=s.del; pd=s.pd; id=s.id; if(!rows.includes(sel)&&!pics.includes(sel)) sel=null; draw(); };
   const tell=()=>{ if(!S) return; S.last={rows,pics,del,pd,id}; S.all.forEach(f=>{ if(f!==take) f(S.last); }); };
   let armed=!C.quiet; const arm=e=>{ if(C.quiet) armed=box.contains(e.target); }; document.addEventListener('pointerdown',arm,true);   /* several on a page: the keys are for the last one touched */
-  const say=t=>{ msg.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
+  const say=t=>{ msg.textContent=t||''; msg.style.color=t&&t!==T.saved? '#ff3b30' : ''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
   const needHls=()=>window.Hls? Promise.resolve() : new Promise(ok=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); });
   function load(i,t){ box.classList.remove('started','playing'); box.classList.add('wait'); if(C.poster&&C.films[i].g===C.film) v.poster=C.poster; else v.removeAttribute('poster'); fi=i; loopS=null; want=null; if(h){ h.destroy(); h=null; } const b=C.stream+C.films[i].g, u=b+'/playlist.m3u8';
     const plain=()=>{ if(h){ h.destroy(); h=null; } v.src=v.canPlayType('application/vnd.apple.mpegurl')&&!(window.Hls&&Hls.isSupported())? u : b+'/play_720p.mp4'; if(t) v.addEventListener('loadedmetadata',()=>{ v.currentTime=t; },{once:true}); };
@@ -1533,7 +1533,7 @@ if ($slug || $site) {
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
       <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4" onchange="this.form.requestSubmit()">
       <br><small><?= tr('JPG, PNG, WebP or short MP4. Every size is made by itself.', 'JPG, PNG, WebP ou petit MP4. Toutes les tailles se font seules.', 'JPG, PNG, WebP 또는 짧은 MP4. 모든 크기가 자동으로 만들어집니다.') ?></small></form>
-      <p id="prep" class="ok"></p>
+      <p id="prep" class="ok" style="color:#ff3b30"></p>
       <?php if ($EC) { ?><div id="edp"></div><?php } ?>
       <script>
       /* the pictures leave one at a time, made lighter in the browser first (3840 pixels at most, JPG, or PNG when the picture has transparency):
@@ -1629,7 +1629,7 @@ if ($slug || $site) {
       <?php if (isset($_GET['prep'])) { ?><script>
         /* the new pictures are made in all sizes now, so that no visitor waits for them */
         (function go(){ const p=document.getElementById('prep'); p.textContent=T.prep;
-          fetch('prepare.php?json=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j.pending>0) go(); else p.textContent=T.ready; }).catch(()=>{ p.textContent=''; }); })();
+          fetch('prepare.php?json=1',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(j.pending>0) go(); else { p.textContent=T.ready; p.style.color=''; } }).catch(()=>{ p.textContent=''; }); })();
       </script><?php } ?>
     </section><?php } ?>
     <?php if ($slug && !isset($_GET['raw'])) {   /* the fields, in the language of the CMS */
@@ -1988,7 +1988,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
 
 <script>/* the fields of a work save by themselves: at once when a field is left, or after a pause in the typing. Undo, at the top, puts back what the last save replaced (every save of the CMS, not only the fields) */
 (()=>{ const T=<?= json_encode(['ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'no' => tr('Not saved', 'Pas enregistré', '')], JSON_UNESCAPED_UNICODE) ?>, st=document.getElementById('autos'), un=document.getElementById('undo'); let tm=0, hide=0, q=Promise.resolve();
-  const say=(t,keep)=>{ if(!st) return; st.textContent=t; st.style.opacity=1; clearTimeout(hide); if(!keep) hide=setTimeout(()=>{ st.style.opacity=0; },2200); };
+  const say=(t,keep)=>{ if(!st) return; st.textContent=t; st.style.color=t===T.ok? '' : '#ff3b30'; st.style.opacity=1; clearTimeout(hide); if(!keep) hide=setTimeout(()=>{ st.style.opacity=0; },2200); };
   const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|fire_go|still|stills)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
   document.querySelectorAll('#page iframe').forEach(f=>f.addEventListener('load',()=>{ try{ wrap(f.contentWindow); }catch(e){} }));
   const F=[...document.querySelectorAll('form.fields')].find(f=>f.querySelector('input[name=a][value=fields]')), G=[...document.querySelectorAll('#cont form')].filter(f=>f!==F&&/^(names|subs|about|passlen|report|verif|save)$/.test((f.querySelector('input[name=a]')||{}).value||'')), jobs=[], post=(fd)=>fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin',keepalive:true});
