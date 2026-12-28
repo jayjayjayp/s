@@ -1589,7 +1589,7 @@ button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;fo
 .pic .hd{margin-top:4px;padding:4px 8px;font-size:13px;border-color:#555;color:#aaa}
 .n{position:absolute;top:4px;left:6px;color:#fff;font-size:13px;mix-blend-mode:difference}
 small{color:#999;font-size:14px;line-height:1.5}
-.setw{display:flex;flex-direction:column}.setw>#about{order:11}.setw>#order{order:12}.setw>#pdfs{order:13}.setw>#names{order:14}.setw>#passages{order:21}.setw>#subtitles{order:22}.setw>#traduction{order:31}.setw>#report{order:32}.setw>#verif{order:33}.setw>#acces{order:34}.setw>#site{order:36}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
+.setw{display:flex;flex-direction:column}.setw>#about{order:11}.setw>#order{order:12}.setw>#pdfs{order:13}.setw>#names{order:14}.setw>#passages{order:21}.setw>#subtitles{order:22}.setw>#traduction{order:31}.setw>#report{order:32}.setw>#verif{order:33}.setw>#acces{order:34}#services{order:35}.setw>#site{order:36}.inl{display:inline-block;margin:0 1.2em .6em 0}button.lnk{all:unset;cursor:pointer;color:#999;text-decoration:underline;text-underline-offset:3px}.lang{font-size:15px}.lang a{color:inherit;margin:0 .15em;text-decoration:none;font-weight:normal}
 /* ---------- the frame: titles in Georgia, small words in sans serif; levels side by side, the - and the + slide from one to the next ---------- */
 :root{--m:clamp(18px,2.6vw,48px);--ez:cubic-bezier(.65,0,.35,1);--se:Georgia,'Times New Roman','Noto Serif KR','Nanum Myeongjo',serif}
 h1,h2,#secs button,.works .row>a,#order .row>a,header .hs{font-weight:normal;letter-spacing:0}
@@ -2105,6 +2105,10 @@ if ($slug || $site) {
     . '';
   /* Access, at the bottom: the password, the GitHub token, the Bunny key; each its own button */
   $acc = $_GET['acc'] ?? '';
+  /* the three services the site runs on */
+  echo '<section id="services"><h2>' . tr('Connected services', 'Services connectés', '연결된 서비스') . '</h2>';
+  foreach (['OVH' => 'https://www.ovh.com/manager/', 'GitHub' => 'https://github.com/' . REPO, 'Bunny' => 'https://dash.bunny.net/stream/644842/library/videos'] as $n_ => $u_) echo '<p><a class="lnk" href="' . $u_ . '" target="_blank" rel="noopener noreferrer">' . $n_ . ' ↗</a></p>';
+  echo '</section>';
   echo '<section id="acces"><h2>' . tr('Passwords and keys', 'Mots de passe et clés', '비밀번호와 키') . '</h2>'
     . ($acc === 'pw' ? '<p class="ok">' . tr('Password changed.', 'Mot de passe changé.', '비밀번호를 바꿨습니다.') . '</p>' : ($acc === 'token' ? '<p class="ok">' . tr('Token saved.', 'Jeton enregistré.', '토큰을 저장했습니다.') . '</p>' : ($acc === 'bunny' ? '<p class="ok">' . tr('Bunny key saved.', 'Clé Bunny enregistrée.', 'Bunny 키를 저장했습니다.') . '</p>' : '')))
     . (!empty($err) ? '<p class="msg">' . e($err) . '</p>' : '')
