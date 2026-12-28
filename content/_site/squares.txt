@@ -91,4 +91,4 @@ winter-time | 8 | 0.3125 | 0.5000
 winter-time | 7 | 0.7708 | 0.5000
 winter-time | 9 | 0.3063 | 0.5000
 winter-time | 12 | 0.1344 | 0.5000
-chollo-chollo | 7 | 0.2813 | 0.5000
+chollo-chollo | 7 | 0.4406 | 0.5000
