@@ -82,3 +82,4 @@ instant-karma | 3 | 0.2809 | 0.5000
 instant-karma | 4 | 0.6025 | 0.5000
 instant-karma | 1 | 0.4813 | 0.5000
 winter-time | 4 | 0.4635 | 0.5000
+winter-time | 1 | 0.3302 | 0.5000
