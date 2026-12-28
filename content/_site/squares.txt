@@ -79,3 +79,4 @@ a-room-of-quiet-contemplation | 17 | 0.5021 | 0.5000
 a-room-of-quiet-contemplation | 18 | 0.1750 | 0.5000
 a-room-of-quiet-contemplation | 27 | 0.5000 | 0.6661
 instant-karma | 3 | 0.2809 | 0.5000
+instant-karma | 4 | 0.6025 | 0.5000
