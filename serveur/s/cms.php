@@ -511,8 +511,8 @@ function ed_config($slug, $txt) { $EF = [];
     'play' => tr('Play', 'Lire', ''), 'pause' => 'Pause', 'len' => tr('Reel clip: ', 'Extrait de la reel : ', ''), 'save' => tr('Save', 'Enregistrer', ''), 'add' => tr('reel clip', 'extrait', ''), 'img' => 'image', 'loose' => tr('Without a moment: show it in the film, then click the picture: it is taken again at that exact frame. The cross removes it.', 'Sans moment : affiche-la dans le film, puis clique sur l’image : elle est refaite à cet instant précis. La croix la supprime.', ''), 'del' => tr('Remove', 'Retirer', ''), 'close' => tr('Close', 'Fermer', ''),
     'saving' => tr('Saving…', 'Enregistrement…', ''), 'saved' => tr('Saved.', 'Enregistré.', ''), 'err' => tr('It did not go through: try again.', 'Ça n’est pas passé : réessaie.', ''), 'leave' => tr('Not saved. Close anyway?', 'Pas enregistré. Fermer quand même ?', ''),
     'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
-/* a picture replaced or taken away is kept aside (img/_trash/<work>/), and its sizes are made again */
-function still_away($name, $file) { global $IMG; $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
+/* a picture replaced or taken away is erased for good (JJ, 28/12), with its sizes; a clip is still kept aside in img/_trash/<work>/ */
+function still_away($name, $file) { global $IMG; if (preg_match('/\.mp4$/i', $file)) { $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); } else $ok = @unlink("$IMG/$name/$file"); if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
 /* a thin light or coloured line left along an edge of a picture by its export: the sides that have one, with its width ['b' => 1]. Only proposed to JJ, never cut alone.
    A line is 1 to 4 rows from the edge, bright, even from one end to the other, and clearly unlike what lies just inside */
 function band_find($im) {
@@ -536,10 +536,9 @@ function band_open($f) { @ini_set('memory_limit', '1024M'); $z = @getimagesize($
   if (!imageistruecolor($im)) imagepalettetotruecolor($im);
   if ($z[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) { $o = (int)(@exif_read_data($f)['Orientation'] ?? 1); $a = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0; if ($a) $im = imagerotate($im, $a, 0); }
   return $im; }
-/* cuts the lines away for good; the picture as it was goes to img/_trash/<work>/, its moment in the film stays written in it */
+/* cuts the lines away for good (no copy is kept); the moment of the picture in the film stays written in it */
 function band_cut($name, $file) { global $IMG; $f = "$IMG/$name/$file"; $im = band_open($f); if (!$im) return false; $b = band_find($im); if (!$b) return false;
   $x = $b['l'] ?? 0; $y = $b['t'] ?? 0; $cut = imagecrop($im, ['x' => $x, 'y' => $y, 'width' => imagesx($im) - $x - ($b['r'] ?? 0), 'height' => imagesy($im) - $y - ($b['b'] ?? 0)]); if (!$cut) return false;
-  $keep = "$IMG/_trash/$name"; if (!is_dir($keep)) @mkdir($keep, 0755, true); if (!@copy($f, "$keep/" . date('Ymd-His') . "-$file")) return false;
   $tm = tm_read($f); $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION)); $tmp = "$f.tmp";
   if ($ext === 'png') { imagealphablending($cut, false); imagesavealpha($cut, true); $ok = imagepng($cut, $tmp, 6); } elseif ($ext === 'webp') { imagesavealpha($cut, true); $ok = imagewebp($cut, $tmp, 95); } else $ok = imagejpeg($cut, $tmp, 95);
   if (!$ok || !rename($tmp, $f)) { @unlink($tmp); return false; }
@@ -766,7 +765,7 @@ window.JJED=function(box,C){
   async function close(){ if(run) await run; if(dirty()) await save(); if(dirty()&&!confirm(T.leave)) return; clearTimeout(tmr); document.removeEventListener('keydown',key,true); removeEventListener('beforeunload',leave); document.removeEventListener('cmspart',part); shut(); v.pause(); if(h) h.destroy(); h=null; v.removeAttribute('src'); O=null; C.onclose&&C.onclose(again); }
   ['touchstart','touchend','click'].forEach(n=>box.addEventListener(n,e=>e.stopPropagation(),{passive:true}));   /* the gestures of the page (next work, close) are not for here */
   box.addEventListener('click',e=>{ if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b,.ed-i');
-    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.lo!=null){ if(!D()) return; v.pause(); const t_=Math.round(now()*1000)/1000, p={img:1,n:+d.lo,f:fi+1,t:t_,st:{f:fi+1,t:t_},mv:true}; pics.push(p); id=true; changed(); pick(p); } else if(d.lx!=null){ const n_=+d.lx; GONE.add(C.slug+':'+n_); del.push(n_); id=true; changed(); draw(); } else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
+    if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.lo!=null){ if(!D()) return; v.pause(); const t_=Math.round(now()*1000)/1000, p={img:1,n:+d.lo,f:fi+1,t:t_,st:{f:fi+1,t:t_},mv:true}; pics.push(p); id=true; changed(); pick(p); } else if(d.lx!=null){ if(!confirm('Supprimer définitivement cette image ?')) return; const n_=+d.lx; GONE.add(C.slug+':'+n_); del.push(n_); id=true; changed(); draw(); } else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
   /* a picture: the original file when this browser reads it (H.265 is not read everywhere), else the stream's best level, at the same time */
   const seek=(m,t)=>new Promise(ok=>{ const f=()=>{ m.removeEventListener('seeked',f); ok(); }; m.addEventListener('seeked',f); setTimeout(f,20000); m.currentTime=t; });
   const until=async(ok,ms)=>{ const e=Date.now()+ms; while(!ok()&&Date.now()<e) await new Promise(r=>setTimeout(r,150)); return ok(); };
@@ -1155,10 +1154,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         @ini_set('memory_limit', '1024M'); $tmp = (string)($_FILES['f']['tmp_name'] ?? ''); $im = $tmp !== '' && is_uploaded_file($tmp) ? @imagecreatefromstring((string)file_get_contents($tmp)) : false;
         if (!$im) $json(['ok' => false, 'msg' => tr('The picture did not arrive.', 'L’image n’est pas arrivée.', '')]);
         $n = (int)($_POST['n'] ?? 0); $old = null; $max = 0; foreach (pics($name) as $p) { $max = max($max, $p['n']); if ($n > 0 && $p['n'] === $n && $p['ext'] !== 'mp4') $old = $p; }
-        if ($old) { $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); if (!still_away($name, $old['file'])) $json(['ok' => false, 'msg' => tr('The server did not let the picture be replaced.', 'Le serveur n’a pas laissé remplacer l’image.', '')]); } else { $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
-        if ($old) sq_put($slug, $n, null);
+        if ($old) $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); else { $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
         if (!is_dir($dir)) @mkdir($dir, 0755, true); if (imagesx($im) > 3840) $im = imagescale($im, 3840);
-        $json(imagejpeg($im, "$dir/$to", 90) ? ['ok' => true, 'n' => $n, 'file' => $to] : ['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
+        $fail_ = fn() => $json(['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
+        if (!imagejpeg($im, "$dir/$to.new", 90)) { @unlink("$dir/$to.new"); $fail_(); }   /* the new one first: the old one is erased only when it is there */
+        if ($old) { if (!still_away($name, $old['file'])) { @unlink("$dir/$to.new"); $json(['ok' => false, 'msg' => tr('The server did not let the picture be replaced.', 'Le serveur n’a pas laissé remplacer l’image.', '')]); } sq_put($slug, $n, null); }
+        if (!rename("$dir/$to.new", "$dir/$to")) $fail_();
+        $json(['ok' => true, 'n' => $n, 'file' => $to]);
       }
       if ($a === 'trim') {                         /* a line along an edge of a film: hidden in the players of the site, the film on Bunny untouched */
         header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $g_ = (string)($_POST['g'] ?? '');
@@ -1186,7 +1188,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           $ok_ = !preg_match('/\.mp4$/i', $p['file']) && band_cut($name, $p['file']);
           if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => $ok_, 'msg' => $ok_ ? '' : tr('The picture could not be cut.', 'L’image n’a pas pu être recadrée.', '')], JSON_UNESCAPED_UNICODE); exit; }
         }
-        if ($p && !empty($_POST['del'])) {         /* the bin: the picture goes to img/_trash/<work>/, never erased; its star, eye and place in the film go with it */
+        if ($p && !empty($_POST['del'])) {         /* the bin: the picture is erased (a clip goes to img/_trash/<work>/); its star, eye and place in the film go with it */
           $film = false;
           if (!still_away($name, $p['file'])) $msg = tr('The server did not let the picture be removed.', 'Le serveur n’a pas laissé supprimer l’image.', '');
           elseif (!array_filter(all_pics($name), fn($x) => $x['key'] === $p['key'])) {   /* no other file holds the same number (a clip and a picture can share one) */
@@ -1557,7 +1559,7 @@ if ($slug || $site) {
         /* the pictures of the film in the order of the film (the first film, then the next); those without a known moment stay first, as numbered */
         $at_ = []; foreach (($EC['stills'] ?? []) as $w_) $at_[$w_['n']] = [$w_['f'], $w_['t']];
         usort($by_['grid'], fn($a, $b) => (($a['clip'] ? null : ($at_[$a['n']] ?? null)) ?? [0, 0]) <=> (($b['clip'] ? null : ($at_[$b['n']] ?? null)) ?? [0, 0])); ?>
-      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin moves the picture to img/_trash. Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est rangée dans img/_trash. Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
+      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin erases the picture for good. Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est supprimée définitivement. Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
       <div id="grid">
       <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
@@ -1580,7 +1582,7 @@ if ($slug || $site) {
       </script>
       </div>
       <script>
-      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove this picture?', 'Supprimer cette image ?', '이 이미지를 삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
+      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove for good?', 'Supprimer définitivement ?', '완전히 삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
         const say=(t,bad)=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=bad?1:.7; s.style.color=bad?'#ff6b60':''; s.style.fontSize=bad?'16px':'13px'; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,bad?12000:1800); };
         let q=Promise.resolve();   /* one at a time: each one is a new version of the same file */
         const send=(fg,k,v,back,done)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);

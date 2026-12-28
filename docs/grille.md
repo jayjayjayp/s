@@ -20,3 +20,5 @@ Ces règles valent pour toutes les œuvres. Le code qui les applique : `index.ht
 11. Une case carrée recadre l'image là où le carré a été posé dans le CMS (`content/_site/squares.txt`) ; ce choix passe avant le sujet trouvé par le serveur et avant l'axe. Il ne change ni la mise en page ni les affiches.
 
 Avant chaque envoi qui touche la grille : comparer toutes les œuvres avant/après (ordinateur densité 1 et 2, téléphone densité 3). Vide sur un bord, case étirée ou image hors axe : pas d'envoi. Une seule modification de grille par envoi.
+
+28/12 : depuis le CMS, une image supprimée, refaite ou recadrée est effacée pour de bon (plus de copie dans `img/_trash/`), à la demande de JJ. Les clips et les doublons écartés automatiquement y vont encore.
