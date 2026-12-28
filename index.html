@@ -1358,21 +1358,25 @@ function startEdit(h,at){ if(!page||!pen._j||editing) return; editing=h; $$('.pn
     at.appendChild(box);
     const k=el('span','pk'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.after(k); dock(k);
     ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
-    edSpec[0].focus(); return; }
+    edSpec[0].focus(); autoEdit(h,sy,ok,k,edSpec.slice()); return; }
   if(FIELDS[h].top){ const els=FIELDS[h].els(), box=el('div','ed edbox'); box.textContent=String(pen._j.f[h][LKEY(h)]||'').split('\n').filter(x=>x.trim()).join('\n\n');
     box.style.whiteSpace='pre-wrap'; box.contentEditable='plaintext-only'; if(box.contentEditable!=='plaintext-only') box.contentEditable='true';
     els[0].before(box); els.forEach(x=>x.style.display='none'); edTop={box,els}; edWas=[];
     const k=el('span','pk top'), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); at.appendChild(k);
     k.style.left=box.offsetLeft+'px'; k.style.top=(box.offsetTop-k.offsetHeight-6)+'px'; dock(k);
     ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
-    box.focus(); return; }
+    box.focus(); autoEdit(h,sy,ok,k,[box]); return; }
   edWas=FIELDS[h].els().map(x=>[x,x.innerHTML]);
   const F=FIELDS[h], raw=F.lines? String(pen._j.f[h][LKEY(h)]||'').split('\n') : null, asIs=raw&&raw.length===edWas.length;   /* a list: each line as the file has it */
   edWas.forEach(([x],i)=>{ x.classList.remove('rv','rvt'); x.textContent= asIs? raw[i] : srcOf(x); x.contentEditable='plaintext-only'; if(x.contentEditable!=='plaintext-only') x.contentEditable='true'; x.classList.add('ed'); });
   /* ✓ and × right beside the field, where its pencil was */
   const k=el('span','pk'+(F.top?' top':'')), ok=el('button','pok','✓'), no=el('button','pno','×'), sy=el('span','say'); k.contentEditable='false'; k.append(no,ok,sy); if(F.top){ const p0=edWas[0][0]; at.appendChild(k); k.style.left=p0.offsetLeft+'px'; k.style.top=(p0.offsetTop-k.offsetHeight-6)+'px'; } else at.after(k); dock(k);   /* a text: ✓ and × just above it; on a phone, above the keyboard */
   ok.addEventListener('click',e=>{ e.stopPropagation(); saveEdit(h,sy,ok); }); no.addEventListener('click',e=>{ e.stopPropagation(); stopEdit(true); });
-  (edWas.find(([x])=>x===at)||edWas[0])[0].focus(); }
+  (edWas.find(([x])=>x===at)||edWas[0])[0].focus(); autoEdit(h,sy,ok,k,edWas.map(([x])=>x)); }
+/* what was written saves by itself when the field is left (✓ does the same, × gives it up) */
+function autoEdit(h,sy,ok,k,els){ const text=()=>els.map(x=>x.innerText).join('\n'), was=text(), inside=n=>n&&(k.contains(n)||els.some(x=>x.contains(n)));
+  k.addEventListener('pointerdown',e=>e.preventDefault());
+  els.forEach(x=>x.addEventListener('focusout',()=>setTimeout(()=>{ if(editing!==h||!x.isConnected||inside(document.activeElement)||document.visibilityState==='hidden') return; if(text()===was) stopEdit(true); else saveEdit(h,sy,ok); },150))); }
 function stopEdit(back){ if(!editing) return; editing=null; undock(); if(page) $$('.pk',page).forEach(k=>k.remove());
   if(edSpec.length&&page){ const sp=$('.plan .ttl .sp',page); $$('.edspec',page).forEach(b=>b.remove()); if(sp) [...sp.children].forEach(n=>{ n.style.display=''; if(n.classList.contains('sptx')) n.replaceWith(...n.childNodes); }); edSpec=[]; }
   if(edTop){ edTop.box.remove(); edTop.els.forEach(x=>x.style.display=''); edTop=null; }

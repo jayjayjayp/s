@@ -595,7 +595,7 @@ window.JJED=function(box,C){
     +(C.onclose? '<button type="button" data-a="close" class="ed-x">'+T.close+'</button>' : '')+'</div>';
   const v=$('video'), tl=$('.ed-tl'), bs=$('.ed-bs'), ph=$('.ed-ph'), plus=$('.ed-add'), tip=$('.ed-tip'), tm=$('.ed-t'), msg=$('.ed-msg');
   /* several timelines on one page (inside the CMS): what one changes, the others take, so that a Save never writes over it */
-  const S=C.share, take=s=>{ if(!box.isConnected){ S.all.delete(take); return; } rows=s.rows; pics=s.pics; del=s.del; pd=s.pd; id=s.id; if(!rows.includes(sel)&&!pics.includes(sel)) sel=null; $('.ed-save').hidden=!dirty(); draw(); };
+  const S=C.share, take=s=>{ if(!box.isConnected){ S.all.delete(take); return; } rows=s.rows; pics=s.pics; del=s.del; pd=s.pd; id=s.id; if(!rows.includes(sel)&&!pics.includes(sel)) sel=null; draw(); };
   const tell=()=>{ if(!S) return; S.last={rows,pics,del,pd,id}; S.all.forEach(f=>{ if(f!==take) f(S.last); }); };
   let armed=!C.quiet; const arm=e=>{ if(C.quiet) armed=box.contains(e.target); }; document.addEventListener('pointerdown',arm,true);   /* several on a page: the keys are for the last one touched */
   const say=t=>{ msg.textContent=t||''; }, D=()=>v.duration>0&&isFinite(v.duration)? v.duration : 0, last=()=>Math.max(0,D()-L-.1), dirty=()=>pd||id;
@@ -620,7 +620,10 @@ window.JJED=function(box,C){
   function draw(){ const d=D(); bs.innerHTML=''; const x='<button type="button" aria-label="'+T.del+'" title="'+T.del+'">×</button>';
     if(d) rows.concat(pics).forEach(r=>{ if(r.f-1!==fi) return; const e=document.createElement('div'); e.className=(r.img? 'ed-i' : 'ed-b')+(r===sel?' on':''); e._r=r; e.title=fmt(r.t)+(r.img&&r.n? ' · '+r.n : ''); e.style.left=r.t/d*100+'%'; if(!r.img) e.style.width=Math.min(L,d-r.t)/d*100+'%'; e.innerHTML=x; bs.appendChild(e); });
     box.querySelectorAll('.ed-fs button').forEach(b=>{ const i=+b.dataset.f, n=l=>l.filter(r=>r.f-1===i).length||'', s=b.querySelectorAll('sup'); b.classList.toggle('on',i===fi); s[0].textContent=n(rows); s[1].textContent=n(pics); }); place(); }
-  const changed=()=>{ $('.ed-save').hidden=!dirty(); if(dirty()) say(''); tell(); };
+  /* every change saves by itself: the passages almost at once, the pictures of the film after a pause (each one is taken again from the film) */
+  let tmr=0, chain=Promise.resolve();
+  const later_=()=>{ clearTimeout(tmr); if(dirty()) tmr=setTimeout(()=>{ if(G||busy){ later_(); return; } save(); },id? 3500 : 900); };
+  const changed=()=>{ $('.ed-save').hidden=true; if(dirty()) say(''); tell(); later_(); };
   const pick=r=>{ sel=r; loopS=r.img? null : r.t; draw(); if(r.img){ v.pause(); scrub(r.t); } else { want=null; v.currentTime=r.t; play(); } };
   const drop=r=>{ if(r.img){ pics=pics.filter(x=>x!==r); if(r.n) del.push(r.n); id=true; } else { rows=rows.filter(x=>x!==r); pd=true; } if(sel===r){ sel=null; loopS=null; } changed(); draw(); };
   const add=t=>{ const r={t:r2(Math.max(0,Math.min(last(),t))),f:fi+1,clip:'',pos:'',noir:false}; rows.push(r); pd=true; changed(); pick(r); };
@@ -638,7 +641,7 @@ window.JJED=function(box,C){
     e.preventDefault(); e.stopImmediatePropagation(); };
   const leave=e=>{ if(dirty()&&box.isConnected){ e.preventDefault(); e.returnValue=''; } }, part=()=>{ if(!box.offsetParent) v.pause(); };
   document.addEventListener('keydown',key,true); addEventListener('beforeunload',leave); document.addEventListener('cmspart',part);
-  function close(){ if(dirty()&&!confirm(T.leave)) return; document.removeEventListener('keydown',key,true); removeEventListener('beforeunload',leave); document.removeEventListener('cmspart',part); v.pause(); if(h) h.destroy(); h=null; v.removeAttribute('src'); O=null; C.onclose&&C.onclose(again); }
+  async function close(){ if(busy) return; if(dirty()) await save(); if(dirty()&&!confirm(T.leave)) return; clearTimeout(tmr); document.removeEventListener('keydown',key,true); removeEventListener('beforeunload',leave); document.removeEventListener('cmspart',part); v.pause(); if(h) h.destroy(); h=null; v.removeAttribute('src'); O=null; C.onclose&&C.onclose(again); }
   ['touchstart','touchend','click'].forEach(n=>box.addEventListener(n,e=>e.stopPropagation(),{passive:true}));   /* the gestures of the page (next work, close) are not for here */
   box.addEventListener('click',e=>{ if(busy) return; if(e.target.closest('.ed-v')){ toggle(); return; } const b=e.target.closest('button'); if(!b) return; const d=b.dataset, band=b.closest('.ed-b,.ed-i');
     if(band) drop(band._r); else if(d.a==='add') add(now()); else if(d.a==='img') pick(addPic(now())); else if(d.f!=null){ sel=null; load(+d.f,0); } else if(d.a==='play') toggle(); else if(d.a==='save') save(); else if(d.a==='close') close(); });
@@ -656,17 +659,20 @@ window.JJED=function(box,C){
       if(v.videoHeight!==H){ h.currentLevel=top; await seek(v,t); await until(()=>v.videoHeight===H,10000); await seek(v,t); } }
     await until(()=>v.readyState>=2,10000); return grab(v); }
   const post=async(a,o)=>{ const f=new FormData(); f.append('k',C.k); f.append('a',a); Object.entries(o).forEach(([k,x])=>x instanceof Blob? f.append(k,x,'still.jpg') : f.append(k,x)); const r=await fetch(U+'?w='+encodeURIComponent(C.slug),{method:'POST',body:f,credentials:'same-origin'}); const j=await r.json(); if(!j.ok) throw new Error(j.msg||T.err); return j; };
-  async function save(){ if(busy) return; busy=true; v.pause(); loopS=null; sel=null; draw(); box.classList.add('busy'); say(T.saving); let bad='';
-    try{ if(pd){ rows.sort((a,b)=>a.f-b.f||a.t-b.t); await post('passages',{rows:JSON.stringify(rows)}); pd=false; }
+  /* passages alone: sent without stopping the film or the hands */
+  const sendRows=()=>chain=chain.then(async()=>{ if(!pd) return; pd=false; say(T.saving); try{ await post('passages',{rows:JSON.stringify(rows.slice().sort((a,b)=>a.f-b.f||a.t-b.t))}); $('.ed-save').hidden=true; say(T.saved); }catch(e){ pd=true; $('.ed-save').hidden=false; say((e&&e.message)||T.err); } tell(); });
+  async function save(){ if(busy) return; clearTimeout(tmr); if(!id) return sendRows(); busy=true; const kept=sel; v.pause(); loopS=null; sel=null; draw(); box.classList.add('busy'); say(T.saving); let bad='';
+    try{ await chain; if(pd){ rows.sort((a,b)=>a.f-b.f||a.t-b.t); await post('passages',{rows:JSON.stringify(rows)}); pd=false; }
       if(id){ const todo=pics.filter(p=>!p.n||p.mv).sort((a,b)=>a.f-b.f||a.t-b.t); let i=0;
         for(const p of todo){ say(T.taking+' '+(++i)+' / '+todo.length); let c=null; try{ c=await fromOrig(C.films[p.f-1].g,p.t); }catch(e){} if(!c) try{ c=await fromStream(p.f-1,p.t); }catch(e){ throw new Error(T.noRead); }
           const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93)), j=await post('still',{f:b,n:p.n||0}); p.n=j.n; p.mv=false; again=true; }
         say(T.saving); await post('stills',{rows:JSON.stringify(pics.map(p=>({n:p.n,g:C.films[p.f-1].g,t:p.t}))),del:JSON.stringify(del)}); if(del.length) again=true; del=[]; id=false;
         if(again) for(let n=0;n<40;n++){ say(T.prep); let j=null; try{ j=await (await fetch(U.replace(/cms\.php$/,'prepare.php')+'?json=1',{cache:'no-store'})).json(); }catch(e){} if(!j||!(j.pending>0)) break; } } }
     catch(e){ bad=(e&&e.message)||T.err; }
-    busy=false; box.classList.remove('busy'); $('.ed-save').hidden=!dirty(); draw(); say(bad||T.saved); tell(); }
+    busy=false; box.classList.remove('busy'); $('.ed-save').hidden=!(bad&&dirty()); if(kept&&(rows.includes(kept)||pics.includes(kept))&&kept.f-1===fi) sel=kept; draw(); if(sel&&sel.img) scrub(sel.t); say(bad||T.saved); tell(); }
   /* ?take=1:50,2:8.5 (film:seconds) in the address: these moments put in red by themselves, to look at before Save */
   (new URLSearchParams(location.search).get('take')||'').split(',').map(x=>x.split(':').map(Number)).forEach(([f,t])=>{ if(C.films[f-1]&&C.films[f-1].g&&t>=0) addPic(t,f); });
+  clearTimeout(tmr);   /* ?take= is only for looking: nothing leaves by itself */
   if(S){ S.all.add(take); if(S.last) take(S.last); }
   load(fi,C.t||0); return {close}; };
 const JJEDCSS=`.jjed{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow-x:clip;text-align:left}.jjed [hidden]{display:none!important}.jjed small{font-size:13px;color:#999}
@@ -936,6 +942,8 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   if ($a === 'save' && ($slug || in_array($site, ['site', 'names', 'subtitles', 'portfolio', 'cv', 'passages'], true))) {
     $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
     $msg = write_file($path, (string)$_POST['text'], (string)$_POST['sha'] ?: null, 'CMS: ' . ($slug ?: $site));
+    if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* saved by itself: the new version's fingerprint goes back for the next one */
+      $sh_ = json_decode((string)@file_get_contents("$CACHE/shas.json"), true) ?: []; echo json_encode($msg ? ['ok' => false, 'msg' => $msg] : ['ok' => true, 'sha' => $sh_[$path] ?? ''], JSON_UNESCAPED_UNICODE); exit; }
     if (!$msg) { header('Location: cms.php?' . ($slug ? "w=$slug" : "site=$site") . '&ok=1'); exit; }
   }
   if ($a === 'new') {
@@ -1326,7 +1334,7 @@ if ($slug || $site) {
       if ($EC = ed_config($slug, $txt)) echo '<section class="sec" id="film"><h2>Film</h2><div id="ed"></div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>';
       echo '<section class="sec" id="pictures"><h2>' . tr('Pictures', 'Images', '이미지') . '</h2>'; ?>
       <form method="post" enctype="multipart/form-data" id="up"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="upload">
-      <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4"><button><?= tr('Add', 'Ajouter', '추가') ?></button>
+      <input type="file" name="f[]" multiple accept="image/jpeg,image/png,image/webp,video/mp4" onchange="this.form.requestSubmit()">
       <br><small><?= tr('JPG, PNG, WebP or short MP4. Every size is made by itself.', 'JPG, PNG, WebP ou petit MP4. Toutes les tailles se font seules.', 'JPG, PNG, WebP 또는 짧은 MP4. 모든 크기가 자동으로 만들어집니다.') ?></small></form>
       <p id="prep" class="ok"></p>
       <script>
@@ -1744,7 +1752,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
   const say=(t,keep)=>{ if(!st) return; st.textContent=t; st.style.opacity=1; clearTimeout(hide); if(!keep) hide=setTimeout(()=>{ st.style.opacity=0; },2200); };
   const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|fire_go|still|stills)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
   document.querySelectorAll('#page iframe').forEach(f=>f.addEventListener('load',()=>{ try{ wrap(f.contentWindow); }catch(e){} }));
-  const F=[...document.querySelectorAll('form.fields')].find(f=>f.querySelector('input[name=a][value=fields]')), G=[...document.querySelectorAll('#cont form')].filter(f=>f!==F&&/^(names|subs|about|passlen|report)$/.test((f.querySelector('input[name=a]')||{}).value||'')), jobs=[], post=(fd)=>fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin',keepalive:true});
+  const F=[...document.querySelectorAll('form.fields')].find(f=>f.querySelector('input[name=a][value=fields]')), G=[...document.querySelectorAll('#cont form')].filter(f=>f!==F&&/^(names|subs|about|passlen|report|verif|save)$/.test((f.querySelector('input[name=a]')||{}).value||'')), jobs=[], post=(fd)=>fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin',keepalive:true});
   if(F){ F.dataset.auto=1; F.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); }); F.querySelector('.bar button').hidden=true;
     const vals=()=>{ const m={}; new FormData(F).forEach((v,k)=>{ if(/^f\[/.test(k)) m[k]=String(v); }); return m; }, films=()=>[...F.querySelectorAll('#films .film')].map(r=>[r.querySelector('[name="fbo[]"]'),r.querySelector('[name="fb[]"]')]), fkey=()=>films().map(([a,b])=>a.value+'='+b.value.trim()).filter(x=>x!=='=').join('\n');
     let was=vals(), fk=fkey(), wb=films().map(x=>x[1].value).join(' '), force={};
@@ -1756,8 +1764,13 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
         if(!c){ delete F.dataset.dirty; return ''; } say(T.ing,1); force={}; let j=null; try{ j=await (await post(fd)).json(); }catch(e){ j={ok:false}; }
         if(j.ok){ for(const k in now) was[k]=now[k]; if(fl){ fl.forEach(([a],i)=>{ a.value=i+1; }); wb=j.fb; fk=fkey()===fl.map((x,i)=>(i+1)+'='+x[1].value.trim()).join('\n')? fkey() : ''; } delete F.dataset.dirty; say(T.ok); return ''; }
         force=Object.assign({},fc,force); if(n===3) return j.msg||T.no; await new Promise(r=>setTimeout(r,1300)); } }); }
-  G.forEach(N=>{ N.dataset.auto=1; const b=[...N.querySelectorAll('button')].filter(b=>b.type==='submit'); if(b.length===1) b[0].hidden=true; const key=()=>new URLSearchParams(new FormData(N)).toString(); let k0=key(); N.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); });
-    jobs.push(async()=>{ const k=key(); if(k===k0) return ''; say(T.ing,1); try{ const r=await post(new FormData(N)); const d=new DOMParser().parseFromString(await r.text(),'text/html'), m=r.redirected? null : d.querySelector('#cont>.msg'); if(!r.ok||m) return m? m.textContent : T.no; k0=k; delete N.dataset.dirty; say(T.ok); return ''; }catch(e){ return T.no; } }); });
+  G.forEach(N=>{ N.dataset.auto=1; [...N.querySelectorAll('button')].filter(b=>b.type==='submit'&&!b.name&&!b.hasAttribute('form')).forEach(b=>b.hidden=true); const key=()=>new URLSearchParams(new FormData(N)).toString(); let k0=key(); N.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); });
+    jobs.push(async()=>{ const k=key(); if(k===k0) return ''; say(T.ing,1); try{ const fd=new FormData(N), mine=N.querySelector('input[name=sha]'); if(mine){ fd.set('ajax','1'); const a=await (await post(fd)).json(); if(!a.ok) return a.msg||T.no; mine.value=a.sha; const was=new URLSearchParams(k); was.set('sha',a.sha); k0=was.toString(); delete N.dataset.dirty; say(T.ok); return ''; } const r=await post(fd); const d=new DOMParser().parseFromString(await r.text(),'text/html'), m=r.redirected? null : d.querySelector('#cont>.msg'); if(!r.ok||m) return m? m.textContent : T.no; k0=k; delete N.dataset.dirty; say(T.ok); return ''; }catch(e){ return T.no; } }); });
+  [...document.querySelectorAll('#cont form')].filter(f=>/^(bunnykey|deepl|fire_set|token)$/.test((f.querySelector(':scope>input[name=a]')||{}).value||'')&&f.querySelector('input[type=password]')).forEach(f=>{
+    const boxes=()=>[...f.querySelectorAll('input:not([type=hidden])')], filled=()=>boxes().filter(x=>x.value.trim()), send=()=>{ if(f.dataset.sent||!filled().length) return; f.dataset.sent=1; f.requestSubmit(); };
+    [...f.querySelectorAll('button')].filter(b=>b.type==='submit'&&!b.name&&!b.hasAttribute('form')&&!b.classList.contains('lnk')).forEach(b=>b.hidden=true);
+    f.addEventListener('paste',()=>setTimeout(()=>{ if(filled().length===boxes().length) send(); },150));
+    f.addEventListener('focusout',e=>{ if(!f.contains(e.relatedTarget)) setTimeout(()=>{ if(!f.contains(document.activeElement)) send(); },150); }); });
   const all=()=>{ clearTimeout(tm); q=q.then(async()=>{ for(const j of jobs){ const m=await j(); if(m) say(m,1); } }); return q; }, run=ms=>{ clearTimeout(tm); if(ms) tm=setTimeout(all,ms); else all(); };
   CMS.flush=all; [F,...G].forEach(f=>{ if(!f) return; f.addEventListener('input',()=>run(2500)); f.addEventListener('change',()=>run(80)); f.addEventListener('click',e=>{ if(e.target.closest('.fm,.hv')) run(300); }); }); addEventListener('pagehide',()=>all());
   if(un) un.addEventListener('click',async()=>{ if(un.disabled) return; un.disabled=true; await all(); const fd=new FormData(); fd.set('k',un.dataset.k); fd.set('a','undo'); say(T.ing,1); let j=null; try{ j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); }catch(e){} un.disabled=false;
