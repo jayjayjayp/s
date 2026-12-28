@@ -57,4 +57,4 @@ IMAGES
 from-the-hands
 
 HIDE
-6, 14, 16
+14, 16
