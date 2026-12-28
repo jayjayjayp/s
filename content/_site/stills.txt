@@ -3,7 +3,6 @@ a-room-of-quiet-contemplation | 15 | 248ccdbb-4c4f-4d2b-8163-4e34a879833d | 50
 a-room-of-quiet-contemplation | 16 | 248ccdbb-4c4f-4d2b-8163-4e34a879833d | 114
 a-room-of-quiet-contemplation | 17 | 248ccdbb-4c4f-4d2b-8163-4e34a879833d | 147
 a-room-of-quiet-contemplation | 18 | 248ccdbb-4c4f-4d2b-8163-4e34a879833d | 202
-a-room-of-quiet-contemplation | 19 | 248ccdbb-4c4f-4d2b-8163-4e34a879833d | 234
 a-room-of-quiet-contemplation | 20 | 248ccdbb-4c4f-4d2b-8163-4e34a879833d | 290
 a-room-of-quiet-contemplation | 21 | d152ba78-d349-4e2f-84d9-13b70a24fbab | 6
 a-room-of-quiet-contemplation | 22 | d152ba78-d349-4e2f-84d9-13b70a24fbab | 18
