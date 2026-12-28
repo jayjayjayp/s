@@ -60,10 +60,13 @@ function latest() { $h = head_sha(); $j = json_decode((string)get('https://api.g
   if (is_array($j) && preg_match('/^[0-9a-f]{40}$/', $j['sha'] ?? '') && (!$h || $h === $j['sha'])) return [$j['sha'], $j['commit']['committer']['date'] ?? '', strtok((string)($j['commit']['message'] ?? ''), "\n")];
   return [$h, '', '']; }
 /* the files of one version, all checked; an error message instead if one of them is not right */
+/* what an update is doing, step by step, for the tooltip of the update sign in the CMS */
+function step($k, $run = null) { global $CACHE; $f = "$CACHE/maj-steps.json"; $j = $run === null ? json_decode((string)@file_get_contents($f), true) : null;
+  if (!is_array($j)) $j = ['run' => (string)$run, 'steps' => []]; $j['steps'][] = [$k, round(microtime(true), 2)]; @file_put_contents($f, json_encode($j), LOCK_EX); }
 function fetch_all($sha) {
   $out = [];
   foreach (FILES as $f) {
-    $code = get('https://raw.githubusercontent.com/' . REPO . "/$sha/" . DIR . $f, $len);
+    step("get:$f"); $code = get('https://raw.githubusercontent.com/' . REPO . "/$sha/" . DIR . $f, $len);
     if ($code === null) return "$f : " . tr('GitHub did not answer.', "GitHub n'a pas répondu.", 'GitHub이 응답하지 않았습니다.');
     if ($len !== null && strlen($code) !== $len) return "$f : " . tr('the file arrived incomplete.', 'fichier arrivé incomplet.', '파일이 다 오지 않았습니다.');
     if (strlen($code) < 200 || strlen($code) > 2000000) return "$f : " . tr('unusual size (', 'taille anormale (', '크기가 이상합니다 (') . strlen($code) . tr(' bytes).', ' octets).', '바이트).');
@@ -82,9 +85,9 @@ function put($path, $code) { $tmp = $path . '.maj-' . bin2hex(random_bytes(4)); 
 function healthy() {
   $base = 'https://jjpo.us' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/';   /* a fixed host: never one that a visitor's request names */
   $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us maj\r\n", 'timeout' => 40], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
-  $j = json_decode((string)@file_get_contents($base . 'content.php?maj=' . time(), false, $ctx), true);
+  step('chk:content'); $j = json_decode((string)@file_get_contents($base . 'content.php?maj=' . time(), false, $ctx), true);
   if (!is_array($j) || empty($j['works'])) return tr('content.php no longer gives the data of the site.', 'content.php ne donne plus les données du site.', 'content.php가 사이트 데이터를 더 이상 주지 않습니다.');
-  $h = (string)@file_get_contents($base . 'index.php?maj=' . time(), false, $ctx);
+  step('chk:index'); $h = (string)@file_get_contents($base . 'index.php?maj=' . time(), false, $ctx);
   if (strpos($h, 'CONTENT_DATA') === false) return tr('index.php no longer gives the page.', 'index.php ne donne plus la page.', 'index.php가 페이지를 더 이상 주지 않습니다.');
   return '';
 }
@@ -109,9 +112,9 @@ function drop($dir) { foreach (glob("$dir/*") ?: [] as $x) @unlink($x); @rmdir($
 function install($sha, $m, $how) {
   global $HERE, $BAK; $new = fetch_all($sha);
   if (is_string($new)) { logit($how, $sha, $m, $new); return tr('Nothing was replaced. ', "Rien n'a été remplacé. ", '아무것도 바뀌지 않았습니다. ') . $new; }
-  $dir = keep_current();
+  step('keep'); $dir = keep_current();
   if (!$dir) { logit($how, $sha, $m, 'no copy'); return tr('Nothing was replaced: I could not keep a copy of the current files.', "Rien n'a été remplacé : je n'ai pas pu garder une copie des fichiers actuels.", '아무것도 바뀌지 않았습니다. 지금 파일의 사본을 남기지 못했습니다.'); }
-  $done = 0; foreach ($new as $f => $code) { if (!put("$HERE/$f", $code)) break; $done++; }
+  step('write'); $done = 0; foreach ($new as $f => $code) { if (!put("$HERE/$f", $code)) break; $done++; }
   $bad = $done < count($new) ? tr('a file could not be written.', "un fichier n'a pas pu être écrit.", '파일 하나를 쓰지 못했습니다.') : healthy();
   if ($bad) { restore($dir); drop($dir); logit($how, $sha, $m, $bad); return tr('The update was cancelled and the previous version put back: ', "La mise à jour a été annulée et l'ancienne version remise : ", '업데이트를 취소하고 이전 버전으로 되돌렸습니다. ') . $bad; }
   file_put_contents("$BAK/version.json", json_encode(['sha' => $sha, 'at' => date('c'), 'msg' => $m], JSON_UNESCAPED_UNICODE));
@@ -136,6 +139,8 @@ function refresh_copies($sha) { global $CACHE;
 /* maj.php?auto: called by GitHub at each new version (with push) or by content.php, without being signed in. It can only take the last version
    of GitHub, checked, and never the PHP files while the updates are paused. A call with push must name a version that exists and was not
    the last one named. No limit per hour (JJ, 28/12). */
+if (isset($_GET['progress']) && signed_in()) { header('Content-Type: application/json; charset=utf-8'); $j = json_decode((string)@file_get_contents("$CACHE/maj-steps.json"), true);
+  echo json_encode((is_array($j) ? $j : ['run' => '', 'steps' => []]) + ['now' => round(microtime(true), 2)]); exit; }
 if (isset($_GET['auto'])) {
   header('Content-Type: text/plain; charset=utf-8'); ignore_user_abort(true); @set_time_limit(120); prepare_bak();
   $lock = @fopen("$BAK/auto.lock", 'c'); if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit('busy');
@@ -160,7 +165,7 @@ if (signed_in() && $_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!hash_equals(csrf(), (string)($_POST['k'] ?? ''))) { http_response_code(403); exit(tr('This form has expired: reload the page.', 'Formulaire expiré : recharge la page.', '양식이 만료되었습니다. 페이지를 새로고침해 주세요.')); }
   @set_time_limit(120); prepare_bak(); $do = (string)($_POST['do'] ?? '');
   if ($do === 'latest' && isset($_GET['json'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');   /* the update sign of the CMS */
-    [$sha, $when, $mm] = latest(); if (!$sha) { echo json_encode(['ok' => false, 'msg' => tr('GitHub did not answer: try again.', 'GitHub n’a pas répondu : réessaie.', 'GitHub 응답 없음: 다시 시도해 주세요.')]); exit; }
+    step('ask', preg_replace('/\D/', '', (string)($_POST['run'] ?? ''))); [$sha, $when, $mm] = latest(); if (!$sha) { echo json_encode(['ok' => false, 'msg' => tr('GitHub did not answer: try again.', 'GitHub n’a pas répondu : réessaie.', 'GitHub 응답 없음: 다시 시도해 주세요.')]); exit; }
     $have = installed(); if (($have['sha'] ?? '') === $sha) { echo json_encode(['ok' => true, 'same' => true]); exit; }
     $r = install($sha, $mm, 'manual'); echo json_encode($r === '' ? ['ok' => true, 'sha' => substr($sha, 0, 7)] : ['ok' => false, 'msg' => $r], JSON_UNESCAPED_UNICODE); exit; }
   if ($do === 'update' && preg_match('/^[0-9a-f]{40}$/', (string)($_POST['sha'] ?? ''))) {
