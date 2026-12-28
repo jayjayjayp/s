@@ -267,17 +267,54 @@ function fire_due() { $f = fire_state(); $q = false; foreach (tr_state() as $v) 
   if ($ch > $last) return max(0, $ch + 120 - $now);                                   /* a change not yet announced: two minutes after it */
   if (empty($f['retry']) && $now - $last >= 900) return 0;                          /* still waiting a quarter of an hour later: once more */
   return -1; }
-/* what each save replaced, the last twenty, for the Undo of the header (cache/undo.json): path => [the text before, the version written] */
-function undo_state() { global $CACHE; return json_decode((string)@file_get_contents("$CACHE/undo.json"), true) ?: []; }
-function undo_was($path, $sha) { global $CACHE; if (!$sha) return null; $c = (string)@file_get_contents("$CACHE/$path"); return $c !== '' && sha1('blob ' . strlen($c) . "\0" . $c) === $sha ? $c : (function () use ($path, $sha) { [$t, $x] = read_file($path); return $x === $sha ? $t : null; })(); }
-function undo_keep($msg, $files) { global $CACHE; if (!empty($GLOBALS['NOUNDO'])) return; $files = array_filter($files, fn($f) => $f[0] !== null); if (!$files) return;
-  $u = undo_state(); $u[] = ['t' => time(), 'msg' => $msg, 'files' => $files]; put_whole("$CACHE/undo.json", json_encode(array_slice($u, -20), JSON_UNESCAPED_UNICODE)); }
+/* ---------- history: the last ten actions of JJ, each with what it changed (the texts on GitHub and the pictures on the server), for Undo and Redo ----------
+   cache/history.json: done, redo. An action: t, msg, slug, open, texts: path => [before, after], pics: path under img/ => [before, after], each [sha1, sha1 without the moment, date] or null (no file).
+   The pictures themselves are in cache/hist/<sha1>, erased when no action of the history needs them any more */
+const HIST = 10;
+function hist_load() { global $CACHE; $h = json_decode((string)@file_get_contents("$CACHE/history.json"), true); return ['done' => $h['done'] ?? [], 'redo' => $h['redo'] ?? []]; }
+function hist_bare($b) { return sha1(substr($b, 0, 2) === "\xFF\xD8" && function_exists('tm_strip') ? tm_strip($b) : $b); }
+function hist_state($rel) { global $CACHE, $IMG; $f = "$IMG/$rel"; clearstatcache(true, $f); if (!is_file($f)) return null; $b = (string)file_get_contents($f); $s = sha1($b); $k = "$CACHE/hist/$s";
+  if (!is_file($k) && !put_whole($k, $b)) return false; return [$s, hist_bare($b), filemtime($f)]; }
+/* to call BEFORE a picture or a clip is written, renamed or erased */
+function hist_pic($f) { global $IMG; if (empty($GLOBALS['HIST_ON']) || strpos($f, "$IMG/") !== 0) return; $rel = substr($f, strlen($IMG) + 1);
+  if (!array_key_exists($rel, $GLOBALS['HIST']['pics'])) { @ini_set('memory_limit', '1024M'); $s = hist_state($rel); if ($s !== false) $GLOBALS['HIST']['pics'][$rel] = $s; } }
+function hist_text($path, $before, $after, $msg) { if (empty($GLOBALS['HIST_ON']) || $before === null) return; $x = &$GLOBALS['HIST']['texts'];
+  if (!isset($x[$path])) $x[$path] = [$before, $after]; else $x[$path][1] = $after; if ($GLOBALS['HIST']['msg'] === '') $GLOBALS['HIST']['msg'] = $msg; }
+/* one request is one action; the pictures taken from a film come in several requests ('still', then 'stills'), which make one action together */
+function hist_begin($a, $slug) { $GLOBALS['HIST_ON'] = true; $GLOBALS['HIST'] = ['a' => $a, 'slug' => $slug, 'msg' => '', 'texts' => [], 'pics' => []]; register_shutdown_function('hist_end'); }
+function hist_end() { global $CACHE; if (empty($GLOBALS['HIST_ON'])) return; $GLOBALS['HIST_ON'] = false; $n = $GLOBALS['HIST']; $pics = [];
+  foreach ($n['pics'] as $rel => $was) { $now = hist_state($rel); if ($now !== false && ($was[0] ?? '') !== ($now[0] ?? '')) $pics[$rel] = [$was, $now]; }
+  $texts = array_filter($n['texts'], fn($x) => $x[0] !== $x[1]); $film = in_array($n['a'], ['still', 'stills'], true);
+  $lk = @fopen("$CACHE/history.lock", 'c'); if ($lk) flock($lk, LOCK_EX); $h = hist_load(); $k = count($h['done']) - 1; $last = $k >= 0 ? $h['done'][$k] : null;
+  $join = $film && $last && !empty($last['open']) && $last['slug'] === $n['slug'] && time() - $last['t'] < 600;
+  if (!$pics && !$texts) { if ($join && $n['a'] === 'stills') { $h['done'][$k]['open'] = false; put_whole("$CACHE/history.json", json_encode($h, JSON_UNESCAPED_UNICODE)); } return; }
+  $e = $join ? $last : ['t' => time(), 'msg' => '', 'slug' => $n['slug'], 'open' => false, 'texts' => [], 'pics' => []];
+  foreach ($texts as $p => $x) $e['texts'][$p] = [isset($e['texts'][$p]) ? $e['texts'][$p][0] : $x[0], $x[1]];
+  foreach ($pics as $p => $x) $e['pics'][$p] = [array_key_exists($p, $e['pics']) ? $e['pics'][$p][0] : $x[0], $x[1]];
+  $e['t'] = time(); $e['open'] = $n['a'] === 'still'; if ($n['msg'] !== '') $e['msg'] = $n['msg']; if ($e['msg'] === '') $e['msg'] = 'CMS: ' . $n['slug'] . ' pictures';
+  if ($join) $h['done'][$k] = $e; else $h['done'][] = $e;
+  $h['done'] = array_slice($h['done'], -HIST); $h['redo'] = [];   /* something new done: what was undone cannot be done again */
+  hist_save($h); }
+function hist_save($h) { global $CACHE; if (!put_whole("$CACHE/history.json", json_encode($h, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))) return;
+  $used = []; foreach (array_merge($h['done'], $h['redo']) as $e) foreach ($e['pics'] ?? [] as $x) foreach ($x as $s) if ($s) $used[$s[0]] = 1;
+  foreach (glob("$CACHE/hist/*") ?: [] as $f) if (!isset($used[basename($f)]) && time() - filemtime($f) > 900) @unlink($f); }   /* not the ones just copied by a request still running */
+/* one action taken back ($back) or done again. Nothing is touched if anything was changed since by another way. Returns '' or why not */
+function hist_apply($e, $back) { global $CACHE, $IMG; $from = $back ? 1 : 0; $to = 1 - $from; $files = []; $expect = [];
+  $since = tr('This was changed since: it cannot be undone.', 'Ça a été modifié depuis : impossible de l’annuler.', '');
+  foreach ($e['pics'] as $rel => $x) { $f = "$IMG/$rel"; clearstatcache(true, $f); $cur = is_file($f) ? hist_bare((string)file_get_contents($f)) : null;
+    if ($cur !== ($x[$from][1] ?? null)) return $since . ' (' . basename($rel) . ')'; if ($x[$to] && !is_file("$CACHE/hist/" . $x[$to][0])) return tr('The old picture is no longer there.', 'L’ancienne image n’est plus là.', ''); }
+  foreach ($e['texts'] as $p => $x) { [$t, $sha] = read_file($p); if ($t !== $x[$from]) { usleep(1200000); [$t, $sha] = read_file($p); } if ($t !== $x[$from]) return $since . ' (' . $p . ')'; $files[$p] = $x[$to]; $expect[$p] = $sha; }
+  if ($files) { $er = write_files($files, 'CMS: ' . ($back ? 'undo' : 'redo') . ' ' . preg_replace('/^CMS: /', '', $e['msg']), $expect); if ($er) return $er; }
+  foreach ($e['pics'] as $rel => $x) { $f = "$IMG/$rel"; $s = $x[$to];
+    if (!$s) @unlink($f); else { @mkdir(dirname($f), 0755, true); if (!put_whole($f, (string)file_get_contents("$CACHE/hist/" . $s[0]))) return tr('The server could not write the picture back.', 'Le serveur n’a pas pu réécrire l’image.', ''); @chmod($f, 0644); @touch($f, $s[2]); }
+    if (preg_match('#^([^/]+)/(.+)\.\w+$#', $rel, $m)) foreach (glob("$IMG/_t/*/$m[1]/$m[2].*") ?: [] as $th) @unlink($th); }   /* the lighter copies are made again */
+  return ''; }
 /* several files in one commit (git data API), each checked against the version read before ($expect: path => sha) */
 function write_files($files, $msg, $expect = []) {
   global $CACHE;
   [$c, $ref] = gh('GET', 'git/ref/heads/' . BRANCH); $head = $ref['object']['sha'] ?? ''; if (!$head) return tr('GitHub did not answer: try again.', 'GitHub n’a pas répondu : réessaie.', 'GitHub 응답 없음: 다시 시도해 주세요.');
   foreach ($expect as $path => $sha) { [$c, $j] = gh('GET', 'contents/' . $path . '?ref=' . $head); if (($j['sha'] ?? '') !== $sha) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.'); }
-  $un_ = []; if (empty($GLOBALS['NOUNDO'])) foreach ($files as $path => $text) $un_[$path] = undo_was($path, $expect[$path] ?? (gh('GET', 'contents/' . $path . '?ref=' . $head)[1]['sha'] ?? ''));
+  $un_ = []; if (!empty($GLOBALS['HIST_ON'])) foreach ($files as $path => $text) $un_[$path] = undo_was($path, $expect[$path] ?? (gh('GET', 'contents/' . $path . '?ref=' . $head)[1]['sha'] ?? ''));
   [$c, $cm] = gh('GET', 'git/commits/' . $head); $base = $cm['tree']['sha'] ?? ''; $tree = [];
   foreach ($files as $path => $text) $tree[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => str_replace(["\r\n", "\r"], "\n", $text)];
   [$c, $t] = gh('POST', 'git/trees', ['base_tree' => $base, 'tree' => $tree]); if (empty($t['sha'])) return tr('GitHub did not take the change.', 'GitHub n’a pas pris la modification.', 'GitHub에 저장되지 않았습니다.');
@@ -285,7 +322,7 @@ function write_files($files, $msg, $expect = []) {
   [$c, $u] = gh('PATCH', 'git/refs/heads/' . BRANCH, ['sha' => $nc['sha']]); if ($c !== 200) return tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.');
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: [];
   foreach ($files as $path => $text) { $text = str_replace(["\r\n", "\r"], "\n", $text); $dest = $CACHE . '/' . $path; put_whole($dest, $text); $shas[$path] = sha1('blob ' . strlen($text) . "\0" . $text); }
-  put_whole($CACHE . '/shas.json', json_encode($shas)); $uf_ = []; foreach ($un_ as $path => $w_) $uf_[$path] = [$w_, $shas[$path]]; undo_keep($msg, $uf_); return '';
+  put_whole($CACHE . '/shas.json', json_encode($shas)); foreach ($un_ as $path => $w_) hist_text($path, $w_, str_replace(["\r\n", "\r"], "\n", $files[$path]), $msg); return '';
 }
 /* the translations waiting, as a short list in the repository (content/_site/a-traduire.json): work, field, language written, languages to do, fingerprint of the text written; no text */
 function tr_queue($s) { global $CACHE; $q = [];
@@ -310,14 +347,14 @@ function read_file($path) {                       /* [text, sha], or [null, null
 function write_file($path, $text, $sha, $msg) {
   global $CACHE;
   $text = str_replace(["\r\n", "\r"], "\n", $text);
-  $was_ = empty($GLOBALS['NOUNDO']) ? undo_was($path, $sha) : null;
+  $was_ = !empty($GLOBALS['HIST_ON']) ? undo_was($path, $sha) : null;
   $body = ['message' => $msg, 'content' => base64_encode($text), 'branch' => BRANCH]; if ($sha) $body['sha'] = $sha;
   [$code, $j] = gh('PUT', 'contents/' . $path, $body);
   if (!in_array($code, [200, 201]) || empty($j['content']['sha'])) return $code === 409 ? tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.') : ($code === 403 ? tr('The GitHub token may read but not write. On GitHub: Permissions, Contents, Read and write (then Settings here if the token is new).', 'Le jeton GitHub peut lire mais pas écrire. Sur GitHub : Permissions, Contents, Read and write (puis Réglages ici si le jeton est nouveau).', 'GitHub 토큰에 쓰기 권한이 없습니다. GitHub에서 Contents 권한을 Read and write로 바꿔 주세요.') : tr("GitHub refused to save it (code $code).", "GitHub a refusé l'enregistrement (code $code).", "GitHub에서 저장을 거부했습니다 (코드 $code)."));
   /* the site's copy is updated at once, so that it does not wait for GitHub's cache */
   $dest = $CACHE . '/' . $path; put_whole($dest, $text);
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: []; $shas[$path] = $j['content']['sha'];
-  put_whole($CACHE . '/shas.json', json_encode($shas)); undo_keep($msg, [$path => [$was_, $j['content']['sha']]]);
+  put_whole($CACHE . '/shas.json', json_encode($shas)); hist_text($path, $was_, $text, $msg);
   return '';
 }
 
@@ -445,13 +482,14 @@ function retag($slug, $name, $p, $word, $txt, $sha) { global $IMG;
   $k_ = pic_tag("x1--$t.jpg")[2]; if ($k_ === 'making' || $k_ === 'space') $taken = fn($n) => file_exists("$IMG/$name/jean-julien-pous--$name--$n$l--$t.$ext");   /* making-of and views: their number may be one of the grid's */
   if ($n < 1 || $taken($n)) { $max = tagged_max($name); foreach (scandir("$IMG/$name") ?: [] as $b) if (preg_match('/(\d+)[abc]?\.(?:jpe?g|png|webp|mp4)$/i', $b, $m) && (int)$m[1] < 1000) $max = max($max, (int)$m[1]); $n = $max + 1; }
   $to = "jean-julien-pous--$name--$n$l" . ($t !== '' ? "--$t" : '') . ".$ext";
+  hist_pic("$IMG/$name/$f"); hist_pic("$IMG/$name/$to");
   if (file_exists("$IMG/$name/$to") || !@rename("$IMG/$name/$f", "$IMG/$name/$to")) return [$f, tr('The picture could not be renamed.', 'L’image n’a pas pu être renommée.', '')];
   $a0 = preg_replace('/\.\w+$/', '', $f); $b0 = preg_replace('/\.\w+$/', '', $to);
   foreach (glob("$IMG/_t/*/$name/" . $a0 . '.*') ?: [] as $th) @rename($th, dirname($th) . '/' . $b0 . substr($th, strrpos($th, '.')));
   $now = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $to))[0] ?? null; if (!$now) return [$to, ''];
   if ((string)$now['key'] !== (string)$p['key']) {
     $t2 = $txt; foreach (['HIDE', 'STAR'] as $H) { $ls = marks($t2, $H); if (in_array($p['key'], $ls, true)) $t2 = set_field($t2, $H, implode(', ', array_merge(array_diff($ls, [$p['key']]), [$now['key']]))); }
-    if ($t2 !== $txt) { $GLOBALS['NOUNDO'] = 1; if ($e = write_file("content/$slug/work.txt", $t2, $sha, "CMS: $slug picture renamed")) return [$to, $e]; } }
+    if ($t2 !== $txt) { if ($e = write_file("content/$slug/work.txt", $t2, $sha, "CMS: $slug picture renamed")) return [$to, $e]; } }
   $key = fn($x) => $x['kind'] === 'making' ? $x['file'] : ($x['kind'] === 'grid' && $x['n'] > 0 ? $x['n'] : '');
   $old = $key($p); $new = $key($now); $sq = sq_all($slug);
   if ($old !== '' && $old !== $new && isset($sq[$old])) { $v = $sq[$old]; sq_put($slug, $old, null); if ($new !== '') sq_put($slug, $new, $v); }
@@ -561,7 +599,7 @@ function ed_config($slug, $txt) { $EF = [];
     'noFilm' => tr('Bunny does not give this film.', 'Bunny ne donne pas ce film.', ''), 'taking' => tr('Picture', 'Image', ''), 'jOpen' => tr('opening the original film', 'ouverture du film original', '원본 영상을 여는 중'), 'jStream' => tr('loading the HD film from Bunny', 'chargement du film HD depuis Bunny', 'Bunny에서 HD 영상을 불러오는 중'), 'jSeek' => tr('going to the exact frame', 'recherche de l’image exacte', '정확한 프레임을 찾는 중'), 'jSend' => tr('sending to the server', 'envoi au serveur', '서버로 보내는 중'), 'jTimes' => tr('saving the moments', 'enregistrement des instants', '시점을 저장하는 중'), 'jLeft' => tr('left', 'restantes', '남음'), 'jAgain' => tr('it did not go through, trying again', 'ça n’est pas passé, nouvel essai', '실패하여 다시 시도하는 중'), 'jLogin' => tr('Session closed: sign in again in another tab, then click Save.', 'Session fermée : reconnecte-toi dans un autre onglet, puis clique sur Enregistrer.', '세션이 만료되었습니다. 다른 탭에서 다시 로그인한 뒤 저장을 누르세요.'), 'noRead' => tr('A picture cannot be read in this browser.', 'Une image ne peut pas être lue dans ce navigateur.', ''), 'prep' => tr('Preparing the sizes…', 'Préparation des tailles…', '')]]; }
 /* a picture replaced or taken away is erased for good (JJ, 28/12), with its sizes; a clip is still kept aside in img/_trash/<work>/ */
 function clip_still($name, $file) { global $IMG; return "$IMG/_t/clips/$name/" . preg_replace('/\.mp4$/i', '.jpg', $file); }
-function still_away($name, $file) { global $IMG; if (preg_match('/\.mp4$/i', $file)) { $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); } else $ok = @unlink("$IMG/$name/$file"); if ($ok && preg_match('/\.mp4$/i', $file)) @unlink(clip_still($name, $file));
+function still_away($name, $file) { global $IMG; hist_pic("$IMG/$name/$file"); if (preg_match('/\.mp4$/i', $file)) { $b = "$IMG/_trash/$name"; if (!is_dir($b)) @mkdir($b, 0755, true); $ok = @rename("$IMG/$name/$file", "$b/" . date('Ymd-His') . "-$file"); } else $ok = @unlink("$IMG/$name/$file"); if ($ok && preg_match('/\.mp4$/i', $file)) @unlink(clip_still($name, $file));
   if ($ok) foreach (glob("$IMG/_t/*/$name/" . preg_replace('/\.\w+$/', '', $file) . '.*') ?: [] as $t) @unlink($t); return $ok; }
 /* a thin light or coloured line left along an edge of a picture by its export: the sides that have one, with its width ['b' => 1]. Only proposed to JJ, never cut alone.
    A line is 1 to 4 rows from the edge, bright, even from one end to the other, and clearly unlike what lies just inside */
@@ -588,7 +626,7 @@ function band_open($f) { @ini_set('memory_limit', '1024M'); $z = @getimagesize($
   return $im; }
 /* cuts a picture for good (no copy is kept): $r is x, y, width, height in pixels; the moment of the picture in the film stays written in it */
 function cut_save($name, $file, $im, $r) { global $IMG; $f = "$IMG/$name/$file"; $cut = imagecrop($im, ['x' => $r[0], 'y' => $r[1], 'width' => $r[2], 'height' => $r[3]]); if (!$cut) return false;
-  $tm = tm_read($f); $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION)); $tmp = "$f.tmp";
+  hist_pic($f); $tm = tm_read($f); $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION)); $tmp = "$f.tmp";
   if ($ext === 'png') { imagealphablending($cut, false); imagesavealpha($cut, true); $ok = imagepng($cut, $tmp, 6); } elseif ($ext === 'webp') { imagesavealpha($cut, true); $ok = imagewebp($cut, $tmp, 95); } else $ok = imagejpeg($cut, $tmp, 95);
   if (!$ok || !rename($tmp, $f)) { @unlink($tmp); return false; }
   if ($tm) tm_write($f, $tm[2], $tm[3]);
@@ -976,13 +1014,13 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   $msg = tr('Too heavy for the server (' . ini_get('post_max_size') . ' at most at once): send the pictures in several goes.', 'Envoi trop lourd pour le serveur (' . ini_get('post_max_size') . ' au plus en une fois) : envoie les images en plusieurs fois.', '한 번에 보내기에는 너무 큽니다 (최대 ' . ini_get('post_max_size') . '). 이미지를 여러 번에 나누어 보내 주세요.');
 } elseif (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   check_form(); $a = $_POST['a'] ?? '';
-  if ($a === 'undo') {                             /* the last save put back as it was before; never over something written since by another way */
-    $u_ = undo_state(); $l_ = array_pop($u_); $fl_ = []; $ex_ = []; $er_ = $l_ ? '' : tr('Nothing to undo.', 'Rien à annuler.', '');
-    foreach ($l_['files'] ?? [] as $p_ => [$w_, $n_]) { [$t_, $x_] = read_file($p_); if ($x_ !== $n_) { usleep(1200000); [$t_, $x_] = read_file($p_); } if ($x_ !== $n_) { $er_ = tr('This was changed since: it cannot be undone.', 'Ça a été modifié depuis : impossible de l’annuler.', ''); break; } $fl_[$p_] = $w_; $ex_[$p_] = $x_; }
-    if ($er_ === '') { $GLOBALS['NOUNDO'] = 1; $er_ = write_files($fl_, 'CMS: undo ' . preg_replace('/^CMS: /', '', $l_['msg']), $ex_); }
-    if ($l_ && ($er_ === '' || !$ex_ || count($ex_) < count($l_['files']))) put_whole("$CACHE/undo.json", json_encode($u_, JSON_UNESCAPED_UNICODE));
-    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => $er_ === '', 'msg' => $er_, 'left' => count($u_)], JSON_UNESCAPED_UNICODE); exit;
+  if ($a === 'undo' || $a === 'redo') {            /* the last action taken back, or done again */
+    $back = $a === 'undo'; $h_ = hist_load(); $e_ = array_pop($h_[$back ? 'done' : 'redo']);
+    $er_ = $e_ ? hist_apply($e_, $back) : ($back ? tr('Nothing to undo.', 'Rien à annuler.', '') : tr('Nothing to redo.', 'Rien à rétablir.', ''));
+    if ($e_ && $er_ === '') { $e_['open'] = false; $h_[$back ? 'redo' : 'done'][] = $e_; hist_save($h_); } else $h_ = hist_load();
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => $er_ === '', 'msg' => $er_, 'left' => count($h_['done']), 'redo' => count($h_['redo'])], JSON_UNESCAPED_UNICODE); exit;
   }
+  if (!preg_match('/^(clipimg|fire_go|fire_set|bunnykey|deepl|token)$/', $a)) hist_begin($a, $slug !== '' ? $slug : $site);
   if ($a === 'fire_set') {                       /* the translation routine: its Fire address and token, encrypted in secrets.php, never shown again */
     $fu = trim((string)($_POST['fire_url'] ?? '')); $ft = trim((string)($_POST['fire_token'] ?? '')); $tk = session_key(); $del = ($_POST['del'] ?? '') === '1';
     if (preg_match('#^(trig_[A-Za-z0-9_-]+)$#', $fu, $mm)) $fu = 'https://api.anthropic.com/v1/claude_code/routines/' . $mm[1] . '/fire';   /* the routine's id alone is enough */
@@ -1222,6 +1260,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
           if ($F['error'][$i] !== UPLOAD_ERR_OK) { $msg = $F['error'][$i] === UPLOAD_ERR_INI_SIZE ? tr('A file is larger than the server allows (' . ini_get('upload_max_filesize') . ').', 'Un fichier dépasse la taille permise par le serveur (' . ini_get('upload_max_filesize') . ').', '서버가 허용하는 크기(' . ini_get('upload_max_filesize') . ')보다 큰 파일이 있습니다.') : tr('A file did not arrive.', "Un fichier n'est pas arrivé.", '파일 하나가 도착하지 않았습니다.'); continue; }
           $ext = strtolower(pathinfo($F['name'][$i], PATHINFO_EXTENSION));
           $dest = $dir . '/jean-julien-pous--' . $name . '--' . (++$n);
+          foreach (['jpg', 'png', 'webp', 'mp4'] as $x_) hist_pic("$dest.$x_");
           if ($ext === 'mp4') { $hd_ = (string)@file_get_contents($tmp, false, null, 0, 12); if (substr($hd_, 4, 4) !== 'ftyp') { $msg = $F['name'][$i] . tr(' is not a real MP4.', ' n’est pas un vrai MP4.', ': 진짜 MP4 파일이 아닙니다.'); $n--; continue; } move_uploaded_file($tmp, "$dest.mp4"); $added++; continue; }   /* judged by what it holds, not by its name */
           $z = @getimagesize($tmp); $im = false; @ini_set('memory_limit', '1024M');   /* its size first: a picture too large for the memory is reduced by Imagick, or kept as it is for the site to prepare, never opened whole */
           $ml = (string)ini_get('memory_limit'); $mn = (int)$ml * (stripos($ml, 'g') ? 1 << 30 : (stripos($ml, 'm') ? 1 << 20 : 1)); $left = $ml === '-1' ? 4 << 30 : $mn - memory_get_usage(true);
@@ -1249,6 +1288,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         if ($n <= 0 && $um_ !== '' && is_file($um_)) $n = (int)file_get_contents($um_); $old = null; $max = tagged_max($name); foreach (pics($name) as $p) { $max = max($max, $p['n']); if ($n > 0 && $p['n'] === $n && $p['ext'] !== 'mp4') $old = $p; }
         if ($old) $to = preg_replace('/\.\w+$/', '.jpg', $old['file']); else { if ($n <= 0) $n = $max + 1; $to = "jean-julien-pous--$name--$n.jpg"; }
         if ($um_ !== '') @file_put_contents($um_, (string)$n);
+        hist_pic("$dir/$to");
         if (!is_dir($dir)) @mkdir($dir, 0755, true); if (imagesx($im) > 3840) $im = imagescale($im, 3840);
         $fail_ = fn() => $json(['ok' => false, 'msg' => tr('The picture could not be written.', 'L’image n’a pas pu être écrite.', '')]);
         if (!imagejpeg($im, "$dir/$to.new", 90)) { @unlink("$dir/$to.new"); $fail_(); }   /* the new one first: the old one is erased only when it is there */
@@ -1268,12 +1308,11 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
         $rows = json_decode((string)($_POST['rows'] ?? ''), true); $del = array_filter(array_map('intval', (array)json_decode((string)($_POST['del'] ?? '[]'), true))); if (!is_array($rows)) $json(['ok' => false]);
         [$st, $ssha] = read_file('content/_site/stills.txt'); $keep = array_filter(preg_split('/\r\n|\n|\r/', rtrim((string)$st)), fn($l) => trim($l) !== '' && trim(explode('|', $l)[0]) !== $slug); if (!$keep) $keep = ['# The pictures of the grids taken from the films: work | number of the picture | film on Bunny | seconds'];
         foreach ($rows as $r) if (is_array($r) && (int)($r['n'] ?? 0) > 0 && preg_match('/^[0-9a-f-]{36}$/', (string)($r['g'] ?? '')) && is_numeric($r['t'] ?? null)) $keep[] = $slug . ' | ' . (int)$r['n'] . ' | ' . $r['g'] . ' | ' . round((float)$r['t'], 3) . (!empty($r['k']) ? ' | keep' : '');   /* keep: JJ's own file, only placed on the film, never taken again */
-        $GLOBALS['NOUNDO'] = 1;   /* the pictures themselves have moved: not for Undo */
         $files = ['content/_site/stills.txt' => implode("\n", $keep) . "\n"]; $was = ['content/_site/stills.txt' => $ssha];
         if ($del) { $t2 = $txt; foreach (['HIDE', 'STAR'] as $H) { $l = marks($txt, $H); if (array_intersect($l, $del)) $t2 = set_field($t2, $H, implode(', ', array_diff($l, $del))); } if ($t2 !== $txt) { $files["content/$slug/work.txt"] = $t2; $was["content/$slug/work.txt"] = $sha; } }
         $er = write_files($files, "CMS: $slug pictures of the film", $was); if ($er) $json(['ok' => false, 'msg' => $er]);
         foreach (pics($name) as $p) if (in_array($p['n'], $del, true) && $p['ext'] !== 'mp4') still_away($name, $p['file']);
-        foreach (pics($name) as $p) if ($p['ext'] !== 'mp4') foreach ($rows as $r) if (is_array($r) && (int)($r['n'] ?? 0) === $p['n'] && is_numeric($r['t'] ?? null)) tm_write("$IMG/$name/" . $p['file'], (float)$r['t'], (string)($r['g'] ?? ''));
+        foreach (pics($name) as $p) if ($p['ext'] !== 'mp4') foreach ($rows as $r) if (is_array($r) && (int)($r['n'] ?? 0) === $p['n'] && is_numeric($r['t'] ?? null)) if (hist_pic("$IMG/$name/" . $p['file']) || true) tm_write("$IMG/$name/" . $p['file'], (float)$r['t'], (string)($r['g'] ?? ''));
         $json(['ok' => true]);
       }
       if ($a === 'clipimg') {                      /* the still of a clip, taken at its middle by JJ's browser: shown on the site while the clip loads */
@@ -1284,6 +1323,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
+        if (!$p && !empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'msg' => tr('This picture is no longer under that name: reload the page.', 'Cette image n’est plus sous ce nom : recharge la page.', '') . ' (' . $f . ')'], JSON_UNESCAPED_UNICODE); exit; }
         if ($p && !empty($_POST['cut'])) {          /* a line along an edge, cut away when JJ says so */
           $ok_ = !preg_match('/\.mp4$/i', $p['file']) && band_cut($name, $p['file']);
           if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => $ok_, 'msg' => $ok_ ? '' : tr('The picture could not be cut.', 'L’image n’a pas pu être recadrée.', '')], JSON_UNESCAPED_UNICODE); exit; }
@@ -1304,7 +1344,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
               if (count($keep) < count($lines)) { $film = true; $files['content/_site/stills.txt'] = implode("\n", $keep) . "\n"; $was['content/_site/stills.txt'] = $ssha; } }
             if ($p['n'] > 0 && !$p['clip']) sq_put($slug, $p['n'], null);
             if ($p['kind'] === 'making') sq_put($slug, $p['file'], null);
-            if ($files) { $GLOBALS['NOUNDO'] = 1; $msg = write_files($files, "CMS: $slug picture removed", $was); if (!$msg) $txt = $t2; }
+            if ($files) { $msg = write_files($files, "CMS: $slug picture removed", $was); if (!$msg) $txt = $t2; }
           }
           if (!empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
             echo json_encode($msg ? ['ok' => false, 'msg' => $msg, 'gone' => !is_file("$dir/" . $p['file'])] : ['ok' => true, 'film' => $film], JSON_UNESCAPED_UNICODE); exit; }
@@ -1329,6 +1369,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
             if ($in || !$big) { $msg = write_file("content/$slug/work.txt", $txt2 = set_field($txt, 'STAR', implode(', ', $l)), $sha, "CMS: $slug star"); if (!$msg) $txt = $txt2; }
             if (!$msg && $big) {
               $to = preg_replace(LETTER, '$1$2$3', preg_replace('/^[1-3]-/', '', $f));
+              hist_pic("$dir/$f"); hist_pic("$dir/$to");
               if (!file_exists("$dir/$to") && rename("$dir/$f", "$dir/$to")) {
                 $a0 = preg_replace('/\.\w+$/', '', $f); $b0 = preg_replace('/\.\w+$/', '', $to);   /* the sizes already made follow the picture */
                 foreach (glob("$IMG/_t/*/$name/" . $a0 . '.*') ?: [] as $t) @rename($t, dirname($t) . '/' . $b0 . substr($t, strrpos($t, '.')));
@@ -1480,7 +1521,7 @@ input[type=text],input[type=password]{width:100%;max-width:420px;background:#0b0
 button,.bt{background:none;color:#fff;border:1px solid #fff;padding:10px 18px;font:16px inherit;cursor:pointer;margin:.6em .4em .6em 0}
 .bar{position:sticky;bottom:0;background:#000;padding:8px 0;border-top:1px solid #222}
 .msg{color:#fff;border-left:1px solid #fff;padding-left:12px;margin:1em 0}.ok{color:#9c9}
-#undo{all:unset;cursor:pointer;color:#999;font-size:14px;margin-left:1.4em}#undo[hidden]{display:none}#undo:hover{color:#fff}#autos{color:#999;font-size:13px;margin-left:1em;transition:opacity .4s;opacity:0}
+#undo{all:unset;cursor:pointer;color:#999;font-size:14px;margin-left:1.4em}#undo[hidden]{display:none}#undo:hover{color:#fff}#redo{all:unset;cursor:pointer;color:#999;font-size:14px;margin-left:1.4em}#redo[hidden]{display:none}#redo:hover{color:#fff}#autos{color:#999;font-size:13px;margin-left:1em;transition:opacity .4s;opacity:0}
 .pics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.pics figure{margin:0}.pics figure>div{position:relative;height:170px;min-width:96px}.pics figure>div::after{content:"";position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;pointer-events:none}.pics figure>div.going::after{width:85%;transition:width 7s cubic-bezier(.1,.7,.2,1)}.pics figure>div.done::after{width:100%;opacity:0;transition:width .3s,opacity .4s .5s}.edsk i{display:block;height:30px;margin-top:6px}.edsk i:first-child{position:relative;height:auto;aspect-ratio:16/9;max-height:44vh;width:100%}.edsk i:first-child::after{content:'';position:absolute;left:0;bottom:0;height:1px;width:0;background:#fff;animation:ln 7s cubic-bezier(.1,.7,.2,1) forwards}@keyframes ln{to{width:85%}}#page{position:relative}#page.wait::after{content:"";position:absolute;left:var(--m);top:56px;height:1px;width:0;background:#fff;animation:pln 7s cubic-bezier(.1,.7,.2,1) forwards;pointer-events:none}@keyframes pln{to{width:calc(85% - 2 * var(--m))}}.pics img,.pics video{aspect-ratio:auto 16/9;height:170px;width:auto;max-width:100%;display:block;object-fit:contain}
 .pics span{position:absolute;right:0;bottom:0;display:flex;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #0009)}.pics span button{all:unset;cursor:pointer;width:22px;height:22px;padding:11px;line-height:0;color:#fff;opacity:.85}.pics span button:hover{opacity:1}.pics svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.pics .on svg{fill:currentColor}.pics .x{display:none}.pics .off .x{display:inline}.pics .off img,.pics .off video{opacity:.25}
 #grid .pics{display:block}#grid .pics figure{margin:0 0 22px}#grid .pics figure>div{height:auto;width:fit-content;max-width:100%;min-width:140px;overflow:hidden}#grid .pics img,#grid .pics video{height:auto;width:auto;max-width:100%;max-height:85vh}#grid .pics figure>div.cl{background:center/contain no-repeat}#grid .pics figure>div.cl video{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;opacity:0}#grid .pics figure>div.cl.ready{background-image:none!important}#grid .pics figure>div.cl.ready video{opacity:1}#grid .pics figure.off>div.cl.ready video{opacity:.25}
@@ -1583,7 +1624,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
   foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
-  echo langbar(); echo '<button type="button" id="undo"' . (undo_state() ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
+  echo langbar(); $hs_ = hist_load(); echo '<button type="button" id="redo"' . ($hs_['redo'] ? '' : ' hidden') . ' title="' . tr('Redo what was undone', 'Rétablir ce qui a été annulé', '') . '">' . tr('Redo', 'Rétablir', '') . '</button><button type="button" id="undo"' . ($hs_['done'] ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" title="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
 if ($SETUP && !$READY) { $first = true; ?>
   <form method="post" autocomplete="off"><h1><?php echo $first ? tr('Install the CMS', 'Installer le CMS', 'CMS 설치') : tr('Password and token', 'Mot de passe et jeton', '비밀번호와 토큰'); ?></h1><?php if (!empty($err)) echo '<p class="msg">' . e($err) . '</p>'; ?>
@@ -1682,7 +1723,7 @@ if ($slug || $site) {
         /* the pictures of the film in the order of the film (the first film, then the next); those without a known moment stay first, as numbered */
         $at_ = []; foreach (($EC['stills'] ?? []) as $w_) $at_[$w_['n']] = [$w_['f'], $w_['t']];
         usort($by_['grid'], fn($a, $b) => (($a['clip'] ? null : ($at_[$a['n']] ?? null)) ?? [0, 0]) <=> (($b['clip'] ? null : ($at_[$b['n']] ?? null)) ?? [0, 0])); usort($by_['grid'], fn($a, $b) => in_array(tag_of($b['file']), ['poster', 'affiche'], true) <=> in_array(tag_of($a['file']), ['poster', 'affiche'], true)); ?>
-      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin erases the picture for good. Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est supprimée définitivement. Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
+      <p><small><?= tr('Star: always shown. Eye: hidden. Without a star, the site draws some of the pictures at each visit beyond 8.', 'Étoile : toujours montrée. Œil : cachée. Au-delà de 8 images, le site tire au sort parmi celles sans étoile.', '') ?> <?= tr('The bin removes the picture (Undo brings it back, for ten actions). Drag the square: where the grid shows the picture in a square, it is cut there.', 'Corbeille : l’image est supprimée (Annuler la rend, pendant dix actions). Fais glisser le carré : quand la grille montre l’image en carré, elle la recadre à cet endroit.', '') ?></small></p>
       <div id="grid">
       <?php foreach (['grid' => '', 'space' => tr('Installation views', 'Vues de l’installation', ''), 'making' => 'Making of'] as $kd => $kt) if ($by_[$kd]) { if ($kt !== '') echo '<h3>' . $kt . '</h3>'; echo '<div class="pics">'; foreach ($by_[$kd] as $x) {
         $of_ = in_array($x['key'], $hd_, true); $u_ = "img/$name/" . $x['file'];
@@ -1717,17 +1758,19 @@ if ($slug || $site) {
       </script>
       </div>
       <script>
-      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove for good?', 'Supprimer définitivement ?', '완전히 삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
+      (function(){ const box=document.getElementById('grid'), K=<?= json_encode($k) ?>, OK=<?= json_encode(tr('Saved', 'Enregistré', '')) ?>, NO=<?= json_encode(tr('Not saved', 'Non enregistré', '')) ?>, DEL=<?= json_encode(tr('Remove?', 'Supprimer ?', '삭제할까요?'), JSON_UNESCAPED_UNICODE) ?>;
         const say=(t,bad)=>{ let s=document.getElementById('saved'); if(!s){ s=document.createElement('div'); s.id='saved'; s.style.cssText='position:fixed;right:20px;bottom:16px;font-size:13px;opacity:0;transition:opacity .4s;z-index:9'; document.body.appendChild(s); } s.textContent=t; s.style.opacity=bad?1:.7; s.style.color=bad?'#ff6b60':''; s.style.fontSize=bad?'16px':'13px'; clearTimeout(s._t); s._t=setTimeout(()=>s.style.opacity=0,bad?12000:1800); };
         let q=Promise.resolve();   /* one at a time: each one is a new version of the same file */
         const send=(fg,k,v,back,done)=>{ q=q.then(async()=>{ const fd=new FormData(); fd.set('k',K); fd.set('a','pic'); fd.set('ajax','1'); fd.set('file',fg.dataset.f); fd.set(k,v);
-          try{ const a=await (await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'})).json(); if(a.gone) fg.remove(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; if(done) done(a); say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
-          catch(e){ back(); say(e.message&&!/JSON/.test(e.message)? e.message : NO,1); } }); };
+          try{ const ask=async()=>{ const r=await fetch(location.href.split('#')[0],{method:'POST',body:fd,credentials:'same-origin'}), x=await r.text(); try{ return JSON.parse(x); }catch(z){ throw new Error('HTTP '+r.status+' : '+x.replace(/<(style|script)[\s\S]*?<\/\1>|<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,200)); } };
+          let a; try{ a=await ask(); }catch(z){ if(k!=='sq') throw z; await new Promise(r=>setTimeout(r,1500)); a=await ask(); }   /* placing the square again changes nothing twice */
+          const u=document.getElementById('undo'); if(u&&a.ok) u.hidden=false; const rd=document.getElementById('redo'); if(rd&&a.ok) rd.hidden=true; if(a.gone) fg.remove(); if(!a.ok) throw new Error(a.msg||''); if(a.file) fg.dataset.f=a.file; if(done) done(a); say(OK); const f=document.querySelector('#page iframe'); if(f&&f.src){ f.dataset.src=f.getAttribute('src'); f.removeAttribute('src'); } }
+          catch(e){ back(); say(NO+(e.message? ' : '+e.message : ''),1); } }); };
         /* the crop tool: the whole picture on black, a frame to draw with its edges and corners; what is outside is erased from the file */
         const cropper=fg=>{ const src=<?= json_encode('img/' . $name . '/') ?>+encodeURIComponent(fg.dataset.f);
           const o=document.createElement('div'); o.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px';
           o.innerHTML='<div style="position:relative;line-height:0;overflow:hidden;margin:0 14px"><img alt="" draggable="false" style="max-width:calc(100vw - 28px);max-height:calc(100vh - 130px);height:auto;width:auto"><i style="position:absolute;inset:0;border:1px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.65);cursor:move;touch-action:none"></i></div><small style="color:#999"></small><div style="display:flex;gap:2em"><button type="button" data-ok disabled></button><button type="button" data-no></button></div>';
-          const im=o.querySelector('img'), fr=o.querySelector('i'), size=o.querySelector('small'), ok=o.querySelector('[data-ok]'), no=o.querySelector('[data-no]'); ok.textContent=<?= json_encode(tr('Crop for good', 'Recadrer définitivement', ''), JSON_UNESCAPED_UNICODE) ?>; no.textContent=<?= json_encode(tr('Cancel', 'Annuler', '')) ?>;
+          const im=o.querySelector('img'), fr=o.querySelector('i'), size=o.querySelector('small'), ok=o.querySelector('[data-ok]'), no=o.querySelector('[data-no]'); ok.textContent=<?= json_encode(tr('Crop', 'Recadrer', ''), JSON_UNESCAPED_UNICODE) ?>; no.textContent=<?= json_encode(tr('Cancel', 'Annuler', '')) ?>;
           let v=[0,0,1,1];   /* left, top, right, bottom, as shares of the picture */
           const draw=()=>{ Object.assign(fr.style,{left:v[0]*100+'%',top:v[1]*100+'%',right:(1-v[2])*100+'%',bottom:(1-v[3])*100+'%'}); size.textContent=Math.round((v[2]-v[0])*im.naturalWidth)+' × '+Math.round((v[3]-v[1])*im.naturalHeight)+' px'; ok.disabled=!(v[0]>0||v[1]>0||v[2]<1||v[3]<1); };
           [['0%','0%'],['50%','0%'],['100%','0%'],['0%','50%'],['100%','50%'],['0%','100%'],['50%','100%'],['100%','100%']].forEach(([x,y])=>{ const h=document.createElement('b'); h.dataset.s=(x==='0%'?'l':x==='100%'?'r':'')+(y==='0%'?'t':y==='100%'?'b':'');
@@ -2152,7 +2195,7 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
 <script>/* the fields of a work save by themselves: at once when a field is left, or after a pause in the typing. Undo, at the top, puts back what the last save replaced (every save of the CMS, not only the fields) */
 (()=>{ const T=<?= json_encode(['ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'no' => tr('Not saved', 'Pas enregistré', '')], JSON_UNESCAPED_UNICODE) ?>, st=document.getElementById('autos'), un=document.getElementById('undo'); let tm=0, hide=0, q=Promise.resolve();
   const say=(t,keep)=>{ if(!st) return; st.textContent=t; st.style.color=t===T.ok? '' : '#ff3b30'; st.style.opacity=1; clearTimeout(hide); if(!keep) hide=setTimeout(()=>{ st.style.opacity=0; },2200); };
-  const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|fire_go|still|stills|clipimg)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
+  const wrap=W=>{ const o=W.fetch.bind(W); W.fetch=(u,x)=>{ const p=o(u,x); if(un&&x&&x.method==='POST'&&!(x.body&&x.body.get&&/^(undo|redo|fire_go|clipimg)$/.test(x.body.get('a')||''))) p.then(r=>{ if(r.ok) un.hidden=false; }).catch(()=>{}); return p; }; }; wrap(window);
   document.querySelectorAll('#page iframe').forEach(f=>f.addEventListener('load',()=>{ try{ wrap(f.contentWindow); }catch(e){} }));
   const F=[...document.querySelectorAll('form.fields')].find(f=>f.querySelector('input[name=a][value=fields]')), G=[...document.querySelectorAll('#cont form')].filter(f=>f!==F&&/^(names|subs|about|passlen|report|verif|save)$/.test((f.querySelector('input[name=a]')||{}).value||'')), jobs=[], post=(fd)=>fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin',keepalive:true});
   if(F){ F.dataset.auto=1; F.addEventListener('submit',e=>{ e.preventDefault(); CMS.leave=0; run(0); }); F.querySelector('.bar button').hidden=true;
@@ -2175,8 +2218,10 @@ const CMS={leave:0,flush:()=>Promise.resolve()};
     f.addEventListener('focusout',e=>{ if(!f.contains(e.relatedTarget)) setTimeout(()=>{ if(!f.contains(document.activeElement)) send(); },150); }); });
   const all=()=>{ clearTimeout(tm); q=q.then(async()=>{ for(const j of jobs){ const m=await j(); if(m) say(m,1); } }); return q; }, run=ms=>{ clearTimeout(tm); if(ms) tm=setTimeout(all,ms); else all(); };
   CMS.flush=all; [F,...G].forEach(f=>{ if(!f) return; f.addEventListener('input',()=>run(2500)); f.addEventListener('change',()=>run(80)); f.addEventListener('click',e=>{ if(e.target.closest('.fm,.hv')) run(300); }); }); addEventListener('pagehide',()=>all());
-  if(un) un.addEventListener('click',async()=>{ if(un.disabled) return; un.disabled=true; await all(); const fd=new FormData(); fd.set('k',un.dataset.k); fd.set('a','undo'); say(T.ing,1); let j=null; try{ j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); }catch(e){} un.disabled=false;
-    if(j&&j.ok){ const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); ['ok','prep','tr','todo'].forEach(x=>u.searchParams.delete(x)); CMS.leave=1; location.replace(u.toString()); } else { say(j&&j.msg||T.no); if(j&&j.left===0) un.hidden=true; } }); })();</script>
+  const rd=document.getElementById('redo');
+  const step=async(btn,what)=>{ if(btn.disabled) return; btn.disabled=true; await all(); const fd=new FormData(); fd.set('k',un.dataset.k); fd.set('a',what); say(T.ing,1); let j=null; try{ j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); }catch(e){} btn.disabled=false;
+    if(j&&j.ok){ const u=new URL(location.href); u.searchParams.set('y',Math.round(CMS.sc().scrollTop)); ['ok','prep','tr','todo'].forEach(x=>u.searchParams.delete(x)); CMS.leave=1; location.replace(u.toString()); } else { say(j&&j.msg||T.no); if(j){ un.hidden=!j.left; if(rd) rd.hidden=!j.redo; } } };
+  if(un) un.addEventListener('click',()=>step(un,'undo')); if(rd) rd.addEventListener('click',()=>step(rd,'redo')); })();</script>
 <script>/* the update sign: what is being typed is saved first, maj.php installs the last version, the page comes back at the same place */
 (()=>{ const b=document.getElementById('upd'); if(!b) return; const say=t=>{ const m=document.getElementById('updmsg'); m.textContent=t; m.hidden=!t; };
   b.addEventListener('click',async()=>{ if(b.classList.contains('busy')) return; b.classList.add('busy'); const step=t=>say(t); step(<?= json_encode(tr('Saving…', 'Enregistrement…', '저장하는 중…'), JSON_UNESCAPED_UNICODE) ?>);
