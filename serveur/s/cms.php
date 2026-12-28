@@ -785,11 +785,11 @@ if ($SEC && $_SERVER['REQUEST_METHOD'] === 'GET' && signed_in()) { ndx_cookie(nd
 
 /* ---------- the reel's clips on Bunny: is the storage key in config.php, and did Bunny answer? (the key itself is never shown) ---------- */
 function bunny_state() {
-  global $CONF, $CACHE; $link = ' <a href="https://dash.bunny.net/storage" target="_blank" rel="noopener">' . tr('Bunny storage', 'Stockage Bunny', 'Bunny 스토리지') . '</a>';
+  global $CONF, $CACHE; $link = ' <a href="https://dash.bunny.net/storage" target="_blank" rel="noopener" style="text-decoration:underline">' . tr('Open Bunny storage', 'Ouvrir le stockage Bunny', 'Bunny 스토리지 열기') . ' ↗</a>';
   if (empty($CONF['bunny_storage_key'])) return tr("The reel cannot read its clips: the Bunny storage key is missing from config.php ('bunny_storage_key', the read-only password of FTP & API Access).", "La reel ne peut pas lire ses clips : la clé du stockage Bunny manque dans config.php ('bunny_storage_key', le mot de passe en lecture seule de FTP & API Access).", "릴이 클립을 읽을 수 없습니다. config.php에 Bunny 스토리지 키('bunny_storage_key', FTP & API Access의 읽기 전용 비밀번호)가 없습니다.") . $link;
   $j = json_decode((string)@file_get_contents("$CACHE/clips.json"), true); $n = is_array($j) ? count($j['files'] ?? []) : 0;
   if (!$n) return tr('Bunny has not answered with the storage key of config.php yet: check it.', "Bunny n'a pas encore répondu avec la clé de config.php : vérifie-la.", 'config.php의 키로 Bunny가 아직 응답하지 않았습니다. 키를 확인해 주세요.') . $link;
-  if (time() - (int)($j['t'] ?? 0) > 3 * 86400) return tr('Bunny has not been read for ', "Bunny n'a pas été lu depuis ", 'Bunny를 읽지 못한 지 ') . (int)((time() - (int)$j['t']) / 86400) . tr(' days: check the storage key.', ' jours : vérifie la clé du stockage.', '일이 지났습니다. 스토리지 키를 확인해 주세요.') . $link;
+  if (is_file("$CACHE/clips.fail") && time() - (int)($j['t'] ?? 0) > 3 * 86400) return tr('Bunny has not been read for ', "Bunny n'a pas été lu depuis ", 'Bunny를 읽지 못한 지 ') . (int)((time() - (int)$j['t']) / 86400) . tr(' days: check the storage key.', ' jours : vérifie la clé du stockage.', '일이 지났습니다. 스토리지 키를 확인해 주세요.') . $link;
   return '';   /* all is well: nothing to say */
 }
 

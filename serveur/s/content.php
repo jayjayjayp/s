@@ -773,24 +773,24 @@ if (isset($_GET['portfolio']) && file_exists($src . '/_site/portfolio.txt')) {
 
 
 /* 5. the reel: the clips on Bunny's storage, drawn anew at each visit.
-   The list of clips is kept in cache/clips.json for a month (it changes only when a clip is added);
+   The list of clips is kept in cache/clips.json for a day; a read that fails is noted in cache/clips.fail (the CMS then warns);
    content.php?refresh=clips reads it again from Bunny (at most once a minute).
    The storage key is in config.php, which lives only on the server, never on GitHub. */
 function clipList() {
   global $CACHE, $CONF;
   $f = $CACHE . '/clips.json'; $old = @json_decode(@file_get_contents($f), true);
   $want = isset($_GET['refresh']) && $_GET['refresh'] === 'clips' && (!$old || time() - ($old['t'] ?? 0) > 60);
-  if ($old && !$want && time() - ($old['t'] ?? 0) < 30 * 86400) return $old['files'];
+  if ($old && !$want && time() - ($old['t'] ?? 0) < 86400) return $old['files'];
   if ($old && !empty($GLOBALS['DEFER_NET'])) { $GLOBALS['SYNC_DUE'] = true; return $old['files']; }   /* a visit never waits for Bunny */
   if (empty($CONF['bunny_storage_key'])) return $old['files'] ?? [];
   $ctx = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true,
     'header' => "AccessKey: {$CONF['bunny_storage_key']}\r\naccept: application/json\r\n"]]);
   $host = $CONF['bunny_storage_host'] ?? 'storage.bunnycdn.com'; $zone = $CONF['bunny_storage_zone'] ?? 'jjpous-clips';
   $list = @json_decode(@file_get_contents("https://$host/$zone/", false, $ctx), true);
-  if (!is_array($list) || isset($list['HttpCode'])) return $old['files'] ?? [];   /* Bunny does not answer: the last list stays */
+  if (!is_array($list) || isset($list['HttpCode'])) { @touch($CACHE . '/clips.fail'); return $old['files'] ?? []; }   /* Bunny does not answer: the last list stays */
   $files = [];
   foreach ($list as $o) if (empty($o['IsDirectory']) && isset($o['ObjectName'])) $files[] = $o['ObjectName'];
-  @file_put_contents($f, json_encode(['t' => time(), 'files' => $files], JSON_UNESCAPED_UNICODE));
+  @file_put_contents($f, json_encode(['t' => time(), 'files' => $files], JSON_UNESCAPED_UNICODE)); @unlink($CACHE . '/clips.fail');
   return $files;
 }
 /* the names of the clips: <importance>-<section>-<ProjectName>-<Subtitle>-<n>.mp4, read as get_videos.php read them */
