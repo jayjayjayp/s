@@ -17,3 +17,4 @@ spaced-out | 6 | 0.5542 | 0.5000
 2030-1500 | jean-julien-pous--2030-1500--making-7.jpg | 0.5784 | 0.5000
 2030-1500 | jean-julien-pous--2030-1500--making-8.jpg | 0.4731 | 0.5000
 une-nuit-a-akamagaseki | 7 | 0.3125 | 0.5000
+une-nuit-a-akamagaseki | 1 | 0.3125 | 0.5000
