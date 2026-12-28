@@ -37,12 +37,12 @@ a-collectors-mind | 354.88 | 10 | | | 1-installations-ACollector'sMind-VideoInst
 barren-garden | 41.92 | 10 | | | 1-installations-BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju-2
 barren-garden | 306.13 | 10 | | | 1-installations-BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju-1
 barren-garden | 373.68 | 10 | | | 1-installations-BarrenGarden-AnimationInstallation,AsiaCultureCenterGwangju-3
-a-room-of-quiet-contemplation | 27.49 | 10 | 2 | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-1
-a-room-of-quiet-contemplation | 30.73 | 10 | | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-4
-a-room-of-quiet-contemplation | 34.69 | 10 | 2 | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-2
-a-room-of-quiet-contemplation | 108.01 | 10 | | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-5
-a-room-of-quiet-contemplation | 142.42 | 10 | 2 | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-3
-a-room-of-quiet-contemplation | 283.27 | 10 | | | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-6
+a-room-of-quiet-contemplation | 30.73 |  |  |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-4
+a-room-of-quiet-contemplation | 108.01 |  |  |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-5
+a-room-of-quiet-contemplation | 283.27 |  |  |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-6
+a-room-of-quiet-contemplation | 17.21 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-1
+a-room-of-quiet-contemplation | 34.69 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-2
+a-room-of-quiet-contemplation | 142.42 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-3
 seeking-you | 49.5 | 10 | | | 1-installations-SeekingYou-AnimationShort-1
 seeking-you | 63.19 | 10 | | | 1-installations-SeekingYou-AnimationShort-2
 seeking-you | 103.13 | 10 | | | 1-installations-SeekingYou-AnimationShort-4
