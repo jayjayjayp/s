@@ -719,9 +719,13 @@ window.JJED=function(box,C){
       let n=0; while(n<5){ const [f,sd]=row(n); if(f<.9||sd>40) break; n++; } if(n<1||n>4) return; if(row(n)[2]>45) n++; out[s]=n; });
     return out; };
   let found=null, at_=0;
-  const show=()=>{ const g=C.films[fi].g, on=trims[g]; found=seen[g]||null; band.hidden=!on&&!found; if(on) band.textContent='Bande masquée sur le site : la montrer de nouveau'; else if(found) band.textContent='Bande '+Object.keys(found.s).map(k=>SIDE[k]+' ('+found.s[k]+' px)').join(', ')+' : la masquer sur le site'; };
+  const cut=()=>{ const z=trims[C.films[fi].g]; if(!z){ v.style.clipPath=''; return; } const [t,r,b,l,W,H]=z, ew=v.clientWidth, eh=v.clientHeight; if(!ew||!eh) return;
+    const c=getComputedStyle(v).objectFit!=='cover', q=c? Math.min(ew/W,eh/H) : Math.max(ew/W,eh/H), ox=(ew-W*q)/2, oy=(eh-H*q)/2, px=(n,o)=>n? Math.max(0,o+n*q+.5)+'px' : '0';
+    v.style.clipPath='inset('+px(t,oy)+' '+px(r,ox)+' '+px(b,oy)+' '+px(l,ox)+')'; };
+  if(window.ResizeObserver) new ResizeObserver(cut).observe(v);
+  const show=()=>{ cut(); const g=C.films[fi].g, on=trims[g]; found=seen[g]||null; band.hidden=!on&&!found; if(on) band.textContent='Bande masquée : la montrer de nouveau'; else if(found) band.textContent='Bande '+Object.keys(found.s).map(k=>SIDE[k]+' ('+found.s[k]+' px)').join(', ')+' : la masquer sur le site'; };
   const look=()=>{ const g=C.films[fi].g; if(!band.isConnected) box.querySelector('.ed-bar').after(band); if(!seen[g]&&!trims[g]&&Date.now()-at_>700&&v.readyState>1){ at_=Date.now(); try{ const s=find(); if(Object.keys(s).length) seen[g]={s,w:v.videoWidth,h:v.videoHeight}; }catch(e){} } show(); };
-  ['loadeddata','seeked','timeupdate'].forEach(n=>v.addEventListener(n,look));
+  ['loadedmetadata','loadeddata','seeked','timeupdate'].forEach(n=>v.addEventListener(n,look));
   band.onclick=async()=>{ const g=C.films[fi].g, off=!!trims[g], q=seen[g]; if(!off&&!q) return; const z=off? [0,0,0,0,0,0] : [q.s.t||0,q.s.r||0,q.s.b||0,q.s.l||0,q.w,q.h];
     band.disabled=true; try{ await post('trim',{g,t:z[0],r:z[1],b:z[2],l:z[3],w:z[4],h:z[5]}); if(off){ delete trims[g]; delete seen[g]; } else trims[g]=z; say('✓'); }catch(e){ say(e.message); } band.disabled=false; show(); };
   const come=()=>box.classList.remove('wait'); ['loadeddata','playing','error'].forEach(n=>v.addEventListener(n,come)); v.addEventListener('loadedmetadata',()=>setTimeout(come,4000));   /* some phones give no frame before the first play */
