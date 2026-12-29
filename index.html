@@ -1680,7 +1680,7 @@ function switchLang(L){ if(editing) stopEdit(true); lang=L; try{ localStorage.se
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
       if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); refillMix(page,np); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
-      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent= b.dataset.sp&&b.closest('.spaced')? T('flat') : nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
+      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; ['.tabs:not(.sp) button','.tabs.sp button'].forEach(q=>{ const nb=$$(q,n); $$(q,o).forEach((b,i)=>{ if(b.dataset.sp) b.textContent=T(b.closest('.spaced')?'flat':'space'); else if(nb[i]) b.textContent=nb[i].textContent; }); }); } });   /* the word of the room is written from the language itself, whatever row it sits in */   /* the others keep their pictures and films, only their heading and the words above the film change */
     if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .desc.mix',page); if(n&&mx.length) refillMix(page,$$('p',n)); }   /* all the text was between the pictures */
     bar(); penMarks(); return; }   /* the pencils come back beside the new words */
   rebuildPage(); }
