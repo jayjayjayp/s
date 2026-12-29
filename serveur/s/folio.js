@@ -10,6 +10,12 @@
   };
   /* where the decks did not follow the common page: the first paragraph under the facts, the link under the right column */
   const LAYOUT = { 'seeking-you': { left: 1, viewRight: 1 } };
+  /* the grid: margins of 2 cm, 14 columns by 8 rows of near squares, gutters of 14.4 pt. The two columns of the decks are 7 of them */
+  const GRID = { m: 56.7, g: 14.4, cols: 14, rows: 8 };
+  GRID.cw = (W - 2 * GRID.m - (GRID.cols - 1) * GRID.g) / GRID.cols; GRID.rh = (H - 2 * GRID.m - (GRID.rows - 1) * GRID.g) / GRID.rows;
+  /* {c} {r} {j} at the head of a paragraph: centred, ranged right, justified (the last line left) */
+  const ALIGN = { c: 'center', r: 'right', j: 'justify' };
+  const al = t => { const m = String(t).match(/^\{([crj])\}/); return m ? [` style="text-align:${ALIGN[m[1]]}"`, String(t).slice(3)] : ['', String(t)]; };
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const rich = t => esc(t).replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>');
@@ -17,14 +23,16 @@
   const all = (x, l) => (x || {})[l] || (x || {}).en || (x || {}).fr || [];
   const short = t => t.replace(/\*/g, '').replace(/\s*\(\d{4}\).*$/, '');
   /* who said it stands right under the words quoted */
-  const lines = (a, cls) => a.map((t, i) => `<p${cls ? ` class="${cls}${i && /^\*.*\*$/.test(a[i - 1]) && t.length < 120 && !/^\*/.test(t) ? ' by' : ''}"` : ''}>${rich(t) || '&nbsp;'}</p>`).join('');
-  const at = (x, y, w, inner, cls) => `<div class="bx ${cls || ''}" style="left:${x}pt;top:${y}pt;width:${w}pt">${inner}</div>`;
+  const lines = (a, cls) => a.map((r, i) => { const [st, t] = al(r); return `<p${cls ? ` class="${cls}${i && /^\*.*\*$/.test(al(a[i - 1])[1]) && t.length < 120 && !/^\*/.test(t) ? ' by' : ''}"` : ''}${st}>${rich(t) || '&nbsp;'}</p>`; }).join('');
+  /* a block of the page: where the deck had it, or where it was put in the CMS (set = [x, y, width, height] in pt) */
+  const at = (x, y, w, inner, cls, name, set) => { if (set) [x, y, w] = set;
+    return `<div class="bx ${cls || ''}"${name ? ` data-b="${name}"` : ''} style="left:${x}pt;top:${y}pt;width:${w}pt${set ? `;height:${set[3]}pt` : ''}">${inner}</div>`; };
   /* a piece of text that the CMS lets one rewrite on the page itself: the same drawing, its owner and its name written on it */
   const ed = (owner, name, inner, cls) => `<div class="ed${cls ? ' ' + cls : ''}" data-f="${owner}|${name}">${inner}</div>`;
   /* the name big, the year (and "triptych") small; in Korean the Hangul big, the other title small, as in the decks */
-  const title = (t, l) => { const m = t.match(/^(.*?)((?:, (?:triptych|triptyque|diptych|diptyque))?\s*\(\d{4}\).*)$/); let h = m ? m[1] : t, r = m ? m[2] : '';
+  const title = (r0, l) => { const [st, t] = al(r0); const m = t.match(/^(.*?)((?:, (?:triptych|triptyque|diptych|diptyque))?\s*\(\d{4}\).*)$/); let h = m ? m[1] : t, r = m ? m[2] : '';
     if (l === 'kr') { const k = h.match(/^(.*[\u3000-\u9fff\uac00-\ud7af》〉])(\s+[A-Za-z].*)$/); if (k) { h = k[1]; r = k[2] + r; } }
-    return `<p class="ti">${rich(h)}${r ? `<span>${rich(r)}</span>` : ''}</p>`; };
+    return `<p class="ti"${st}>${rich(h)}${r ? `<span>${rich(r)}</span>` : ''}</p>`; };
 
   const slugOf = (data, name) => { const n = name.replace(/\*/g, '').trim().toLowerCase();
     for (const [s, w] of Object.entries(data.works || {})) for (const k of ['title', 'title-en', 'title-fr', 'title-kr']) if (w[k] && String(w[k]).toLowerCase() === n) return s;
@@ -35,19 +43,20 @@
     return `<p><a href="${PAGES}${slug}/">${esc(head)}</a>${rich(rest).replace(/<i>([^<(]+)<\/i>/g, (x, n) => { const s = slugOf(data, n); return s ? `<i><a href="${PAGES}${s}/">${n}</a></i>` : x; })}</p>`;
   }
   const url = src => root.Folio.res ? root.Folio.res(src) : /^https?:/.test(src) ? src : SITE + src;
-  /* a picture: the one chosen in the CMS, else the one of the decks, else the work's own; `set.y` moves it up and down (pt) */
-  function picture(cut, img, set, box) {
+  /* a picture: the one chosen in the CMS, else the one of the decks, else the work's own. Once cropped in the CMS, set.box is its frame [x, y, width, height],
+     set.px / set.py where the picture stands behind the frame (%), set.z how much larger than the frame needs */
+  const framed = (src, box, set, key, cls) => { const px = set && set.px != null ? set.px : 50, py = set && set.py != null ? set.py : 50, z = (set && set.z) || 1;
+    return `<div class="pc${cls || ''}" data-i="${key}" style="left:${box[0]}pt;top:${box[1]}pt;width:${box[2]}pt;height:${box[3]}pt"><img src="${esc(url(src))}" style="width:100%;height:100%;object-fit:cover;object-position:${px}% ${py}%;transform-origin:${px}% ${py}%;transform:scale(${z})"></div>`; };
+  function picture(cut, img, set, box, key) {
     const own = set && set.src ? { src: set.src } : null, c = own ? null : cut, p = own || c || img; if (!p) return '';
-    const y = (set && set.y) || 0, z = (set && set.z) || 1;
-    if (own && !box) {   /* a picture chosen in the CMS: the same band as the deck's, the picture filling it */
-      const t = cut ? Math.max(0, cut.y * H / 100) : 198, py = Math.max(0, Math.min(100, 50 - y / 2));
-      return `<div class="pc fw" style="left:0;top:${t}pt;width:${W}pt;height:${H - t}pt"><img src="${esc(url(p.src))}" style="width:100%;height:100%;object-fit:cover;object-position:50% ${py}%;transform:scale(${z})"></div>`;
-    }
-    if (box) return `<div class="pc" style="left:${box[0]}pt;top:${box[1]}pt;width:${box[2]}pt;height:${box[3]}pt"><img src="${esc(url(p.src))}" style="width:100%;height:100%;object-fit:cover;object-position:50% 50%;transform:translateY(${y}pt) scale(${z})"></div>`;
-    const x = c ? c.x * W / 100 : 0, w = (c ? c.w * W / 100 : W) * z;
-    return `<img class="fw" src="${esc(url(p.src))}" style="left:${x - (w - w / z) / 2}pt;width:${w}pt;bottom:${-y}pt">`;
+    if (set && set.box) return framed(p.src, set.box, set, key, box ? '' : ' fw');
+    if (own && !box) { const t = cut ? Math.max(0, cut.y * H / 100) : 198; return framed(p.src, [0, t, W, H - t], set, key, ' fw'); }   /* chosen in the CMS: the same band as the deck's */
+    if (box) return framed(p.src, box, set, key, '');
+    const x = c ? c.x * W / 100 : 0, w = c ? c.w * W / 100 : W;
+    return `<img class="fw" data-i="${key}" src="${esc(url(p.src))}" style="left:${x}pt;width:${w}pt;bottom:0pt">`;
   }
-  const full = (cut, img, set) => { const p = cut || img; return p ? `<img class="bleed" src="${esc(url(p.src))}" style="transform:translateY(${(set && set.y) || 0}pt) scale(${(set && set.z) || 1})">` : ''; };
+  const full = (cut, img, set, key) => { const p = set && set.src ? { src: set.src } : cut || img; if (!p) return '';
+    return set && (set.box || set.src) ? framed(p.src, set.box || [0, 0, W, H], set, key, '') : `<img class="bleed" data-i="${key}" src="${esc(url(p.src))}">`; };
 
   /* what a page says before any change made in the CMS: the text of portfolio.txt, else (no text there, or "the text of the work" chosen) the work's own */
   function base(data, pg, l, own) {
@@ -56,8 +65,17 @@
     return { title: one(pg.title, l) || (w['title-' + l] || w['title-en'] || '') + (year ? ` (${year})` : ''), info: all(pg.info, l).join('\n'), text: (own || !deck.length ? mine : deck).join('\n'),
       view: one(pg.view, l) || WORDS[l].view, notes: all(pg.notes, l).join('\n') };
   }
+  /* where the words of a zone come from when nothing was written for them here: the work itself, or the biography of the site */
+  function from(data, pg, l, own, n) {
+    if (!pg) return n === 'about' && bio(data, l).length ? 'bio' : '';
+    const w = (data.works || {})[(pg.works || [])[0]]; if (!w) return '';
+    if (n === 'title') return one(pg.title, l) ? '' : 'work';
+    return n === 'text' && (own || !all(pg.text, l).length) && (w['text-' + l] || w['text-en']) ? 'work' : '';
+  }
   const partBase = (pt, l) => ({ title: one(pt.title, l), info: all(pt.info, l).join('\n'), text: all(pt.text, l).join('\n') });
-  const frontBase = (f, l) => ({ intro: all(f.intro, l).join('\n'), about: all(f.about, l).concat(all(f.about2, l)).filter(x => x.trim()).join('\n'), quote: all(f.quote, l).join('\n') });
+  /* the second page says the biography of the site (Settings), unless rewritten on the page */
+  const bio = (data, l) => String((data && data.site && data.site['about-' + l]) || '').split('\n').filter(x => x.trim());
+  const frontBase = (f, l, data) => ({ intro: all(f.intro, l).join('\n'), about: (bio(data, l).length ? bio(data, l) : all(f.about, l).concat(all(f.about2, l)).filter(x => x.trim())).join('\n'), quote: all(f.quote, l).join('\n') });
   const mine = (F, key, l) => (((F.text || {})[key] || {})[l]) || {};
 
   /* the pages, in their order, without the works switched off and with the texts rewritten in the CMS */
@@ -88,6 +106,7 @@
   const cvIntro = t => { const i = t.indexOf('. '); return i < 0 ? ['', t] : [t.slice(0, i), t.slice(i + 2).replace(/\s*\(at\)\s*/g, '@')]; };
 
   function pages(data, l) {
+    const boxes = k => ((data.site.folio || {}).box || {})[k] || {};
     const site = data.site, f = (site.portfolio || {}).front || {}, wd = WORDS[l], P = list(data, l), out = [{ key: 'cover', kind: 'cover' }, { key: 'about', kind: 'about' }];
     const toc = [];
     P.forEach(p => {
@@ -95,33 +114,36 @@
       let html, kind = p.pg.kind === 'research' ? 'research' : p.pg.parts && p.pg.parts.length ? 'three' : 'work';
       if (kind === 'work') {
         const L = LAYOUT[p.key] || {}, n = L.left && !((data.site.folio || {}).work || []).includes(p.key) ? L.left : 0, view = viewLine(data, p.view, p.pg.works[0]);
-        html = picture(main, p.pg.img, p.img)
-          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (L.viewRight ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)))
-          + at(461.1, 56.8, 392, ed(p.key, 'text', lines(p.text.slice(n), 'gp')) + (L.viewRight ? ed(p.key, 'view', view, 'vr') : ''));
+        const B = boxes(p.key);
+        html = picture(main, p.pg.img, p.img, null, p.key)
+          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (L.viewRight ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)), '', 'left', B.left)
+          + at(461.1, 56.8, 392, ed(p.key, 'text', lines(p.text.slice(n), 'gp')) + (L.viewRight ? ed(p.key, 'view', view, 'vr') : ''), '', 'right', B.right);
       } else if (kind === 'three') {
-        html = at(56.7, 56.9, 793.7, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)))
+        html = at(56.7, 56.9, 793.7, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)), '', 'head', boxes(p.key).head)
           + p.parts.slice(0, 3).map(({ pt, title: name, info, text }, i) => { const x = 56.7 + i * 270.9;
-            return picture(null, pt.cut ? pt.cut[0] : pt.img, null, [x, 138, 252, 141.7])
-              + at(63.4 + i * 270.9, 286.4, 252, ed(pt.slug, 'title', `<p class="ti">${rich(name)}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + viewLine(data, one(pt.view, l) || wd.view, pt.slug)); }).join('');
+            return picture(null, pt.cut ? pt.cut[0] : pt.img, ((data.site.folio || {}).img || {})[pt.slug], [x, 138, 252, 141.7], pt.slug)
+              + at(63.4 + i * 270.9, 286.4, 252, ed(pt.slug, 'title', `<p class="ti">${rich(name)}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + viewLine(data, one(pt.view, l) || wd.view, pt.slug), '', 'part' + (i + 1), boxes(p.key)['part' + (i + 1)]); }).join('');
       } else {
-        const pics = (p.pg.pictures || []), cut = p.pg.cut || [];
-        html = (cut.length ? cut.map(c => c.w >= 99 ? picture(c, null, p.img) : picture(null, c, null, [c.x * W / 100, c.y * H / 100, c.w * W / 100, c.h * H / 100])).join('')
-          : (pics[0] ? picture(null, { src: pics[0] }, p.img) : '') + (pics[1] ? picture(null, { src: pics[1] }, null, [461.1, 49, 150, 150]) : ''))
-          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text))) + at(634.6, 63.5, 222, ed(p.key, 'notes', lines(p.notes, 'gp')));
+        const pics = (p.pg.pictures || []), cut = p.pg.cut || [], B = boxes(p.key), I = (data.site.folio || {}).img || {}, k2 = p.key + '--2';
+        html = (cut.length ? cut.map((c, i) => c.w >= 99 ? picture(c, null, p.img, null, p.key) : picture(null, c, I[k2], [c.x * W / 100, c.y * H / 100, c.w * W / 100, c.h * H / 100], k2)).join('')
+          : (pics[0] ? picture(null, { src: pics[0] }, p.img, null, p.key) : '') + (pics[1] ? picture(null, { src: pics[1] }, I[k2], [461.1, 49, 150, 150], k2) : ''))
+          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text)), '', 'left', B.left) + at(634.6, 63.5, 222, ed(p.key, 'notes', lines(p.notes, 'gp')), '', 'notes', B.notes);
       }
       out.push({ key: p.key, kind, html });
-      if (alone) out.push({ key: p.key, kind: 'wide', html: full(alone, null, null) });
-      else if (p.pg.wideimg) out.push({ key: p.key, kind: 'wide', html: full(null, p.pg.wideimg, null) });
+      const wk = p.key + '--wide', ws = ((data.site.folio || {}).img || {})[wk];
+      if (alone) out.push({ key: p.key, kind: 'wide', html: full(alone, null, ws, wk) });
+      else if (p.pg.wideimg) out.push({ key: p.key, kind: 'wide', html: full(null, p.pg.wideimg, ws, wk) });
       toc.push({ n: first + (out.length > first ? '-' + out.length : ''), name: short(p.title) });
     });
     toc.push({ n: String(out.length + 1), name: wd.cv, i: false });
     out.push({ key: 'cv', kind: 'cv' });
-    const year = new Date().getFullYear(), F = site.folio || {}, fr = Object.assign(frontBase(f, l), mine(F, 'cover', l), mine(F, 'about', l)), sp = t => t ? String(t).split('\n') : [], cv = cvRows(data, l), [name, intro] = cvIntro(cv.intro);
+    const year = new Date().getFullYear(), F = site.folio || {}, fr = Object.assign(frontBase(f, l, data), mine(F, 'cover', l), mine(F, 'about', l)), sp = t => t ? String(t).split('\n') : [], cv = cvRows(data, l), [name, intro] = cvIntro(cv.intro);
     out[0].html = at(56.7, 56.9, 389.8, `<p class="ti">${esc(wd.name)}${l === 'kr' ? '<span>  Jean-Julien Pous</span>' : ''}</p><p>${esc(wd.portfolio)} ${year}</p><p>&nbsp;</p>`
-      + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`);
+      + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`, '', 'left', boxes('cover').left);
     const q = sp(fr.quote);
-    out[1].html = at(56.7, 56.5, 796.4, ed('about', 'about', lines(sp(fr.about).filter(x => x.trim()), 'gp'), 'cols'), 'ab')
-      + at(467.9, 443.7, 385, ed('about', 'quote', lines(q)), 'ab qu');
+    const A = boxes('about'), body = A.body || [56.7, 56.5, 796.4, H - 56.5 - GRID.m];   /* down to the bottom margin */
+    out[1].html = at(56.7, 56.5, 796.4, `<div class="ed cols" data-f="about|about" style="height:${body[3]}pt">${lines(sp(fr.about).filter(x => x.trim()), 'gp')}</div>`, 'ab', 'body', body)
+      + at(467.9, 443.7, 385, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
     out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cvTable(data, l), 'cvl');
     return out;
   }
@@ -134,11 +156,11 @@
   const FONT = "Georgia,Gelasio,'Noto Serif KR','Noto Serif CJK KR',serif";
   const CSS = `.pg{position:relative;width:${W}pt;height:${H}pt;overflow:hidden;background:#fff;color:#000;font:10.5pt/12.7pt ${FONT};word-break:keep-all;font-kerning:normal;text-rendering:geometricPrecision}
 .pg p,.cva p{margin:0;white-space:pre-wrap}.pg a{color:#0097a7;text-decoration:underline}.pg .bx{position:absolute;z-index:2}.pg .ti{font-size:18pt;line-height:21.6pt}.pg .ti span{font-size:10.5pt}
-.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .cols{height:350pt;column-count:2;column-gap:14.6pt;column-fill:auto}.pg .vr{text-align:center;margin-top:12.7pt}
-.pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg .fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
+.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg p[style*=justify]{white-space:normal}.pg .cols{column-count:2;column-gap:14.6pt;column-fill:auto}.pg .vr{text-align:center;margin-top:12.7pt}
+.pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg img.fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
 .pg .cvl{font-size:9.5pt;line-height:11.4pt}.cvl .cvr{display:grid;grid-template-columns:72pt 40.8pt 175.2pt 1fr}.cvl .cvp+.cvp{margin-top:8pt}.pg .cvl a{color:#0097a7;text-decoration:none}
 .cva{color:#000;background:#fff;font:8.5pt/14.55pt ${FONT};word-break:keep-all}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:3pt 0 14.5pt}
 .cva .cvr{display:grid;grid-template-columns:94pt 44pt 165pt 1fr;break-inside:avoid}.cva .cvr>span{padding-right:4pt}.cva .cvp+.cvp{margin-top:16.7pt}.cva a{color:#000;text-decoration:underline}`;
 
-  root.Folio = { W, H, CSS, pages, cv, list, base, partBase, frontBase };
+  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from };
 })(typeof window !== 'undefined' ? window : globalThis);

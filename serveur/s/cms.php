@@ -1208,10 +1208,15 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       foreach (['order', 'work'] as $k) $F[$k] = $sl($in[$k] ?? []);
       foreach ((array)($in['text'] ?? []) as $key => $by) foreach ((array)$by as $l => $fields) if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && in_array($l, ['fr', 'en', 'kr'], true))
         foreach ((array)$fields as $n => $v) if (in_array($n, ['title', 'info', 'text', 'view', 'notes', 'intro', 'about', 'about2', 'quote'], true) && is_string($v) && strlen($v) < 20000) $F['text'][$key][$l][$n] = str_replace("\r", '', $v);
+      $pt = fn($v, $lo, $hi) => max($lo, min($hi, round((float)$v, 1)));   /* a frame on the page, in points */
+      $frame = fn($v) => is_array($v) && count($v) === 4 ? [$pt($v[0] ?? 0, -900, 900), $pt($v[1] ?? 0, -600, 600), $pt($v[2] ?? 0, 10, 1800), $pt($v[3] ?? 0, 10, 1200)] : null;
+      foreach ((array)($in['box'] ?? []) as $key => $by) foreach ((array)$by as $n => $v)
+        if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && preg_match('/^(left|right|head|notes|body|quote|part[1-9])$/', (string)$n) && ($b = $frame($v))) $F['box'][$key][$n] = $b;
       foreach ((array)($in['img'] ?? []) as $key => $v) if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && is_array($v)) { $o = [];
         if (is_string($v['src'] ?? null) && preg_match('#^img/[\w\-./]+\.(jpe?g|png|webp)$#i', $v['src']) && strpos($v['src'], '..') === false) $o['src'] = $v['src'];
-        if (!empty($v['y'])) $o['y'] = max(-600, min(600, round((float)$v['y'], 1)));
-        if (!empty($v['z']) && (float)$v['z'] != 1) $o['z'] = max(1, min(3, round((float)$v['z'], 3)));
+        if ($b = $frame($v['box'] ?? null)) $o['box'] = $b;
+        foreach (['px', 'py'] as $k) if (isset($v[$k]) && (float)$v[$k] != 50) $o[$k] = $pt($v[$k], 0, 100);
+        if (!empty($v['z']) && (float)$v['z'] != 1) $o['z'] = max(1, min(8, round((float)$v['z'], 3)));
         if ($o) $F['img'][$key] = $o; }
       $msg = folio_put($F, $sha, 'CMS: portfolio'); } else $msg = 'folio ?';
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => !$msg, 'msg' => $msg], JSON_UNESCAPED_UNICODE); exit;
@@ -1560,19 +1565,19 @@ function folio_page() { global $LANG;
 .fo-w>svg path,.fo-s path{stroke-width:1px;vector-effect:non-scaling-stroke;fill:none;shape-rendering:crispEdges}.fo-w>svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}.fo-w>svg path{stroke:white}.fo-v{transition:filter .25s}.fo-p:hover .fo-v{filter:brightness(.5)}
 .fo-p:hover .fo-w>svg{opacity:1;width:40px;height:40px}.fo-s{all:unset;cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;margin-left:-7px}.fo-s path{stroke:#fff}.fo-s:hover svg{width:40px;height:40px}.fo-s:focus-visible{outline:1px solid #888}
 .fo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:18px;position:sticky;top:0;z-index:5;background:#000;box-shadow:0 -30px 0 #000}.fo-bar .fo-r{font-size:16px;line-height:0;padding:12px 0}.fo-bar .fo-r svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3}.fo-bar label{font-size:13px;color:#999}
-#fo-e .fo-v{z-index:0}#fo-e .fo-u{scroll-margin-top:64px;margin-bottom:28px}#fo-e .big{max-width:1200px;margin:10px 0}#fo-e .big+.big{max-width:240px}#fo-e .big.mv img{cursor:ns-resize}#fo-e .fo-long{display:block;color:#ff3b30}#fo-e .fo-u>.f{display:block;margin:12px 0;font-size:13px;color:#999}
+#fo-e{position:relative}.fo-tip{position:absolute;z-index:6;display:flex;gap:2px;align-items:center;background:#111;border:1px solid #444;padding:2px 6px;white-space:nowrap}.fo-tip[hidden],.fo-tip [hidden]{display:none}.fo-tip .fo-r{font-size:16px;line-height:1;padding:8px 9px;color:#bbb}.fo-tip .fo-r:hover{color:#fff}.fo-tip svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3;vertical-align:-3px}#fo-e .fo-v{z-index:0}#fo-e .fo-v{overflow:visible}#fo-e .fo-v{clip-path:inset(-14px)}#fo-e .fo-u{scroll-margin-top:64px;margin-bottom:28px}#fo-e .big{max-width:1200px;margin:10px 0}#fo-e .big+.big{max-width:420px}#fo-e .fo-long{display:block;color:#ff3b30}#fo-e .fo-u>.f{display:block;margin:12px 0;font-size:13px;color:#999}
 #fo-e .pics{display:flex;flex-wrap:wrap;gap:6px;max-width:900px}#fo-e .pics button{all:unset;cursor:pointer;box-shadow:0 0 0 1px #333}#fo-e .pics button.on{box-shadow:0 0 0 2px #0097a7}#fo-e .pics img{display:block;height:54px}
 #fo-cv{position:relative;max-width:620px;aspect-ratio:595/842;overflow:hidden;background:white}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,700;1,400&family=Noto+Serif+KR:wght@400;700&display=swap">
 <script src="cms.php?fjs=1"></script>
 <script>addEventListener('DOMContentLoaded',async()=>{
   let L=<?= json_encode($LANG) ?>, cur=null;
-  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',zoom:'Zoom',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',zoom:'Zoom',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
+  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',left:'Align left',centre:'Centre',right:'Align right',justify:'Justify',lbio:'Linked to the biography of the site',lwork:'Linked to the work',move:'Move',size:'Size',crop:'Crop (double-click)',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',left:'Aligner à gauche',centre:'Centrer',right:'Aligner à droite',justify:'Justifier',lbio:'Lié à la bio du site',lwork:'Lié à l\'œuvre',move:'Déplacer',size:'Taille',crop:'Recadrer (double-clic)',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
   let T=W[L==='fr'?'fr':'en'];
   const $=id=>document.getElementById(id), G=$('fo-g'), E=$('fo-e'), C=$('fo-c'), st=document.getElementById('autos'), enc=encodeURIComponent, mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!==undefined) e.textContent=x; return e; };
   if(!window.Folio){ G.textContent=T.no; return; } G.textContent=T.wait;
   let D; try{ D=await (await fetch('content.php?portfolio=1',{cache:'no-store',credentials:'same-origin'})).json(); if(!D.site.portfolio) throw 0; }catch(e){ G.textContent=T.no; return; }
-  const F=D.site.folio= D.site.folio&&!Array.isArray(D.site.folio)? D.site.folio : {}; ['off','add','order','work'].forEach(n=>F[n]=F[n]||[]); ['text','img'].forEach(n=>{ if(!F[n]||Array.isArray(F[n])) F[n]={}; });
+  const F=D.site.folio= D.site.folio&&!Array.isArray(D.site.folio)? D.site.folio : {}; ['off','add','order','work'].forEach(n=>F[n]=F[n]||[]); ['text','img','box'].forEach(n=>{ if(!F[n]||Array.isArray(F[n])) F[n]={}; });
   /* never an original: each picture at the size it is shown */
   const sizes={}; Object.values(D.works).forEach(w=>(w.pictures||[]).forEach(p=>sizes[w.dir+p.file.replace(/\.\w+$/,'')]=p));
   let RW=480;
@@ -1610,67 +1615,115 @@ function folio_page() { global $LANG;
   /* the site's two signs: − goes back, + goes in */
   const sign=plus=>'<svg viewBox="-1 -1 2 2" aria-hidden="true"><path d="M-1 0H1'+(plus?'M0 -1V1':'')+'"/></svg>';
   /* what is written in a zone of the page, back into the plain text it came from: one line per paragraph, **bold**, *italic*, [word](address) */
-  const ser=(el,links)=>{ const out=[]; let cur=''; const flush=()=>{ out.push(cur); cur=''; };
+  const ser=(el,links)=>{ const out=[]; let cur='', pre=''; const flush=()=>{ out.push(cur.trim()? pre+cur : cur); cur=''; };
+    const code=n=>{ const a=(n.style&&n.style.textAlign)||n.getAttribute('align')||''; return a==='center'?'{c}' : a==='right'||a==='end'?'{r}' : a==='justify'?'{j}' : ''; };
     const inner=n=>{ let t=''; n.childNodes.forEach(c=>{ t+=c.nodeType===3? c.data : c.nodeName==='BR'? '' : mark(c,inner(c)); }); return t; };
     const mark=(c,t)=>{ if(!t.trim()) return t; const href=c.getAttribute('href')||''; if(c.nodeName==='A') return links&&/^(https?:|mailto:)/.test(href)? '['+t+']('+href+')' : t;
       if(/^(B|STRONG)$/.test(c.nodeName)) return '**'+t+'**'; if(/^(I|EM)$/.test(c.nodeName)) return '*'+t+'*'; return t; };
     const walk=n=>n.childNodes.forEach(c=>{ if(c.nodeType===3){ cur+=c.data; return; } if(c.nodeName==='BR'){ if(c.nextSibling) flush(); return; }
-      if(/^(P|DIV|LI)$/.test(c.nodeName)){ if(cur) flush(); walk(c); flush(); return; } cur+=mark(c,inner(c)); });
-    walk(el); if(cur) flush();
+      if(/^(P|DIV|LI)$/.test(c.nodeName)){ if(cur) flush(); const was=pre; if(c.style.textAlign||c.getAttribute('align')) pre=code(c); walk(c); flush(); pre=was; return; } cur+=mark(c,inner(c)); });
+    pre=code(el); walk(el); if(cur) flush();
     return out.join('\n').split('\n').map(x=>x.trim()? x.replace(/\s+$/,'') : '').join('\n').replace(/\n+$/,''); };
   /* every page one under the other, large: it opens on the one clicked and scrolls to those before and after. A page is drawn only as it comes near */
-  let near=null, at=null;
+  let near=null, at=null, cropEnd=null;
   const current=()=>{ let best=cur, d=1e9; E.querySelectorAll('.fo-u').forEach(u=>{ const r=u.getBoundingClientRect(), x=Math.abs(r.top+Math.min(r.height,innerHeight)/2-innerHeight/2); if(x<d){ d=x; best=u.dataset.key; } }); return best; };
-  const open=key=>{ cur=key; at=null; G.hidden=true; E.hidden=false; E.textContent=''; if(near) near.disconnect(); const site=D.site.portfolio;
-    const bar=mk('div','fo-bar'), back=mk('button','fo-s'); back.type='button'; back.innerHTML=sign(0); back.onclick=()=>{ const k=current(); send(); near.disconnect(); E.hidden=true; G.hidden=false; grid(); const c=G.querySelector('[data-key="'+k+'"]'); if(c) c.scrollIntoView({block:'center'}); }; bar.append(back); E.append(bar);
+  const open=key=>{ cur=key; at=null; cropEnd&&cropEnd(); G.hidden=true; E.hidden=false; E.textContent=''; if(near) near.disconnect(); const site=D.site.portfolio;
+    const bar=mk('div','fo-bar'), back=mk('button','fo-s'); back.type='button'; back.innerHTML=sign(0); back.onclick=()=>{ cropEnd&&cropEnd(); const k=current(); send(); near.disconnect(); E.hidden=true; G.hidden=false; grid(); const c=G.querySelector('[data-key="'+k+'"]'); if(c) c.scrollIntoView({block:'center'}); }; bar.append(back); E.append(bar);
     const pageOf=k=>site.pages.find(p=>((p.works||[])[0]||'research')===k), work=k=>F.work.includes(k);
     /* what a zone says when nothing was rewritten */
     const dflt=(k,owner,n)=>{ let v; if(k==='cover'||k==='about') v=Folio.frontBase(site.front,L)[n];
       else if(owner===k) v=Folio.base(D,pageOf(k),L,work(k))[n]; else v=Folio.partBase(pageOf(k).parts.find(p=>p.slug===owner),L)[n];
       v=String(v||''); return n==='text'? v.split('\n').filter(x=>x.trim()).join('\n') : v; };
-    const changed=()=>at&&(F.text[at[1]]||{})[L]?.[at[2]]!==undefined;
-    /* bold, italic, link, and back to the original for the zone being written */
-    const tool=(html,title,run)=>{ const b=mk('button','fo-r'); b.type='button'; b.innerHTML=html; b.title=title; b.onmousedown=e=>e.preventDefault(); b.onclick=run; bar.append(b); return b; };
+    /* the tools float over the block being written */
+    const tip=mk('div','fo-tip'); tip.hidden=true; E.append(tip);
+    const tool=(html,title,run)=>{ const b=mk('button','fo-r'); b.type='button'; b.innerHTML=html; b.title=title; b.onmousedown=e=>e.preventDefault(); b.onclick=run; tip.append(b); return b; };
     const cmd=(c,v)=>{ document.execCommand('styleWithCSS',false,false); document.execCommand(c,false,v); };
     tool('<b>B</b>','Ctrl+B',()=>cmd('bold')); tool('<i>I</i>','Ctrl+I',()=>cmd('italic'));
     tool('<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',T.link,()=>{ const u=prompt(T.link,'https://'); if(u&&/^(https?:\/\/|mailto:)[^\s)]+$/.test(u)&&u!=='https://') cmd('createLink',u); });
-    const un=tool('↺',T.undo,()=>{ if(!at) return; delete mine(at[1])[at[2]]; tidy(); save(); un.hidden=true; units[at[0]](); }); un.hidden=true;
+    const lines=d=>'<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
+    const als=[['justifyLeft',T.left,'M4 6h16M4 10h10M4 14h16M4 18h10'],['justifyCenter',T.centre,'M4 6h16M7 10h10M4 14h16M7 18h10'],['justifyRight',T.right,'M4 6h16M10 10h10M4 14h16M10 18h10'],['justifyFull',T.justify,'M4 6h16M4 10h16M4 14h16M4 18h10']]
+      .map(([c,t,d])=>tool(lines(d),t,()=>{ document.execCommand(c,false,null); if(at&&at.z) at.z.oninput(); }));
+    const un=tool('↺',T.undo,()=>{ if(!at) return; delete mine(at[1])[at[2]]; if(F.box[at[0]]&&at.b) delete F.box[at[0]][at.b]; tidy(); save(); un.hidden=true; tip.hidden=true; units[at[0]](); }); un.hidden=true;
+    const place=()=>{ if(!at||!at.z||tip.hidden) return; const a=(at.z.closest('.bx')||at.z).getBoundingClientRect(), o=E.getBoundingClientRect(); tip.style.left=Math.max(0,Math.min(o.width-tip.offsetWidth,a.left-o.left))+'px'; tip.style.top=(a.top-o.top-tip.offsetHeight-10)+'px'; };
+    const changed=()=>at&&((F.text[at[1]]||{})[L]?.[at[2]]!==undefined||!!(at.b&&F.box[at[0]]?.[at.b]));
     const check=(h,r)=>long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; });
+    const scale=v=>v.clientWidth/PW*4/3;   /* screen pixels per point of the page */
+    const pt=n=>Math.round(n*7.5)/10;      /* page pixels (96 per inch) back to points */
+    /* the grid under the hand: margins of 2 cm, 14 columns, 8 rows */
+    const M=Folio.GRID, xs=[], ys=[]; for(let i=0;i<M.cols;i++) xs.push(M.m+i*(M.cw+M.g)); for(let j=0;j<M.rows;j++) ys.push(M.m+j*(M.rh+M.g));
+    const guides=()=>'<svg class="gd" viewBox="0 0 '+Folio.W+' '+Folio.H+'">'+xs.map(x=>ys.map(y=>'<rect x="'+x+'" y="'+y+'" width="'+M.cw+'" height="'+M.rh+'"/>').join('')).join('')+'<rect class="mg" x="'+M.m+'" y="'+M.m+'" width="'+(Folio.W-2*M.m)+'" height="'+(Folio.H-2*M.m)+'"/></svg>';
+    const snap=(v,a)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b,a[0]);
+    const EDIT='<style>.ed{outline:1px solid transparent;outline-offset:3px;min-height:12.7pt;cursor:text}.ed:hover{outline-color:#0097a755}.ed:focus{outline-color:#0097a7}.pg a{pointer-events:auto;cursor:text}'
+      +'.gd{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}.gd rect{fill:none;stroke:#0097a7;stroke-opacity:.22;stroke-width:1px;vector-effect:non-scaling-stroke}.gd .mg{stroke-opacity:.55}'
+      +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{left:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}'
+      +'.ln{position:absolute;right:-11pt;top:-11pt;font:11pt/1 sans-serif;color:#0097a7;text-decoration:none!important;pointer-events:auto!important;cursor:pointer!important;z-index:3}.pc,img.fw,img.bleed{cursor:pointer}'
+      +'.cr{position:absolute;z-index:6;touch-action:none}.cr img{position:absolute;max-width:none}.cr .dim{opacity:.3;cursor:grab}.cr .in{position:absolute;overflow:hidden;cursor:grab}.cr .fr{position:absolute;pointer-events:none;outline:1px solid #0097a7}'
+      +'.cr i{position:absolute;width:11pt;height:11pt;box-sizing:border-box;touch-action:none}.cr i.c{border:0 solid #000;filter:drop-shadow(0 0 1px white)}.cr i.z{background:#0097a7;border:1px solid white;border-radius:50%}</style>';
+    /* a block is moved and sized along the grid */
+    const handles=(k,h,r)=>r.querySelectorAll('.bx[data-b]').forEach(b=>{ const name=b.dataset.b;
+      ['mv','sz'].forEach(kind=>{ const d=mk('div','h '+kind); d.title=kind==='mv'?T.move:T.size; b.append(d);
+        d.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); const s=scale(h.firstChild), x0=pt(b.offsetLeft), y0=pt(b.offsetTop), w0=pt(b.offsetWidth), h0=pt(b.offsetHeight), fx=e.clientX, fy=e.clientY, col=b.querySelector('.cols'); let box=null;
+          d.onpointermove=ev=>{ const dx=(ev.clientX-fx)/s, dy=(ev.clientY-fy)/s; if(!box&&Math.abs(dx)+Math.abs(dy)<3) return; let x=x0, y=y0, w=w0, hh=h0;
+            if(kind==='mv'){ x=snap(x0+dx,xs); y=snap(y0+dy,ys); } else { w=Math.max(M.cw,snap(x0+w0+dx,xs.map(v=>v+M.cw))-x0); hh=Math.max(M.rh,snap(y0+h0+dy,ys.map(v=>v+M.rh))-y0); }
+            box=[x,y,w,hh].map(v=>Math.round(v*10)/10); Object.assign(b.style,{left:box[0]+'pt',top:box[1]+'pt',width:box[2]+'pt',height:box[3]+'pt'}); if(col) col.style.height=box[3]+'pt'; };
+          d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; (F.box[k]=F.box[k]||{})[name]=box; save(); check(h,r); }; }; }); });
+    /* ⇄ : words that are not written here, they come from the work or from the site; a click goes there */
+    const linked=(k,r)=>r.querySelectorAll('.ed').forEach(z=>{ const [owner,n]=z.dataset.f.split('|'), bx=z.closest('.bx'); if((F.text[owner]||{})[L]?.[n]!==undefined||!bx||(owner!==k&&owner!=='about')) return;
+      const src=Folio.from(D,owner==='about'?null:pageOf(k),L,work(k),n); if(!src||bx.querySelector(':scope>.ln')) return; const a=mk('a','ln','⇄'); a.href=src==='bio'?'cms.php?settings#about':'cms.php?w='+enc(k)+'#texts'; a.title=src==='bio'?T.lbio:T.lwork; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); send().then(()=>location.href=a.href); }; bx.append(a); });
     const wire=(k,h,r)=>{ r.querySelectorAll('.ed').forEach(z=>{ const id=z.dataset.f.split('|'), single=id[1]==='title'||id[1]==='view';
       z.contentEditable='true'; z.spellcheck=false; z.lang=L==='kr'?'ko':L;
-      z.onfocus=()=>{ at=[k,...id]; un.hidden=!changed(); };
+      z.onfocus=()=>{ at=[k,...id]; at.z=z; at.b=z.closest('.bx')?.dataset.b; un.hidden=!changed(); als.forEach(b=>b.hidden=single); tip.hidden=false; place(); };
+      z.onblur=()=>setTimeout(()=>{ if(at&&at.z===z&&z.getRootNode().activeElement!==z) tip.hidden=true; },150);
       z.onpaste=e=>{ e.preventDefault(); const t=e.clipboardData.getData('text/plain'); document.execCommand('insertText',false,single? t.replace(/\s+/g,' ') : t); };
       z.onkeydown=e=>{ if(single&&e.key==='Enter') e.preventDefault(); };
       z.oninput=()=>{ let v=[...r.querySelectorAll('.ed[data-f="'+z.dataset.f+'"]')].map(x=>ser(x,!single)).filter((x,i,a)=>x||a.length===1).join('\n');
         if(id[1]==='text'||id[1]==='about') v=v.split('\n').filter(x=>x.trim()).join('\n');
-        const m=mine(id[0]); if(v===dflt(k,...id)) delete m[id[1]]; else m[id[1]]=v; tidy(); save(); un.hidden=!changed(); check(h,r); }; });
-      r.addEventListener('click',e=>{ if(e.target.closest('a')) e.preventDefault(); }); };
-    const EDIT='<style>.ed{outline:1px solid transparent;outline-offset:3px;min-height:12.7pt;cursor:text}.ed:hover{outline-color:#0097a755}.ed:focus{outline-color:#0097a7}.pg a{pointer-events:auto;cursor:text}</style>';
-    const move=(k,h,later)=>{ const v=h.firstChild, r=v.shadowRoot, im=r.querySelector('.fw'); if(!im) return; h.classList.add('mv'); const el=im.tagName==='IMG'? im : im.querySelector('img'); el.style.cursor='ns-resize';
-      im.onpointerdown=e=>{ e.preventDefault(); const set=F.img[k]=F.img[k]||{}, y0=set.y||0, s=v.clientWidth/PW*4/3, from=e.clientY; let y=y0; im.setPointerCapture(e.pointerId);
-        im.onpointermove=ev=>{ y=Math.max(-600,Math.min(600,y0+(ev.clientY-from)/s)); if(im.tagName==='IMG') im.style.bottom=(-y)+'pt'; else el.style.objectPosition='50% '+Math.max(0,Math.min(100,50-y/2))+'%'; };
-        im.onpointercancel=()=>{ im.onpointermove=im.onpointerup=null; };
-        im.onpointerup=()=>{ im.onpointermove=im.onpointerup=null; if(im.tagName!=='IMG') y=Math.max(-100,Math.min(100,y)); set.y=Math.round(y*10)/10; if(!set.y&&!set.src&&!set.z) delete F.img[k]; save(); later(); }; }; };
+        const m=mine(id[0]); if(v===dflt(k,...id)) delete m[id[1]]; else { m[id[1]]=v; z.closest('.bx')?.querySelector(':scope>.ln')?.remove(); } linked(k,r); tidy(); save(); un.hidden=!changed(); check(h,r); place(); }; });
+      r.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a&&!a.classList.contains('ln')) e.preventDefault(); });
+      r.querySelectorAll('.pc,img.fw,img.bleed').forEach(el=>{ el.title=T.crop; el.ondblclick=e=>{ e.preventDefault(); crop(k,h,r,el); }; }); };
+    /* cropping, as in Google Slides: the whole picture shows, dimmed; its frame is pulled by the black corners and sides, the picture slides behind it, the round handle sizes it */
+    const crop=(k,h,r,el)=>{ cropEnd&&cropEnd(); tip.hidden=true; const pg=r.querySelector('.pg'), img=el.tagName==='IMG'?el:el.querySelector('img'), key=el.dataset.i; if(!img||!img.naturalWidth) return;
+      const PX=Folio.W, PY=Folio.H, ar=img.naturalWidth/img.naturalHeight, set=Object.assign({},F.img[key]);
+      let f={x:pt(el.offsetLeft),y:pt(el.offsetTop),w:pt(el.offsetWidth),h:pt(el.offsetHeight)}, R;
+      if(el.matches('img.fw')){ R={...f}; const x=Math.max(0,f.x), y=Math.max(0,f.y); f={x,y,w:Math.min(PX,f.x+f.w)-x,h:Math.min(PY,f.y+f.h)-y}; }
+      else { const z=set.z||1, px=(set.px??50)/100, py=(set.py??50)/100, w=Math.max(f.w,f.h*ar)*z; R={w,h:w/ar}; R.x=f.x+px*(f.w-R.w); R.y=f.y+py*(f.h-R.h); }
+      const ov=mk('div','cr'), dim=mk('img','dim'), inn=mk('div','in'), lit=mk('img'), fr=mk('div','fr'); dim.src=lit.src=img.currentSrc||img.src; inn.append(lit); ov.append(dim,inn,fr); pg.append(ov); el.style.visibility='hidden'; let moved=false;
+      const box=(e,x,y,w,h)=>Object.assign(e.style,{left:x+'pt',top:y+'pt',width:w+'pt',height:h+'pt'});
+      const zz=mk('i','z'), H=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]].map(([n,a,b])=>{ const i=mk('i','c'); i.style.borderWidth=[b===0?3:0,a===1?3:0,b===1?3:0,a===0?3:0].map(v=>v+'pt').join(' '); i.style.cursor=n+'-resize'; ov.append(i); return [i,n,a,b]; }); ov.append(zz);
+      const show=()=>{ box(dim,R.x,R.y,R.w,R.h); box(inn,f.x,f.y,f.w,f.h); box(lit,R.x-f.x,R.y-f.y,R.w,R.h); box(fr,f.x,f.y,f.w,f.h); H.forEach(([i,n,a,b])=>{ i.style.left='calc('+(f.x+a*f.w)+'pt - '+a*11+'pt)'; i.style.top='calc('+(f.y+b*f.h)+'pt - '+b*11+'pt)'; }); zz.style.left=(Math.max(12,Math.min(PX-12,R.x+R.w))-5.5)+'pt'; zz.style.top=(Math.max(12,Math.min(PY-12,R.y+R.h))-5.5)+'pt'; };
+      const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+      const drag=(node,run)=>node.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); node.setPointerCapture(e.pointerId); const s=scale(h.firstChild), f0={...f}, R0={...R}, fx=e.clientX, fy=e.clientY;
+        node.onpointermove=ev=>{ moved=true; run((ev.clientX-fx)/s,(ev.clientY-fy)/s,f0,R0); show(); }; node.onpointerup=node.onpointercancel=()=>{ node.onpointermove=node.onpointerup=node.onpointercancel=null; }; };
+      const slide=(dx,dy,f0,R0)=>{ R.x=clamp(R0.x+dx,f.x+f.w-R.w,f.x); R.y=clamp(R0.y+dy,f.y+f.h-R.h,f.y); };
+      drag(dim,slide); drag(inn,slide);
+      H.forEach(([i,n])=>drag(i,(dx,dy,f0)=>{ const lo=Math.max(0,R.x), to=Math.max(0,R.y), hi=Math.min(PX,R.x+R.w), bo=Math.min(PY,R.y+R.h); let x1=f0.x, y1=f0.y, x2=f0.x+f0.w, y2=f0.y+f0.h;
+        if(n.includes('w')) x1=clamp(x1+dx,lo,x2-20); if(n.includes('e')) x2=clamp(x2+dx,x1+20,hi); if(n.includes('n')) y1=clamp(y1+dy,to,y2-20); if(n.includes('s')) y2=clamp(y2+dy,y1+20,bo); f={x:x1,y:y1,w:x2-x1,h:y2-y1}; }));
+      drag(zz,(dx,dy,f0,R0)=>{ const min=Math.max((f.x+f.w-R0.x)/R0.w,(f.y+f.h-R0.y)/R0.h), k2=clamp((R0.w+dx)/R0.w,min,4000/R0.w); R={x:R0.x,y:R0.y,w:R0.w*k2,h:R0.h*k2}; });
+      show();
+      const done=keep=>{ cropEnd=null; removeEventListener('pointerdown',out,true); removeEventListener('keydown',keyd,true); ov.remove(); el.style.visibility=''; if(!keep||!moved) return;
+        const o={}; if(set.src) o.src=set.src; const base=Math.max(f.w,f.h*ar), rn=n=>Math.round(n*10)/10; o.box=[f.x,f.y,f.w,f.h].map(rn); o.z=Math.round(R.w/base*1000)/1000; if(o.z<=1) delete o.z;
+        const at_=(a,b)=>Math.abs(b)<.05?50:Math.round(clamp(a/b,0,1)*1000)/10; o.px=at_(f.x-R.x,R.w-f.w); o.py=at_(f.y-R.y,R.h-f.h); F.img[key]=o; save(); units[k](); };
+      const out=e=>{ if(!e.composedPath().includes(ov)) done(true); }, keyd=e=>{ if(e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); done(e.key==='Enter'); } };
+      addEventListener('pointerdown',out,true); addEventListener('keydown',keyd,true); cropEnd=()=>done(true); };
     /* one page of the list (with its second, full-picture page when it has one), and what goes with it under it */
     const units={}, drawn=new Set();
     near=new IntersectionObserver(list=>list.forEach(x=>{ if(x.isIntersecting){ const k=x.target.dataset.key; near.unobserve(x.target); if(!drawn.has(k)){ drawn.add(k); units[k](); } } }),{rootMargin:'900px 0px'});
     const all=Folio.pages(D,L);
     [...new Set(all.map(p=>p.key))].forEach(k=>{ const u=mk('div','fo-u'), views=mk('div'), pg=pageOf(k); u.dataset.key=k; u.append(views); E.append(u);
       all.filter(p=>p.key===k).forEach(()=>{ const h=mk('div','big'), v=mk('div','fo-v'); v.setAttribute('contenteditable','false'); h.append(v,mk('small','fo-long')); views.append(h); });
-      let t0=0;
-      const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===k); P.forEach((p,i)=>{ const h=views.children[i]; if(!h) return; const r=draw(h.firstChild,EDIT+p.html,true); if(k==='cv') return; wire(k,h,r); check(h,r); if(!i&&pg&&!pg.parts?.length) move(k,h,later); }); };
-      const later=()=>{ clearTimeout(t0); t0=setTimeout(show,250); }; units[k]=show;
+      const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===k); P.forEach((p,i)=>{ const h=views.children[i]; if(!h) return; const r=draw(h.firstChild,EDIT+p.html+(k==='cv'?'':guides()),true); if(k==='cv') return; wire(k,h,r); handles(k,h,r); linked(k,r); check(h,r); }); };
+      units[k]=show;
       if(pg&&!(pg.parts&&pg.parts.length)){
         if(pg.works&&Object.keys(pg.text||{}).length&&(D.works[pg.works[0]]||{})['text-'+L]){ const lab=mk('label','f'), c=mk('input'); c.type='checkbox'; c.checked=work(k); lab.append(c,' '+T.own); u.append(lab);
           c.onchange=()=>{ F.work=F.work.filter(x=>x!==k); if(c.checked) F.work.push(k); delete mine(k).text; tidy(); save(); show(); }; }
         /* the picture: the one of the deck, or another of the work */
-        const w=pg.works&&D.works[pg.works[0]]; if(w&&(w.pictures||[]).length){ const strip=mk('div','pics'), zl=mk('label','f',T.zoom+' '), z=mk('input'); z.type='range'; z.min=1; z.max=2; z.step=.01; z.value=F.img[k]?.z||1; zl.append(z); u.append(strip,zl);
-          const set=()=>F.img[k]=F.img[k]||{}, clean=()=>{ const s=F.img[k]; if(s&&!s.src&&!s.y&&!(s.z>1)) delete F.img[k]; };
+        const w=pg.works&&D.works[pg.works[0]]; if(w&&(w.pictures||[]).length){ const strip=mk('div','pics'); u.append(strip);
           const mark=()=>strip.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===(F.img[k]?.src||'')));
-          const pick=(src,thumb)=>{ const b=mk('button'); b.type='button'; b.dataset.src=src; const i=mk('img'); i.loading='lazy'; i.alt=''; i.src=thumb; b.append(i); strip.append(b); b.onclick=()=>{ const s=set(); if(src) s.src=src; else delete s.src; delete s.y; clean(); mark(); save(); later(); }; };
+          /* another picture takes the same frame */
+          const pick=(src,thumb)=>{ const b=mk('button'); b.type='button'; b.dataset.src=src; const i=mk('img'); i.loading='lazy'; i.alt=''; i.src=thumb; b.append(i); strip.append(b); b.onclick=()=>{ const s=F.img[k]||{}, o={}; if(src) o.src=src; if(s.box) o.box=s.box; if(o.src||o.box) F.img[k]=o; else delete F.img[k]; mark(); save(); show(); }; };
           const first=(pg.cut||[]).find(c=>!c.alone)||pg.img; if(first){ RW=480; pick('',Folio.res(first.src)); }
           w.pictures.forEach(p=>{ const s=(p.sizes||[]).slice().sort((a,b)=>a-b); if(!s.length) return; const stem=w.dir+p.file.replace(/\.\w+$/,''), ext=p.a?'.png':'.jpg'; pick('img/_t/'+(s.includes(2400)?2400:s[s.length-1])+'/'+stem+ext,'img/_t/'+s[0]+'/'+stem+ext); });
-          mark(); z.oninput=()=>{ const s=set(); s.z=+z.value; if(s.z<=1) delete s.z; clean(); save(); later(); }; } } });
+          mark(); } } });
     E.querySelectorAll('.fo-u').forEach(u=>near.observe(u));
     const first=E.querySelector('.fo-u[data-key="'+key+'"]'); if(first) first.scrollIntoView({block:'start'}); };
   const tab=v=>{ document.querySelectorAll('.fo-t button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!E.hidden) send(); E.hidden=true; G.hidden=v!=='p'; C.hidden=v!=='cv';
@@ -2481,24 +2534,29 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
 
 <script>/* bold, italic, link, shown as such while writing. The hidden textarea keeps the plain text that is saved (**bold**, *italic*, [words](address)),
    and it is only rewritten when something is typed here. Ctrl+B, Ctrl+I, Ctrl+K; Ctrl+Z undoes */
-(()=>{ const L=<?= json_encode(['b' => tr('Bold (Ctrl+B)', 'Gras (Ctrl+B)', ''), 'i' => tr('Italic (Ctrl+I)', 'Italique (Ctrl+I)', ''), 'k' => tr('Link (Ctrl+K)', 'Lien (Ctrl+K)', ''), 'ask' => tr('Address of the link (empty: no link)', 'Adresse du lien (vide : pas de lien)', '')], JSON_UNESCAPED_UNICODE) ?>;
+(()=>{ const L=<?= json_encode(['b' => tr('Bold (Ctrl+B)', 'Gras (Ctrl+B)', ''), 'i' => tr('Italic (Ctrl+I)', 'Italique (Ctrl+I)', ''), 'k' => tr('Link (Ctrl+K)', 'Lien (Ctrl+K)', ''), 'ask' => tr('Address of the link (empty: no link)', 'Adresse du lien (vide : pas de lien)', ''), 'al' => tr('Align left', 'Aligner à gauche', ''), 'ac' => tr('Centre', 'Centrer', ''), 'ar' => tr('Align right', 'Aligner à droite', ''), 'aj' => tr('Justify', 'Justifier', '')], JSON_UNESCAPED_UNICODE) ?>;
   const RICH=/\*\*((?:[^*]|\*[^*]+\*)+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
   const draw=(to,x)=>{ let m; while((m=x.match(RICH))){ to.append(x.slice(0,m.index)); const e=document.createElement(m[1]!==undefined?'b':m[2]!==undefined?'i':'a'); if(m[3]!==undefined) e.setAttribute('href',m[4]); draw(e,m[1]??m[2]??m[3]); to.append(e); x=x.slice(m.index+m[0].length); } to.append(x); };
   /* back to plain text: the box is read letter run by letter run, each with its bold, italic and address */
-  const read=box=>{ const R=[]; let last='\n';
-    const add=(s,f)=>{ if(!s) return; R.push({s,...f}); last=s.slice(-1); };
+  const read=box=>{ const R=[], A=[]; let last='\n', line=0, closed=false;
+    const add=(s,f)=>{ if(!s) return; if(closed){ closed=false; if(last!=='\n') add('\n',f); }
+      s.split('\n').forEach((x,i)=>{ if(i) line++; if(x.trim()&&f.al) A[line]=f.al; }); R.push({s,...f}); last=s.slice(-1); };
     const walk=(n,f)=>n.childNodes.forEach(c=>{ if(c.nodeType===3) return add(c.data.replace(/\u00a0/g,' '),f); if(c.nodeType!==1) return; const g={...f}, t=c.tagName, st=c.style;
-      if(t==='BR') return add('\n',f); if((t==='DIV'||t==='P')&&last!=='\n') add('\n',f);
-      if(t==='B'||t==='STRONG'||+st.fontWeight>=600||st.fontWeight==='bold') g.b=true; if(st.fontWeight==='normal') g.b=false; if(t==='I'||t==='EM'||st.fontStyle==='italic') g.i=true; if(st.fontStyle==='normal') g.i=false; if(t==='A') g.a=c.getAttribute('href'); walk(c,g); });
-    walk(box,{b:false,i:false,a:''});
+      if(t==='BR') return add('\n',f); const blk=t==='DIV'||t==='P'; if(blk){ closed=false; if(last!=='\n') add('\n',f); const a=st.textAlign||c.getAttribute('align'); if(a) g.al=a==='center'?'c' : a==='right'||a==='end'?'r' : a==='justify'?'j' : ''; }
+      if(t==='B'||t==='STRONG'||+st.fontWeight>=600||st.fontWeight==='bold') g.b=true; if(st.fontWeight==='normal') g.b=false; if(t==='I'||t==='EM'||st.fontStyle==='italic') g.i=true; if(st.fontStyle==='normal') g.i=false; if(t==='A') g.a=c.getAttribute('href'); walk(c,g); if(blk) closed=true; });
+    walk(box,{b:false,i:false,a:'',al:''});
     const P=[]; R.forEach(r=>r.s.split(/(\n)/).forEach(s=>{ if(!s) return; const p=P[P.length-1], f= s==='\n'? {b:false,i:false,a:''} : r; if(p&&s!=='\n'&&p.s!=='\n'&&p.b===f.b&&p.i===f.i&&p.a===f.a) p.s+=s; else P.push({s,b:f.b,i:f.i,a:f.a}); }));
     const mark=r=>{ const m=(r.b?'**':'')+(r.i?'*':''), x=r.s.match(/^(\s*)([\s\S]*?)(\s*)$/); return m&&x[2]? x[1]+m+x[2]+m+x[3] : r.s; };
     let out=''; for(let n=0;n<P.length;){ const a=P[n].a; let t=''; while(n<P.length&&P[n].a===a) t+=mark(P[n++]); const w=t.match(/^(\s*)([\s\S]*?)(\s*)$/); out+= a&&w[2]? w[1]+'['+w[2].replace(/[\[\]]/g,'')+']('+a+')'+w[3] : t; }
-    return out.replace(/\n$/,''); };
+    return out.replace(/\n$/,'').split('\n').map((x,i)=>x.trim()&&A[i]? '{'+A[i]+'}'+x : x).join('\n'); };
+  /* with an alignment somewhere, each line is its own block */
+  const ALIGN={c:'center',r:'right',j:'justify'};
+  const paint=(box,v)=>{ if(!/^\{[crj]\}/m.test(v)){ draw(box,v); if(v.endsWith('\n')) box.append(document.createElement('br')); return; }
+    v.split('\n').forEach(x=>{ const d=document.createElement('div'), m=x.match(/^\{([crj])\}/); if(m){ d.style.textAlign=ALIGN[m[1]]; x=x.slice(3); } if(x) draw(d,x); else d.append(document.createElement('br')); box.append(d); }); };
   const native=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
   window.cmsRich=t=>{
     const box=document.createElement('div'); box.className='ed'; box.contentEditable='true'; box.spellcheck=true; box.lang=t.lang; box.setAttribute('role','textbox'); box.setAttribute('aria-multiline','true'); box.dataset.ph=t.placeholder;
-    const show=()=>{ box.textContent=''; const v=native.get.call(t).replace(/\r\n?/g,'\n'); draw(box,v); if(v.endsWith('\n')) box.append(document.createElement('br')); };
+    const show=()=>{ box.textContent=''; const v=native.get.call(t).replace(/\r\n?/g,'\n'); paint(box,v); };
     Object.defineProperty(t,'value',{configurable:true,get:()=>native.get.call(t),set:v=>{ native.set.call(t,v); show(); }});
     let changed=false;
     box.addEventListener('input',e=>{ e.stopPropagation(); if(!box.textContent&&box.children.length<2) box.textContent=''; native.set.call(t,read(box)); changed=true; t.dispatchEvent(new Event('input',{bubbles:true})); });
@@ -2514,6 +2572,8 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
     box.addEventListener('drop',e=>e.preventDefault());
     const bar=document.createElement('div'); bar.className='tb';
     [['b','B'],['i','I'],['k','<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>']].forEach(([k,h])=>{ const x=document.createElement('button'); x.type='button'; x.innerHTML=h; x.title=L[k]; x.setAttribute('aria-label',L[k]); x.onmousedown=e=>e.preventDefault(); x.onclick=()=>act(k); bar.appendChild(x); });
+    if(t.closest('[data-h=TEXT],[data-h=QUOTE],#about')) [['justifyLeft',L.al,'M4 6h16M4 10h10M4 14h16M4 18h10'],['justifyCenter',L.ac,'M4 6h16M7 10h10M4 14h16M7 18h10'],['justifyRight',L.ar,'M4 6h16M10 10h10M4 14h16M10 18h10'],['justifyFull',L.aj,'M4 6h16M4 10h16M4 14h16M4 18h10']]
+      .forEach(([c,title,d])=>{ const x=document.createElement('button'); x.type='button'; x.innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'; x.title=title; x.setAttribute('aria-label',title); x.onmousedown=e=>e.preventDefault(); x.onclick=()=>{ box.focus(); run(c); native.set.call(t,read(box)); changed=true; t.dispatchEvent(new Event('input',{bubbles:true})); }; bar.appendChild(x); });
     show(); t.style.display='none'; t.before(bar,box); };
   document.querySelectorAll('#texts .fld:is([data-h=TEXT],[data-h=QUOTE],[data-h=CREDITS],[data-h=AWARDS],[data-h=SCREENINGS],[data-h=BROADCASTING]) textarea, #about textarea[name^="ab["]').forEach(cmsRich); })();</script>
 

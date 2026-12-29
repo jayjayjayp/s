@@ -1012,7 +1012,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     let by=''; if(ql.length>1&&/^[—–-]\s*/.test(ql[ql.length-1])) by=ql.pop().replace(/^[—–-]\s*/,'');
     else if(ql.length>1) by=ql.pop();
     if(lang==='kr') q.classList.add('ko');
-    ql.forEach(x=>{ const pp=el('p'); x=x.replace(/^[«“"„]\s*([\s\S]*?)\s*[»”"]$/,'$1');   /* the marks around a quote go: the italic says it */
+    ql.forEach(x=>{ const pp=el('p'), al=(x.match(/^\{[crj]\}/)||[''])[0]; x=al+x.slice(al.length).replace(/^[«“"„]\s*([\s\S]*?)\s*[»”"]$/,'$1');   /* the marks around a quote go: the italic says it */
       rich(pp,x); q.appendChild(pp); });
     if(by){ const b=el('p','by'); b.textContent=by; q.appendChild(b); } inn.appendChild(q); }
   /* 3. the description */
@@ -1073,7 +1073,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   p._title=tt; return p; }
 /* *words between stars* are titles: in italics */
 const RICH=/\*\*((?:[^*]|\*[^*]+\*)+)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
-function rich(to,x){ let m; x=String(x); while((m=x.match(RICH))){ if(m.index) to.appendChild(document.createTextNode(x.slice(0,m.index)));
+function rich(to,x){ let m; x=String(x); const al=x.match(/^\{([crj])\}/); if(al){ to.style.textAlign={c:'center',r:'right',j:'justify'}[al[1]]; x=x.slice(3); } while((m=x.match(RICH))){ if(m.index) to.appendChild(document.createTextNode(x.slice(0,m.index)));
     const e=el(m[1]!==undefined?'strong':m[2]!==undefined?'em':'a'); if(m[3]!==undefined){ e.className='rl'; e.href=m[4]; e.target='_blank'; e.rel='noopener'; } rich(e,m[1]??m[2]??m[3]); to.appendChild(e); x=x.slice(m.index+m[0].length); }
   if(x) to.appendChild(document.createTextNode(x)); return to; }
 const para=x=>rich(el('p'),x);
