@@ -1220,9 +1220,17 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
       const c=getComputedStyle(m).objectFit==='contain', q=c? Math.min(ew/W,eh/H) : Math.max(ew/W,eh/H), ox=(ew-W*q)/2, oy=(eh-H*q)/2, px=(n,o)=>n? Math.max(0,o+n*q+.5)+'px' : '0';
       m.style.clipPath='inset('+px(t,oy)+' '+px(r,ox)+' '+px(b,oy)+' '+px(l,ox)+')'; }); };
   if(window.ResizeObserver) new ResizeObserver(cut).observe(v); v.addEventListener('loadedmetadata',cut); im.addEventListener('load',cut);
+  /* a film with no music (SPACES silent: the Drain of 2030-1500), seen flat: the music of the last one heard (Floor or Wall) goes on under it, at the same timecode */
+  let heard=1, mu_=null, muH=null;
+  const hush_=()=>{ if(!mu_) return; mu_.pause(); if(muH) muH.destroy(); mu_.removeAttribute('src'); mu_.load(); mu_=muH=null; };
+  const follow_=()=>{ if(!mu_) return; mu_.muted=v.muted; if(v.paused||v.seeking){ mu_.pause(); return; } if(!mu_.seeking&&Math.abs(mu_.currentTime-v.currentTime)>.35) mu_.currentTime=v.currentTime; if(mu_.paused) mu_.play().catch(()=>{}); };
+  ['playing','pause','waiting','seeked','timeupdate','volumechange'].forEach(n=>v.addEventListener(n,follow_));
+  function under(i){ const q=(SPACES[w.slug]||{}).silent; if(!q) return; if(F[i].g!==q){ if(i) heard=i; hush_(); return; } if(mu_||!F[heard]) return;
+    const g=F[heard].g; mu_=document.createElement('audio'); mu_.preload='auto'; mu_.muted=v.muted;
+    if(window.Hls&&Hls.isSupported()){ muH=new Hls({autoLevelCapping:0,startLevel:0,maxBufferLength:20}); muH.loadSource(STREAM+g+'/playlist.m3u8'); muH.attachMedia(mu_); } else mu_.src=STREAM+g+'/playlist.m3u8'; }
   function load(i,t,play){ k=i; cut(); ratio(i); const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
     if(hls){ hls.destroy(); hls=null; }
-    const go=()=>{ if(t) try{ v.currentTime=t; }catch(e){} if(play) start(); };
+    const go=()=>{ under(i); if(t) try{ v.currentTime=t; }catch(e){} if(play) start(); };
     if(!hlsDone){ needHls().then(()=>{ if(k===i&&!v._go) load(i,t,play); }); return; }   /* the film player (hls.js) is fetched with the first film played, then used as before; if it cannot load, the browser plays the film itself */
     v.addEventListener('loadedmetadata',go,{once:true});
     if(window.Hls&&Hls.isSupported()){ hls=new Hls({capLevelToPlayerSize:true,maxBufferLength:30}); hls.loadSource(hu);   /* never a version larger than the player shows (in full screen, the screen) */ hls.attachMedia(v); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ hls.destroy(); hls=null; v.src=mu; } }); }
@@ -1269,7 +1277,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   { const a=$('.tabs:not(.sp)',s), lr=s._lr; if(lr&&lr.tb.style.display!=='none'){ const row=el('div','trow'), left=el('div','tabs lf'); s.insertBefore(row,a||lr.tb);
       if(a){ a.classList.add('lf'); row.appendChild(a); } else { lr.left.forEach(b=>left.appendChild(b)); row.appendChild(left); } row.appendChild(lr.tb); if(!a&&!lr.left.length) lr.tb.classList.add('solo'); } }   /* In space alone: on the left */
   s._g=()=>F[k].g; s._t=()=>v._go? v.currentTime||0 : 0;   /* the film shown and where it is, for the pencil */
-  s._stop=()=>{ v._ld=0; v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
+  s._stop=()=>{ hush_(); v._ld=0; v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
   return s; }
 let muted=false;
 function stopPage(p){ if(!p) return; if(SPACE&&SPACE.close) SPACE.close(); SPTOK++; SPACE=null; $$('.film',p).forEach(s=>s._stop&&s._stop()); $$('video',p).forEach(v=>v.pause()); }
@@ -1611,7 +1619,7 @@ addEventListener('resize',()=>{ if(SPACE&&SPACE.host&&!document.fullscreenElemen
 const SPACES={ 'barren-garden':{film:'ac4282f7-35b9-4f73-a800-f4c5c1dc7327',one:{hls:'18198cb9-a370-4ab4-bd6c-666c48f1d625',cuts:[0,0,279,1,471,2]},from:52},
   'afterimage':{film:'ce9cf6a6-b8e4-4bda-a02d-81527bc102c2',from:20},
   'breath':{film:'05d6d5be-0da7-4ef7-9d50-3ad84cf00980',each:1,from:8},   /* each: its two films are shown in the same room, one player each */
-  '2030-1500':{film:'a278d61a-c6e7-4129-9dd9-9e77037a357d',with:'33c7ace9-cf45-406e-b84a-ebb767f04783',group:['a278d61a-c6e7-4129-9dd9-9e77037a357d','c5cd367e-c69f-468d-9723-378d79c95c0d','a52bec98-62ab-43a6-a7d5-352e7c058d13'],late:{'a52bec98-62ab-43a6-a7d5-352e7c058d13':133}},   /* group: films seen together, in one player: the floor, the wall, the drain */
+  '2030-1500':{film:'a278d61a-c6e7-4129-9dd9-9e77037a357d',with:'33c7ace9-cf45-406e-b84a-ebb767f04783',group:['a278d61a-c6e7-4129-9dd9-9e77037a357d','c5cd367e-c69f-468d-9723-378d79c95c0d','a52bec98-62ab-43a6-a7d5-352e7c058d13'],late:{'a52bec98-62ab-43a6-a7d5-352e7c058d13':133}, silent:'a52bec98-62ab-43a6-a7d5-352e7c058d13'},   /* group: films seen together, in one player: the floor, the wall, the drain */
   'winter-time':{film:'45b5df4e-2679-4f46-af4c-bc3caadece62',from:20},
   'from-the-hands':{film:'ec76fbf3-cc71-426e-9d39-7e5d7a47d2ca'},
   'mouvement':{film:'9f598fb6-f3c7-4abe-ac04-82483ed196d2',with:'9da944a8-3ca3-4101-a6b9-2fe1d18e486b',from:20},   /* its film is the pattern of a cube: only the room makes sense; with: one frame, first the film shot in the room (On site), then the room (In space) */
