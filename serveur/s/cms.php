@@ -1716,7 +1716,7 @@ function folio_page() { global $LANG;
     /* a block is moved and sized along the grid */
     const own=(vk,id)=>(F.blocks[vk]||[]).find(b=>b.id===id);
     const handles=(k,h,r,vk)=>r.querySelectorAll('.bx[data-b]').forEach(b=>{ const name=b.dataset.b;
-      const x=mk('div','h rm','×'); x.title=T.del; b.append(x); x.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); };
+      const x=mk('div','h rm','×'); x.title=T.del; if(k!=='cv') b.append(x); x.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); };
       x.onclick=e=>{ e.stopPropagation(); if(own(vk,name)){ F.blocks[vk]=F.blocks[vk].filter(q=>q.id!==name); if(!F.blocks[vk].length) delete F.blocks[vk]; } else { F.hide[k]=(F.hide[k]||[]).concat(name); const bk=Folio.boxKey(D,k); if(F.box[bk]) delete F.box[bk][name]; } tip.hidden=true; save(); units[k](); };
       const G=geo(k); ['mv','sz'].forEach(kind=>{ const d=mk('div','h '+kind); d.title=kind==='mv'?T.move:T.size; b.append(d);
         d.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); const s=scale(h.firstChild), x0=pt(b.offsetLeft), y0=pt(b.offsetTop), w0=pt(b.offsetWidth), h0=pt(b.offsetHeight), fx=e.clientX, fy=e.clientY, col=b.querySelector('.flow'); let box=null;
@@ -1724,7 +1724,7 @@ function folio_page() { global $LANG;
             if(!stick){ if(kind==='mv'){ x=x0+dx; y=y0+dy; } else { w=Math.max(20,w0+dx); hh=Math.max(13,h0+dy); } }
             else if(kind==='mv'){ x=snap(x0+dx,G.xs); y=snap(y0+dy,G.ys); } else { w=Math.max(G.cw,snap(x0+w0+dx,G.xs.map(v=>v+G.cw))-x0); hh=Math.max(G.rh,snap(y0+h0+dy,G.ys.map(v=>v+G.rh))-y0); }
             box=[x,y,w,hh].map(v=>Math.round(v*10)/10); Object.assign(b.style,{left:box[0]+'pt',top:box[1]+'pt',width:box[2]+'pt',height:box[3]+'pt'}); if(col) col.style.height=box[3]+'pt'; };
-          d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; const q=own(vk,name); if(q) q.box=box; else { const bk=Folio.boxKey(D,k); (F.box[bk]=F.box[bk]||{})[name]=box; } save(); if(col) units[k](); else check(h,r); }; }; }); });
+          d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; const q=own(vk,name); if(q) q.box=box; else { const bk=Folio.boxKey(D,k); (F.box[bk]=F.box[bk]||{})[name]=box; } save(); if(col||k==='cv') units[k](); else check(h,r); }; }; }); });
     /* ↗ : words that are not written here, they come from the work or from the site; a click goes there */
     const mark=(bx,top,left,to,title,w)=>{ const a=mk('a','ln','↗'); a.href=to; a.title=title; a.style.top=top+'px'; a.style.left=left; if(w) a.dataset.of=w; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); send().then(()=>location.href=a.href); }; bx.append(a); };
     const linked=(k,r)=>{ r.querySelectorAll('.toc[data-w]').forEach(p=>{ const bx=p.closest('.bx'), w=p.dataset.w; if(!bx.querySelector(':scope>.ln[data-of="'+w+'"]')) mark(bx,p.offsetTop,'-13pt','cms.php?w='+enc(w)+'#f-TITLE',T.lwork,w); });
@@ -1800,7 +1800,7 @@ function folio_page() { global $LANG;
           const pg=pageOf(k); if(k==='about'||(pg&&!(pg.parts&&pg.parts.length))){ const word=()=>Folio.colsOf(D,k)===3?T.c2:T.c3, col=mk('button','fo-r',word()); col.type='button'; row.append(col); col.onclick=()=>{ if(F.cols[k]) delete F.cols[k]; else F.cols[k]=3; col.textContent=word(); tip.hidden=true; save(); units[k](); }; } } h.append(row);
         add.onclick=()=>{ const id='x'+Date.now().toString(36), G=geo(k), box=[G.x(1),G.ys[G.rows-2],G.w,2*G.rh].map(n=>Math.round(n*10)/10); (F.blocks[p.vk]=F.blocks[p.vk]||[]).push({id,box,text:{}}); save(); units[k](); h.firstChild.shadowRoot.querySelector('.ed[data-f="'+p.vk+'|@'+id+'"]')?.focus(); };
         res.onclick=()=>{ delete F.hide[k]; save(); units[k](); }; });
-      const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===k); P.forEach((p,i)=>{ const h=views.children[i]; if(!h) return; const r=draw(h.firstChild,EDIT+(k==='cv'?CVE:'')+p.html+(k==='cv'?'':guides(k)),true); if(k==='cv'){ cvWire(r,()=>units.cv(),E); Folio.flow(r); return; } wire(k,h,r); handles(k,h,r,p.vk); if(h.res) h.res.hidden=!(F.hide[k]||[]).length; linked(k,r); check(h,r); }); };
+      const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===k); P.forEach((p,i)=>{ const h=views.children[i]; if(!h) return; const r=draw(h.firstChild,EDIT+(k==='cv'?CVE:'')+p.html+guides(k),true); if(k==='cv'){ cvWire(r,()=>units.cv(),E); Folio.flow(r); handles(k,h,r,p.vk); return; } wire(k,h,r); handles(k,h,r,p.vk); if(h.res) h.res.hidden=!(F.hide[k]||[]).length; linked(k,r); check(h,r); }); };
       units[k]=show;
       if(pg&&!(pg.parts&&pg.parts.length)){
         if(pg.works&&Object.keys(pg.text||{}).length&&(D.works[pg.works[0]]||{})['text-'+L]){ const lab=mk('label','f'), c=mk('input'); c.type='checkbox'; c.checked=work(k); lab.append(c,' '+T.own); u.append(lab);
@@ -1825,7 +1825,7 @@ function folio_page() { global $LANG;
   const cvSave=()=>{ cdirty=L; clearTimeout(ct); ct=setTimeout(cvSend,1500); }; addEventListener('pagehide',cvSend);
   /* the CV cells wherever they are shown (its own tab, or its page in the portfolio): written in place, set aside, brought back */
   const CVE='<style>[data-c]{outline:1px solid transparent;cursor:text;min-height:13pt}[data-c]:hover{outline-color:#0097a755}[data-c]:focus{outline-color:#0097a7}.cva a,.cvl a{pointer-events:auto;cursor:text}'
-    +'.cvr{position:relative}.cvr>.ln{position:absolute;top:0;text-decoration:none;color:#00f;font:8pt/11.4pt sans-serif;cursor:pointer}.cvr>.c1{left:121pt}.cvr>.c0,.cvr>.c2{opacity:0}.cvr>.c0{left:80pt}.cvr>.c2{left:291pt}.cvr:hover>.ln{opacity:1}.cvl .cvr>.ln{top:0}.cvl .cvr>.c1{left:102pt}.cvl .cvr>.c0{left:57pt}.cvl .cvr>.c2{left:254pt}.cvl .add{padding-left:66pt}'
+    +'.cvr{position:relative}.cvr>.ln{position:absolute;top:0;text-decoration:none;color:#00f;font:8pt/11.4pt sans-serif;cursor:pointer}.cvr>.c1{left:121pt}.cvr>.c0,.cvr>.c2{opacity:0}.cvr>.c0{left:80pt}.cvr>.c2{left:291pt}.cvr:hover>.ln{opacity:1}.cvl .cvr>.ln{top:0}.cvl .cvr>.c1{left:97pt}.cvl .cvr>.c0{left:53pt}.cvl .cvr>.c2{left:247pt}.cvl .add{padding-left:62pt}'
     +'.x{position:absolute;right:-18pt;top:0;opacity:0;border:0;background:none;cursor:pointer;font:11pt/12pt sans-serif;color:#000}.cvr:hover>.x{opacity:.7}.add{display:block;border:0;background:none;padding:3pt 0 0 92pt;cursor:pointer;font:9pt sans-serif;color:#0097a7;opacity:0;height:0;position:relative;z-index:2}.cvp:hover>.add{opacity:1}</style>';
   const cvTip=host=>{ let tip=host.querySelector(':scope>.fo-tip.cvt'); if(tip) return tip; tip=mk('div','fo-tip cvt'); tip.hidden=true; host.append(tip);
     const cmd=(c,v)=>{ document.execCommand('styleWithCSS',false,false); document.execCommand(c,false,v); };

@@ -129,7 +129,8 @@
     const rows = p.rows.length ? p.rows : [['', '', '']], first = rows.findIndex(r => !cvOff(r));
     if (first < 0 && !all) return '';
     return `<div class="cvp${first < 0 ? ' none' : ''}" data-p="${i}">${rows.map((r, j) => { const t = r[1] || ''; if (cvOff(r) && !all) return '';
-      return `<div class="cvr${cvOff(r) ? ' off' : ''}" data-r="${j}"><span data-c="t">${j === first ? esc(p.title) : ''}</span><span data-c="0">${esc((r[0] || '').replace(/^~\s*/, ''))}</span><span data-c="1">${/\]\(|\*/.test(t) ? rich(t) : t ? cvTitle(data, t) : ''}</span><span data-c="2">${rich(r.slice(2).join(' '))}</span></div>`; }).join('')}</div>`;
+      /* neither year nor work (the languages): the words take the whole line */
+      return `<div class="cvr${cvOff(r) ? ' off' : ''}${!r[0] && !t && r[2] ? ' wide' : ''}" data-r="${j}"><span data-c="t">${j === first ? esc(p.title) : ''}</span><span data-c="0">${esc((r[0] || '').replace(/^~\s*/, ''))}</span><span data-c="1">${/\]\(|\*/.test(t) ? rich(t) : t ? cvTitle(data, t) : ''}</span><span data-c="2">${rich(r.slice(2).join(' '))}</span></div>`; }).join('')}</div>`;
   }
   /* "Jean-Julien Pous. Video artist… jj (at) jjpo.us": the name, then the rest */
   const cvIntro = t => { const i = t.indexOf('. '); return i < 0 ? ['', t] : [t.slice(0, i), t.slice(i + 2).replace(/\s*\(at\)\s*/g, '@')]; };
@@ -183,7 +184,11 @@
     const thread = (box, inner, next) => `<div class="ed flow"${next ? ' data-next' : ''} data-f="about|about" style="height:${box[3]}pt">${inner}</div>`;
     out[1].html = spots.map(([name, d], i) => at(d[0], d[1], d[2], thread(A[name] || d, i ? '' : lines(sp(fr.about).filter(x => x.trim()), 'gp'), i), 'ab', name, A[name] || d)).join('')
       + at(G.x(G.n - 1), low, G.w, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
-    out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(53.2, 68.8, 820, cv.parts.map((p, i) => cvPart(data, p, i)).join(''), 'cvl');
+    /* the CV page: two blocks on the margins of the grid, moved in the CMS like the others (their height stays that of the words) */
+    const K = boxes('cv'), HB = K.head || [GRID.m, GRID.m, W - 2 * GRID.m], C = K.body || [GRID.m, 84, W - 2 * GRID.m];
+    gone = [];
+    out[out.length - 1].html = at(HB[0], HB[1], HB[2], `<div class="cvh"><p>${esc(wd.cv)}</p><p data-c="name">${esc(name)}</p><p data-c="intro">${esc(intro)}</p></div>`, '', 'head')
+      + at(C[0], C[1], C[2], cv.parts.map((p, i) => cvPart(data, p, i)).join(''), 'cvl', 'body');
     /* the text blocks added in the CMS, each on its own view of a page */
     const seen = {};
     out.forEach(p => { seen[p.key] = (seen[p.key] || 0) + 1; p.vk = seen[p.key] > 1 ? p.key + '--' + seen[p.key] : p.key; gone = [];
@@ -225,7 +230,7 @@
       const pg = c.closest('.pg'), set = s => { c.style.fontSize = s ? s + 'pt' : ''; c.style.lineHeight = s ? s * 1.3 + 'pt' : '';
         c.querySelectorAll('.cvp').forEach(p => { p.style.paddingBottom = s ? Math.max(4, 11 - (10 - s) * 4) + 'pt' : ''; }); };
       set(0);
-      for (let s = 9.75; s >= 8 && pg.clientHeight && c.offsetTop + c.offsetHeight > pg.clientHeight - 16; s -= .25) set(s);
+      for (let s = 9.75; s >= 8 && pg.clientHeight && c.offsetTop + c.offsetHeight > pg.clientHeight - 76; s -= .25) set(s);
     });
   }
   /* A4 sheets: a section that would pass the foot of one goes to the next, whole */
@@ -244,9 +249,9 @@
 .pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .flow{position:relative}.pg .flow>.cont{margin-top:0}.pg p[style*=justify]{white-space:normal}.pg .vr{margin-top:12.7pt}.pg .c2{column-count:2;column-gap:14.4pt}
 .pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg img.fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
 /* the CV on its landscape page: the sections run in two columns, their name beside them with room left under it, so that the width is used and the lines can breathe */
-.pg .cvl{font-size:10pt;line-height:13.5pt;column-count:2;column-gap:40pt}.cvl .cvp{break-inside:avoid;padding-bottom:11pt}.cvl .cvr{display:grid;grid-template-columns:62pt 41pt 148pt 1fr;column-gap:4pt}.cvl .cvr+.cvr{margin-top:1pt}.cvl .cvr>[data-c=t]{height:1.35em}.pg .cvl a{color:#00f;text-decoration:none}
+.pg .cvl{font-size:10pt;line-height:13.5pt;column-count:2;column-gap:36pt}.cvl .cvp{break-inside:avoid;padding-bottom:11pt}.cvl .cvr{display:grid;grid-template-columns:58pt 40pt 146pt 1fr;column-gap:4pt}.cvl .cvr+.cvr{margin-top:1pt}.cvl .cvr>[data-c=t]{height:1.35em}.cvl .cvr.wide>[data-c="2"]{grid-column:2/-1}.cvl .cvr.wide>[data-c="0"],.cvl .cvr.wide>[data-c="1"]{display:none}.pg .cvh{display:grid;grid-template-columns:58pt 112pt 1fr;column-gap:4pt}.pg .cvl a{color:#00f;text-decoration:none}
 .cva{color:#000;font:8.7pt/11.8pt ${FONT};word-break:keep-all}.cva .sheet{width:595.28pt;height:841pt;box-sizing:border-box;padding:42pt 40pt;overflow:hidden;background:#fff;break-after:page}.cva .sheet:last-child{break-after:auto}.cva .bd{position:relative;height:100%}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:4pt 0 0}
-.cva .cvr{display:grid;grid-template-columns:82pt 38pt 164pt 1fr;column-gap:5pt}.cva .cvr+.cvr{margin-top:2.6pt}.cva .cvp{padding-top:15pt}.cva a{color:#00f;text-decoration:none}`;
+.cva .cvr{display:grid;grid-template-columns:82pt 38pt 164pt 1fr;column-gap:5pt}.cva .cvr+.cvr{margin-top:2.6pt}.cva .cvr.wide>[data-c="2"]{grid-column:2/-1}.cva .cvr.wide>[data-c="0"],.cva .cvr.wide>[data-c="1"]{display:none}.cva .cvp{padding-top:15pt}.cva a{color:#00f;text-decoration:none}`;
 
   root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, cvPart, grid, colsOf, boxKey, viewLine, cvWork, cvPack, fit };
 })(typeof window !== 'undefined' ? window : globalThis);
