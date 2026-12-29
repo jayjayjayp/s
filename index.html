@@ -788,7 +788,8 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
      across the whole width, to take more room (never a poster, which carries words, nor a clip). The others stay ordinary;
      on a small screen with few pictures (8 at most) they too run across the width, uncut */
   const tall=portrait&&C<4;
-  const bandH=b=> tall&&b.p===1&&!b.clip&&!b.aff? C : Math.max(1,Math.round(C/(b.r||1.78)));
+  const rowsOf=(it,w)=>Math.max(1,Math.ceil((S1(w)/it.r+G)/(U+G)-.15));   /* the rows a picture takes to be shown whole across w squares */
+  const bandH=b=> b.aff&&b.r<.95? rowsOf(b,C) : tall&&b.p===1&&!b.clip&&!b.aff? C : Math.max(1,Math.round(C/(b.r||1.78)));
   const full=x=>{ const h=bandH(x); return (tall||x.r>=1.05||h===C) && (h===1||S1(h)<=VH) && S1(C)/S1(h)<=Math.max(1,x.r||1.78)*1.15; };
   const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !pxOf(x) || pxOf(x)>=S1(C);
   const bands= all.filter(x=> x.p===1&&full(x) || few&&sense(x,C,bandH(x))&&wideEnough(x)), list=all.filter(x=>!bands.includes(x));
@@ -796,7 +797,6 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
   const leads=bands.filter(b=>!list.some(x=>(x.o??x.n)<b.n)).sort((a,b)=>a.n-b.n), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]);
-  const rowsOf=(it,w)=>Math.max(1,Math.ceil((S1(w)/it.r+G)/(U+G)-.15));   /* the rows a picture takes to be shown whole across w squares */
   function lay(rnd,texts){ const occ=[], big=new Set(), placed=[], put=[]; let bandEnd=0, next=0;
     const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
     const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
