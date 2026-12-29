@@ -341,6 +341,7 @@ body.stack .tile .cap i.last span:not(:last-child),body.stack .tile .cap i.first
 body.stack #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
+strong{font-weight:700} a.rl{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
 </style>
 </head>
 <body data-level="reel" class="loading op">
@@ -1012,7 +1013,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     else if(ql.length>1) by=ql.pop();
     if(lang==='kr') q.classList.add('ko');
     ql.forEach(x=>{ const pp=el('p'); x=x.replace(/^[«“"„]\s*([\s\S]*?)\s*[»”"]$/,'$1');   /* the marks around a quote go: the italic says it */
-      x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(!t) return; if(i%2){ const e=el('em'); e.textContent=t; pp.appendChild(e); } else pp.appendChild(document.createTextNode(t)); }); q.appendChild(pp); });
+      rich(pp,x); q.appendChild(pp); });
     if(by){ const b=el('p','by'); b.textContent=by; q.appendChild(b); } inn.appendChild(q); }
   /* 3. the description */
   const txt=tx(w,'text'); if(txt){ const d=section('desc'); d.style.maxWidth=(C>=4? (3*U+2*G) : VW-2*M)+'px';
@@ -1030,7 +1031,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     const G_=grp&&f.g===grp[0]?(sp.with?[sp.with,...grp]:grp).map(g=>films(w).find(x=>x.g===g)).filter(Boolean):null; if(G_) f={g:f.g,l:''}; const s=filmBox(w,[f],G_); if(f.l){ const h=el('h2'); h.textContent=T(f.l)||f.l; s.insertBefore(h,s.firstChild); } inn.appendChild(s); });
   /* 5. credits, prizes, screenings, broadcast, links: a column only when it has something */
   /* the prizes first, on their own just above the credits (JJ: the palmarès before the credits); the selections stay with the credits */
-  { const aw=w['awards-'+lang]||w.awards||[]; if(aw.length){ const s=section('cred'), d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T('awards'); h.dataset.k='awards'; aw.forEach(x=>{ const li=el('li'); li.textContent=x; ul.appendChild(li); }); d.append(h,ul); s.appendChild(d); inn.appendChild(s); } }
+  { const aw=w['awards-'+lang]||w.awards||[]; if(aw.length){ const s=section('cred'), d=el('div'), h=el('h2'), ul=el('ul'); h.textContent=T('awards'); h.dataset.k='awards'; aw.forEach(x=>{ ul.appendChild(rich(el('li'),x)); }); d.append(h,ul); s.appendChild(d); inn.appendChild(s); } }
   const cr=section('cred'), cols2=[['credits',crOf(w)],['screenings',w['screenings-'+lang]||w.screenings||[]],['broadcasting',w['broadcasting-'+lang]||w.broadcasting||[]],['links',w.links||[]]];
   /* an installation: the credits open on With (Avec, 함께), JJ's name being at the top of the site; the line of the museum (Production, Commissioned by…) and those after it stand apart below.
      Not for a film with its own direction credit, nor when only the museum is credited */
@@ -1039,7 +1040,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     let cut=list.length; if(k==='credits'&&isInst){ const i=list.findIndex(x=>prodRe.test(String(x).trim())); if(i>=0) cut=i; if(cut>0&&!list.some(x=>/ - (Réalisation|Director|Co-?direct|연출|감독)/i.test(String(x)))) h.textContent=T('with'); }
     const after=cut<list.length&&cut>0?el('ul','after'):null;
     list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*[|:\-–]?\s*(https?:\/\/\S+)\s*$/);   /* "label | url": the bar is only a separator */
-      if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else li.textContent=k==='credits'? String(x).replace(/ - /g,' — ') : x; (after&&list.indexOf(x)>=cut?after:ul).appendChild(li); });
+      if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else rich(li,k==='credits'? String(x).replace(/ - /g,' — ') : x); (after&&list.indexOf(x)>=cut?after:ul).appendChild(li); });
     d.append(h,ul); if(after) d.appendChild(after); cr.appendChild(d); });
   if(cr.children.length) inn.appendChild(cr);
   /* 6. installation views, full width: at the bottom, after the credits, like the making of */
@@ -1071,7 +1072,11 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     show(!!MKOPEN[slug]); tg.addEventListener('click',()=>{ MKOPEN[slug]=!MKOPEN[slug]; show(MKOPEN[slug]); }); }
   p._title=tt; return p; }
 /* *words between stars* are titles: in italics */
-const para=x=>{ const q=el('p'); x.split(/\*([^*]+)\*/).forEach((t,i)=>{ if(i%2){ const e=el('em'); e.textContent=t; q.appendChild(e); } else q.appendChild(document.createTextNode(t)); }); return q; };
+const RICH=/\*\*([^*]+(?:\*[^*]+\*[^*]*)*)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
+function rich(to,x){ let m; x=String(x); while((m=x.match(RICH))){ if(m.index) to.appendChild(document.createTextNode(x.slice(0,m.index)));
+    const e=el(m[1]!==undefined?'strong':m[2]!==undefined?'em':'a'); if(m[3]!==undefined){ e.className='rl'; e.href=m[4]; e.target='_blank'; e.rel='noopener'; } rich(e,m[1]??m[2]??m[3]); to.appendChild(e); x=x.slice(m.index+m[0].length); }
+  if(x) to.appendChild(document.createTextNode(x)); return to; }
+const para=x=>rich(el('p'),x);
 /* the address is never written in the page: it is put together when it is shown */
 const unmail=x=>{ try{ if(x[1]==='~'){ const b=x.slice(2).match(/../g).map(h=>parseInt(h,16)), k=b.splice(0,8); return b.map((c,i)=>String.fromCharCode((c^k[i%8]^(i*37+11))&255)).reverse().join(''); }
   return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
@@ -1404,7 +1409,7 @@ function picToggle(n,what){ const j=pen._j, slug=pen._slug, P=j&&j.pics, k=n+' '
     later(picMarks,50); }); }
 { const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); if(EDIT&&page&&!editing&&$('[data-pf]',page)&&!$('.pk2',page)) picMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
 /* the words as written in the file: a title in italics goes back to *its stars* */
-const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
+const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); $$('strong',c).forEach(e=>e.replaceWith('**'+e.textContent+'**')); $$('a.rl',c).forEach(e=>e.replaceWith('['+e.textContent+']('+e.getAttribute('href')+')')); return c.textContent; };
 let edSpec=[];   /* the line of details being corrected: one piece per field */
 const SPECF=[['TYPE',1,'f_type'],['DURATION',0,'f_dur'],['FORMAT',0,'f_fmt'],['YEAR',0,'f_year'],['SETUP',1,'f_setup']];
 /* as content.php: the sizes of SETUP alone, the technique apart; the screens' names, their description and the sound are not shown */

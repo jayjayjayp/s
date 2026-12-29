@@ -163,7 +163,7 @@ function st_report_due() {
 /* ---------- for the search engines: each page (the home, the Video artist page, each work) in each language has its own address, title,
    description, picture, links to its other languages, and its words in the first answer, before any script: what a search engine reads
    without running the page. The visitor sees nothing of it: the page's script takes it away at once and draws the site as always ---------- */
-function seo_txt($s) { return trim(preg_replace('/\s+/u', ' ', str_replace(['*', '_'], '', (string)$s))); }
+function seo_txt($s) { $s = preg_replace('/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/u', '$1', (string)$s); return trim(preg_replace('/\s+/u', ' ', str_replace(['*', '_'], '', $s))); }
 function seo_cut($s, $n = 158) { $s = seo_txt($s); if (mb_strlen($s) <= $n) return $s; $c = mb_substr($s, 0, $n); $p = mb_strrpos($c, ' '); return rtrim(mb_substr($c, 0, $p ?: $n), ' ,;:.') . '…'; }
 function seo_url($base, $l, $p) { return 'https://jjpo.us' . $base . ($l === 'en' || $l === '' ? '' : "$l/") . ($p !== '' ? "$p/" : ''); }
 function seo($json, $page, $lang, $base) {
