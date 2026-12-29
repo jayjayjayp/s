@@ -1,4 +1,11 @@
 {
+    "text": {
+        "resonances": {
+            "en": {
+                "text": "Made for the France-Korea Year 2016, this project sets side by side two distant worlds with vanishing rural practices, which share a relationship with nature: the women divers of Jeju Island, and the shepherds of a village in the Pyrenees.\n*With Seo Jung-Hee (production), Kayip & Loïc Gendry (music)*"
+            }
+        }
+    },
     "box": {
         "about": {
             "quote": [
