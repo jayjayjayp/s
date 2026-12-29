@@ -158,6 +158,7 @@ function couverture_import($tree) {
 function cover_from_img($g, $file) {
   global $CFG; if (empty($CFG['img']) || !function_exists('imagecreatefromstring')) return '';
   $f = ''; foreach (array_merge(glob($CFG['img'] . '/' . $file) ?: [], glob($CFG['img'] . '/*/' . $file) ?: []) as $x) if (is_file($x)) { $f = $x; break; }
+  if ($f === '' && ($bare = preg_replace('/((?:--|-))(\d+)[ab](?=\.\w+$)/i', '$1$2', $file)) !== $file) return cover_from_img($g, $bare);   /* the picture lost its letter (star taken off) */
   if ($f === '') return '';
   $stem = $g . '-img' . substr(md5($file . '@' . filemtime($f)), 0, 8); $base = $CFG['img'] . '/_t/posters/' . $stem;
   if (is_file($base . '.jpg')) return $stem;
