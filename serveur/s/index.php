@@ -201,7 +201,7 @@ function seo($json, $page, $lang, $base) {
   $b = '<main id="ssr" lang="' . $hl[$l] . '"><p><a href="' . $e(seo_url($base, $l, '')) . '">' . $e($name) . '</a></p>';
   if ($page === '') { $b .= '<h1>' . $e($name) . '</h1><p>' . $e($desc) . '</p>'; }
   elseif ($page === 'about') { $b .= '<h1>' . $e($ABOUT[$l]) . '</h1>'; foreach (preg_split('/\n+/', (string)($S["about-$l"] ?? '')) as $pp) if (trim($pp) !== '') $b .= '<p>' . $e(seo_txt($pp)) . '</p>'; }
-  else { $w = $W[$page]; $b .= '<article><h1>' . $e(seo_txt($tx($w, 'title'))) . '</h1><p>' . $e(seo_txt($tx($w, 'subtitle'))) . '</p>' . ($own ? '<img src="' . $e($own) . '" alt="' . $e($alt($w, 1)) . '">' : '');
+  else { $w = $W[$page]; $b .= '<article><h1>' . $e(seo_txt($tx($w, 'title'))) . '</h1><p>' . $e(seo_txt($tx($w, 'subtitle'))) . '</p>' . ($own ? '<img loading="lazy" src="' . $e($own) . '" alt="' . $e($alt($w, 1)) . '">' : '');
     foreach (preg_split('/\n+/', (string)$tx($w, 'text')) as $pp) if (trim($pp) !== '') $b .= '<p>' . $e(seo_txt($pp)) . '</p>';
     $cr = (array)($w["credits-$l"] ?? $w['credits'] ?? []); if ($cr) { $b .= '<h2>' . ['en' => 'Credits', 'fr' => 'Crédits', 'kr' => '크레딧'][$l] . '</h2><ul>'; foreach ($cr as $c) $b .= '<li>' . $e($c) . '</li>'; $b .= '</ul>'; }
     $b .= '</article>'; }
