@@ -796,6 +796,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
   const leads=bands.filter(b=>!list.some(x=>(x.o??x.n)<b.n)).sort((a,b)=>a.n-b.n), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]);
+  const rowsOf=(it,w)=>Math.max(1,Math.ceil((S1(w)/it.r+G)/(U+G)-.15));   /* the rows a picture takes to be shown whole across w squares */
   function lay(rnd,texts){ const occ=[], big=new Set(), placed=[], put=[]; let bandEnd=0, next=0;
     const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
     const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
@@ -818,6 +819,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
       if(t&&c===0&&r>=next&&r>=zone[1]&&free(r,0,C,t.rows)){ set(r,t.c,t.tw,t.rows,'X'); put.push({...t,r}); bandEnd=r+t.rows; next=bandEnd+spread; [r,c]=hole(); }
       const left=q.length; let it=q[0];
       const choose=(it,near)=>{
+        if(it.aff&&it.r<.95){ for(let w=Math.min(2,C);w>0;w--){ const h=rowsOf(it,w); if(free(r,c,w,h)) return [[w,h,1]]; } return []; }   /* a standing poster: as wide as its case, as tall as it takes (JJ, 29/12) */
         let opts=shapesOf(it.r,C).map(([w,h,p])=>[Math.min(w,C),Math.min(h,C),p]);
         if(it.fill>TIGHT){ const near=opts.filter(([w,h])=>{ const q=S1(w)/S1(h); return Math.max(q/it.r,it.r/q)<1.45; }); if(near.length) opts=near; }   /* a picture filled by its subject keeps its shape: never a square that cuts it */
         if(it.lead||it.p===2||it.p===1){ const bigs=opts.filter(([w,h])=>w*h>=4&&w<=C&&fine(it,w,h)); opts= bigs.length? bigs : opts; }
@@ -850,19 +852,19 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   /* words and pictures on a large screen (JJ, 28/12): always in turn, a block on the left with a picture on the right, then the other way,
      never one long column. Built in order, not drawn: each block of words has its picture; the pictures left over make whole lines
      between them, and the starred ones run across the width where the lines allow. */
-  function zigzag(){ const beside=C-zone[0]>0, seen=new Set(list.map(x=>x.u)), extra=(ORDER[key].spare||[]).filter(x=>!seen.has(x.u)&&!bands.includes(x));
+  function zigzag(){ const standing=x=>x.aff&&x.r<.95; const beside=C-zone[0]>0, seen=new Set(list.map(x=>x.u)), extra=(ORDER[key].spare||[]).filter(x=>!seen.has(x.u)&&!bands.includes(x));
     const need=side.max+(beside?1:0), pool=[...list,...extra.slice(0,Math.max(0,need-list.length))].sort((a,b)=>(b.aff|0)-(a.aff|0)||(b.poster|0)-(a.poster|0)||(a.o??a.n)-(b.o??b.n));
     const n=Math.min(side.max,pool.length-(beside?1:0)); if(n<1) return null;
     const blocks=side.groups(n), placed=[], put=[];
     const hFor=(it,w,min)=>{ if(it.r<1.05) return w; for(let h=Math.max(1,min);h<w;h++) if(S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15) return h; return w; };
     { let top=zone[1]; leads.forEach(b=>{ const h=bandH(b); placed.push({it:b,r:top,c:0,w:C,h,band:2}); top+=h; }); }
-    if(beside){ const it=pool.shift(); placed.push({it,r:0,c:zone[0],w:C-zone[0],h:zone[1]}); }
-    let y=leadEnd, spare=pool.length-blocks.length;
-    blocks.forEach((t,i)=>{ const it=pool.shift(), w=C-t.tw, h=Math.max(t.rows,hFor(it,w,t.rows));
-      put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h:it.aff? Math.min(h,hFor(it,w,h)) : h}); y+=h;   /* as high as its words: cut to fit, no black above or under it (a poster stays whole) */
+    let foot=0; if(beside){ const it=pool.shift(), w=C-zone[0], h=standing(it)? rowsOf(it,w) : zone[1]; placed.push({it,r:0,c:zone[0],w,h}); foot=h; }
+    let y=Math.max(leadEnd,foot), spare=pool.length-blocks.length;
+    blocks.forEach((t,i)=>{ const it=pool.shift(), w=C-t.tw, h=Math.max(t.rows,standing(it)? rowsOf(it,w) : hFor(it,w,t.rows));
+      put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h}); y+=h;   /* as high as its words: cut to fit, no black above or under it (a poster stays whole) */
       let take=Math.round(spare/(blocks.length-i)); if(take===1&&spare>1) take=2;
-      while(take>=2){ const k=C>=6&&take===3? 3 : 2, its=pool.splice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>hFor(x,ws[j],1))));
-        let c=0; its.forEach((x,j)=>{ placed.push({it:x,r:y,c,w:ws[j],h:rh}); c+=ws[j]; }); y+=rh; take-=k; spare-=k; } });
+      while(take>=2){ const k=C>=6&&take===3? 3 : 2, its=pool.splice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>standing(x)? 1 : hFor(x,ws[j],1)))), hs=its.map((x,j)=>standing(x)? rowsOf(x,ws[j]) : rh);
+        let c=0; its.forEach((x,j)=>{ placed.push({it:x,r:y,c,w:ws[j],h:hs[j]}); c+=ws[j]; }); y+=Math.max(...hs); take-=k; spare-=k; } });
     return {placed,rows:Math.max(y,zone[1]),put}; }
   let best=side? zigzag() : null; if(!best&&side){ for(let n=side.max;n>=1;n--){ const t=draw(side.groups(n)); if(!best||t.lost*100+t.bare<best.lost*100+best.bare) best=t; if(!t.lost&&!t.bare) break; } } else if(!best) best=draw([]);
   const {placed,rows,put}=best;
@@ -1949,7 +1951,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   if(HTTP&&/^#\/./.test(location.hash)) try{ history.replaceState(null,'',at(location.hash.replace(/^#\/?|\/$/g,'').replace(/^(fr|kr|en)(\/|$)/,''))); }catch(e){}   /* an old link of the test site (/s/#/breath), now at the root: /breath/ */
   const path=HTTP?location.pathname:location.hash; if(path.replace(/[#\/]/g,'')){ route(path,true); if(level==='page') ldSet(1); } }
 let rz=null, fsT=0; addEventListener('fullscreenchange',()=>fsT=Date.now()); addEventListener('webkitfullscreenchange',()=>fsT=Date.now());
-let rzW=innerWidth; addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFullscreenElement||Date.now()-fsT<2500) return; clearTimeout(rz); rz=later(()=>{ if(document.fullscreenElement||Date.now()-fsT<2500) return; const wide=innerWidth!==rzW; rzW=innerWidth; const was=portrait; measure(); if(was!==portrait) texts(); fitCaps(); placeTitle(); layReel(false); bar();
+let rzW=innerWidth; addEventListener('resize',()=>{ if(document.fullscreenElement||document.webkitFullscreenElement||Date.now()-fsT<2500) return; clearTimeout(rz); rz=later(()=>{ if(document.fullscreenElement||Date.now()-fsT<2500) return; const wide=innerWidth!==rzW; rzW=innerWidth; const was=portrait; measure(); if(was!==portrait) texts(); placeTitle(); layReel(false); bar();
   /* a film playing or a room open on the page: the page is not built again, or the film would stop (a phone turning back after full screen) */
   const filmOn= page&&(SPACE||$$('video',page).some(x=>x._film&&!x.paused));
   /* only a change of width builds the page again: Chrome on a phone changes the height each time its address bar slides away during a scroll, and the whole grid loaded again (JJ, 27/12) */
