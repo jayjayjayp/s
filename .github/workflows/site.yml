@@ -48,9 +48,11 @@ jobs:
       - name: Tools and fonts
         if: steps.in.outputs.same == '0'
         run: |
-          echo ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true | sudo debconf-set-selections
           sudo apt-get update -q
-          sudo apt-get install -yq ttf-mscorefonts-installer fonts-noto-cjk
+          sudo apt-get install -yq --no-install-recommends cabextract fonts-noto-cjk
+          # Georgia straight from the corefonts archive: the Ubuntu installer package drags in one that fails to set up on the runner
+          curl -fsSL --retry 5 -o /tmp/georgi32.exe https://downloads.sourceforge.net/corefonts/georgi32.exe
+          mkdir -p ~/.fonts && cabextract -q -L -F '*.ttf' -d ~/.fonts /tmp/georgi32.exe && fc-cache -f
           fc-list | grep -qi georgia || { echo "no Georgia font"; exit 1; }
           pip install -q playwright
           playwright install --with-deps chromium
