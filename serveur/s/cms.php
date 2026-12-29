@@ -2045,10 +2045,15 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 }
 @media (min-width:900px) and (max-width:1399px){.pg-work #rail{--lw:440px;grid-template-columns:var(--lw) 100%}.names .pg-work #rail{--lw:250px}.nolist .pg-work #rail{--lw:0px}}
 @media (max-width:899px){
-  #lt{display:none}#edp{margin:6px 0 22px}
+  #edp{margin:6px 0 22px}
+  /* a phone: the three lines, at the bottom right; the works come as a column over the page: the names, then everything, then away */
+  #side #lt{display:none}body>#lt{all:unset;position:fixed;z-index:9;right:18px;bottom:calc(23px + env(safe-area-inset-bottom));padding:10px;line-height:0;cursor:pointer;mix-blend-mode:difference}#lt svg{width:28px;height:14px;stroke:#fff;stroke-width:var(--px);fill:none;shape-rendering:crispEdges}#lt .d{stroke:none;fill:#fff;visibility:hidden}#lt[data-n="1"] .d1,#lt[data-n="2"] .d{visibility:visible}
+  .app>#list{position:fixed;z-index:7;top:0;bottom:0;left:0;box-sizing:border-box;width:100%;overflow-y:auto;background:#000;padding:10px 14px 110px}.nolist .app>#list{display:none}
+  .names .app>#list{display:block;width:64%;border-right:var(--px) solid #444}.names .app>#list .row{grid-template-columns:minmax(0,1fr)}.names .app>#list .row>:not(a){display:none}
+  html:not(.names):not(.nolist) .app>#list{display:block}
   .app{padding-bottom:110px}.app header{height:auto;min-height:56px;gap:.2em .85em;flex-wrap:wrap;padding-top:12px;font-size:15.5px}.app header .lang{margin-left:0;font-size:13px}.app header .lang a{padding:8px 3px}#side,#cont{padding:6px var(--m) 30px}.pg-index #side{display:none}
   .app[data-in="0"] #cont,.app[data-in="1"] #side{display:none}#list{display:none}#secs button{font-size:22px;padding:9px 0}
-  #pm{left:auto;right:74px;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:-30px}#pm .pl{left:30px}
+  #pm{left:50%;right:auto;bottom:calc(40px + env(safe-area-inset-bottom));mix-blend-mode:difference}#pm svg{width:34px;height:34px}#pm .mi{left:0}#pm .pl{left:30px}
   .works .row>a{padding:9px 0}.works .stars button{padding:8px 0}.app input[type=text],.app input[type=password],.app textarea,.app select{font-size:16px}.app .bar{padding-right:140px}
 }
 #state{position:relative;align-self:center;flex:none;display:inline-block;width:9px;height:9px;margin-left:-.3em;border-radius:50%;background:#f33;transition:background .6s}#state::before{content:'';position:absolute;inset:-9px}#state:hover::after{content:attr(data-t);position:absolute;left:-60px;top:18px;z-index:99;white-space:pre;text-align:left;background:#000;border:1px solid #333;color:#ddd;font:13px/1.3 system-ui,sans-serif;padding:4px 9px}
@@ -2154,7 +2159,7 @@ const PK=(()=>{ const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).rep
 </script><script>document.getElementById('pkgo').addEventListener('click',async()=>{ const m=document.getElementById('pkmsg'); m.textContent='…'; try{ const e=await PK.login(); if(e){ m.textContent=e; return; } location.reload(); }catch(x){ m.textContent=<?= json_encode(tr('Cancelled.', 'Annulé.', '취소됨.'), JSON_UNESCAPED_UNICODE) ?>; } });</script><?php } ?></body></html><?php exit; }
 if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token to save: <a href="cms.php?settings#acces">add it here</a>.', 'Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?settings#acces">ajoute-le ici</a>.', 'CMS에서 저장하려면 GitHub 토큰이 필요합니다. <a href="cms.php?setup">여기에서 추가해 주세요</a>.') . '</p></body></html>'; exit; }
 /* the rail: on the left the parts of what is open (their titles never move), on the right the part chosen. The - and the + slide along it, as on the site */
-$BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : (in_array($site, ['portfolio', 'cv'], true) ? 'cms.php?folio' : 'cms.php?settings#' . ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
+$BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : (in_array($site, ['portfolio', 'cv'], true) ? 'cms.php?folio' : 'cms.php?settings#' . ($site === 'site' ? 'about' : $site))) : ''); /* none on the list of works: Settings is in the header (JJ, 29/12) */
 echo '<div id="pm"><button type="button" class="mi" aria-label="' . tr('Back', 'Revenir', '뒤로') . '"' . ($BACKTO !== '' ? ' data-to="' . e($BACKTO) . '"' : '') . '><svg viewBox="-1 -1 2 2"><path d="M-1 0H1"/></svg></button><button type="button" class="pl" aria-label="' . tr('Open', 'Ouvrir', '열기') . '"><svg viewBox="-1 -1 2 2"><path d="M-1 0H1M0 -1V1"/></svg></button></div><i id="wait"></i><noscript><style>body.app #rail{opacity:1!important}</style></noscript><main id="rail">';
 if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="secs">' . (PG === 'work' ? '<button type="button" id="lt" aria-label="' . tr('List of works', 'Liste des œuvres', '작품 목록') . '"><svg viewBox="0 0 28 14"><path d="M0 1h18M0 7h18M0 13h18"/><path class="d d1" d="M21 0h2v2h-2zM21 6h2v2h-2zM21 12h2v2h-2z"/><path class="d d2" d="M25.5 0h2v2h-2zM25.5 6h2v2h-2zM25.5 12h2v2h-2z"/></svg></button>' : '') . '</div>';
   if (PG === 'work') { echo '<div id="list">'; works_html($slug); echo '</div>'; }
@@ -2655,7 +2660,9 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
   const lt=$('#lt'); if(lt){ const H=document.documentElement, narrow=()=>innerWidth<1400;   /* the three lines: folded, names, everything, and round again */
     const step=n=>{ H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; lt.dataset.n=n; }, kept=get('list');
     step(narrow()? 0 : kept==null? 2 : +kept); lt.onclick=()=>{ step((lt._n+1)%3); if(!narrow()) put('list',String(lt._n)); setTimeout(()=>dispatchEvent(new Event('resize')),300); };
-    addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) step(0); }); }
+    addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) step(0); });
+    const L=$('#list'), phone=matchMedia('(max-width:899px)'), home=()=>{ if(phone.matches){ document.body.append(L,lt); } else { $('#side').append(L); $('#secs').prepend(lt); } };   /* on a phone the parts and the page are two screens: the button and the column stand outside them */
+    if(L){ if(phone.matches) home(); phone.addEventListener('change',home); } }
   const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
   const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); };
   const part=(x,anim)=>{ if(!x) return; const same=cur===x; cur=x; secs.forEach(s=>{ s.hidden=s!==x; s._b&&s._b.classList.toggle('on',s===x); }); put('sec:'+PG,x.id);
