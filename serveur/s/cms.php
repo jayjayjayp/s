@@ -683,12 +683,8 @@ function pdf_day() { global $CACHE; $f = "$CACHE/pdfday.json"; $j = json_decode(
    $empty: the languages with nothing written, marked on their tab */
 function ltabs($empty = []) { global $LANG; return in_array(strtoupper($LANG), $empty, true) ? '<small class="miss">' . tr('missing', 'manque', '없음') . '</small>' : ''; }   /* the language is chosen once, at the top */
 function lp($L) { global $LANG; return ' data-lp="' . $L . '"' . (strtoupper($LANG) === $L ? '' : ' hidden'); }
-function pdf_rows() {
-  $d = pdf_day(); $o = '<div class="pdfs2" id="pdf">';
-  foreach (PDFN as $key => $name) { $o .= '<span><b>' . tr($name, $name, $key === 'cv' ? '이력서' : '포트폴리오') . '</b>';
-    foreach (['fr', 'en', 'kr'] as $l) $o .= ' <a href="index.php?pdf=' . $key . '-' . $l . '" target="_blank" rel="noopener">' . ($l === 'kr' ? '한' : strtoupper($l)) . '</a>';
-    $o .= '</span>'; }
-  return $o . ($d ? '<small>PDF ' . date('j/m H:i', $d) . '</small>' : '') . '</div>';
+function pdf_rows() { global $LANG;   /* the PDF of what is shown, in the language chosen at the top: one link, no second set of language buttons */
+  $d = pdf_day(); return '<a id="fo-pdf" href="index.php?pdf=portfolio-' . $LANG . '" target="_blank" rel="noopener">PDF ↗' . ($d ? '<small>' . date('j/m H:i', $d) . '</small>' : '') . '</a>';
 }
 function raw_get($url) {
   $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us cms\r\nAccept: application/vnd.github+json\r\n", 'timeout' => 20, 'ignore_errors' => true], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
@@ -1553,11 +1549,11 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
 <?php }
 /* the tab Portfolio: every page as it will print (drawn by folio.js, as in the PDFs), dragged into order, opened to correct its words and place its picture */
 function folio_page() { global $LANG;
-  echo pdf_rows(); ?>
-<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button></nav>
+?>
+<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button><?= pdf_rows() ?></nav>
   <div id="fo-g" class="fo-g"></div><div id="fo-e" hidden></div>
   <div id="fo-c" hidden><p><a href="cms.php?site=cv"><?= tr('Edit', 'Modifier', '') ?></a></p><div id="fo-cv"></div></div></div>
-<style>.fo-t{display:flex;gap:18px;margin:0 0 16px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
+<style>.fo-t{display:flex;gap:18px;margin:0 0 16px;align-items:baseline}#fo-pdf{margin-left:auto;font-size:14px}#fo-pdf small{color:#777;margin-left:8px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
 .fo-g[hidden],#fo-c[hidden],#fo-e[hidden]{display:none!important}.fo-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 14px}.fo-p{cursor:pointer;min-width:0}.fo-p[draggable=true]{cursor:grab}.fo-p.drag{opacity:.3}.fo-p.over .fo-v{outline:2px solid #0097a7}
 .fo-v{position:relative;width:100%;aspect-ratio:907.09/566.93;overflow:hidden;background:white;box-shadow:0 0 0 1px #333}.fo-p small{color:#777;font-size:12px}.fo-p.long small::after{content:' ●';color:#ff3b30}
 #fo-e .big{max-width:900px;margin:10px 0}#fo-e .big+.big{max-width:240px}#fo-e .big.mv img{cursor:ns-resize}#fo-e .f{max-width:900px;margin:12px 0}#fo-e .f label{display:flex;gap:10px;align-items:baseline;color:#999;font-size:13px;margin-bottom:3px}
@@ -1566,9 +1562,9 @@ function folio_page() { global $LANG;
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,700;1,400&family=Noto+Serif+KR:wght@400;700&display=swap">
 <script src="cms.php?fjs=1"></script>
 <script>addEventListener('DOMContentLoaded',async()=>{
-  const L=<?= json_encode($LANG) ?>, K=<?= json_encode(csrf()) ?>, T=<?= json_encode(['wait' => tr('Loading…', 'Chargement…', ''), 'no' => tr('Not loaded', 'Pas chargé', ''), 'ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'ko' => tr('Not saved', 'Pas enregistré', ''),
-    'long' => tr('Text too long for the page', 'Le texte déborde de la page', ''), 'own' => tr('Text of the work', "Texte de l'œuvre", ''), 'undo' => tr('Back to the original', "Revenir à l'original", ''), 'zoom' => tr('Zoom', 'Zoom', ''),
-    'title' => tr('Title', 'Titre', ''), 'info' => tr('Facts', 'Fiche', ''), 'text' => tr('Text', 'Texte', ''), 'view' => tr('Link line', 'Ligne du lien', ''), 'notes' => tr('Notes', 'Notes', ''), 'intro' => tr('Cover', 'Couverture', ''), 'about' => tr('Column 1', 'Colonne 1', ''), 'about2' => tr('Column 2', 'Colonne 2', ''), 'quote' => tr('Quote', 'Citation', '')], JSON_UNESCAPED_UNICODE) ?>;
+  let L=<?= json_encode($LANG) ?>, cur=null;
+  const K=<?= json_encode(csrf()) ?>, W={en:{wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',zoom:'Zoom',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',zoom:'Zoom',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
+  let T=W[L==='fr'?'fr':'en'];
   const $=id=>document.getElementById(id), G=$('fo-g'), E=$('fo-e'), C=$('fo-c'), st=document.getElementById('autos'), enc=encodeURIComponent, mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!==undefined) e.textContent=x; return e; };
   if(!window.Folio){ G.textContent=T.no; return; } G.textContent=T.wait;
   let D; try{ D=await (await fetch('content.php?portfolio=1',{cache:'no-store',credentials:'same-origin'})).json(); if(!D.site.portfolio) throw 0; }catch(e){ G.textContent=T.no; return; }
@@ -1606,7 +1602,7 @@ function folio_page() { global $LANG;
   /* one page, large, with its words and its picture */
   const mine=(key)=>((F.text[key]=F.text[key]||{})[L]=F.text[key][L]||{});
   const tidy=()=>{ Object.keys(F.text).forEach(k=>{ Object.keys(F.text[k]).forEach(l=>{ if(!Object.keys(F.text[k][l]).length) delete F.text[k][l]; }); if(!Object.keys(F.text[k]).length) delete F.text[k]; }); };
-  const open=key=>{ G.hidden=true; E.hidden=false; E.textContent=''; const site=D.site.portfolio, pg=site.pages.find(p=>((p.works||[])[0]||'research')===key);
+  const open=key=>{ cur=key; G.hidden=true; E.hidden=false; E.textContent=''; const site=D.site.portfolio, pg=site.pages.find(p=>((p.works||[])[0]||'research')===key);
     const back=mk('button','fo-x','←'); back.type='button'; back.onclick=()=>{ send(); E.hidden=true; G.hidden=false; grid(); }; E.append(back);
     const views=mk('div'); E.append(views); let t0=0;
     const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===key); while(views.children.length>P.length) views.lastChild.remove(); P.forEach((p,i)=>{ let h=views.children[i]; if(!h){ h=mk('div','big'); h.append(mk('div','fo-v'),mk('small')); views.append(h); } const r=draw(h.firstChild,p.html,true); long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; h.lastChild.style.color='#ff3b30'; }); if(!i&&pg&&!pg.parts?.length) move(h); }); };
@@ -1640,7 +1636,10 @@ function folio_page() { global $LANG;
     show(); };
   const tab=v=>{ document.querySelectorAll('.fo-t button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!E.hidden) send(); E.hidden=true; G.hidden=v!=='p'; C.hidden=v!=='cv';
     if(v==='p') grid(); else { const h=$('fo-cv'), r=h.shadowRoot||h.attachShadow({mode:'open'}), W=595.28*4/3; r.innerHTML='<style>'+Folio.CSS+'.cva{position:absolute;left:0;top:0;width:499.28pt;padding:50pt 48pt;transform-origin:0 0}a{pointer-events:none}</style>'+Folio.cv(D,L); const c=r.querySelector('.cva'), s=()=>c.style.transform='scale('+h.clientWidth/W+')'; s(); if(!h.ro){ h.ro=new ResizeObserver(()=>{ const c=h.shadowRoot.querySelector('.cva'); if(c) c.style.transform='scale('+h.clientWidth/W+')'; }); h.ro.observe(h); } } };
-  document.querySelectorAll('.fo-t button').forEach(b=>b.onclick=()=>tab(b.dataset.v));
+  const pdf=()=>{ const a=$('fo-pdf'); if(a) a.href='index.php?pdf='+(C.hidden?'portfolio':'cv')+'-'+L; };
+  document.querySelectorAll('.fo-t button').forEach(b=>b.onclick=()=>{ tab(b.dataset.v); pdf(); });
+  /* FR / EN / 한 at the top: what is shown follows at once */
+  document.addEventListener('cmslang',e=>{ send(); L=e.detail; T=W[L==='fr'?'fr':'en']; pdf(); if(!E.hidden) open(cur); else if(!C.hidden) tab('cv'); else grid(); });
   grid(); });</script>
 <?php }
 
@@ -2589,7 +2588,7 @@ document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.
     const nb=B.querySelector('header .lang'), ob=document.querySelector('header .lang'); if(nb&&ob) ob.innerHTML=nb.innerHTML;
     const see=document.querySelector('.see a'), ns=B.querySelector('.see a'); if(see&&ns) see.setAttribute('href',ns.getAttribute('href'));
     document.querySelectorAll('#page iframe').forEach(f=>{ const nf=B.querySelector('#page iframe'); let done=0; try{ if(f.getAttribute('src')&&f.contentWindow.switchLang){ f.contentWindow.switchLang(L); done=1; } }catch(x){} if(!done&&nf){ if(f.getAttribute('src')) f.src=nf.getAttribute('data-src'); else f.dataset.src=nf.getAttribute('data-src'); } });
-    document.documentElement.lang=B.documentElement.lang; lbusy=false; }
+    document.documentElement.lang=B.documentElement.lang; document.dispatchEvent(new CustomEvent('cmslang',{detail:L})); lbusy=false; }
   catch(x){ CMS.leave=1; location.href=to.href; } });
 { const y=+(new URLSearchParams(location.search).get('y')||0); if(y) addEventListener('load',()=>{ CMS.sc().scrollTop=y; }); }
 <?php if (!empty($FIRE)) { $fd_ = fire_due(); ?>{ let tm=null; const go=()=>{ const fd=new FormData(); fd.set('a','fire_go'); fd.set('k',<?= json_encode(csrf()) ?>); fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(j=>{ clearTimeout(tm); tm=setTimeout(go,j.wait>0?j.wait*1000+1000:60000); }).catch(()=>{ tm=setTimeout(go,60000); }); };
