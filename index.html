@@ -1210,7 +1210,9 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     v.addEventListener('play',()=>{ clearTimeout(pt); if(!on){ on=1; ST({t:'p',w:w.slug}); } }); v.addEventListener('timeupdate',()=>{ if(v.duration&&on) mx=Math.max(mx,v.currentTime/v.duration); });
     v.addEventListener('pause',()=>{ clearTimeout(pt); pt=setTimeout(fin,30000); }); v.addEventListener('ended',fin); addEventListener('pagehide',fin); }
   im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
-  fetch(STREAM+F[0].g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; if(m&&!(SPACES[w.slug]||{}).first) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
+  /* the frame takes the shape of the film it shows, each time another one is chosen (Instant Karma: In space is not 16:9, On site is) */
+  const RT={}, ratio=i=>{ const g=F[i].g; (RT[g]=RT[g]||fetch(STREAM+g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; return m? (m[0]/m[1]).toFixed(4) : ''; }).catch(()=>'')).then(x=>{ if(x&&k===i&&!(SPACES[w.slug]||{}).first) fb.style.setProperty('--fr',x); }); };
+  ratio(0);
   { const f1=(SPACES[w.slug]||{}).first; if(f1){ const p1=(w.pictures||[]).find(p=>p.n===+f1); im.src=p1? light(w,p1,innerWidth) : pvw(IMG+'jean-julien-pous-'+w.slug+'-'+f1+'.jpg'); im.style.objectFit='contain'; } }
   const tc=x=>{ x=Math.max(0,x||0); return pad(Math.floor(x/60))+':'+pad(Math.floor(x%60)); };
   /* a line left on an edge of a film by its export, hidden when JJ said so (site.trim): cut from what is shown, at any size of the player */
@@ -1218,7 +1220,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
       const c=getComputedStyle(m).objectFit==='contain', q=c? Math.min(ew/W,eh/H) : Math.max(ew/W,eh/H), ox=(ew-W*q)/2, oy=(eh-H*q)/2, px=(n,o)=>n? Math.max(0,o+n*q+.5)+'px' : '0';
       m.style.clipPath='inset('+px(t,oy)+' '+px(r,ox)+' '+px(b,oy)+' '+px(l,ox)+')'; }); };
   if(window.ResizeObserver) new ResizeObserver(cut).observe(v); v.addEventListener('loadedmetadata',cut); im.addEventListener('load',cut);
-  function load(i,t,play){ k=i; cut(); const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
+  function load(i,t,play){ k=i; cut(); ratio(i); const g=F[i].g, hu=STREAM+g+'/playlist.m3u8', mu=STREAM+g+'/play_720p.mp4';
     if(hls){ hls.destroy(); hls=null; }
     const go=()=>{ if(t) try{ v.currentTime=t; }catch(e){} if(play) start(); };
     if(!hlsDone){ needHls().then(()=>{ if(k===i&&!v._go) load(i,t,play); }); return; }   /* the film player (hls.js) is fetched with the first film played, then used as before; if it cannot load, the browser plays the film itself */
@@ -1253,7 +1255,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   $$('.tabs:not(.sp) button',s).forEach(b=>b.addEventListener('click',()=>{ const i=+b.dataset.i; if(i===k) return; $$('.tabs:not(.sp) button',s).forEach(x=>x.classList.toggle('on',x===b));
     if(apart){ pick(i); return; }
     const t=v._go?v.currentTime:0, playing=v._go&&!v.paused; im.src=posterOf(w,F[i].g);
-    if(v._go) load(i,t,playing); else k=i; }));
+    if(v._go) load(i,t,playing); else { k=i; ratio(i); } }));
   /* separate films (Film, Prologue): a touch on a word stops the one playing and starts the other at once, from its beginning, in full screen if the player is;
      in the room (3D), the room opens again on the other film. When a film ends, the next one starts by itself; after the last one, it stops */
   const tabsB=()=>$$('.tabs:not(.sp) button',s);
