@@ -366,6 +366,23 @@ function img_scaled($src, $w, $h, $alpha) {
   return $im;
 }
 const SIZES = [480, 960, 1600, 2400];
+/* an installation view sent as a PNG becomes a JPG of the same name (JJ, 29/12), unless parts of it are really transparent; the PNG is set aside
+   in img/_trash/, never deleted. Returns the file to use. Done by the CMS only, never during a visit. */
+function png_to_jpg($f) {
+  global $CFG;
+  $jpg = preg_replace('/\.png$/i', '.jpg', $f); $aside = $CFG['img'] . '/_trash/' . basename(dirname($f));
+  $put_aside = function ($x) use ($aside) { if (!is_dir($aside)) @mkdir($aside, 0755, true); return @rename($x, "$aside/" . date('Ymd-His') . '-' . basename($x)); };
+  if (is_file($jpg) && filemtime($jpg) >= filemtime($f)) return $put_aside($f) ? $jpg : $f;   /* the same PNG sent again */
+  $z = @getimagesize($f); if (!$z || $z[2] !== IMAGETYPE_PNG || !img_fits($z[0], $z[1], (int)@filesize($f)) || !budget()) return $f;   /* too large to open whole: left as it is */
+  $b = (string)@file_get_contents($f); $im = @imagecreatefromstring($b); if (!$im) return $f;
+  if (!imageistruecolor($im)) imagepalettetotruecolor($im);
+  if (alpha_of($f)) for ($y = 0; $y < $z[1]; $y++) for ($x = 0; $x < $z[0]; $x++) if ((imagecolorat($im, $x, $y) >> 24) & 127) return $f;   /* really transparent: stays a PNG */
+  $tmp = $jpg . '.tmp-' . getmypid(); $ok = false;
+  if (class_exists('Imagick')) { try { $m = new Imagick(); $m->readImageBlob($b); $m->setImageBackgroundColor('black'); $m->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE); $m->setImageFormat('jpeg'); $m->setImageCompressionQuality(92); $ok = $m->writeImage('jpeg:' . $tmp); $m->clear(); } catch (\Throwable $e) {} }   /* keeps the colour profile */
+  if (!$ok) { if (strpos($b, 'iCCP') !== false) return $f; imageinterlace($im, true); $ok = imagejpeg($im, $tmp, 92); }   /* without Imagick, a picture with its own colour profile is left alone */
+  if (!$ok || (is_file($jpg) && !$put_aside($jpg)) || !@rename($tmp, $jpg)) { @unlink($tmp); return $f; }
+  @chmod($jpg, 0644); $put_aside($f); return $jpg;
+}
 $T0 = microtime(true); $WEBP = function_exists('imagewebp');
 /* seconds a visit may spend making sizes (prepare.php gives itself more); what is left for later is counted in $PENDING */
 function budget() { global $T0, $BUDGET, $PENDING; $ok = microtime(true) - $T0 < ($BUDGET ?? 4); if (!$ok) $PENDING = ($PENDING ?? 0) + 1; return $ok; }
@@ -702,7 +719,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
   foreach (['installation' => ['{space,view}', 'jpg'], 'making' => ['making', '{jpg,jpeg,png,webp,mp4,JPG,JPEG,PNG}']] as $k => [$tag, $ext]) {
     $w[$k] = [];
     $own = imgdir($w['images']) !== '';   /* in the work's own folder, any name that ends in -space-1.jpg (or .png, .webp) counts, whatever comes before */
-    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f) || in_array(basename($f), $w['hidef'], true)) continue;   /* never a folder */ if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);
+    foreach (glob($CFG['img'] . "/" . imgdir($w['images']) . ($own ? '' : "*{$w['images']}") . "*$tag*." . ($k === 'installation' ? '{jpg,jpeg,png,webp,JPG,JPEG,PNG}' : $ext), GLOB_BRACE) ?: [] as $f) { if (!is_file($f) || in_array(basename($f), $w['hidef'], true)) continue;   /* never a folder */ if ($k === 'installation' && empty($DEFER_NET) && preg_match('/\.png$/i', $f)) $f = png_to_jpg($f); if (($pm = @fileperms($f)) !== false && !($pm & 0004)) @chmod($f, 0644);
       [, $tg_, $kd_] = pic_tag(basename($f));
       if ($tg_ !== '') { if ($kd_ !== ($k === 'making' ? 'making' : 'space')) continue; }
       elseif (!preg_match('/^(?:jean-julien-pous--?)?' . preg_quote($w['images'], '/') . '(?:--|-)(space|view|making)(?:--|-)[ABCabc]?\d+[abcABC]?\.\w+$/', basename($f))
