@@ -4,31 +4,31 @@ Jean-Julien Pous. Artiste vidéo et cinéaste. Né en 1984 à Wuhan. Vit et trav
 
 Œuvres permanentes
 2021-26 | Cycle, Lighthouse, Breath | Musée national de Corée
-2026 | 2030-1500 | Insa Historic Sites Museum, Séoul
-2025 | Vessels of Light | Musée national de Gwangju
+= | @2030-1500 | Insa Historic Sites Museum, Séoul
+= | @vessels-of-light | =
 
 Installations
-2026 | Afterimage | Musée de Busan, Comité du patrimoine mondial de l'Unesco
-2025 | Beneath Breath, Toward Light | Musée de Busan
+= | @afterimage | Musée de Busan, Comité du patrimoine mondial de l'Unesco
+= | @beneath-breath-toward-light | =
 | Rétablir · Voyage · Une nuit | Musée d'histoire de Séoul
-2024 | Soil, Water, Hand | Musée national de Jinju
-| Mouvement, expérience immersive | Centre culturel coréen, pendant les JO de Paris
-| A Collector's Mind | Musée de Busan
+= | @soil-water-hand | =
+| @mouvement, expérience immersive | Centre culturel coréen, pendant les JO de Paris
+| @a-collectors-mind | =
 2023 | Saudade | Musée Cheonggyecheon, Séoul
 2022 | Jardin Stérile, expérience immersive | Asia Culture Center, Gwangju
-| De Pierre et de Lumière | Musée national de Gyeongju
+| @de-pierre-et-de-lumiere | =
 | Faces of Hyangnam | Musée d'histoire de Hwaseong
 2021 | À partir des mains | Musée national de Corée
-| Song of the Stones | Musée national de Gyeongju
-2020 | Winter Time | Musée national de Corée
-| Instant Karma | Nuit Blanche, Mairie de Paris Centre
+| @song-of-the-stones | =
+= | @winter-time | =
+| @instant-karma | Nuit Blanche, Mairie de Paris Centre
 2019 | Aurora, réalité augmentée | Fondation Wooran, Séoul
-2017 | Chollo Chollo | Musée national du Hangeul, Séoul
+= | @chollo-chollo | Musée national du Hangeul, Séoul
 2012 | Time Machine | Musée du site de Helü, Wuxi, Chine (directeur artistique)
 
 Expositions individuelles
-2016 | Résonances | Galerie Keumsan, Séoul
-2015 | Résonances | Art Space Hue, Paju
+= | @resonances | Galerie Keumsan, Séoul
+2015 | @resonances | Art Space Hue, Paju
 2014 | Cacophonous Beauty of Asian Cities | Galerie Keumsan, Séoul
 
 Expositions de groupe
@@ -41,9 +41,9 @@ Expositions de groupe
 2013 | Kunsthaus Tacheles | Berlin
 
 Prix
-2017 | Résonances | 5 prix dont le prix du public, Jeju Film Festival
-2009 | Seeking You | 4 prix dont NPS Best New Arrival, Rotterdam
-2008 | Switch | Grand prix du jury, Folie-Ô-Skop, Québec
+2017 | @resonances | 5 prix dont le prix du public, Jeju Film Festival
+2009 | @seeking-you | 4 prix dont NPS Best New Arrival, Rotterdam
+2008 | @switch | Grand prix du jury, Folie-Ô-Skop, Québec
 
 Sélections
 2008-24 | Près de 90 | Rotterdam, Prix Ars Electronica Linz, Slamdance, Sitges, Festival des films du monde de Montréal, Raindance, Animafest Zagreb, onedotzero, Centre Pompidou, Short Film Corner Cannes, Festival Jean Rouch Paris, Busan International Short Film Festival
@@ -55,31 +55,31 @@ Jean-Julien Pous. Video artist, filmmaker. Born 1984 in Wuhan. Lives and works b
 
 Permanent works
 2021-26 | Cycle, Lighthouse, Breath | National Museum of Korea
-2026 | 2030-1500 | Insa Historic Sites Museum, Seoul
-2025 | Vessels of Light | Gwangju National Museum
+= | @2030-1500 | Insa Historic Sites Museum, Seoul
+= | @vessels-of-light | =
 
 Installations
-2026 | Afterimage | Busan Museum, UNESCO World Heritage Committee
-2025 | Beneath Breath, Toward Light | Busan Museum
+= | @afterimage | Busan Museum, UNESCO World Heritage Committee
+= | @beneath-breath-toward-light | =
 | Restoring · Journey · A Night | Seoul Museum of History
-2024 | Soil, Water, Hand | Jinju National Museum
-| Mouvement, immersive experience | Korean Cultural Centre, Paris Olympics
-| A Collector's Mind | Busan Museum
+= | @soil-water-hand | =
+| @mouvement, immersive experience | Korean Cultural Centre, Paris Olympics
+| @a-collectors-mind | =
 2023 | Saudade | Cheonggyecheon Museum, Seoul
-2022 | Barren Garden, immersive experience | Asia Culture Center, Gwangju
+= | @barren-garden, immersive experience | Asia Culture Center, Gwangju
 | Of Stone and Light | Gyeongju National Museum
 | Faces of Hyangnam | Hwaseong Museum of History
-2021 | From the Hands | National Museum of Korea
-| Song of the Stones | Gyeongju National Museum
-2020 | Winter Time | National Museum of Korea
-| Instant Karma | Nuit Blanche, Paris Centre Town Hall
+= | @from-the-hands | =
+| @song-of-the-stones | =
+= | @winter-time | =
+| @instant-karma | Nuit Blanche, Paris Centre Town Hall
 2019 | Aurora, augmented reality | Wooran Foundation, Seoul
-2017 | Chollo Chollo | National Hangeul Museum, Seoul
+= | @chollo-chollo | National Hangeul Museum, Seoul
 2012 | Time Machine | Helü Site Museum, Wuxi, China (art director)
 
 Solo exhibitions
-2016 | Résonances | Keumsan Gallery, Seoul
-2015 | Résonances | Art Space Hue, Paju
+= | @resonances | Keumsan Gallery, Seoul
+2015 | @resonances | Art Space Hue, Paju
 2014 | Cacophonous Beauty of Asian Cities | Keumsan Gallery, Seoul
 
 Group exhibitions
@@ -92,9 +92,9 @@ Group exhibitions
 2013 | Kunsthaus Tacheles | Berlin
 
 Awards
-2017 | Résonances | 5 awards incl. Audience Award, Jeju Film Festival
-2009 | Seeking You | 4 awards incl. NPS Best New Arrival, Rotterdam
-2008 | Switch | Grand Jury Prize, Folie-Ô-Skop, Quebec
+2017 | @resonances | 5 awards incl. Audience Award, Jeju Film Festival
+2009 | @seeking-you | 4 awards incl. NPS Best New Arrival, Rotterdam
+2008 | @switch | Grand Jury Prize, Folie-Ô-Skop, Quebec
 
 Selections
 2008-24 | Nearly 90 | Rotterdam, Prix Ars Electronica Linz, Slamdance, Sitges, Montreal World Film Festival, Raindance, Animafest Zagreb, onedotzero, Centre Pompidou, Short Film Corner Cannes, Jean Rouch Festival Paris, Busan International Short Film Festival
@@ -106,31 +106,31 @@ KR
 
 상설 설치
 2021-26 | 순환, 등대, 숨 | 국립중앙박물관
-2026 | 2030-1500 | 서울역사박물관 인사도시유적전시관
-2025 | 그릇에 빛난다 | 국립광주박물관
+= | @2030-1500 | 서울역사박물관 인사도시유적전시관
+= | @vessels-of-light | =
 
 영상 설치
-2026 | 잔상 | 부산박물관, 유네스코 세계유산위원회
-2025 | 숨 아래, 빛 위로 | 부산박물관
+= | @afterimage | 부산박물관, 유네스코 세계유산위원회
+= | @beneath-breath-toward-light | =
 | 다시 믿음으로 · 여정과 만남 · 하룻밤 | 서울역사박물관
-2024 | 흙, 물, 손 | 국립진주박물관
-| Mouvement, 몰입형 영상 | 주프랑스한국문화원, 파리 올림픽
-| 수집가의 마음 | 부산박물관
+= | @soil-water-hand | =
+| @mouvement, 몰입형 영상 | 주프랑스한국문화원, 파리 올림픽
+| @a-collectors-mind | =
 2023 | Saudade | 청계천박물관, 서울
-2022 | 불모의 정원, 몰입형 설치 | 국립아시아문화전당, 광주
+= | @barren-garden, 몰입형 설치 | 국립아시아문화전당, 광주
 | Of Stone and Light | 국립경주박물관
 | Faces of Hyangnam | 화성시역사박물관
-2021 | 손으로부터 | 국립중앙박물관
-| 돌의 선율 | 국립경주박물관
-2020 | 세한의 시간 | 국립중앙박물관
-| Instant Karma | 뉘 블랑슈, 파리 중심구청
+= | @from-the-hands | =
+| @song-of-the-stones | =
+= | @winter-time | =
+| @instant-karma | 뉘 블랑슈, 파리 중심구청
 2019 | Aurora, 증강현실 | 우란문화재단, 서울
-2017 | Chollo Chollo | 국립한글박물관, 서울
+= | @chollo-chollo | 국립한글박물관, 서울
 2012 | Time Machine | 우시 합려성 유적박물관, 중국 (아트 디렉터)
 
 개인전
-2016 | 울림 | 금산갤러리, 서울
-2015 | 울림 | 아트스페이스 휴, 파주
+= | @resonances | 금산갤러리, 서울
+2015 | @resonances | 아트스페이스 휴, 파주
 2014 | Cacophonous Beauty of Asian Cities | 금산갤러리, 서울
 
 단체전
@@ -143,9 +143,9 @@ KR
 2013 | Kunsthaus Tacheles | 베를린
 
 수상
-2017 | 울림 | 제주영화제 관객상 외 4개
-2009 | 找你 | 로테르담국제영화제 NPS 신인상 외 3개
-2008 | Switch | Folie-Ô-Skop 심사위원 대상, 퀘벡
+2017 | @resonances | 제주영화제 관객상 외 4개
+2009 | @seeking-you | 로테르담국제영화제 NPS 신인상 외 3개
+2008 | @switch | Folie-Ô-Skop 심사위원 대상, 퀘벡
 
 상영
 2008-24 | 약 90회 | 로테르담, 프리 아르스 일렉트로니카(린츠), 슬램댄스, 시체스, 몬트리올 세계영화제, 레인댄스, 애니마페스트 자그레브, onedotzero, 퐁피두센터, 칸 쇼트필름코너, 파리 장 루슈 영화제, 부산국제단편영화제

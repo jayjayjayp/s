@@ -752,6 +752,16 @@ put_whole($WF, serialize(['code' => $CODE, 'sig' => $sig_, 't' => time(), 'pendi
 
 if (!isset($_GET['portfolio'])) $data['works'] = array_filter($data['works'], fn($w) => empty($w['offline']));
 
+/* a row of the CV tied to a work (cv.txt: "@folder" for its title, "=" for its year or its place) takes them from the work */
+foreach (['fr', 'en', 'kr'] as $l) if (isset($data['site']["cv-$l"])) foreach ($data['site']["cv-$l"]['parts'] as $i => $p) foreach ($p['rows'] as $j => $r) {
+  if (!preg_match('/^@([a-z0-9-]+)(.*)$/u', $r[1] ?? '', $m)) continue;
+  $w = $data['works'][$m[1]] ?? [];
+  $r[1] = (($w["title-$l"] ?? '') ?: ($w['title-en'] ?? '') ?: $m[1]) . $m[2];
+  if (($r[0] ?? '') === '=') $r[0] = preg_match('/\b(19|20)\d\d\b/', (string)(($w['subtitle-full-en'] ?? '') ?: ($w['subtitle-en'] ?? '')), $y) ? $y[0] : '';
+  if (($r[2] ?? '') === '=') $r[2] = (string)($w["place-$l"] ?? '');
+  $data['site']["cv-$l"]['parts'][$i]['rows'][$j] = $r;
+}
+
 /* the portfolio, content/_site/portfolio.txt, drawn by folio.js (CMS tab Portfolio, PDFs made by GitHub).
    First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
    (WORK a + b + c: one page for three works, each then under PART <folder>); under it TITLE, INFO, TEXT

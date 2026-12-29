@@ -112,6 +112,16 @@
     const link = n => { const s = slugOf(data, n === 'Cycle' ? 'A Room of Quiet Contemplation' : n); return s ? `<a href="${PAGES}${s}/">${esc(n)}</a>` : esc(n); };
     return `<i>${head.split(/(\s·\s|, )/).map((x, i) => i % 2 ? esc(x) : link(x)).join('')}</i>${esc(tail)}`;
   }
+  /* a row of the CV naming a work is tied to it: in cv.txt its title is "@folder", and "=" stands for the year or the place of the work (content.php puts them back) */
+  const cvYear = w => (String((w && (w['subtitle-full-en'] || w['subtitle-en'])) || '').match(/\b(19|20)\d\d\b/) || [''])[0];
+  function cvWork(data, l, r) {
+    const t = r[1] || '', m = t.match(PLAIN_END), head = m ? t.slice(0, m.index) : t, W = data.works || {};
+    const slug = head && Object.keys(W).find(s => (W[s]['title-' + l] || W[s]['title-en']) === head);
+    if (!slug) return null;
+    return { slug, tail: m ? m[0] : '', year: !!r[0] && r[0] === cvYear(W[slug]), place: !!r[2] && r[2] === W[slug]['place-' + l] };
+  }
+  const cvPack = (data, l, cv) => ({ intro: cv.intro, parts: cv.parts.map(p => ({ title: p.title, rows: p.rows.map(r => { const k = cvWork(data, l, r);
+    return k ? [k.year ? '=' : r[0], '@' + k.slug + k.tail, k.place ? '=' : r[2]] : r; }) })) });
   /* every cell says where it comes from (section, row, column), for the CMS to rewrite it in place */
   function cvPart(data, p, i) {
     return `<div class="cvp" data-p="${i}">${(p.rows.length ? p.rows : [['', '', '']]).map((r, j) => { const t = r[1] || '';
@@ -179,6 +189,7 @@
 
   /* linked blocks, once on the screen: the lines that pass under the bottom of the first go to the second, cut between two words */
   function flow(root) {
+    fit(root);
     sheets(root);
     root.querySelectorAll('.pg').forEach(pg => { const cols = [...pg.querySelectorAll('.flow')], a = cols[0]; if (cols.length < 2 || !a.clientHeight) return;
       cols.slice(1).forEach(c => [...c.children].forEach(p => { const head = a.lastElementChild; if (p.classList.contains('cont') && head) { head.append(' '); while (p.firstChild) head.append(p.firstChild); head.style.textAlignLast = ''; p.remove(); } else a.append(p); }));
@@ -204,6 +215,15 @@
     const [name, intro] = cvIntro(cvRows(data, l).intro);
     return `<div class="cva"><div class="sheet"><div class="bd"><div class="hd"><p class="nm" data-c="name">${esc(name)}</p><p class="in" data-c="intro">${esc(intro)}</p></div>${cvRows(data, l).parts.map((p, i) => cvPart(data, p, i)).join('')}</div></div></div>`;
   }
+  /* the CV page of the portfolio is lower than an A4 sheet: when it gets long it is set a little tighter, never under 8pt */
+  function fit(root) {
+    root.querySelectorAll('.pg .cvl').forEach(c => {
+      const pg = c.closest('.pg'), set = s => { c.style.fontSize = s ? s + 'pt' : ''; c.style.lineHeight = s ? s * 1.2 + 'pt' : '';
+        c.querySelectorAll('.cvp + .cvp').forEach(p => { p.style.marginTop = s ? Math.max(3, 8 - (9.5 - s) * 4) + 'pt' : ''; }); };
+      set(0);
+      for (let s = 9.25; s >= 8 && pg.clientHeight && c.offsetTop + c.offsetHeight > pg.clientHeight - 16; s -= .25) set(s);
+    });
+  }
   /* A4 sheets: a section that would pass the foot of one goes to the next, whole */
   function sheets(root) {
     const a = root.querySelector('.cva'); if (!a) return;
@@ -223,5 +243,5 @@
 .cva{color:#000;font:8.7pt/11.8pt ${FONT};word-break:keep-all}.cva .sheet{width:595.28pt;height:841pt;box-sizing:border-box;padding:42pt 40pt;overflow:hidden;background:#fff;break-after:page}.cva .sheet:last-child{break-after:auto}.cva .bd{position:relative;height:100%}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:4pt 0 0}
 .cva .cvr{display:grid;grid-template-columns:82pt 38pt 164pt 1fr;column-gap:5pt}.cva .cvr+.cvr{margin-top:2.6pt}.cva .cvp{padding-top:15pt}.cva a{color:#000;text-decoration:underline}`;
 
-  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, cvPart, grid, colsOf, boxKey, viewLine };
+  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, cvPart, grid, colsOf, boxKey, viewLine, cvWork, cvPack, fit };
 })(typeof window !== 'undefined' ? window : globalThis);
