@@ -796,7 +796,8 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   const zone=[C>=5?3 : C===4?2 : C, zrows];
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
-  const leads=bands.filter(b=>!list.some(x=>(x.o??x.n)<b.n)).sort((a,b)=>a.n-b.n), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]);
+  const ord=x=>x.aff? (x.n||0)/1000-1 : (x.o??x.n);   /* a picture tagged poster comes before all the others, in every gallery, whatever its number (JJ, 29/12) */
+  const leads=bands.filter(b=>!list.some(x=>ord(x)<ord(b))).sort((a,b)=>ord(a)-ord(b)), leadEnd=leads.reduce((t,b)=>t+bandH(b),zone[1]);
   function lay(rnd,texts){ const occ=[], big=new Set(), placed=[], put=[]; let bandEnd=0, next=0;
     const at=(r,c)=>occ[r]&&occ[r][c]; const set=(r,c,w,h,id)=>{ for(let y=r;y<r+h;y++){ occ[y]=occ[y]||[]; for(let x=c;x<c+w;x++) occ[y][x]=id; } };
     const free=(r,c,w,h)=>{ if(c+w>C) return false; for(let y=r;y<r+h;y++) for(let x=c;x<c+w;x++) if(at(y,x)) return false; return true; };
@@ -890,7 +891,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   const rest=bands.filter(b=>!leads.includes(b));
   if(rest.length){ const crosses=r=>placed.some(p=>p.r<r&&p.r+p.h>r)||put.some(t=>t.r<r&&t.r+t.rows>r)||(r<zone[1]);
     const cuts=[]; for(let r=leadEnd;r<=rows;r++) if(!crosses(r)) cuts.push(r);
-    const at2=rest.map(b=>{ const nx=placed.filter(p=>(p.it.o??p.it.n)>b.n).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });   /* at its place in the film: just before the first picture that comes after it */
+    const at2=rest.map(b=>{ const nx=placed.filter(p=>ord(p.it)>ord(b)).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });   /* at its place in the film: just before the first picture that comes after it */
     let shift=[]; rest.forEach((b,i)=>{ const h=bandH(b); shift.push([at2[i],h,b]); });
     shift.sort((a,b)=>a[0]-b[0]); let add=0;
     shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add && !p.band) p.r+=h; }); put.forEach(t=>{ if(t.r>=cut+add) t.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
