@@ -197,11 +197,14 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .fbox video{opacity:0;transition:opacity .4s} .fbox.on video{opacity:1}
 .fbox .md video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)} .fbox.on .md img{opacity:0;transition:opacity .1s .5s}   /* nothing of the still picture shows at the edges once the film plays */
 .fbox svg.go{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;overflow:visible;transition:opacity .3s;opacity:0}
-.fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1} .film.idle .fbox.on.paused svg.go{opacity:0;transition:opacity .9s}   /* paused and at rest: the sign fades too */
+.fbox.open svg.go{opacity:1} .fbox.on svg.go{opacity:0} .fbox.on.paused svg.go,.fbox.loading svg.go{opacity:1}
 .fbox svg.go *{fill:none;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke} .fbox svg.go{filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}   /* a one-pixel sign, with a very light shadow: only just seen on a light picture (the signs only, never the texts) */ .fbox svg.go line{shape-rendering:crispEdges}
 /* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
    When the film is paused, the triangle has become the pause sign. */
 .fbox svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
+/* paused, the pause sign stays. Play: it turns into the triangle, which holds a moment before it goes (JJ, 29/12) */
+.fbox.on svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .4s .6s}
+.fbox.on.paused svg.go,.fbox.on.loading svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
 .fbox:hover svg.go{transform:scale(1.22)}
 .fbox.loading svg.go{transform:scale(1.22)}
 .fbox.loading svg.go{animation:breathe 1.4s ease-in-out infinite}   /* while the film loads, the triangle fades out and back */
@@ -1240,6 +1243,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   v.addEventListener('waiting',()=>{ if(v._go&&!v.paused) fb.classList.add('loading'); });
   v.addEventListener('playing',()=>{ fb.classList.remove('loading'); fb.classList.add('on'); fb.classList.remove('paused'); $('.pp',ct).classList.remove('paused'); });
   v.addEventListener('pause',()=>{ fb.classList.add('paused'); $('.pp',ct).classList.add('paused'); });
+  v.addEventListener('play',()=>{ fb.classList.remove('paused'); $('.pp',ct).classList.remove('paused'); });   /* the sign changes at the touch, without waiting for the first picture */
   v.addEventListener('timeupdate',()=>{ $('.bar b',ct).style.width=(v.duration?v.currentTime/v.duration*100:0)+'%'; $('.tc',ct).textContent=tc(v.currentTime)+' / '+tc(v.duration); });
   fb.addEventListener('click',toggle); $('.pp',ct).addEventListener('click',toggle);
   $('.snd',ct).classList.toggle('muted',muted);
@@ -1247,7 +1251,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   $('.bar',ct).addEventListener('click',e=>{ if(!v.duration) return; const r=e.currentTarget.getBoundingClientRect(); v.currentTime=clamp((e.clientX-r.left)/r.width,0,1)*v.duration; });
   $('.fs',ct).addEventListener('click',()=>{ if(document.fullscreenElement){ document.exitFullscreen(); return; } if(s.requestFullscreen) toFull(s,()=>{ if(COARSE&&screen.orientation&&screen.orientation.lock) screen.orientation.lock('any').catch(()=>{}); }); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
   /* the controls show when the hand moves over the film, and fade when it rests while the film plays */
-  /* at rest, as in the room: the bar, the words and the sign go after a moment, the film paused too (the pause sign shows, then fades);
+  /* at rest, as in the room: the bar and the words go after a moment, the film paused too (the pause sign stays);
      a move or a touch brings them back, and on a phone that first touch only brings them back, it neither plays nor pauses */
   let idle=null; const wake=()=>{ const was=s.classList.contains('idle'); s.classList.remove('idle'); if(was) overFilm(); clearTimeout(idle); idle=setTimeout(()=>{ if(v._go){ s.classList.add('idle'); overFilm(); } },1800); };
   s.addEventListener('touchstart',()=>{ s._woke=s.classList.contains('idle'); },{passive:true,capture:true});
