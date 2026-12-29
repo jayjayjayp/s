@@ -2668,6 +2668,7 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
   const lt=$('#lt'); if(lt){ const H=document.documentElement, narrow=()=>innerWidth<1400;   /* the three lines: folded, names, everything, and round again */
     const step=n=>{ H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; lt.dataset.n=n; }, kept=get('list');
     step(narrow()? 0 : kept==null? 2 : +kept); lt.onclick=()=>{ step((lt._n+1)%3); if(!narrow()) put('list',String(lt._n)); setTimeout(()=>dispatchEvent(new Event('resize')),300); };
+    CMS.list=open=>{ if(open===undefined) open=H.classList.contains('nolist'); step(open?2:0); };   /* on a phone: the column of the works opens and closes in place */
     addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) step(0); });
     const L=$('#list'), phone=matchMedia('(max-width:899px)'), home=()=>{ if(phone.matches){ document.body.append(L,lt); } else { $('#side').append(L); $('#secs').prepend(lt); } };   /* on a phone the parts and the page are two screens: the button and the column stand outside them */
     if(L){ if(phone.matches) home(); phone.addEventListener('change',home); } }
@@ -2707,18 +2708,24 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
       $(sel).innerHTML=n.innerHTML; if(o) o.remove(); if(m) cont.prepend(document.importNode(m,true)); if(row){ const r=document.getElementById(row.id); if(r){ row=r; r.classList.add('at'); } } })
     .catch(()=>f.classList.remove('wait')); });
   /* - and + */
-  const back=()=>{ if(side&&PG!=='work'&&!wide()&&B.dataset.in==='1'){ level(0); scrollTo(0,0); } else if(mi.dataset.to) go(mi.dataset.to,-1); };
+  const column=()=>PG==='work'&&!wide()&&CMS.list;
+  const back=()=>{ if(column()) CMS.list(); else if(side&&PG!=='work'&&!wide()&&B.dataset.in==='1'){ level(0); scrollTo(0,0); } else if(mi.dataset.to) go(mi.dataset.to,-1); };
   const deep=()=>{ if(PG==='index'){ row&&go($('a',row).href,1); } else if(side&&!wide()&&B.dataset.in==='0'){ part(cur,1); level(1); cur.classList.add('si'); } else if(PG==='settings'||PG==='stats'||PG==='folio') go('cms.php',1); };
   mi.onclick=back; pl.onclick=deep;
   document.addEventListener('click',e=>{ const a=e.target.closest('a'); if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||a.target||a.classList.contains('lsw')) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/\/cms\.php$/.test(u.pathname)||u.searchParams.has('out')||u.searchParams.has('maj')) return;
-    if(u.search===location.search&&u.hash) return; e.preventDefault(); if(PG==='work'&&wide()&&u.searchParams.has('w')&&!u.searchParams.has('raw')){ if(u.searchParams.get('w')!==W) swap(a.href); return; } const lv=q=>q.has('settings')||q.has('stats')||q.has('folio')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
+    if(u.search===location.search&&u.hash) return; e.preventDefault(); if(column()&&a.closest('#list')&&u.searchParams.get('w')===W) return;   /* the work already open: the column only closes */ if(PG==='work'&&wide()&&u.searchParams.has('w')&&!u.searchParams.has('raw')){ if(u.searchParams.get('w')!==W) swap(a.href); return; } const lv=q=>q.has('settings')||q.has('stats')||q.has('folio')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
   document.addEventListener('keydown',e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey) return; if(t.matches('input:not([type=range]),textarea,select,[contenteditable]')){ if(e.key==='Escape') t.blur(); return; }
     if(e.key==='Escape'||e.key==='-') back(); else if(e.key==='+'||e.key==='=') deep();
     else if(PG==='index'&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ const l=rows(), i=l.indexOf(row); e.preventDefault(); show(l[Math.max(0,Math.min(l.length-1,i+(e.key==='ArrowDown'?1:-1)))],1); }
     else if(PG==='index'&&(e.key==='ArrowRight'||e.key==='Enter'&&t===B)) deep(); });
   let ax=0, t0=0, hold=performance.now()+700; addEventListener('wheel',e=>{ const n=performance.now(); if(Math.abs(e.deltaX)<Math.abs(e.deltaY)*2||e.target.closest('input,textarea,[contenteditable]')) { ax=0; return; } if(n-t0>200) ax=0; t0=n; if(n<hold){ hold=Math.max(hold,n+150); return; } ax+=e.deltaX; if(Math.abs(ax)>180){ hold=n+900; ax>0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); ax=0; } },{passive:true});
-  let p0=null; addEventListener('touchstart',e=>{ const t=e.touches[0]; p0=e.touches.length===1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest('input,textarea,select,[contenteditable],video,svg.map,.curve')? [t.clientX,t.clientY] : null; },{passive:true});
-  addEventListener('touchend',e=>{ if(!p0) return; const t=e.changedTouches[0], x=t.clientX-p0[0], y=t.clientY-p0[1]; p0=null; if(Math.abs(x)<90||Math.abs(y)>45) return; x<0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); },{passive:true});
+  /* a slide of the finger: on a work, to the right the list of the works comes, to the left it goes; elsewhere, as - and + */
+  const slides=(doc,skip)=>{ let p0=null; doc.addEventListener('touchstart',e=>{ const t=e.touches[0]; p0=e.touches.length===1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest(skip)? [t.clientX,t.clientY] : null; },{passive:true});
+    doc.addEventListener('touchend',e=>{ if(!p0) return; const t=e.changedTouches[0], x=t.clientX-p0[0], y=t.clientY-p0[1]; p0=null; if(Math.abs(x)<60||Math.abs(y)>Math.abs(x)*.6) return;
+      if(column()) CMS.list(x>0); else x<0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); },{passive:true}); };
+  const HOLD='input,textarea,select,[contenteditable],video,svg.map,.curve,.ed-tl';
+  slides(document,HOLD);
+  $$('#page iframe').forEach(f=>f.addEventListener('load',()=>{ try{ const d=f.contentDocument; if(d&&!d.slid){ d.slid=1; slides(d,HOLD+',.fbox,canvas,dialog'); } }catch(e){} }));   /* the page of the work, in its frame */
   matchMedia('(min-width:900px)').addEventListener('change',signs); signs();
   const d=+get('dir'); put('dir',null); if(d) B.classList.add(d>0?'fr-r':'fr-l'); B.classList.add('rdy'); setTimeout(()=>B.classList.remove('fr-r','fr-l'),700);
 })();</script>
