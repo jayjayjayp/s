@@ -1240,16 +1240,11 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       if ($from !== null) { $new[] = ''; array_splice($lines, $from, $to - $from, $new); $msg = write_file('content/_site/cv.txt', rtrim(implode("\n", $lines)) . "\n", $sha, 'CMS: CV'); } }
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => !$msg, 'msg' => $msg], JSON_UNESCAPED_UNICODE); exit;
   }
-  if ($a === 'links') {                           /* every link of the portfolio and the CVs, tried from the server, a few at a time; public web addresses only */
-    $urls = array_slice(array_values(array_unique(array_filter((array)json_decode((string)($_POST['data'] ?? ''), true), fn($u) => is_string($u) && preg_match('#^https?://[^\s]+$#i', $u)))), 0, 150); $out = [];
-    $public = function($u) { $h = (string)parse_url($u, PHP_URL_HOST); $ip = $h === '' ? '' : gethostbyname($h); return (bool)filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE); };
+  if ($a === 'links') {                           /* the links found broken when the PDFs were last made (tools/portfolio/build.py) */
     session_write_close();
-    foreach (array_chunk($urls, 8) as $some) { $m = curl_multi_init(); $hs = [];
-      foreach ($some as $u) { if (!$public($u)) { $out[$u] = 0; continue; } $c = curl_init($u); curl_setopt_array($c, [CURLOPT_NOBODY => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_TIMEOUT => 12, CURLOPT_RETURNTRANSFER => true,
-          CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'Mozilla/5.0 (link check, jjpo.us)']); curl_multi_add_handle($m, $c); $hs[$u] = $c; }
-      do { curl_multi_exec($m, $run); if ($run) curl_multi_select($m, 1); } while ($run);
-      foreach ($hs as $u => $c) { $out[$u] = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE); curl_multi_remove_handle($m, $c); curl_close($c); } curl_multi_close($m); }
-    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => true, 'codes' => (object)$out]); exit;
+    $j = json_decode((string)@file_get_contents('https://raw.githubusercontent.com/' . REPO . '/pdf/links.json', false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 10]])), true);
+    $out = ['ok' => true, 'bad' => (array)($j['bad'] ?? [])];
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($out); exit;
   }
   if (in_array($a, ['index', 'reel', 'order'], true)) {   /* the two words of the list: Index (in the list of the works, INDEX) and Reel, each on its own; and the place in the index.
      The reel plays the index, and REEL ONLY (in the reel without the index), but not REEL OFF (in the index without the reel) */
@@ -1585,7 +1580,7 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
 /* the tab Portfolio: every page as it will print (drawn by folio.js, as in the PDFs), dragged into order, opened to correct its words and place its picture */
 function folio_page() { global $LANG;
 ?>
-<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button><button type="button" id="fo-lk" class="fo-r"></button><?= pdf_rows() ?></nav>
+<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button><?= pdf_rows() ?></nav>
   <div id="fo-lr" hidden></div>
   <div id="fo-g" class="fo-g"></div><div id="fo-e" hidden></div>
   <div id="fo-c" hidden><div id="fo-cv"></div></div></div>
@@ -1603,7 +1598,7 @@ function folio_page() { global $LANG;
 <script src="cms.php?fjs=1"></script>
 <script>addEventListener('DOMContentLoaded',async()=>{
   let L=<?= json_encode($LANG) ?>, cur=null;
-  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',left:'Align left',centre:'Centre',right:'Align right',justify:'Justify',lbio:'Linked to the biography of the site',lwork:'Linked to the work',move:'Move',size:'Size',crop:'Crop (double-click)',grid:'Grid',snap:'Snap to grid',links:'Check links',checking:'Checking…',allok:'links, all working',broken:'broken',row:'Row',sect:'Section',newb:'Text block',c2:'2 columns',c3:'3 columns',del:'Remove the block',restore:'Removed blocks',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',left:'Aligner à gauche',centre:'Centrer',right:'Aligner à droite',justify:'Justifier',lbio:'Lié à la bio du site',lwork:'Lié à l\'œuvre',move:'Déplacer',size:'Taille',crop:'Recadrer (double-clic)',grid:'Grille',snap:'Aimanter à la grille',links:'Vérifier les liens',checking:'Vérification…',allok:'liens, tous bons',broken:'cassés',row:'Ligne',sect:'Rubrique',newb:'Bloc de texte',c2:'2 colonnes',c3:'3 colonnes',del:'Enlever le bloc',restore:'Blocs enlevés',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
+  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',left:'Align left',centre:'Centre',right:'Align right',justify:'Justify',lbio:'Linked to the biography of the site',lwork:'Linked to the work',move:'Move',size:'Size',crop:'Crop (double-click)',grid:'Grid',snap:'Snap to grid',row:'Row',sect:'Section',newb:'Text block',c2:'2 columns',c3:'3 columns',del:'Remove the block',restore:'Removed blocks',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',left:'Aligner à gauche',centre:'Centrer',right:'Aligner à droite',justify:'Justifier',lbio:'Lié à la bio du site',lwork:'Lié à l\'œuvre',move:'Déplacer',size:'Taille',crop:'Recadrer (double-clic)',grid:'Grille',snap:'Aimanter à la grille',row:'Ligne',sect:'Rubrique',newb:'Bloc de texte',c2:'2 colonnes',c3:'3 colonnes',del:'Enlever le bloc',restore:'Blocs enlevés',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
   let T=W[L==='fr'?'fr':'en'];
   const $=id=>document.getElementById(id), G=$('fo-g'), E=$('fo-e'), C=$('fo-c'), st=document.getElementById('autos'), enc=encodeURIComponent, mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!==undefined) e.textContent=x; return e; };
   if(!window.Folio){ G.textContent=T.no; return; } G.textContent=T.wait;
@@ -1842,18 +1837,13 @@ function folio_page() { global $LANG;
         else { const p=M.parts[+z.closest('.cvp').dataset.p]; if(c==='t') p.title=v; else { while(p.rows.length<=+row.dataset.r) p.rows.push(['','','']); p.rows[+row.dataset.r][+c]=v; } }
         cvSave(); }; });
     r.addEventListener('click',e=>{ if(e.target.closest('a')) e.preventDefault(); }); };
-  /* every link of the portfolio and of the CVs, in the three languages, tried one by one by the server */
-  const lk=$('fo-lk'), lr=$('fo-lr'); lk.textContent=T.links;
-  lk.onclick=async()=>{ const where={}; ['fr','en','kr'].forEach(l=>{ const seen=(html,at)=>{ new DOMParser().parseFromString(html,'text/html').querySelectorAll('a[href^="http"]').forEach(a=>{ const u=a.getAttribute('href'); (where[u]=where[u]||new Set()).add(l.toUpperCase()+' '+at); }); };
-        Folio.pages(D,l).forEach((p,n)=>seen(p.html,'p. '+(n+1))); seen(Folio.cv(D,l),'CV'); });
-    const urls=Object.keys(where); lr.hidden=false; lr.textContent=T.checking; lk.disabled=true;
-    try{ const fd=new FormData(); fd.set('k',K); fd.set('a','links'); fd.set('data',JSON.stringify(urls)); const j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); if(!j.ok) throw 0;
-      /* a page of this site answers even for a work that is not there: the name is checked too */
-      const gone=u=>{ const m=u.match(/^https?:\/\/(?:www\.)?jjpo\.us\/([a-z0-9-]+)\/?$/); return m&&!['portfolio','cv'].includes(m[1])&&(!D.works[m[1]]||D.works[m[1]].offline); };
-      const bad=urls.filter(u=>gone(u)||!(j.codes[u]>=200&&j.codes[u]<400)); lr.textContent='';
-      lr.append(mk('p',bad.length?'bad':'',bad.length?bad.length+' / '+urls.length+' '+T.broken:urls.length+' '+T.allok));
-      bad.forEach(u=>{ const p=mk('p'), a=mk('a','',u); a.href=u; a.target='_blank'; a.rel='noopener'; p.append(a,' · '+(gone(u)?'404':j.codes[u]||'×')+' · '+[...where[u]].join(', ')); lr.append(p); });
-    }catch(e){ lr.textContent=T.ko; } lk.disabled=false; };
+  /* the links the last PDFs found broken: nothing is shown when all of them answer */
+  const lr=$('fo-lr'), links=async()=>{ if(!lr.isConnected) return clearInterval(window.foLinks); if(document.hidden) return;
+    try{ const fd=new FormData(); fd.set('k',K); fd.set('a','links'); const j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); if(!j.ok) return;
+      lr.textContent=''; lr.hidden=!j.bad.length;
+      j.bad.forEach(x=>{ const p=mk('p','bad'), a=mk('a','',x.u); a.href=x.u; a.target='_blank'; a.rel='noopener'; p.append(a,' · '+(x.c||'×')+' · '+x.at.join(', ')); lr.append(p); });
+    }catch(e){} };
+  clearInterval(window.foLinks); window.foLinks=setInterval(links,120000); links();
   const pdf=()=>{ const a=$('fo-pdf'); if(a) a.href='index.php?pdf='+(C.hidden?'portfolio':'cv')+'-'+L; };
   document.querySelectorAll('.fo-t button[data-v]').forEach(b=>b.onclick=()=>{ tab(b.dataset.v); pdf(); });
   /* FR / EN / 한 at the top: what is shown follows at once */
