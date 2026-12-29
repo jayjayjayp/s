@@ -711,7 +711,7 @@ foreach (glob($src . '/*/work.txt') ?: [] as $file) {
         $key = basename($f) . '@' . filemtime($f);
         if (!isset($ratios[$key])) { $z = @getimagesize($f); $ratios[$key] = $z ? round($z[0] / $z[1], 3) : 1.5; }
         $e['r'] = $ratios[$key]; if ($z_ = @getimagesize($f)) $e['w'] = $z_[0];   /* its own width: never shown larger */
-        if (preg_match('/\.jpe?g$/i', $f)) $e['sizes'] = sizes($f, $w['dir'] . basename($f));   /* lighter copies for the page; the file itself only when the picture is opened */
+        if (alpha_of($f)) $e['a'] = 1; $e['sizes'] = sizes($f, $w['dir'] . basename($f), !empty($e['a']));   /* lighter copies for the page; the file itself only when the picture is opened */
       }
       if ($k === 'making' && isset($SQ[$slug][$e['file']])) $e['sq'] = $SQ[$slug][$e['file']];
       elseif (($s_ = clip_frame($w['dir'], $e['file'])) !== '') $e['frame'] = $s_;

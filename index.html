@@ -365,6 +365,9 @@ let WEBP=false; const DPR=Math.min(2,devicePixelRatio||1);
 const sized=(fn,sizes,px,a,nb)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR; const top=sizes[sizes.length-1], w=sizes.find(s=>s>=px*0.92)||(nb||top>=1600? top : 0);   /* from 1600 up, the heavy original is never sent (JJ, 28/12) */   /* nb: a very large original, never sent: its largest size */
   return w? IMG+'_t/'+w+'/'+fn.replace(/\.(jpe?g|png|webp)$/i, WEBP?'.webp':a?'.png':'.jpg') : ''; };   /* larger than the largest size: the picture itself; with transparency, PNG where WebP is not read */
 const pad=n=>String(n).padStart(2,'0');
+/* the copy of a picture that fills px: an original is never sent for a small place (JJ, 29/12). In the CMS, a picture whose sizes are not made yet comes as a light copy made by the CMS */
+const pvw=u=>FRAMED&&u&&u.startsWith(IMG)&&/^[^_\/][^\/]*\/[^\/]+\.(jpe?g|png|webp)$/i.test(u.slice(IMG.length))? AB+'cms.php?w=960&pv='+encodeURIComponent(u.slice(IMG.length)) : u;
+const light=(w,x,px)=>{ if(!x||!x.file) return ''; const fn=(w.dir||'')+x.file; return x.sizes&&x.sizes.length? sized(fn,x.sizes,px,x.a,x.nb)||IMG+fn : pvw(IMG+fn); };
 const L={
  en:{instview:'Installation view',f_type:'type',f_dur:'duration',f_fmt:'format',f_year:'year',f_setup:'setup',saving:'Saving…',saved:'Saved.',savedtr:'Saved, and translated into',savedwait:'Saved. The other languages will follow.',same:'Nothing changed.',notsaved:'Not saved: try again from the CMS.',watch:'Watch',ch1:'Single channel',dip:'Diptych',ch2:'Two channels',ch3:'Three channels',cube:'Four channels, cube of square screens',curved:'Curved screen, floor and ceiling mirrors',film:'Film',Prologue:'Prologue',shuffle:'Shuffle',about:'Video artist',works:'Selected works',com:'Commissions',credits:'Credits',with:'With',awards:'Awards',screenings:'Screenings and exhibitions',broadcasting:'Broadcast',links:'Links',making:'Making of',views:'Installation views',flat:'Flat',space:'3D',site:'On site',image:'image',view:'installation view',detail:'detail',next:'Next',contact:'Contact',collab:'Regular collaborators',news:'Newsletter',mailph:'your@email.com',subscribe:'Subscribe',thanks:'Thank you. Mailchimp opens in a new tab to confirm.',badmail:'Please check this address.',rights:'All rights reserved. Text and data mining, including for the training of artificial intelligence, is reserved (Article 4, EU Directive 2019/790).'},
  fr:{instview:'Vue de l\'installation',f_type:'type',f_dur:'durée',f_fmt:'format',f_year:'année',f_setup:'dispositif',saving:'Enregistrement…',saved:'Enregistré.',savedtr:'Enregistré, et traduit en',savedwait:'Enregistré. Les autres langues suivront.',same:'Rien n\'a changé.',notsaved:'Pas enregistré : réessaie depuis le CMS.',watch:'Voir',ch1:'Un écran',dip:'Diptyque',ch2:'Deux écrans',ch3:'Trois écrans',cube:"Quatre écrans carrés en cube",curved:'Écran incurvé, miroirs au sol et au plafond',film:'Film',Prologue:'Prologue','In space':"Dans l'espace",'Full film':'Film complet',Trailer:'Bande-annonce','Original cut':'Montage original','Busan Museum':'Musée de Busan',Color:'Couleur','Black and white':'Noir et blanc',Floor:'Sol',Wall:'Mur',Drain:'Caniveau',shuffle:'Rebattre',about:'Artiste vidéo',works:'Œuvres choisies',com:'Commandes',credits:'Crédits',with:'Avec',awards:'Prix',screenings:'Projections et expositions',broadcasting:'Diffusion',links:'Liens',making:'Making of',views:"Vues d'installation",flat:'À plat',space:'3D',site:'Sur place',image:'image',view:"vue d'installation",detail:'détail',next:'Suivant',contact:'Contact',collab:'Regular collaborators',news:'Newsletter',mailph:'votre@email.com',subscribe:"S'abonner",thanks:"Merci. Mailchimp s'ouvre dans un nouvel onglet pour confirmer.",badmail:'Vérifiez cette adresse.',rights:"Tous droits réservés. La fouille de textes et de données, y compris pour l'entraînement d'intelligences artificielles, est réservée (art. L122-5-3 du Code de la propriété intellectuelle)."},
@@ -596,7 +599,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
     const fr=el('div','fr'); a.appendChild(fr);
     const PS=(SITE.passages||{})[slug], pp=(r&&r.p)||(PS&&PS.length&&!/[?&]nopass/.test(location.search)? ((r&&r.base&&PS.find(x=>x[5]===r.base))||PS[0]) : null);   /* a work on the reel with its clip: the passage of that same moment, so the tile and the reel show the same shot */   /* a work with passages: its tile shows one of them, in the film itself (the reel's, or the first JJ chose), whether or not it was drawn this time */
     if(pp&&pp[2]){ const v=document.createElement('video'), t0=+pp[0]||0, d=+pp[1]||10, t1=t0+d; v.muted=true; v.loop=false; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
-      const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p1=(w.pictures||[]).slice().sort((x,y)=>x.n-y.n)[0]; st.src=stillOf(pp)||(p1? IMG+(w.dir||'')+(p1.file||'') : ''); fr.appendChild(st);
+      const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p1=(w.pictures||[]).slice().sort((x,y)=>x.n-y.n)[0]; st.src=stillOf(pp)||light(w,p1,420); fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } });
       v.addEventListener('timeupdate',()=>{ if(v.currentTime>=t1-.05||v.currentTime<t0-1) v.currentTime=t0; });   /* it loops inside its passage */
       v._go=()=>{ if(v._on) return; v._on=1; needHls().then(()=>{   /* the passage in its film, asked only when the tile is played: a small level, only its seconds */
@@ -613,7 +616,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
       a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!stack) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!stack) v.pause(); }); }
     else { const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p=(w.pictures||[]).slice().sort((x,y)=>x.n-y.n)[0], f=films(w)[0];
-      st.src= p? IMG+(w.dir||'')+(p.file||'') : f? posterOf(w,f.g) : ''; fr.appendChild(st); }
+      st.src= p? light(w,p,420) : f? posterOf(w,f.g) : ''; fr.appendChild(st); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
     a.addEventListener('click',e=>{ e.preventDefault(); fromStrip(slug); }); };
   /* Selected works: all of them, in the order of the list (the most recent first); those of the reel with their clip, the others with a still */
@@ -724,7 +727,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1,frame:c.frame? IMG+c.frame : undefined,poster:c.frame? IMG+c.frame : undefined}); });   /* frame: the still taken at the clip's middle, shown while it loads */
     /* a clip and a picture with the same number: the clip is the moving version of the picture.
        The picture is its poster, shown until the clip plays, and kept if the clip cannot play */
-    items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&!x.crop&&x.n===c.n); if(k<0) return; c.poster=c.frame||items[k].u; c.r=items[k].r; c.sq=items[k].sq; c.o=items[k].o; items.splice(k,1); });
+    items.filter(x=>x.clip).forEach(c=>{ const k=items.findIndex(x=>!x.clip&&!x.crop&&x.n===c.n); if(k<0) return; c.poster=c.frame||(items[k].sizes&&items[k].sizes.length? sized(items[k].fn,items[k].sizes,800,items[k].a,items[k].nb)||items[k].u : pvw(items[k].u)); c.r=items[k].r; c.sq=items[k].sq; c.o=items[k].o; items.splice(k,1); });
     /* a draw, then the order of the film. Few pictures (8 at most): all of them, in order.
        More: about half of them (MAXPIC at most), taken at even steps from a random start, so that two neighbours in the film
        never follow each other (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike); the first picture, and those marked a or b, always */
@@ -965,7 +968,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
   if(src!==u){ const err=m.onerror; m.onerror=()=>{ m.onerror=err; m.src=u; }; }   /* a size not made yet: the picture itself */
   c.appendChild(m); m.src=src; }
 /* the picture of a square, in the smallest size that fills it */
-function cellSrc(c){ const u=c.dataset.u; if(!c.dataset.sizes) return u; const w=c.clientWidth, h=c.clientHeight, R=+c.dataset.ir||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
+function cellSrc(c){ const u=c.dataset.u; if(!c.dataset.sizes) return pvw(u); const w=c.clientWidth, h=c.clientHeight, R=+c.dataset.ir||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
   const shown= cr? (w/h>(cr[1]-cr[0])*R ? w/(cr[1]-cr[0]) : h*R) : (w/h<R? h*R : w);   /* the width the whole picture takes on screen */
   if(c.dataset.zw) return sized(c.dataset.fn,c.dataset.sizes.split(',').map(Number),+c.dataset.zw,c.dataset.a,c.dataset.nb)||u;   /* a detail: the size that holds it */
   return sized(c.dataset.fn,c.dataset.sizes.split(',').map(Number),shown,c.dataset.a,c.dataset.nb)||u; }
@@ -1041,7 +1044,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   if(cr.children.length) inn.appendChild(cr);
   /* 6. installation views, full width: at the bottom, after the credits, like the making of */
   if(w.installation&&w.installation.length){ const v=section('views',T('instview')); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
-    if(x.r) im.style.aspectRatio=x.r; if(x.w) im.style.maxWidth=x.w+'px'; const t1=performance.now();   /* never larger than the picture itself */ im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; const own=IMG+(w.dir||'')+x.file, small=sized((w.dir||'')+x.file,x.sizes,NW?VW:Wd); if(small) im.onerror=()=>{ im.onerror=null; im.src=own; }; im.src=small||own; const vc=el('div','vc'); vc.dataset.pf=x.file; vc.appendChild(im); v.appendChild(vc); }); { const by=w['viewsby-'+lang]||w['viewsby-en']; if(by){ const c=el('p','vby'); c.textContent=by; v.appendChild(c); } } inn.appendChild(v); }
+    if(x.r) im.style.aspectRatio=x.r; if(x.w) im.style.maxWidth=x.w+'px'; const t1=performance.now();   /* never larger than the picture itself */ im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; const own=IMG+(w.dir||'')+x.file, small=sized((w.dir||'')+x.file,x.sizes,NW?VW:Wd,x.a); if(small) im.onerror=()=>{ im.onerror=null; im.src=own; }; im.src=small||(x.sizes&&x.sizes.length? own : pvw(own)); const vc=el('div','vc'); vc.dataset.pf=x.file; vc.appendChild(im); v.appendChild(vc); }); { const by=w['viewsby-'+lang]||w['viewsby-en']; if(by){ const c=el('p','vby'); c.textContent=by; v.appendChild(c); } } inn.appendChild(v); }
   /* 7. making of: the last thing of the page, after the credits, never right after the film. A single picture takes the whole width */
   const mkF= tabbed? [] : films(w).filter(isMk), mkP=w.making||[];
   if(mkP.length||mkF.length){ const s=section('making'), h=el('h2'), tg=el('button','mk'), folded=[]; tg.type='button'; tg.textContent=T('making'); tg.appendChild(el('i')); h.appendChild(tg); s.appendChild(h); inn.appendChild(s);
@@ -1050,7 +1053,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
       const ratio=m=>/\.mp4$/.test(m.file)?1.7778:(m.r||1.5);
       const put=(m,i,box)=>{ const c=el('div','cell'), r=ratio(m); Object.assign(c.style,box);
         c.dataset.pf=m.file; c.dataset.u=IMG+(w.dir||'')+m.file; c.dataset.alt=altOf(w,'making',i+1); if(m.sq) c.dataset.sq=[m.sq[0],m.sq[1],r].join(','); if(m.frame) c.dataset.poster=IMG+m.frame;
-        if(m.sizes&&m.sizes.length){ c.dataset.fn=(w.dir||'')+m.file; c.dataset.sizes=m.sizes.join(','); c.dataset.ir=r; } c.innerHTML='<svg><polyline points=""/></svg>'; bx.appendChild(c); };
+        if(m.sizes&&m.sizes.length){ c.dataset.fn=(w.dir||'')+m.file; c.dataset.sizes=m.sizes.join(','); c.dataset.ir=r; if(m.a) c.dataset.a=1; } c.innerHTML='<svg><polyline points=""/></svg>'; bx.appendChild(c); };
       if(mkP.length===1){ const hh=Math.round(Wd/ratio(mkP[0])); put(mkP[0],0,{left:0,top:0,width:Wd+'px',height:hh+'px'}); bx.style.height=hh+'px'; }
       else if(C>=3){ /* whole lines, from margin to margin like the rest of the page, each picture in its own shape (JJ, 28/12): the lines are shared out so that their heights stay close to one another */
         const R=mkP.map(ratio), aim=Um*1.1, best=[0], cut=[0];
@@ -1196,7 +1199,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     v.addEventListener('pause',()=>{ clearTimeout(pt); pt=setTimeout(fin,30000); }); v.addEventListener('ended',fin); addEventListener('pagehide',fin); }
   im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
   fetch(STREAM+F[0].g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; if(m&&!(SPACES[w.slug]||{}).first) fb.style.setProperty('--fr',(m[0]/m[1]).toFixed(4)); }).catch(()=>{});
-  { const f1=(SPACES[w.slug]||{}).first; if(f1){ im.src=IMG+'jean-julien-pous-'+w.slug+'-'+f1+'.jpg'; im.style.objectFit='contain'; } }
+  { const f1=(SPACES[w.slug]||{}).first; if(f1){ const p1=(w.pictures||[]).find(p=>p.n===+f1); im.src=p1? light(w,p1,innerWidth) : pvw(IMG+'jean-julien-pous-'+w.slug+'-'+f1+'.jpg'); im.style.objectFit='contain'; } }
   const tc=x=>{ x=Math.max(0,x||0); return pad(Math.floor(x/60))+':'+pad(Math.floor(x%60)); };
   /* a line left on an edge of a film by its export, hidden when JJ said so (site.trim): cut from what is shown, at any size of the player */
   const cut=()=>{ const z=(SITE.trim||{})[F[k].g]; [v,im].forEach(m=>{ if(!z){ if(m.style.clipPath) m.style.clipPath=''; return; } const [t,r,b,l,W,H]=z, ew=m.clientWidth, eh=m.clientHeight; if(!ew||!eh) return;
@@ -1373,10 +1376,15 @@ function picMarks(){ const P=pen._j&&pen._j.pics; if(!page||!P||!P.list||editing
   hid.forEach(x=>{ const c=el('div','hc'), im=document.createElement(x.clip?'video':'img'); im.src=AB+x.u; if(x.clip){ im.muted=true; im.preload='metadata'; } else { im.alt=''; im.loading='lazy'; } c.appendChild(im);
     const ey=el('button','pey off',EYESVG); ey.setAttribute('aria-label','Show'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(x.key,'hide',ey); }); c.appendChild(ey); g.appendChild(c); });
   z.appendChild(g); const cr=$('.sec.cred',page); (cr? cr.parentNode : page).appendChild(z); }   /* last of all, after the making of */
+function renamed(w,x,to){ const was=x.file, bare=f=>f.replace(/\.\w+$/,''), A=bare(was), Z=bare(to); x.file=to; if(x.u) x.u=x.u.replace(was,to);
+  if(w) ['pictures','clips','installation','making'].forEach(k=>[...(w[k]||[]),...((w._allpics||{})[k]||[])].forEach(p=>{ if(p.file===was) p.file=to; }));
+  document.querySelectorAll('[data-u],[data-fn],[data-pf],[data-poster]').forEach(c=>['u','fn','pf','poster'].forEach(k=>{ if(c.dataset[k]&&c.dataset[k].includes(A+'.')) c.dataset[k]=c.dataset[k].replace(A+'.',Z+'.'); }));
+  document.querySelectorAll('img[src*="'+A+'."]').forEach(m=>{ m.src=m.getAttribute('src').replace(A+'.',Z+'.'); }); }
 function picToggle(n,what,b){ const j=pen._j, slug=pen._slug, P=j&&j.pics; if(!P||b.disabled) return; const x=P.list.find(x=>x.key===n); if(!x) return;
   const fd=new FormData(); fd.append('a','pic'); fd.append('k',j.k); fd.append('file',x.file); fd.append(what,'1'); fd.append('ajax','1'); b.disabled=true; b.classList.add('wait');
   fetch(AB+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
     if(!a.ok){ b.title=a.msg||T('notsaved'); return; } P.hide=a.hide; P.star=a.star; if(a.sha) j.sha=a.sha; const w=WK[slug];
+    if(a.file&&a.file!==x.file) renamed(w,x,a.file);
     if(w){ if(what==='star'){ const on=new Set(P.list.filter(y=>a.star.includes(y.key)).map(y=>y.file)); (w.pictures||[]).forEach(p=>{ if(on.has(p.file)) p.s=1; else delete p.s; }); b.classList.toggle('on',a.star.includes(n)); }
       else { const KS=['pictures','clips','installation','making'], A=w._allpics||(w._allpics=Object.fromEntries(KS.map(k=>[k,(w[k]||[]).slice()]))), off=new Set(P.list.filter(y=>a.hide.includes(y.key)).map(y=>y.file));
         KS.forEach(k=>{ if(w[k]) w[k]=A[k].filter(p=>!off.has(p.file)); }); if(!off.has(x.file)&&!KS.some(k=>A[k].some(p=>p.file===x.file))) b.title=T('savedwait');
@@ -1465,7 +1473,7 @@ function lbShow(i,dir){ lbI=(i+lbList.length)%lbList.length; const c=lbList[lbI]
   im.onload=()=>{ const M2=portrait?0:2*M, f=Math.min(1,(innerWidth-M2)/im.naturalWidth,(innerHeight-M2)/im.naturalHeight);
     im.style.width=Math.round(im.naturalWidth*f)+'px'; im.style.height=Math.round(im.naturalHeight*f)+'px';
     const old=$('img',lb); if(old){ old.classList.add('out'); setTimeout(()=>old.remove(),350); } lb.appendChild(im); requestAnimationFrame(()=>im.classList.add('in')); };
-  im.src=c.dataset.u; }
+  { const d=c.dataset, s=d.sizes? d.sizes.split(',').map(Number) : null; im.src=s? sized(d.fn,s,Math.min(innerWidth,innerHeight*(+d.ir||1.6)),d.a,d.nb)||d.u : pvw(d.u); } }   /* opened large: the size of the screen */
 function lbOpen(c){ const box=c.closest('.making')||c.closest('.plan'); lbList=$$('.cell',box).filter(lbOk); if(!lbList.length) return;
   lbOn=true; lb.classList.add('on'); lbShow(Math.max(0,lbList.indexOf(c)));
   try{ history.pushState({lb:1},'',location.href); }catch(e){} }
@@ -1871,7 +1879,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[]; INREEL=SEL.concat((SITE.reelonly||[]).filter(s=>ok(s)&&!SEL.includes(s))).filter(s=>!(SITE.reeloff||[]).includes(s));
   /* the reel: the clips the server drew, in the order it drew them */
   if(!reelFromFilms(content)){ makeReel(videos); addPassages(); }
-  if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:IMG+(w.dir||'')+(p.file||('jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'))}); });
+  if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:p.file? light(w,p,innerWidth) : IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
   if(/[?&]gridcheck/.test(location.search)) gridCheck();
@@ -1896,7 +1904,8 @@ let rzW=innerWidth; addEventListener('resize',()=>{ if(document.fullscreenElemen
   if(level==='strip') centreStrip((REEL[cur]||{}).slug); },200); });
 measure(); texts();
 /* index.php puts the texts in the page itself (CONTENT_DATA); otherwise they are asked of content.php */
-const CONTENT=window.CONTENT_DATA? Promise.resolve(window.CONTENT_DATA) : fetch((window.CONTENT_URL||AB+'content.php')+'?cb='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+const askContent=()=>fetch((window.CONTENT_URL||AB+'content.php')+'?cb='+Date.now(),{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null);
+const CONTENT=window.CONTENT_DATA&&!FRAMED? Promise.resolve(window.CONTENT_DATA) : askContent().then(c=>c||window.CONTENT_DATA||null);   /* inside the CMS, never the copy kept for visitors: its file names can be old (JJ, 29/12) */
 /* the reel is drawn by content.php; the old get_videos.php is asked only if content.php has no reel */
 const VIDEOS1=()=>fetch('https://jjpo.us/ndxzsite/plugin/get_videos.php?cb='+Math.random(),{cache:'no-store'}).then(r=>r.json()).then(d=>Array.isArray(d)?d:(d.videos||d.items||d.data||[])).catch(()=>[]);
 /* the clips met on earlier visits are kept in this browser for a month: a returning visitor's reel is drawn from them at once, and the list is refreshed behind */

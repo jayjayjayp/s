@@ -1377,6 +1377,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       }
       if ($a === 'pic') {                          /* hide or show a picture, or change its size on the planche */
         $f = basename((string)$_POST['file']); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null;
+        if (!$p && preg_match(LETTER, $f)) { $f = preg_replace(LETTER, '$1$2$3', preg_replace('/^[1-3]-/', '', $f)); $p = array_values(array_filter(all_pics($name), fn($x) => $x['file'] === $f))[0] ?? null; }   /* a page still holding the old name */
         if (!$p && !empty($_POST['ajax'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'msg' => tr('This picture is no longer under that name: reload the page.', 'Cette image n’est plus sous ce nom : recharge la page.', '') . ' (' . $f . ')'], JSON_UNESCAPED_UNICODE); exit; }
         if ($p && !empty($_POST['cut'])) {          /* a line along an edge, cut away when JJ says so */
           $ok_ = !preg_match('/\.mp4$/i', $p['file']) && band_cut($name, $p['file']);
@@ -1424,6 +1425,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
             if (!$msg && $big) {
               $to = preg_replace(LETTER, '$1$2$3', preg_replace('/^[1-3]-/', '', $f));
               hist_pic("$dir/$f"); hist_pic("$dir/$to");
+              if ($to !== $f && is_file("$dir/$to")) { $b_ = "$IMG/_trash/$name"; if (!is_dir($b_)) @mkdir($b_, 0755, true); @rename("$dir/$to", "$b_/" . date('Ymd-His') . "-$to"); }   /* an older picture of that name, already hidden by this one: set aside */
               if (!file_exists("$dir/$to") && rename("$dir/$f", "$dir/$to")) {
                 $a0 = preg_replace('/\.\w+$/', '', $f); $b0 = preg_replace('/\.\w+$/', '', $to);   /* the sizes already made follow the picture */
                 foreach (glob("$IMG/_t/*/$name/" . $a0 . '.*') ?: [] as $t) @rename($t, dirname($t) . '/' . $b0 . substr($t, strrpos($t, '.')));
