@@ -24,3 +24,46 @@ jobs:
             sleep 15
           done
           [ "$r" = older ]   # the site already has a newer version
+
+  # The portfolio and the CV in PDF, made again when what they show has changed, kept on the branch "pdf" (one commit, no history).
+  pdf:
+    needs: tell
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: pdf
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: What the decks show
+        id: in
+        run: |
+          curl -sSf -m 200 -A "jjpo.us github" "https://jjpo.us/s/content.php?portfolio=1" -o "$RUNNER_TEMP/content.json"
+          h=$( (python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("built",None); print(json.dumps(d,sort_keys=True))' "$RUNNER_TEMP/content.json"; cat serveur/s/folio.js tools/portfolio/build.py; git ls-files -s content/_site/portfolio) | sha256sum | cut -c1-64 )
+          echo "hash=$h" >> "$GITHUB_OUTPUT"
+          old=$(curl -sf "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pdf/hash.txt" || true)
+          [ "$h" = "$old" ] && echo "same=1" >> "$GITHUB_OUTPUT" || echo "same=0" >> "$GITHUB_OUTPUT"
+      - name: Tools and fonts
+        if: steps.in.outputs.same == '0'
+        run: |
+          echo ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true | sudo debconf-set-selections
+          sudo apt-get update -q
+          sudo apt-get install -yq ttf-mscorefonts-installer fonts-noto-cjk
+          fc-list | grep -qi georgia || { echo "no Georgia font"; exit 1; }
+          pip install -q playwright
+          playwright install --with-deps chromium
+      - name: Make and keep the PDFs
+        if: steps.in.outputs.same == '0'
+        env:
+          HASH: ${{ steps.in.outputs.hash }}
+          TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/portfolio/build.py "$RUNNER_TEMP/content.json" "$RUNNER_TEMP/pdf"
+          cd "$RUNNER_TEMP/pdf"
+          echo "$HASH" > hash.txt
+          git init -q -b pdf
+          git add -A
+          git -c user.name=github -c user.email=github@users.noreply.github.com commit -qm "PDFs"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" pdf

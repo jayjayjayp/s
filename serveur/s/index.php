@@ -439,20 +439,20 @@ foreach (['portfolio', 'cv'] as $k) foreach (['', 'fr', 'en', 'kr'] as $l) {
   if (!is_file("$d/index.php") && (is_dir($d) || @mkdir($d, 0755, true)))
     @file_put_contents("$d/index.php", "<?php \$_GET['pdf'] = '$k-" . ($l ?: 'en') . "'; require dirname(__DIR__" . ($l ? ', 2' : '') . ") . '/index.php';\n");
 }
-/* index.php?pdf=portfolio-fr (portfolio or cv, fr, en or kr): the copy of the PDF kept with the site's code on GitHub (pdf/), refreshed every ten minutes;
-   the file the Google script put in files/ only if GitHub cannot be reached */
+/* index.php?pdf=portfolio-fr (portfolio or cv, fr, en or kr): the PDF GitHub makes after each change (branch pdf), looked for every ten minutes */
 /* index.php?hit: one event of the visit counts, sent by the page (see st_hit) */
 if (isset($_GET['hit'])) { if ($_SERVER['REQUEST_METHOD'] === 'POST') st_hit(json_decode((string)file_get_contents('php://input', false, null, 0, 4000), true)); http_response_code(204); exit; }
 if (isset($_GET['pdf'])) {
   if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', (string)$_GET['pdf'], $m)) { http_response_code(404); exit; }
   $name = 'Jean-Julien-Pous-' . ($m[1] === 'cv' ? 'CV' : 'Portfolio') . '-' . strtoupper($m[2]) . '.pdf';
   $f = "$CACHE/pdf-{$m[1]}-{$m[2]}.pdf";
-  $mine = "$HERE/files/jean-julien-pous-{$m[1]}-{$m[2]}.pdf";   /* made by the Google script: it goes first */
-  if (is_file($mine)) $f = $mine;
-  elseif (!is_file($f) || time() - filemtime($f) > 600) {
-    @touch($f);
-    $b = @file_get_contents("https://raw.githubusercontent.com/$REPO/main/pdf/$name", false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 20]]));
-    if ($b !== false && strncmp($b, '%PDF-', 5) === 0) file_put_contents($f, $b);
+  if (!is_file($f) || time() - filemtime($f) > 600) {
+    $had = is_file($f); @touch($f);
+    foreach (['pdf', 'main/pdf'] as $at) {   /* main/pdf: the last ones made by hand, until GitHub has made its own */
+      $b = @file_get_contents("https://raw.githubusercontent.com/$REPO/$at/$name", false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 20]]));
+      if ($b !== false && strncmp($b, '%PDF-', 5) === 0) { file_put_contents($f, $b); break; }
+      if ($had) break;
+    }
   }
   if (is_file($f) && filesize($f) < 5) $f = '';
   if (!is_file($f)) { header('Location: https://raw.githubusercontent.com/' . $REPO . '/main/pdf/' . $name); exit; }

@@ -669,7 +669,7 @@ if (file_exists($src . '/_site/site.txt')) {
 }
 /* the CV, content/_site/cv.txt: FR, EN, KR on a line alone, then the first line says who; a line without | is a part
    (Installations, Awards…), a line with | is a row: year | work | place */
-if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* only for the Google script: the pages do not need it */
+if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* only for the portfolio (?portfolio): the pages do not need it */
   $lang = null; $cv = [];
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($src . '/_site/cv.txt')) as $l) { $l = trim($l); if ($l === '') continue;
     if (preg_match('/^(FR|EN|KR)$/', $l)) { $lang = strtolower($l); $cv[$lang] = ['intro' => '', 'parts' => []]; continue; }
@@ -680,7 +680,7 @@ if (isset($_GET['portfolio']) && file_exists($src . '/_site/cv.txt')) {   /* onl
     $cv[$lang]['parts'][count($cv[$lang]['parts']) - 1]['rows'][] = array_map('trim', explode('|', $l)); }
   foreach ($cv as $l => $c) $data['site']["cv-$l"] = $c;
 }
-/* the portfolio and the CV in PDF, made by the Google script and kept in files/ */
+/* the short addresses of the portfolio and the CV in PDF */
 foreach (['portfolio', 'cv'] as $k) foreach (['fr', 'en', 'kr'] as $l)   /* short addresses, served by index.php (see there): portfolio/, portfolio/fr/... */
   $data['site']['pdf']["$k-$l"] = $k . '/' . ($l === 'en' ? '' : "$l/");
 $data['site']['webp'] = $WEBP;                          /* the sizes of the pictures exist in WebP too */
@@ -749,7 +749,7 @@ file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
 put_whole($WF, serialize(['code' => $CODE, 'sig' => $sig_, 't' => time(), 'pending' => ($PENDING ?? 0) - $before_, 'works' => $data['works']]));
 }
 
-/* the portfolio, content/_site/portfolio.txt, read by the Google script that makes the decks and the PDFs.
+/* the portfolio, content/_site/portfolio.txt, drawn by folio.js (CMS tab Portfolio, PDFs made by GitHub).
    First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
    (WORK a + b + c: one page for three works, each then under PART <folder>); under it TITLE, INFO, TEXT
    with FR / EN / KR lines as in work.txt, VIEW (the line of the link), IMAGE <number> (else the first picture) and WIDE <number> (a second page,
@@ -788,12 +788,12 @@ function pfimage($slug, $n = 0) {
   return null;
 }
 /* every selected work is in the portfolio: one without its page in portfolio.txt gets one, made from its own texts, placed by year */
-function portfolio_complete($pages) {
+function portfolio_complete($pages, $add = []) {
   global $data;
   $have = []; foreach ($pages as $pg) { foreach ($pg['works'] ?? [] as $s) $have[$s] = 1; foreach ($pg['parts'] ?? [] as $pt) $have[$pt['slug']] = 1; }
   $year = fn($s) => preg_match('/\b(19|20)\d\d\b/', (string)($data['works'][$s]['subtitle-full-en'] ?? $data['works'][$s]['subtitle-en'] ?? ''), $m) ? (int)$m[0] : 0;
   $plain = fn($t) => trim(str_replace(['**', '*'], '', preg_replace('/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/u', '$1', (string)$t)));
-  foreach ($data['site']['index'] ?? [] as $s) { $w = $data['works'][$s] ?? null; if (!$w || isset($have[$s])) continue;
+  foreach (array_merge($data['site']['index'] ?? [], $add) as $s) { $w = $data['works'][$s] ?? null; if (!$w || isset($have[$s])) continue; $have[$s] = 1;
     $pg = ['works' => [$s], 'parts' => [], 'title' => [], 'info' => [], 'text' => []]; $y = $year($s);
     foreach (['fr', 'en', 'kr'] as $l) {
       $t = $plain($w["title-$l"] ?? $w['title'] ?? $s); if ($l === 'kr' && !empty($w['title-en']) && $w['title-en'] !== $t) $t .= ' ' . $w['title-en'];
@@ -809,7 +809,9 @@ function portfolio_complete($pages) {
 }
 if (isset($_GET['portfolio']) && file_exists($src . '/_site/portfolio.txt')) {
   $data['site']['portfolio'] = portfolio($src . '/_site/portfolio.txt');
-  $data['site']['portfolio']['pages'] = portfolio_complete($data['site']['portfolio']['pages']);
+  $folio = json_decode((string)@file_get_contents($src . '/_site/folio.txt'), true) ?: [];   /* what the CMS tab Portfolio changed: order, works added or off, texts, pictures */
+  $data['site']['folio'] = $folio ?: new stdClass();
+  $data['site']['portfolio']['pages'] = portfolio_complete($data['site']['portfolio']['pages'], (array)($folio['add'] ?? []));
   foreach ($data['site']['portfolio']['pages'] as &$pg) { if (empty($pg['works'])) continue;
     $pg['img'] = pfimage($pg['works'][0], $pg['image'] ?? 0);
     if (!empty($pg['wide'])) $pg['wideimg'] = pfimage($pg['works'][0], $pg['wide']);

@@ -5,7 +5,6 @@ ini_set('display_errors', '0');   /* a notice of the server's PHP must never get
    The texts are the work.txt files of the GitHub repository: this page opens them as they are, saves them on GitHub,
    and the site shows them at once. The pictures go into img/<work>/ on this server, named and numbered by themselves.
    The password and the GitHub token are chosen on the page cms.php?setup (it opens by itself the first time).
-   It also receives the PDFs of the portfolio and the CV from the Google script (tools/portfolio), with 'portfolio_key' in config.php.
    Nothing to edit in this file. */
 const REPO = 'jayjayjayp/s', BRANCH = 'main';
 /* each answer says how long the server worked on it (and how much of that was waiting for GitHub), so that the CMS can tell a slow server from a slow wait */
@@ -211,21 +210,6 @@ if ($READY && signed_in() && ($_POST['a'] ?? '') === 'token') { check_form(); $t
     if ($okw && rename($tmp, $SECF)) { $SEC = $new; $TOKEN = $tok; header('Location: cms.php?settings&acc=token#acces'); exit; }
     @unlink($tmp); $err = tr('The server could not write secrets.php.', "Le serveur n'a pas pu écrire secrets.php.", '서버에서 secrets.php를 쓸 수 없습니다.'); } }
 
-/* ---------- the PDFs of the portfolio and the CV, sent by the Google script in pieces of 2 MB:
-   cms.php?pdf=portfolio-fr&part=0&of=5, the key in the header X-Key, the piece as the body ---------- */
-if (isset($_GET['pdf'])) {
-  header('Content-Type: text/plain; charset=utf-8');
-  $key = (string)($CONF['portfolio_key'] ?? ''); if ($key === '') $key = (string)(@include "$CACHE/portfolio-key.php"); $name = (string)$_GET['pdf']; $part = (int)($_GET['part'] ?? 0); $of = (int)($_GET['of'] ?? 1);
-  if ($key === '' || !hash_equals($key, (string)($_SERVER['HTTP_X_KEY'] ?? ''))) { http_response_code(403); exit('key'); }
-  if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', $name) || $part < 0 || $of < 1 || $of > 40 || $part >= $of) { http_response_code(400); exit('name'); }
-  @mkdir("$HERE/files", 0755, true); $tmp = "$CACHE/pdf-$name.part";
-  file_put_contents($tmp, file_get_contents('php://input'), $part ? FILE_APPEND : 0);
-  if ($part === $of - 1) {
-    if (file_get_contents($tmp, false, null, 0, 5) !== '%PDF-') { @unlink($tmp); http_response_code(400); exit('pdf'); }
-    rename($tmp, "$HERE/files/jean-julien-pous-$name.pdf");
-  }
-  exit('ok');
-}
 
 /* ---------- GitHub ---------- */
 function gh($method, $path, $body = null, $timeout = 15) { $t0 = microtime(true); $r = gh_($method, $path, $body, $timeout); $GLOBALS['GH_T'] = ($GLOBALS['GH_T'] ?? 0) + microtime(true) - $t0; return $r; }
@@ -361,6 +345,16 @@ function write_file($path, $text, $sha, $msg) {
   $shas = @json_decode(@file_get_contents($CACHE . '/shas.json'), true) ?: []; $shas[$path] = $j['content']['sha'];
   put_whole($CACHE . '/shas.json', json_encode($shas)); hist_text($path, $was_, $text, $msg);
   return '';
+}
+
+/* the portfolio: what the CMS changed (content/_site/folio.txt), and which works have a page: [work => its page], [works written in portfolio.txt or in the index] */
+function folio_get() { [$t, $sha] = read_file('content/_site/folio.txt'); $j = json_decode((string)$t, true); return [is_array($j) ? $j : [], $sha]; }
+function folio_put($F, $sha, $msg) { $F = array_filter($F); return write_file('content/_site/folio.txt', json_encode($F ?: new stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n", $sha, $msg); }
+function folio_keys($F) { global $CACHE; $keys = []; $listed = [];
+  preg_match_all('/^WORK[ \t]+(.+?)\s*$/m', (string)@file_get_contents("$CACHE/content/_site/portfolio.txt"), $m);
+  foreach ($m[1] as $line) { $p = array_map('trim', explode('+', $line)); foreach ($p as $s) { $keys[$s] = $p[0]; $listed[$s] = 1; } }
+  foreach (array_merge(field((string)@file_get_contents("$CACHE/content/_site/site.txt"), 'INDEX'), $F['add'] ?? []) as $s) if (!isset($keys[$s])) { $keys[$s] = $s; if (!in_array($s, $F['add'] ?? [], true)) $listed[$s] = 1; }
+  return [$keys, $listed];
 }
 
 /* ---------- reading a work.txt: one heading (TITLE, HIDE…), its lines until the next heading ---------- */
@@ -680,41 +674,22 @@ function slugify($s) {
 function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 /* the settings kept on the server only (report by mail, verification codes), in cache/settings.json, read by index.php too */
 function sets_put($a) { global $CACHE; $c = st_settings(); foreach ($a as $k => $v) $c[$k] = $v; file_put_contents("$CACHE/settings.json", json_encode($c, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX); }
-/* the PDFs of the portfolio and the CV, as the site gives them: the copies kept with the site's code on GitHub (pdf/), with the day each was last changed */
+/* the PDFs of the portfolio and the CV, made by GitHub (branch pdf) after each change: the day they were last made */
 const PDFN = ['portfolio' => 'Portfolio', 'cv' => 'CV'];
-function pdf_name($k, $l) { return 'Jean-Julien-Pous-' . PDFN[$k] . '-' . strtoupper($l) . '.pdf'; }
-function pdf_state() {
-  global $CACHE; $f = "$CACHE/pdfdates.json"; $j = json_decode((string)@file_get_contents($f), true) ?: []; $tree = gh_tree(); $p = []; $ch = false;
-  foreach (array_keys(PDFN) as $k) foreach (['fr', 'en', 'kr'] as $l) { $path = 'pdf/' . pdf_name($k, $l); $was = $j["$k-$l"] ?? null;
-    $sha = $tree === null ? ($was[0] ?? '') : ($tree[$path] ?? '');
-    if ($was && $was[0] === $sha && $was[1]) { $p["$k-$l"] = $was[1]; continue; }
-    if ($sha === '') { $p["$k-$l"] = 0; continue; }
-    [$c, $r] = gh('GET', 'commits?path=' . rawurlencode($path) . '&sha=' . BRANCH . '&per_page=1');
-    $d = $c === 200 && isset($r[0]['commit']['committer']['date']) ? strtotime($r[0]['commit']['committer']['date']) : 0; $p["$k-$l"] = $d; if ($d) { $j["$k-$l"] = [$sha, $d]; $ch = true; } }
-  if ($ch) file_put_contents($f, json_encode($j));
-  global $HERE; foreach (array_keys($p) as $n) if (is_file($m = "$HERE/files/jean-julien-pous-$n.pdf")) $p[$n] = filemtime($m);
-  return $p;
-}
+function pdf_day() { global $CACHE; $f = "$CACHE/pdfday.json"; $j = json_decode((string)@file_get_contents($f), true) ?: [];
+  if (time() - (int)($j['t'] ?? 0) > 120) { [$c, $r] = gh('GET', 'commits?sha=pdf&per_page=1'); $d = $c === 200 && isset($r[0]['commit']['committer']['date']) ? strtotime($r[0]['commit']['committer']['date']) : (int)($j['d'] ?? 0); $j = ['t' => time(), 'd' => $d]; @file_put_contents($f, json_encode($j)); }
+  return (int)$j['d']; }
 /* one language at a time: FR EN 한 above the fields, the other languages kept in the form (hidden), so nothing is lost when saving.
    $empty: the languages with nothing written, marked on their tab */
 function ltabs($empty = []) { global $LANG; return in_array(strtoupper($LANG), $empty, true) ? '<small class="miss">' . tr('missing', 'manque', '없음') . '</small>' : ''; }   /* the language is chosen once, at the top */
 function lp($L) { global $LANG; return ' data-lp="' . $L . '"' . (strtoupper($LANG) === $L ? '' : ' hidden'); }
 function pdf_rows() {
-  $p = pdf_state(); $k = e(csrf()); $miss = [];
-  foreach (['fr', 'en', 'kr'] as $l) foreach (PDFN as $key => $label) if (empty($p["$key-$l"])) $miss[] = strtoupper($l);
-  global $LANG; $o = '<div class="list pdfs" id="pdf">';
-  foreach ([$LANG] as $l) foreach (PDFN as $key => $label) { $d = $p["$key-$l"] ?? 0;
-    $o .= '<form method="post" enctype="multipart/form-data" class="row"' . lp(strtoupper($l)) . '><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="pdf"><input type="hidden" name="p" value="' . $key . '-' . $l . '">'
-      . '<a href="' . $key . '/' . ($l === 'en' ? '' : "$l/") . '" target="_blank">' . $label . '</a><small>' . ($d ? date('d/m/Y', $d) : tr('not found', 'introuvable', '없음')) . '</small>'
-      . '<label class="lnk">' . tr('Replace', 'Remplacer', '교체') . '<input type="file" name="f" accept="application/pdf,.pdf" hidden onchange="this.form.submit()"></label></form>'; }
-  $o .= '<p><button type="button" class="lnk" onclick="const b=this;fetch(\'cms.php?gs=1\').then(r=>r.ok?r.text():Promise.reject()).then(t=>navigator.clipboard.writeText(t)).then(()=>b.textContent=\'' . tr('Copied', 'Copié', '복사됨') . '\').catch(()=>b.textContent=\'' . tr('Not copied', 'Pas copié', '') . '\')">' . tr('Copy the Google script', 'Copier le script Google', 'Google 스크립트 복사') . '</button> <a class="lnk" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com ↗</a></p>';
-  return $o . '</div>';
+  $d = pdf_day(); $o = '<div class="pdfs2" id="pdf">';
+  foreach (PDFN as $key => $name) { $o .= '<span><b>' . tr($name, $name, $key === 'cv' ? '이력서' : '포트폴리오') . '</b>';
+    foreach (['fr', 'en', 'kr'] as $l) $o .= ' <a href="index.php?pdf=' . $key . '-' . $l . '" target="_blank" rel="noopener">' . ($l === 'kr' ? '한' : strtoupper($l)) . '</a>';
+    $o .= '</span>'; }
+  return $o . ($d ? '<small>PDF ' . date('j/m H:i', $d) . '</small>' : '') . '</div>';
 }
-/* ---------- cms.php?maj: the page that updates the site (maj.php) cannot replace itself, so this page does it, then opens it.
-   It takes maj.php from GitHub (the last version of main), only if it differs from the one on the server, and only when it is
-   whole, starts with <?php, has a valid PHP syntax and is the update page (its MAJ-PAGE mark). The old one is kept in
-   maj-sauvegarde/maj.php.bak; the new one is written to a temporary file and renamed; if it then does not answer with its mark,
-   the old one comes back by itself. A link from the header only, with the form key, for someone signed in. ---------- */
 function raw_get($url) {
   $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us cms\r\nAccept: application/vnd.github+json\r\n", 'timeout' => 20, 'ignore_errors' => true], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
   $body = @file_get_contents($url, false, $ctx); $hd = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?: []) : ($http_response_header ?? []);
@@ -1010,14 +985,16 @@ if(window.ED&&document.getElementById('ed')){ const b=document.getElementById('e
 JS;
   exit; }
 
-if (isset($_GET['gs'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');   /* the Google script of the portfolio, ready to paste */
-  if (!signed_in()) { http_response_code(403); exit; }
-  $key = (string)($CONF['portfolio_key'] ?? ''); $kf = "$CACHE/portfolio-key.php";
-  if ($key === '') $key = (string)(@include $kf);
-  if (!preg_match('/^.{16,}$/', $key)) { $key = bin2hex(random_bytes(24)); if (!@file_put_contents($kf, "<?php return '$key';\n", LOCK_EX)) { http_response_code(500); exit; } }
-  $js = raw_get('https://raw.githubusercontent.com/' . REPO . '/' . BRANCH . '/tools/portfolio/portfolio.gs');
-  if ($js === null) { http_response_code(502); exit; }
-  echo str_replace("const KEY = '';", 'const KEY = ' . json_encode($key) . ';', $js); exit; }
+/* the drawing of the portfolio and the CV (serveur/s/folio.js, the same that GitHub uses for the PDFs), and the pictures of the decks made small */
+if (isset($_GET['fjs'])) { header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-store'); if (!signed_in() || $TOKEN === '') { http_response_code(403); exit; }
+  [$js_] = read_file('serveur/s/folio.js'); if ($js_ === null) { http_response_code(404); exit; } echo $js_; exit; }
+if (isset($_GET['cut'])) { $n_ = (string)$_GET['cut']; $w_ = (int)($_GET['w'] ?? 0); if (!signed_in() || !preg_match('/^[\w\-]+(\.[\w\-]+)*\.jpg$/', $n_) || !in_array($w_, [480, 1200], true)) { http_response_code(404); exit; }
+  $f_ = "$CACHE/cut/$w_/$n_";
+  if (!is_file($f_) || time() - filemtime($f_) > 86400) { $b_ = raw_get('https://raw.githubusercontent.com/' . REPO . '/' . BRANCH . '/content/_site/portfolio/cut/' . $n_);
+    $im_ = $b_ !== null ? @imagecreatefromstring($b_) : false;
+    if ($im_) { $W_ = min($w_, imagesx($im_)); $H_ = max(1, (int)round(imagesy($im_) * $W_ / imagesx($im_))); $to_ = imagecreatetruecolor($W_, $H_); imagecopyresampled($to_, $im_, 0, 0, 0, 0, $W_, $H_, imagesx($im_), imagesy($im_)); @mkdir(dirname($f_), 0755, true); imagejpeg($to_, $f_, 82); }
+    if (!is_file($f_)) { http_response_code(404); exit; } }
+  header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=86400'); header_remove('Pragma'); readfile($f_); exit; }
 if (isset($_GET['ed'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['ed']); $ec_ = null;
   if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); if ($et_ !== null) $ec_ = ed_config($sl_, $et_); } echo json_encode($ec_ ? ['ok' => true] + $ec_ : ['ok' => false], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 /* the pictures of a work that have a line along an edge: cms.php?edges=<work>, for JJ only; what was found is remembered until the file changes */
@@ -1220,17 +1197,28 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
   }
   $back = function ($sec, $ok = 1) { header('Location: cms.php?settings&ok=' . $ok . '#' . $sec); exit; };
   $NOSITE = tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.');
-  if ($a === 'pdf') {                             /* a PDF of the portfolio or the CV replaced by hand: it goes to GitHub (pdf/), where the site takes it */
-    $pp = (string)($_POST['p'] ?? ''); $F = $_FILES['f'] ?? null;
-    if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', $pp, $m)) $msg = 'PDF ?';
-    elseif (!$F || $F['error'] !== UPLOAD_ERR_OK) $msg = ($F['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? tr('This PDF is larger than the server allows (' . ini_get('upload_max_filesize') . ').', 'Ce PDF dépasse la taille permise par le serveur (' . ini_get('upload_max_filesize') . ').', '서버가 허용하는 크기(' . ini_get('upload_max_filesize') . ')보다 큰 PDF입니다.') : tr('The PDF did not arrive.', "Le PDF n'est pas arrivé.", 'PDF가 도착하지 않았습니다.');
-    else { $b = (string)file_get_contents($F['tmp_name']);
-      if (strncmp($b, '%PDF-', 5) !== 0) $msg = tr('This file is not a PDF.', "Ce fichier n'est pas un PDF.", 'PDF 파일이 아닙니다.');
-      else { @set_time_limit(180); $path = 'pdf/' . pdf_name($m[1], $m[2]); [$c, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
-        $body = ['message' => "CMS: $pp PDF", 'content' => base64_encode($b), 'branch' => BRANCH]; if ($c === 200 && !empty($j['sha'])) $body['sha'] = $j['sha'];
-        [$c2] = gh('PUT', 'contents/' . $path, $body, 150);
-        if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$HERE/files/jean-julien-pous-$pp.pdf"); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
-        $msg = tr("GitHub refused the PDF (code $c2).", "GitHub a refusé le PDF (code $c2).", "GitHub에서 PDF를 거부했습니다 (코드 $c2)."); } }
+  if ($a === 'folio1') {                          /* the word Folio of the list: this work in the portfolio or not */
+    $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$F, $sha] = folio_get();
+    if ($w !== '') { [$keys, $listed] = folio_keys($F); $key = $keys[$w] ?? $w; $on = isset($keys[$w]) && !in_array($key, $F['off'] ?? [], true);
+      $F['off'] = array_values(array_diff($F['off'] ?? [], [$key])); $F['add'] = array_values(array_diff($F['add'] ?? [], [$w]));
+      if ($on) $F['off'][] = $key; elseif (!isset($listed[$w])) $F['add'][] = $w;
+      $msg = folio_put($F, $sha, "CMS: $w " . ($on ? 'out of the portfolio' : 'in the portfolio'));
+      if (!$msg) { header('Location: cms.php#s-' . $w); exit; } }
+  }
+  if ($a === 'folio') {                           /* the tab Portfolio: everything it changed, saved as one file */
+    $in = json_decode((string)($_POST['data'] ?? ''), true); [$was, $sha] = folio_get(); $F = [];
+    if (is_array($in)) { $sl = fn($v) => array_values(array_unique(array_filter((array)$v, fn($x) => is_string($x) && preg_match('/^[a-z0-9\-]{1,80}$/', $x))));
+      foreach (['off', 'add'] as $k) $F[$k] = $was[$k] ?? [];
+      foreach (['order', 'work'] as $k) $F[$k] = $sl($in[$k] ?? []);
+      foreach ((array)($in['text'] ?? []) as $key => $by) foreach ((array)$by as $l => $fields) if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && in_array($l, ['fr', 'en', 'kr'], true))
+        foreach ((array)$fields as $n => $v) if (in_array($n, ['title', 'info', 'text', 'view', 'notes', 'intro', 'about', 'about2', 'quote'], true) && is_string($v) && strlen($v) < 20000) $F['text'][$key][$l][$n] = str_replace("\r", '', $v);
+      foreach ((array)($in['img'] ?? []) as $key => $v) if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && is_array($v)) { $o = [];
+        if (is_string($v['src'] ?? null) && preg_match('#^img/[\w\-./]+\.(jpe?g|png|webp)$#i', $v['src']) && strpos($v['src'], '..') === false) $o['src'] = $v['src'];
+        if (!empty($v['y'])) $o['y'] = max(-600, min(600, round((float)$v['y'], 1)));
+        if (!empty($v['z']) && (float)$v['z'] != 1) $o['z'] = max(1, min(3, round((float)$v['z'], 3)));
+        if ($o) $F['img'][$key] = $o; }
+      $msg = folio_put($F, $sha, 'CMS: portfolio'); } else $msg = 'folio ?';
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => !$msg, 'msg' => $msg], JSON_UNESCAPED_UNICODE); exit;
   }
   if (in_array($a, ['index', 'reel', 'order'], true)) {   /* the two words of the list: Index (in the list of the works, INDEX) and Reel, each on its own; and the place in the index.
      The reel plays the index, and REEL ONLY (in the reel without the index), but not REEL OFF (in the index without the reel) */
@@ -1517,7 +1505,7 @@ function tr_sync() { global $CACHE; $s = tr_state(); $ch = false;
 if (signed_in()) { $TS_ = tr_sync(); $LSTAR = []; $wq_ = (string)($_GET['w'] ?? '');
   foreach ($TS_ as $k => $v) if (!empty($v['todo'])) { [$w, $h, $o] = explode('|', $k); if ($wq_ === '' || $w === $wq_) $LSTAR[$o] = 1; } }
 /* the page shown: index (the works), work, sub (one file alone), settings, stats */
-define('PG', $slug ? (isset($_GET['raw']) ? 'sub' : 'work') : ($site ? 'sub' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : 'index'))));
+define('PG', $slug ? (isset($_GET['raw']) ? 'sub' : 'work') : ($site ? 'sub' : (isset($_GET['settings']) ? 'settings' : (isset($_GET['stats']) ? 'stats' : (isset($_GET['folio']) ? 'folio' : 'index')))));
 /* on a computer the list and the work are one page: Works opens the last work seen (cookie cw, set there only) */
 if (PG === 'index' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !array_diff_key($_GET, ['lang' => 1, 'y' => 1]) && signed_in() && $READY && $TOKEN !== '' && preg_match('/^[a-z0-9-]{1,80}$/', (string)($_COOKIE['cw'] ?? '')) && is_file("$CACHE/content/" . $_COOKIE['cw'] . '/work.txt')) { header('Cache-Control: no-store'); header('Location: cms.php?w=' . $_COOKIE['cw'], true, 302); exit; }
 /* what is being done, said at the top while the page is still being made, and everything before it sent */
@@ -1549,16 +1537,110 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
   $ST = []; foreach (preg_split('/\r\n|\n|\r/', (string)$site_txt) as $l) if (preg_match('/^([a-z0-9-]+)\s+([0-3])$/', trim($l), $m)) $ST[$m[1]] = (int)$m[2];
   echo '<div class="list works">';
   $RO = field((string)$site_txt, 'REEL ONLY'); $RX = field((string)$site_txt, 'REEL OFF');
+  $FO = json_decode((string)@file_get_contents($CACHE . '/content/_site/folio.txt'), true) ?: []; [$FK] = folio_keys($FO);
   foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !in_array($s, $RX, true) && ($on || in_array($s, $RO, true));
     $sw = fn($a, $v, $l, $tt) => '<form method="post" class="sw"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '"><input type="hidden" name="w" value="' . e($s) . '"><button aria-pressed="' . ($v ? 'true' : 'false') . '" title="' . e($tt) . '">' . $l . '</button></form>';
     echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . ($s === $cur ? ' at' : '') . '" id="s-' . e($s) . '" data-i="1"><a href="cms.php?w=' . e($s) . '" title="' . e($all[$s]) . '"><b>' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</b>' . (no_moment($s) ? '<i class="nt" title="' . e(tr('Pictures without a known moment in the film', 'Des images sans moment connu dans le film', '')) . '"></i>' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . '</div>'; }
+    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . $sw('folio1', isset($FK[$s]) && !in_array($FK[$s], $FO['off'] ?? [], true), 'Folio', tr('In the portfolio', 'Dans le portfolio', '포트폴리오에 있음')) . '</div>'; }
   echo '</div>';
   ?>
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
   <form method="post"><input type="hidden" name="k" value="<?= $k ?>"><input type="hidden" name="a" value="new"><input type="text" name="title" placeholder="<?= tr('Title in English', 'Titre en anglais', '영어 제목') ?>"><br><button><?= tr('Create', 'Créer', '만들기') ?></button></form></details>
 <?php }
+/* the tab Portfolio: every page as it will print (drawn by folio.js, as in the PDFs), dragged into order, opened to correct its words and place its picture */
+function folio_page() { global $LANG;
+  echo pdf_rows(); ?>
+<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button></nav>
+  <div id="fo-g" class="fo-g"></div><div id="fo-e" hidden></div>
+  <div id="fo-c" hidden><p><a href="cms.php?site=cv"><?= tr('Edit', 'Modifier', '') ?></a></p><div id="fo-cv"></div></div></div>
+<style>.fo-t{display:flex;gap:18px;margin:0 0 16px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
+.fo-g[hidden],#fo-c[hidden],#fo-e[hidden]{display:none!important}.fo-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 14px}.fo-p{cursor:pointer;min-width:0}.fo-p[draggable=true]{cursor:grab}.fo-p.drag{opacity:.3}.fo-p.over .fo-v{outline:2px solid #0097a7}
+.fo-v{position:relative;width:100%;aspect-ratio:907.09/566.93;overflow:hidden;background:#fff;box-shadow:0 0 0 1px #333}.fo-p small{color:#777;font-size:12px}.fo-p.long small::after{content:' ●';color:#ff3b30}
+#fo-e .big{max-width:900px;margin:10px 0}#fo-e .big+.big{max-width:240px}#fo-e .big.mv img{cursor:ns-resize}#fo-e .f{max-width:900px;margin:12px 0}#fo-e .f label{display:flex;gap:10px;align-items:baseline;color:#999;font-size:13px;margin-bottom:3px}
+#fo-e textarea,#fo-e input[type=text]{width:100%;box-sizing:border-box}#fo-e textarea{min-height:110px}#fo-e .pics{display:flex;flex-wrap:wrap;gap:6px;max-width:900px}#fo-e .pics button{all:unset;cursor:pointer;outline:1px solid #333}#fo-e .pics button.on{outline:2px solid #0097a7}#fo-e .pics img{display:block;height:54px}
+#fo-cv{position:relative;max-width:620px;aspect-ratio:595/842;overflow:hidden;background:#fff}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,700;1,400&family=Noto+Serif+KR:wght@400;700&display=swap">
+<script src="cms.php?fjs=1"></script>
+<script>addEventListener('DOMContentLoaded',async()=>{
+  const L=<?= json_encode($LANG) ?>, K=<?= json_encode(csrf()) ?>, T=<?= json_encode(['wait' => tr('Loading…', 'Chargement…', ''), 'no' => tr('Not loaded', 'Pas chargé', ''), 'ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'ko' => tr('Not saved', 'Pas enregistré', ''),
+    'long' => tr('Text too long for the page', 'Le texte déborde de la page', ''), 'own' => tr('Text of the work', "Texte de l'œuvre", ''), 'undo' => tr('Back to the original', "Revenir à l'original", ''), 'zoom' => tr('Zoom', 'Zoom', ''),
+    'title' => tr('Title', 'Titre', ''), 'info' => tr('Facts', 'Fiche', ''), 'text' => tr('Text', 'Texte', ''), 'view' => tr('Link line', 'Ligne du lien', ''), 'notes' => tr('Notes', 'Notes', ''), 'intro' => tr('Cover', 'Couverture', ''), 'about' => tr('Column 1', 'Colonne 1', ''), 'about2' => tr('Column 2', 'Colonne 2', ''), 'quote' => tr('Quote', 'Citation', '')], JSON_UNESCAPED_UNICODE) ?>;
+  const $=id=>document.getElementById(id), G=$('fo-g'), E=$('fo-e'), C=$('fo-c'), st=document.getElementById('autos'), enc=encodeURIComponent, mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!==undefined) e.textContent=x; return e; };
+  if(!window.Folio){ G.textContent=T.no; return; } G.textContent=T.wait;
+  let D; try{ D=await (await fetch('content.php?portfolio=1',{cache:'no-store',credentials:'same-origin'})).json(); if(!D.site.portfolio) throw 0; }catch(e){ G.textContent=T.no; return; }
+  const F=D.site.folio= D.site.folio&&!Array.isArray(D.site.folio)? D.site.folio : {}; ['off','add','order','work'].forEach(n=>F[n]=F[n]||[]); ['text','img'].forEach(n=>{ if(!F[n]||Array.isArray(F[n])) F[n]={}; });
+  /* never an original: each picture at the size it is shown */
+  const sizes={}; Object.values(D.works).forEach(w=>(w.pictures||[]).forEach(p=>sizes[w.dir+p.file.replace(/\.\w+$/,'')]=p));
+  let RW=480;
+  Folio.res=src=>{ let m; if((m=src.match(/content\/_site\/portfolio\/cut\/([^\/?]+)$/))) return 'cms.php?cut='+enc(m[1])+'&w='+(RW>480?1200:480); if(/^https?:/.test(src)) return src;
+    if((m=src.match(/^img\/_t\/(\d+)\/(.+)\.(jpg|png)$/))){ const p=sizes[m[2]]; if(!p) return src; const s=(p.sizes||[]).slice().sort((a,b)=>a-b).find(x=>x>=RW)||+m[1]; return 'img/_t/'+s+'/'+m[2]+'.'+m[3]; }
+    if((m=src.match(/^img\/([a-z0-9-]+\/[^\/]+\.(jpe?g|png|webp))$/i))) return 'cms.php?pv='+enc(m[1])+'&w='+(RW>480?960:480); return src; };
+  /* a page in its own shadow, so that the styles of the CMS do not touch it */
+  const PW=Folio.W*4/3, PH=Folio.H*4/3;
+  const fit=new ResizeObserver(list=>list.forEach(x=>{ const p=x.target.shadowRoot&&x.target.shadowRoot.querySelector('.pg'); if(p) p.style.transform='scale('+x.contentRect.width/PW+')'; }));
+  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}</style><div class="pg">'+html+'</div>'; r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); return r; };
+  const long=async r=>{ await Promise.all([...r.querySelectorAll('img')].map(i=>i.complete?0:new Promise(ok=>{ i.addEventListener('load',ok); i.addEventListener('error',ok); })));
+    const pg=r.querySelector('.pg'); if(!pg) return false; const a=pg.getBoundingClientRect(), s=a.height/PH, P=[...pg.querySelectorAll('.fw')].map(i=>i.getBoundingClientRect());
+    return [...pg.querySelectorAll('.bx')].some(b=>{ const q=b.getBoundingClientRect(); return q.bottom>a.bottom+1||P.some(p=>q.bottom>p.top+7*s&&q.top<p.bottom&&q.right>p.left&&q.left<p.right); }); };
+  /* saved by itself */
+  let tm=0, q=Promise.resolve(), dirty=false;
+  const say=(t,bad)=>{ if(!st) return; st.textContent=t; st.style.color=bad?'#ff3b30':''; st.style.opacity=1; clearTimeout(say.t); if(!bad) say.t=setTimeout(()=>st.style.opacity=0,2200); };
+  const send=()=>{ clearTimeout(tm); if(!dirty) return q; dirty=false; const fd=new FormData(); fd.set('k',K); fd.set('a','folio'); fd.set('data',JSON.stringify(F)); say(T.ing);
+    return q=q.then(async()=>{ try{ const j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin',keepalive:fd.get('data').length<60000})).json(); if(!j.ok) throw j.msg; say(T.ok); }catch(e){ dirty=true; say(typeof e==='string'?e:T.ko,1); } }); };
+  const save=()=>{ dirty=true; clearTimeout(tm); tm=setTimeout(send,1200); }; addEventListener('pagehide',send);
+  const MOVES=k=>k!=='cover'&&k!=='about'&&k!=='cv';
+  /* every page, small */
+  let dragged=null;
+  const grid=()=>{ const P=Folio.pages(D,L); G.textContent=''; const seen={};
+    P.forEach((p,n)=>{ const c=mk('div','fo-p'), v=mk('div','fo-v'), no=mk('small','',String(n+1)); c.append(v,no); G.append(c); const r=draw(v,p.html); long(r).then(x=>{ if(x){ c.classList.add('long'); no.title=T.long; } });
+      c.onclick=()=>p.key==='cv'? tab('cv') : open(p.key);
+      if(MOVES(p.key)&&!seen[p.key]){ seen[p.key]=1; c.draggable=true;
+        c.ondragstart=e=>{ dragged=p.key; c.classList.add('drag'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',p.key); }; c.ondragend=()=>{ dragged=null; c.classList.remove('drag'); };
+        c.ondragover=e=>{ if(dragged&&dragged!==p.key){ e.preventDefault(); c.classList.add('over'); } }; c.ondragleave=()=>c.classList.remove('over');
+        c.ondrop=e=>{ e.preventDefault(); c.classList.remove('over'); if(!dragged||dragged===p.key) return; const keys=Folio.list(D,L).map(x=>x.key), from=keys.indexOf(dragged), to=keys.indexOf(p.key); keys.splice(from,1); keys.splice(to,0,dragged);
+          F.order=keys.concat(F.order.filter(k=>!keys.includes(k))); save(); grid(); }; } }); };
+  /* one page, large, with its words and its picture */
+  const mine=(key)=>((F.text[key]=F.text[key]||{})[L]=F.text[key][L]||{});
+  const tidy=()=>{ Object.keys(F.text).forEach(k=>{ Object.keys(F.text[k]).forEach(l=>{ if(!Object.keys(F.text[k][l]).length) delete F.text[k][l]; }); if(!Object.keys(F.text[k]).length) delete F.text[k]; }); };
+  const open=key=>{ G.hidden=true; E.hidden=false; E.textContent=''; const site=D.site.portfolio, pg=site.pages.find(p=>(p.kind==='research'?'research':p.works[0])===key);
+    const back=mk('button','fo-x','←'); back.type='button'; back.onclick=()=>{ send(); E.hidden=true; G.hidden=false; grid(); }; E.append(back);
+    const views=mk('div'); E.append(views); let t0=0;
+    const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===key); while(views.children.length>P.length) views.lastChild.remove(); P.forEach((p,i)=>{ let h=views.children[i]; if(!h){ h=mk('div','big'); h.append(mk('div','fo-v'),mk('small')); views.append(h); } const r=draw(h.firstChild,p.html,true); long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; h.lastChild.style.color='#ff3b30'; }); if(!i&&pg&&!pg.parts?.length) move(h); }); };
+    const later=()=>{ clearTimeout(t0); t0=setTimeout(show,250); };
+    const move=h=>{ const v=h.firstChild, r=v.shadowRoot, im=r.querySelector('.fw'); if(!im) return; h.classList.add('mv'); const el=im.tagName==='IMG'? im : im.querySelector('img'); el.style.cursor='ns-resize';
+      im.onpointerdown=e=>{ e.preventDefault(); const set=F.img[key]=F.img[key]||{}, y0=set.y||0, s=v.clientWidth/PW*4/3, from=e.clientY; let y=y0; im.setPointerCapture(e.pointerId);
+        im.onpointermove=ev=>{ y=Math.max(-600,Math.min(600,y0+(ev.clientY-from)/s)); if(im.tagName==='IMG') im.style.bottom=(-y)+'pt'; else el.style.objectPosition='50% '+Math.max(0,Math.min(100,50-y/2))+'%'; };
+        im.onpointerup=()=>{ im.onpointermove=im.onpointerup=null; if(im.tagName!=='IMG') y=Math.max(-100,Math.min(100,y)); set.y=Math.round(y*10)/10; if(!set.y&&!set.src&&!set.z) delete F.img[key]; save(); later(); }; }; };
+    const field=(owner,n,dflt,label,area)=>{ const box=mk('div','f'), lab=mk('label','',label), t=mk(area?'textarea':'input'), un=mk('button','fo-r','↺'); un.type='button'; un.title=T.undo; if(!area) t.type='text'; t.lang=L==='kr'?'ko':L;
+      const cur=()=>(F.text[owner]||{})[L]?.[n]; t.value=cur()!==undefined? cur() : dflt(); un.hidden=cur()===undefined; lab.append(un); box.append(lab,t); E.append(box); if(area&&window.cmsRich) cmsRich(t);
+      t.addEventListener('input',()=>{ const m=mine(owner); if(t.value===dflt()) delete m[n]; else m[n]=t.value; un.hidden=m[n]===undefined; tidy(); save(); later(); });
+      un.onclick=()=>{ delete mine(owner)[n]; tidy(); t.value=dflt(); un.hidden=true; save(); later(); }; return {t,un}; };
+    if(key==='cover') field('cover','intro',()=>Folio.frontBase(site.front,L).intro,T.intro,1);
+    else if(key==='about') ['about','about2','quote'].forEach(n=>field('about',n,()=>Folio.frontBase(site.front,L)[n],T[n],1));
+    else if(pg){ const work=()=>F.work.includes(key), base=()=>Folio.base(D,pg,L,work()), three=pg.parts&&pg.parts.length;
+      field(key,'title',()=>base().title,T.title); field(key,'info',()=>base().info,T.info,1);
+      if(three) pg.parts.forEach(pt=>['title','info','text'].forEach(n=>field(pt.slug,n,()=>Folio.partBase(pt,L)[n],(Folio.partBase(pt,L).title||pt.slug)+' · '+T[n],n!=='title')));
+      else { let tx;
+        if(pg.works&&Object.keys(pg.text||{}).length&&(D.works[pg.works[0]]||{})['text-'+L]){ const lab=mk('label','f'), c=mk('input'); c.type='checkbox'; c.checked=work(); lab.append(c,' '+T.own); E.append(lab);
+          c.onchange=()=>{ F.work=F.work.filter(x=>x!==key); if(c.checked) F.work.push(key); delete mine(key).text; tidy(); tx.t.value=base().text; tx.un.hidden=true; save(); later(); }; }
+        tx=field(key,'text',()=>base().text,T.text,1);
+        if(pg.kind==='research') field(key,'notes',()=>base().notes,T.notes,1); else field(key,'view',()=>base().view,T.view);
+        /* the picture: the one of the deck, or another of the work */
+        const w=pg.works&&D.works[pg.works[0]]; if(w&&(w.pictures||[]).length){ const zl=mk('label','f',T.zoom+' '), z=mk('input'); z.type='range'; z.min=1; z.max=2; z.step=.01; z.value=F.img[key]?.z||1; zl.append(z); views.after(zl);
+          const strip=mk('div','pics'); views.after(strip); const set=()=>F.img[key]=F.img[key]||{}, clean=()=>{ const s=F.img[key]; if(s&&!s.src&&!s.y&&!(s.z>1)) delete F.img[key]; };
+          const mark=()=>strip.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===(F.img[key]?.src||'')));
+          const pick=(src,thumb)=>{ const b=mk('button'); b.type='button'; b.dataset.src=src; const i=mk('img'); i.loading='lazy'; i.alt=''; i.src=thumb; b.append(i); strip.append(b); b.onclick=()=>{ const s=set(); if(src) s.src=src; else delete s.src; delete s.y; clean(); mark(); save(); later(); }; };
+          const first=(pg.cut||[]).find(c=>!c.alone)||pg.img; if(first){ RW=480; pick('',Folio.res(first.src)); }
+          w.pictures.forEach(p=>{ const s=(p.sizes||[]).slice().sort((a,b)=>a-b); if(!s.length) return; const stem=w.dir+p.file.replace(/\.\w+$/,''), ext=p.a?'.png':'.jpg'; pick('img/_t/'+(s.includes(2400)?2400:s[s.length-1])+'/'+stem+ext,'img/_t/'+s[0]+'/'+stem+ext); });
+          mark(); z.oninput=()=>{ const s=set(); s.z=+z.value; if(s.z<=1) delete s.z; clean(); save(); later(); }; } } }
+    show(); };
+  const tab=v=>{ document.querySelectorAll('.fo-t button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!E.hidden) send(); E.hidden=true; G.hidden=v!=='p'; C.hidden=v!=='cv';
+    if(v==='p') grid(); else { const h=$('fo-cv'), r=h.shadowRoot||h.attachShadow({mode:'open'}), W=595.28*4/3; r.innerHTML='<style>'+Folio.CSS+'.cva{position:absolute;left:0;top:0;width:499.28pt;padding:50pt 48pt;transform-origin:0 0}a{pointer-events:none}</style>'+Folio.cv(D,L); const c=r.querySelector('.cva'), s=()=>c.style.transform='scale('+h.clientWidth/W+')'; s(); if(!h.ro){ h.ro=new ResizeObserver(()=>{ const c=h.shadowRoot.querySelector('.cva'); if(c) c.style.transform='scale('+h.clientWidth/W+')'; }); h.ro.observe(h); } } };
+  document.querySelectorAll('.fo-t button').forEach(b=>b.onclick=()=>tab(b.dataset.v));
+  grid(); });</script>
+<?php }
+
 /* themes: every grey written in the styles (#000, #222, #ddd…) becomes a variable, given its value for dark, light and grey; the colours stay.
    The page inside (the site) is not touched */
 const GREYS = '/#(?:([0-9a-f])\1\1|([0-9a-f]{2})\2\2)(?![0-9a-z_-])/i';
@@ -1583,7 +1665,7 @@ h1{font-weight:600;color:#fff;font-size:26px;margin:.3em 0 .8em;letter-spacing:-
 .stars{display:flex;flex:none}.stars button{all:unset;cursor:pointer;line-height:0;padding:12px 3px}.stars svg{width:17px;height:17px;overflow:visible;fill:none;stroke:#4a4a4a;stroke-width:1px;stroke-linejoin:round}.stars svg path{vector-effect:non-scaling-stroke}.stars button.on svg{stroke:#fff}.list span{color:#666;font-size:14px;margin-left:.5em}
 header .ic{line-height:0;color:#999}header button.ic{all:unset;cursor:pointer;line-height:0;color:#999;position:relative}header button.ic:hover{color:#fff}header .upd.new::after{content:'';position:absolute;top:-1px;right:-3px;width:5px;height:5px;border-radius:50%;background:#fff}header .upd.busy svg{animation:updspin 1s linear infinite}@keyframes updspin{to{transform:rotate(360deg)}}header .ic:hover{color:#fff}header .ic svg{width:21px;height:21px}
 .row.off>a{color:#666}.works .sw button{all:unset;cursor:pointer;font-size:13px;padding:7px 0;color:#555}.works .sw button:hover{color:#aaa}.works .sw button[aria-pressed=true]{color:#fff}
-.works .row>a{display:flex;align-items:center;min-width:0}.works .row>a b{font-weight:normal;padding-bottom:7px;margin-bottom:-7px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.works .row>a .nt{flex:none}.works .row{display:grid;grid-template-columns:minmax(0,1fr) 40px 38px 60px 38px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
+.works .row>a{display:flex;align-items:center;min-width:0}.works .row>a b{font-weight:normal;padding-bottom:7px;margin-bottom:-7px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.works .row>a .nt{flex:none}.works .row{display:grid;grid-template-columns:minmax(0,1fr) 40px 38px 60px 38px 34px;align-items:center;gap:0 .9em}.works .row a{padding:.8em 0;grid-column:1;grid-row:1}.works .yr{color:#aaa;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}.row.off .yr{color:#444}
 .row.noreel .stars{visibility:hidden}#secs [data-s=film]{display:none}@media (max-width:899px){#secs [data-s=page]{display:none!important}}.xt{display:flex;flex-wrap:wrap;gap:6px}.xt img,.xt video{height:150px;width:auto;max-width:100%;background:#111;display:block}
 .film .fu{display:flex;flex:1;gap:14px;align-items:baseline;min-width:0}.film .fu a{flex:0 1 auto;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.film .fu a::after{content:' ↗';color:#777}.film .fu input{flex:1;min-width:0;max-width:none}.film .fu .hv{align-self:center;color:#fff}.film .fu .hv.off{color:#666}.film .fu .hv svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.2}.film .fu .hv line.x{display:none}.film .fu .hv.off line.x{display:inline}.works .stars{justify-content:center}.works .sw{justify-self:end}
 .list .row small{color:#666;margin:0 .6em}.lnk{color:#aaa;cursor:pointer;font-size:15px;white-space:nowrap}.lnk:hover{color:#fff}.list .row .lnk{margin-left:auto}
@@ -1654,7 +1736,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 .app button,.app .bt{border-color:#666}.app button:hover{border-color:#fff}.app .bar{border-top:0}.app .bar button{border-color:#fff}.app .film button{border:0;color:#999;padding:4px 6px;margin:0}.app .film button:hover{color:#fff}
 .app input[type=file]{color:#777;font-size:13px}.app ::file-selector-button{background:none;color:#fff;border:1px solid #666;padding:7px 14px;font:14px inherit;margin-right:10px;cursor:pointer}.app input[type=range]{height:2px;appearance:none;background:#444}.app input[type=range]::-webkit-slider-thumb{appearance:none;width:3px;height:18px;background:#fff}.app input[type=range]::-moz-range-thumb{width:3px;height:18px;background:#fff;border:0;border-radius:0}
 .app .acts{display:flex;align-items:center;gap:8px;margin-top:10px}.app .acts button{margin:0}.app .acts .lnk{border:0;padding:7px 6px;font-size:14px}
-.app .big{font-size:19px}.app details>summary{list-style:none}.app details>summary::-webkit-details-marker{display:none}.app details>summary::after{content:' +'}.app details[open]>summary::after{content:' −'}.app details{margin:10px 0}.app .list.pdfs .row{border-top:0}.app .list.pdfs .row a{font-size:18px;flex:none;min-width:6em;padding:4px 0}.app .list.pdfs .row .lnk{margin-left:1em}
+.app .big{font-size:19px}.app details>summary{list-style:none}.app details>summary::-webkit-details-marker{display:none}.app details>summary::after{content:' +'}.app details[open]>summary::after{content:' −'}.app details{margin:10px 0}.pdfs2{display:flex;flex-wrap:wrap;gap:6px 34px;align-items:baseline;margin:0 0 18px}.pdfs2 b{font-weight:normal;margin-right:.5em}.pdfs2 a{margin-right:.4em}.pdfs2 small{color:#777}
 @media (min-width:900px){
   body.app{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior-x:none}#pm{left:50%;top:30px}@media (max-width:1240px){#pm{left:auto;right:80px}}
   #rail{flex:1;min-height:0;display:flex}#side{flex:none;width:clamp(230px,20vw,360px);overflow-y:auto;padding:14px 20px 40px var(--m);scrollbar-width:none}
@@ -1665,7 +1747,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #list{grid-area:1/1/3/2;overflow-y:auto;padding:4px 20px 40px var(--m);scrollbar-width:thin;scrollbar-color:#222 transparent}.pg-work #cont{grid-area:2/2;padding-top:4px}
   .pg-work #secs{grid-area:1/2;position:static;margin:0;padding:12px var(--m) 14px 28px;display:flex;gap:26px;align-items:baseline}.pg-work #secs h1{display:none}.pg-work #secs button{width:auto;padding:0}.pg-work #secs .see{order:9;margin:0 0 0 auto}
   #list .row>a{font-size:17px}#list .row.at>a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;color:#fff}
-  @media (max-width:1320px){#list .yr{display:none}#list .row{grid-template-columns:minmax(0,1fr) 38px 60px 38px}}
+  @media (max-width:1320px){#list .yr{display:none}#list .row{grid-template-columns:minmax(0,1fr) 38px 60px 38px 34px}}
   /* the list of works folds (the three lines): on a narrow window the page keeps its width and slides to the right */
   .pg-work #rail{--lw:clamp(380px,34vw,600px);grid-template-columns:var(--lw) minmax(0,1fr);transition:grid-template-columns .25s;overflow:hidden}
   .pg-work #list{min-width:0;transition:padding .25s,visibility .25s}.nolist .pg-work #rail{--lw:0px}.nolist .pg-work #list{padding-left:0;padding-right:0;visibility:hidden}
@@ -1677,7 +1759,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
   #edp{margin:6px 0 22px}#edp .jjed video{max-height:44vh}
   /* three steps: folded, the names alone, everything (year, reel, stars, eye) */
   .names .pg-work #rail{--lw:clamp(230px,19vw,320px)}.names .pg-work #list .row{grid-template-columns:minmax(0,1fr)}.names .pg-work #list .row>:not(a){display:none}
-  html:not(.names) .pg-work #list .yr{display:block}html:not(.names) .pg-work #list .row{grid-template-columns:minmax(0,1fr) 40px 38px 60px 38px}
+  html:not(.names) .pg-work #list .yr{display:block}html:not(.names) .pg-work #list .row{grid-template-columns:minmax(0,1fr) 40px 38px 60px 38px 34px}
   .still .app #rail{opacity:1;transition:none}.still .pg-work #cont{animation:fi .3s}.sw #cont,.sw #secs{opacity:.25;transition:opacity .2s}@keyframes fi{from{opacity:.2}}
   
   .setw .fields,.setw .tr-forms form{max-width:760px}.setw #about .fields{max-width:1000px}.setw #passages .fields,.setw #site .fields{max-width:620px}
@@ -1762,7 +1844,7 @@ function cmsState(T){ let running=false, j=null, lost=false, most=0, since=0, im
 </script><script>try{ if(sessionStorage.getItem('cms:still')){ sessionStorage.removeItem('cms:still'); document.documentElement.className='still'; } }catch(e){}</script></head><body<?= signed_in() && $READY && $TOKEN !== '' ? ' class="app pg-' . PG . '"' : '' ?>>
 <header><?php $wq_h = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['w'] ?? '')); echo '<button type="button" class="ic" style="order:9" title="' . tr('Dark, light, grey', 'Sombre, clair, gris', '') . '" aria-label="' . tr('Theme', 'Thème', '테마') . '" onclick="const h=document.documentElement,t={dark:\'light\',light:\'grey\',grey:\'dark\'}[h.dataset.th||\'dark\'];h.dataset.th=t;try{localStorage.setItem(\'cmsth\',t)}catch(e){}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>'; echo '<a class="hs site" href="/' . ($wq_h !== '' ? $wq_h . '/' : '') . '" target="_blank" rel="noopener">jjpo.us</a>';
 if (signed_in() && $READY) { $hon = ['work' => 'index', 'sub' => $slug ? 'index' : 'settings'][PG] ?? PG;
-  foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
+  foreach (['index' => ['cms.php', tr('Works', 'Œuvres', '작품')], 'folio' => ['cms.php?folio', 'Portfolio'], 'stats' => ['cms.php?stats', tr('Statistics', 'Statistiques', '통계')], 'settings' => ['cms.php?settings', tr('Settings', 'Réglages', '설정')]] as $hk => [$hu, $ht]) echo '<a class="hs' . ($hon === $hk ? ' on' : '') . '" href="' . $hu . '">' . $ht . '</a>';
   echo '<script>addEventListener("DOMContentLoaded",function(){cmsState(' . json_encode(['slow' => tr('Slow requests', 'Demandes lentes', '느린 요청'), 'srv' => tr('server', 'serveur', '서버'), 'ghub' => tr('of which GitHub', 'dont GitHub', 'GitHub'), 'queue' => tr('waiting', 'attente', '대기'), 'none' => tr('no answer from the CMS', 'pas de réponse du CMS', '응답 없음'), 'page' => tr('The page is still arriving', 'La page arrive encore', '페이지를 불러오는 중'), 'film' => tr('The video is loading', 'La vidéo se charge', '영상을 불러오는 중'), 'imgs' => tr('Pictures loading', 'Images en train de se charger', '이미지를 불러오는 중'), 'make' => tr('of which reduced copies being made on the server', 'dont copies réduites en fabrication sur le serveur', '서버에서 축소본을 만드는 중'), 'lost' => tr('The server does not answer', 'Le serveur ne répond pas', '서버가 응답하지 않습니다'), 'ask' => tr('Asking the server where it stands', 'Demande au serveur où il en est', '서버 상태 확인 중'), 'server' => tr('The server is preparing the site', 'Le serveur prépare le site', '서버가 사이트를 준비하는 중'), 'wait' => tr('about to start', 'il va commencer', '곧 시작'), 'left' => tr('Still to do', 'Reste à faire', '남은 작업'), 'what' => tr('picture sizes, picture analysis, film stills', 'tailles d’images, analyse des images, vignettes des films', '이미지 크기, 분석, 영상 썸네일'), 'stale' => tr('Something changed: the list of the works is being read again', 'Quelque chose a changé : la liste des œuvres est relue', '변경 사항을 다시 읽는 중'), 'tr' => tr('Texts to translate', 'Textes à traduire', '번역할 글'), 'ready' => tr('Ready: nothing in progress', 'Prêt : rien en cours', '준비 완료'), 'pic' => tr('picture', 'image', '이미지'), 'req' => ['tag' => tr('Renaming', 'Renommage', '이름 바꾸는 중'), 'sq' => tr('Saving the square', 'Enregistrement du carré', '정사각형 저장 중'), 'star' => tr('Saving the star', 'Enregistrement de l’étoile', '별표 저장 중'), 'hide' => tr('Showing or hiding', 'Affichage ou masquage', '표시 변경 중'), 'del' => tr('Deleting', 'Suppression', '삭제 중'), 'crop' => tr('Cropping', 'Recadrage', '자르는 중'), 'cut' => tr('Removing the line', 'Suppression de la bande', '선 제거 중'), 'pic' => tr('Changing a picture', 'Modification d’une image', '이미지 변경 중'), 'still' => tr('Sending a picture taken from the film', 'Envoi d’une image prise dans le film', '영상 이미지를 보내는 중'), 'stills' => tr('Saving the moments of the pictures', 'Enregistrement des moments des images', '이미지 시점 저장 중'), 'passages' => tr('Saving the reel clips', 'Enregistrement des extraits de la reel', '릴 구간 저장 중'), 'fields' => tr('Saving the texts', 'Enregistrement des textes', '글 저장 중'), 'upload' => tr('Sending a file', 'Envoi d’un fichier', '파일 보내는 중'), 'undo' => tr('Undoing', 'Annulation', '되돌리는 중'), 'redo' => tr('Redoing', 'Rétablissement', '다시 실행 중'), 'ed' => tr('Reading the film and its pictures again', 'Relecture du film et de ses images', '영상과 이미지를 다시 읽는 중'), 'edges' => tr('Looking for lines along the edges', 'Recherche de bandes au bord des images', '가장자리 선 찾는 중'), 'bname' => tr('Reading a video name from Bunny', 'Lecture du nom d’une vidéo chez Bunny', 'Bunny 영상 이름 읽는 중'), 'prep' => tr('The server prepares the pictures (20 s rounds)', 'Le serveur prépare les images (par tranches de 20 s)', '서버가 이미지를 준비하는 중'), 'maj' => tr('Updating the site', 'Mise à jour du site', '사이트 업데이트 중'), 'other' => tr('Request', 'Demande au serveur', '요청')]], JSON_UNESCAPED_UNICODE) . ')});cmsStep(' . json_encode(tr('List', 'Liste', '목록'), JSON_UNESCAPED_UNICODE) . ')</script>';
   echo langbar(); $hs_ = hist_load(); echo '<button type="button" id="redo"' . ($hs_['redo'] ? '' : ' hidden') . ' title="' . tr('Redo what was undone', 'Rétablir ce qui a été annulé', '') . '">' . tr('Redo', 'Rétablir', '') . '</button><button type="button" id="undo"' . ($hs_['done'] ? '' : ' hidden') . ' data-k="' . e(csrf()) . '" title="' . tr('Undo the last save', 'Annuler le dernier enregistrement', '') . '">' . tr('Undo', 'Annuler', '') . '</button><small id="autos" aria-live="polite"></small>'; $mj_ = maj_state(); if ($mj_['old']) echo '<script>addEventListener("load",function(){fetch("cms.php?latest=1",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{const b=document.querySelector("header .upd");if(b)b.classList.toggle("new",j.new)}).catch(()=>{})})</script>'; echo '<button type="button" class="ic upd' . ($mj_['latest'] && $mj_['have'] && strncmp($mj_['latest'], $mj_['have'], 40) !== 0 ? ' new' : '') . '" id="upd" data-v="' . e(installed_label()) . '" aria-label="' . tr('Update the site', 'Mettre à jour le site', '사이트 업데이트') . '" data-k="' . e(csrf()) . '">' . ICON_UPD . '</button>'; } ?></header><p class="msg" id="updmsg" hidden></p>
 <?php
@@ -1803,7 +1885,7 @@ const PK=(()=>{ const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).rep
 </script><script>document.getElementById('pkgo').addEventListener('click',async()=>{ const m=document.getElementById('pkmsg'); m.textContent='…'; try{ const e=await PK.login(); if(e){ m.textContent=e; return; } location.reload(); }catch(x){ m.textContent=<?= json_encode(tr('Cancelled.', 'Annulé.', '취소됨.'), JSON_UNESCAPED_UNICODE) ?>; } });</script><?php } ?></body></html><?php exit; }
 if ($TOKEN === '') { echo '<p class="msg">' . tr('The CMS needs a GitHub token to save: <a href="cms.php?settings#acces">add it here</a>.', 'Le CMS a besoin d\'un jeton GitHub pour enregistrer : <a href="cms.php?settings#acces">ajoute-le ici</a>.', 'CMS에서 저장하려면 GitHub 토큰이 필요합니다. <a href="cms.php?setup">여기에서 추가해 주세요</a>.') . '</p></body></html>'; exit; }
 /* the rail: on the left the parts of what is open (their titles never move), on the right the part chosen. The - and the + slide along it, as on the site */
-$BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : 'cms.php?settings#' . (in_array($site, ['portfolio', 'cv'], true) ? 'pdfs' : ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
+$BACKTO = PG === 'work' ? 'cms.php#s-' . $slug : (PG === 'sub' ? ($slug ? "cms.php?w=$slug" : (in_array($site, ['portfolio', 'cv'], true) ? 'cms.php?folio' : 'cms.php?settings#' . ($site === 'site' ? 'about' : $site))) : (PG === 'index' ? 'cms.php?settings' : ''));
 echo '<div id="pm"><button type="button" class="mi" aria-label="' . tr('Back', 'Revenir', '뒤로') . '"' . ($BACKTO !== '' ? ' data-to="' . e($BACKTO) . '"' : '') . '><svg viewBox="-1 -1 2 2"><path d="M-1 0H1"/></svg></button><button type="button" class="pl" aria-label="' . tr('Open', 'Ouvrir', '열기') . '"><svg viewBox="-1 -1 2 2"><path d="M-1 0H1M0 -1V1"/></svg></button></div><i id="wait"></i><noscript><style>body.app #rail{opacity:1!important}</style></noscript><main id="rail">';
 if (in_array(PG, ['work', 'settings'], true)) { echo '<nav id="side"><div id="secs">' . (PG === 'work' ? '<button type="button" id="lt" aria-label="' . tr('List of works', 'Liste des œuvres', '작품 목록') . '"><svg viewBox="0 0 28 14"><path d="M0 1h18M0 7h18M0 13h18"/><path class="d d1" d="M21 0h2v2h-2zM21 6h2v2h-2zM21 12h2v2h-2z"/><path class="d d2" d="M25.5 0h2v2h-2zM25.5 6h2v2h-2zM25.5 12h2v2h-2z"/></svg></button>' : '') . '</div>';
   if (PG === 'work') { echo '<div id="list">'; works_html($slug); echo '</div>'; }
@@ -1815,7 +1897,8 @@ if (isset($_GET['saved'])) echo '<p class="msg ok">' . tr('Password and token sa
 if ($msg) echo '<p class="msg">' . e($msg) . '</p>';
 $k = e(csrf());
 
-if ($slug || $site) {
+if (PG === 'folio') folio_page();
+elseif ($slug || $site) {
   $path = $slug ? "content/$slug/work.txt" : "content/_site/$site.txt";
   [$txt, $sha] = read_file($path);
   if ($txt === null) { echo '<p class="msg">' . tr('I cannot find this file on GitHub.', 'Je ne trouve pas ce fichier sur GitHub.', 'GitHub에서 이 파일을 찾을 수 없습니다.') . '</p>'; }
@@ -1826,7 +1909,6 @@ if ($slug || $site) {
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved', 'Enregistré', '저장됨')) . '</p>'; }
     if ($slug) echo '<p class="see"><a href="' . ((!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . e($slug) . '/' : './#/' . e($slug)) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
-    if ($site === 'portfolio' || $site === 'cv') echo pdf_rows();
     ?>
     <?php if ($slug && !isset($_GET['raw'])) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
@@ -2124,10 +2206,6 @@ if ($slug || $site) {
           . '<label style="display:block;margin:.8em 0">' . tr('Seconds per passage', 'Secondes par extrait', '구간당 초') . ' <input type="number" name="n" min="3" max="30" step="1" style="width:5em" value="' . $n . '"></label>'
           . '<button>' . tr('Save', 'Enregistrer', '저장') . '</button></form></section>'; })();
 
-  /* the portfolio and the CV */
-  echo '<section id="pdfs"><h2>' . tr('Portfolio, CV', 'Portfolio, CV', '포트폴리오, 이력서') . '</h2>' . pdf_rows()
-    . '<p><small>' . tr('Edit:', 'Modifier :', '편집:') . '</small> <a class="lnk" href="cms.php?site=portfolio">' . tr('texts of the portfolio', 'textes du portfolio', '포트폴리오 글') . '</a> · <a class="lnk" href="cms.php?site=cv">' . tr('texts of the CV', 'textes du CV', '이력서 글') . '</a></p></section>';
-
   /* the statistics and their report by mail */
   $C = st_settings(); $R = json_decode((string)@file_get_contents("$CACHE/report.json"), true) ?: [];
   echo '<section id="report"><h2>' . tr('Report by mail', 'Rapport par mail', '메일 보고서') . '</h2><form method="post" class="fields">' . $hid('report')
@@ -2343,10 +2421,10 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
     .catch(()=>f.classList.remove('wait')); });
   /* - and + */
   const back=()=>{ if(side&&!wide()&&B.dataset.in==='1'){ level(0); scrollTo(0,0); } else if(mi.dataset.to) go(mi.dataset.to,-1); };
-  const deep=()=>{ if(PG==='index'){ row&&go($('a',row).href,1); } else if(side&&!wide()&&B.dataset.in==='0'){ part(cur,1); level(1); cur.classList.add('si'); } else if(PG==='settings'||PG==='stats') go('cms.php',1); };
+  const deep=()=>{ if(PG==='index'){ row&&go($('a',row).href,1); } else if(side&&!wide()&&B.dataset.in==='0'){ part(cur,1); level(1); cur.classList.add('si'); } else if(PG==='settings'||PG==='stats'||PG==='folio') go('cms.php',1); };
   mi.onclick=back; pl.onclick=deep;
   document.addEventListener('click',e=>{ const a=e.target.closest('a'); if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||a.target||a.classList.contains('lsw')) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/\/cms\.php$/.test(u.pathname)||u.searchParams.has('out')||u.searchParams.has('maj')) return;
-    if(u.search===location.search&&u.hash) return; e.preventDefault(); if(PG==='work'&&wide()&&u.searchParams.has('w')&&!u.searchParams.has('raw')){ if(u.searchParams.get('w')!==W) swap(a.href); return; } const lv=q=>q.has('settings')||q.has('stats')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
+    if(u.search===location.search&&u.hash) return; e.preventDefault(); if(PG==='work'&&wide()&&u.searchParams.has('w')&&!u.searchParams.has('raw')){ if(u.searchParams.get('w')!==W) swap(a.href); return; } const lv=q=>q.has('settings')||q.has('stats')||q.has('folio')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
   document.addEventListener('keydown',e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey) return; if(t.matches('input:not([type=range]),textarea,select,[contenteditable]')){ if(e.key==='Escape') t.blur(); return; }
     if(e.key==='Escape'||e.key==='-') back(); else if(e.key==='+'||e.key==='=') deep();
     else if(PG==='index'&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ const l=rows(), i=l.indexOf(row); e.preventDefault(); show(l[Math.max(0,Math.min(l.length-1,i+(e.key==='ArrowDown'?1:-1)))],1); }
@@ -2375,7 +2453,7 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
     let out=''; for(let n=0;n<P.length;){ const a=P[n].a; let t=''; while(n<P.length&&P[n].a===a) t+=mark(P[n++]); const w=t.match(/^(\s*)([\s\S]*?)(\s*)$/); out+= a&&w[2]? w[1]+'['+w[2].replace(/[\[\]]/g,'')+']('+a+')'+w[3] : t; }
     return out.replace(/\n$/,''); };
   const native=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
-  document.querySelectorAll('#texts .fld:is([data-h=TEXT],[data-h=QUOTE],[data-h=CREDITS],[data-h=AWARDS],[data-h=SCREENINGS],[data-h=BROADCASTING]) textarea, #about textarea[name^="ab["]').forEach(t=>{
+  window.cmsRich=t=>{
     const box=document.createElement('div'); box.className='ed'; box.contentEditable='true'; box.spellcheck=true; box.lang=t.lang; box.setAttribute('role','textbox'); box.setAttribute('aria-multiline','true'); box.dataset.ph=t.placeholder;
     const show=()=>{ box.textContent=''; const v=native.get.call(t).replace(/\r\n?/g,'\n'); draw(box,v); if(v.endsWith('\n')) box.append(document.createElement('br')); };
     Object.defineProperty(t,'value',{configurable:true,get:()=>native.get.call(t),set:v=>{ native.set.call(t,v); show(); }});
@@ -2393,7 +2471,8 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
     box.addEventListener('drop',e=>e.preventDefault());
     const bar=document.createElement('div'); bar.className='tb';
     [['b','B'],['i','I'],['k','<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>']].forEach(([k,h])=>{ const x=document.createElement('button'); x.type='button'; x.innerHTML=h; x.title=L[k]; x.setAttribute('aria-label',L[k]); x.onmousedown=e=>e.preventDefault(); x.onclick=()=>act(k); bar.appendChild(x); });
-    show(); t.style.display='none'; t.before(bar,box); }); })();</script>
+    show(); t.style.display='none'; t.before(bar,box); };
+  document.querySelectorAll('#texts .fld:is([data-h=TEXT],[data-h=QUOTE],[data-h=CREDITS],[data-h=AWARDS],[data-h=SCREENINGS],[data-h=BROADCASTING]) textarea, #about textarea[name^="ab["]').forEach(cmsRich); })();</script>
 
 <script>/* the fields of a work save by themselves: at once when a field is left, or after a pause in the typing. Undo, at the top, puts back what the last save replaced (every save of the CMS, not only the fields) */
 (()=>{ const T=<?= json_encode(['ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'no' => tr('Not saved', 'Pas enregistré', '')], JSON_UNESCAPED_UNICODE) ?>, st=document.getElementById('autos'), un=document.getElementById('undo'); let tm=0, hide=0, q=Promise.resolve();
