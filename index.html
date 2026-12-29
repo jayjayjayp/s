@@ -344,12 +344,12 @@ body.portrait[data-level="reel"] #pm .minus{transform:translate(calc(-50% - 72px
 body.stack .tile{display:block;width:var(--tw)} body.stack .tile .fr{width:100%;opacity:.8;transition:opacity .9s ease}
 body.stack .tile .fr video,body.stack .tile:hover .fr video{filter:grayscale(1)}
 body.stack .tile.foc .fr{opacity:1;transition:opacity .45s ease} body.stack .tile.foc .fr video{filter:none;transition:opacity .6s,filter .45s ease}
-/* the whole picture (16:9) from edge to edge, where the reel only shows an upright cut of it; the caption under them on one line: the title, then as much of the type and the place as fits (fitCaps) */
-body.stack .tile .cap{box-sizing:border-box;width:100%;padding:8px var(--m) 0;display:flex;align-items:baseline;gap:.8em;white-space:nowrap;overflow:hidden;opacity:.6;transition:opacity .45s ease} body.stack .tile.foc .cap{opacity:1}
-body.stack .tile .cap i{margin:0;opacity:0;transition:opacity .5s ease} body.stack .tile.foc .cap i{opacity:.72;transition:opacity 1s ease .2s}
-body.stack .tile .cap i span{display:inline!important} body.stack .tile .cap i.both span+span:before{content:", "}
-body.stack .tile .cap i.last span:not(:last-child),body.stack .tile .cap i.first span:not(:first-child),body.stack .tile .cap i.none{display:none!important}
-body.stack #rail{gap:16px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)}
+/* the whole picture (16:9) from edge to edge, where the reel only shows an upright cut of it. Under it, close, the title, then the type and the place in grey, same size;
+   a wide black before the next picture, so each title is plainly its picture's; away from the middle, the words nearly go (JJ, 29/12) */
+body.stack .tile .cap{box-sizing:border-box;width:100%;padding:7px var(--m) 0;line-height:1.3;opacity:.28;transition:opacity .45s ease} body.stack .tile.foc .cap{opacity:1}
+body.stack .tile .cap i{margin:1px 0 0;line-height:1.3;opacity:.55}
+body.stack .tile .cap i span{display:inline!important} body.stack .tile .cap i span+span:not(.yr):before{content:", "}
+body.stack #rail{gap:40px;padding:calc(var(--hh) + 48px) 0 calc(var(--vh)/2 - var(--tw)*9/32)}
 body[data-level="page"] #pm .plus{opacity:0;transform:translate(-50%,-50%) scale(.2);pointer-events:none}
 @media (prefers-reduced-motion:reduce){:root{--dur:1ms}}
 strong{font-weight:700} a.rl{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
@@ -661,10 +661,7 @@ let pmRaf=0;
 function stripPm(){ cancelAnimationFrame(pmRaf); if(level!=='strip'){ pm.style.left=pm.style.top=''; return; } pmRaf=requestAnimationFrame(()=>{ const t=stripFocus(); if(!t) return; const r=$('.fr',t).getBoundingClientRect(); pm.style.left=(r.left+r.width/2)+'px'; pm.style.top=(r.top+r.height/2)+'px'; }); }
 stripEl.addEventListener('scroll',stripPm,{passive:true}); addEventListener('resize',stripPm);
 stripEl.addEventListener('mousemove',e=>{ pm.classList.toggle('near',Math.hypot(e.clientX-parseFloat(pm.style.left),e.clientY-parseFloat(pm.style.top))<30); },{passive:true}); stripEl.addEventListener('mouseleave',()=>pm.classList.remove('near'));
-function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug)||(tx(w,'subtitle')||'').split(' · ')[0];   /* a work without a clip: its type */ $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); const y=yearOf(w); if(sub||y){ const i=el('i'); putSub(i,sub); if(y){ const s=el('span','yr'); s.style.display='block'; s.textContent=y; i.appendChild(s); } $('.cap',a).appendChild(i); } }); fitCaps(); }
-/* phone: the caption holds on one line without being cut: type and place, or the place alone, or the type alone, or only the title */
-function fitCaps(){ if(!stack) return; $$('.tile .cap',rail).forEach(c=>{ const ct=$('.ct',c), i=$('i',c), fits=()=>c.scrollWidth<=c.clientWidth;
-  if(i) for(const k of ['both','last','first','none']){ i.className=k; if(fits()) break; } }); }
+function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug)||(tx(w,'subtitle')||'').split(' · ')[0];   /* a work without a clip: its type */ $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); const y=yearOf(w); if(sub||y){ const i=el('i'); putSub(i,sub); if(y){ const s=el('span','yr'); s.style.display='block'; s.textContent=y; i.appendChild(s); } $('.cap',a).appendChild(i); } }); }
 const tileOf=slug=>$(`.tile[data-slug="${CSS.escape(slug)}"]`,rail);
 function frameRect(slug){ const t=tileOf(slug); return t? $('.fr',t).getBoundingClientRect() : {left:VW/2,top:VH/2,width:1,height:1}; }
 function centreStrip(slug){ const t=tileOf(slug); if(!t) return; const f=$('.fr',t);
