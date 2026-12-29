@@ -134,12 +134,12 @@ body:not(.stack) .tile .cap i{opacity:.72}
 body:not(.stack) .tile .cap i span{opacity:0;transition:opacity .5s ease}
 body:not(.stack) .tile:hover .cap .ct,body:not(.stack) .tile.here .cap .ct{opacity:1}
 body:not(.stack) .tile:hover .cap i span,body:not(.stack) .tile.here .cap i span{opacity:1}
-/* type, then place, then year: one line after the other, all there within half a second (slower, a first pass of the hand showed nothing) */
-body:not(.stack) .tile:hover .cap i span:nth-child(1){transition:opacity .3s ease-out}
-body:not(.stack) .tile:hover .cap i span:nth-child(2){transition:opacity .3s ease-out .08s}
+/* type, then place: one line after the other, slowly, once the title has lit */
+body:not(.stack) .tile:hover .cap i span:nth-child(1){transition:opacity 1s ease .15s}
+body:not(.stack) .tile:hover .cap i span:nth-child(2){transition:opacity 1s ease .55s}
 body:not(.stack) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
 body:not(.stack) .tile.here:not(:hover) .cap i span.yr{opacity:0}
-body:not(.stack) .tile:hover .cap i span.yr{opacity:1;transition:opacity .3s ease-out .16s}
+body:not(.stack) .tile:hover .cap i span.yr{opacity:1;transition:opacity 1s ease .95s}
 body:not(.stack) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 }
 .tile:hover .cap{opacity:1}
@@ -329,6 +329,8 @@ body:not(.portrait)[data-level="reel"] #pm:has(.minus:hover) .plus svg{width:30p
 #pm line{stroke:#fff;stroke-width:var(--px);vector-effect:non-scaling-stroke;shape-rendering:crispEdges} #pm svg{filter:drop-shadow(0 0 2px rgba(0,0,0,.28))}
 body.light #pm line{stroke:var(--ink)} body.light .ttl .sp .watch{color:var(--ink)}
 body[data-level="strip"] #pm{transition:opacity .4s} body[data-level="strip"] #pm .minus{opacity:0;pointer-events:none}
+/* with a mouse, the + of Selected works lets the hand through to the frame under it: its words stay, and a click opens it as before; it still grows when the hand is on it */
+@media (hover:hover){ body[data-level="strip"]:not(.stack) #pm .plus{pointer-events:none} body[data-level="strip"]:not(.stack):not(.portrait) #pm.near .plus svg{width:64px;height:64px} }
 /* phone: on the reel, just under the title, which holds the centre; on a page, at the centre. Hairlines of 1px, nothing behind them; on a page they invert what is under them, so they show on light pictures too */
 body.portrait[data-level="page"] #pm{mix-blend-mode:difference} body.portrait[data-level="page"] #pm line{stroke:#fff}
 /* phone: the − + never leave the exact middle of the screen, always under the same thumb; the titles stand above them */
@@ -655,6 +657,7 @@ const stripFocus=()=>{ const ts=$$('.tile',rail); if(!ts.length) return null; if
 let pmRaf=0;
 function stripPm(){ cancelAnimationFrame(pmRaf); if(level!=='strip'){ pm.style.left=pm.style.top=''; return; } pmRaf=requestAnimationFrame(()=>{ const t=stripFocus(); if(!t) return; const r=$('.fr',t).getBoundingClientRect(); pm.style.left=(r.left+r.width/2)+'px'; pm.style.top=(r.top+r.height/2)+'px'; }); }
 stripEl.addEventListener('scroll',stripPm,{passive:true}); addEventListener('resize',stripPm);
+stripEl.addEventListener('mousemove',e=>{ pm.classList.toggle('near',Math.hypot(e.clientX-parseFloat(pm.style.left),e.clientY-parseFloat(pm.style.top))<30); },{passive:true}); stripEl.addEventListener('mouseleave',()=>pm.classList.remove('near'));
 function stripText(){ $$('.tile',rail).forEach(a=>{ const w=WK[a.dataset.slug], sub=subOf(a.dataset.slug)||(tx(w,'subtitle')||'').split(' · ')[0];   /* a work without a clip: its type */ $('.cap',a).innerHTML=''; const ct=el('span','ct'); ct.textContent=tx(w,'title'); $('.cap',a).append(ct); const y=yearOf(w); if(sub||y){ const i=el('i'); putSub(i,sub); if(y){ const s=el('span','yr'); s.style.display='block'; s.textContent=y; i.appendChild(s); } $('.cap',a).appendChild(i); } }); fitCaps(); }
 /* phone: the caption holds on one line without being cut: type and place, or the place alone, or the type alone, or only the title */
 function fitCaps(){ if(!stack) return; $$('.tile .cap',rail).forEach(c=>{ const ct=$('.ct',c), i=$('i',c), fits=()=>c.scrollWidth<=c.clientWidth;
