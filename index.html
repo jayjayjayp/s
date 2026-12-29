@@ -134,12 +134,12 @@ body:not(.stack) .tile .cap i{opacity:.72}
 body:not(.stack) .tile .cap i span{opacity:0;transition:opacity .5s ease}
 body:not(.stack) .tile:hover .cap .ct,body:not(.stack) .tile.here .cap .ct{opacity:1}
 body:not(.stack) .tile:hover .cap i span,body:not(.stack) .tile.here .cap i span{opacity:1}
-/* type, then place: one line after the other, slowly, once the title has lit */
-body:not(.stack) .tile:hover .cap i span:nth-child(1){transition:opacity 1s ease .15s}
-body:not(.stack) .tile:hover .cap i span:nth-child(2){transition:opacity 1s ease .55s}
+/* type, then place, then year: one line after the other, all there within half a second (slower, a first pass of the hand showed nothing) */
+body:not(.stack) .tile:hover .cap i span:nth-child(1){transition:opacity .3s ease-out}
+body:not(.stack) .tile:hover .cap i span:nth-child(2){transition:opacity .3s ease-out .08s}
 body:not(.stack) #rail:hover .tile.here:not(:hover) .cap i span{opacity:0}
 body:not(.stack) .tile.here:not(:hover) .cap i span.yr{opacity:0}
-body:not(.stack) .tile:hover .cap i span.yr{opacity:1;transition:opacity 1s ease .95s}
+body:not(.stack) .tile:hover .cap i span.yr{opacity:1;transition:opacity .3s ease-out .16s}
 body:not(.stack) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 }
 .tile:hover .cap{opacity:1}
@@ -620,7 +620,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
         else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t0; }catch(e){} },{once:true}); v.src=STREAM+pp[2]+'/720p/video.m3u8'; }
         if(v._want) v.play().catch(()=>{}); }); };
       v.dataset.src=''; fr.appendChild(v);
-      if(HOV){ a.addEventListener('mouseenter',()=>{ if(level!=='strip'||stack) return; v._want=1; v._go(); v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!stack){ v._want=0; v.pause(); } }); } }
+      if(HOV){ const run=()=>{ if(level!=='strip'||stack) return; v._want=1; v._go(); v.play().catch(()=>{}); }; a.addEventListener('mouseenter',run); a.addEventListener('mousemove',()=>{ if(!v._want) run(); });   /* a hand already there when the strip arrives: its first move is enough */ a.addEventListener('mouseleave',()=>{ if(!stack){ v._want=0; v.pause(); } }); } }
     else if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
       const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
