@@ -23,7 +23,14 @@
     },
     "img": {
         "song-of-the-stones": {
-            "src": "img/_t/1600/song-of-the-stones/jean-julien-pous--song-of-the-stones--9a.jpg"
+            "src": "img/_t/1600/song-of-the-stones/jean-julien-pous--song-of-the-stones--9a.jpg",
+            "box": [
+                0,
+                207.8,
+                906.8,
+                359.2
+            ],
+            "py": 66.9
         },
         "soil-water-hand": {
             "src": "img/_t/1600/soil-water-hand/jean-julien-pous--soil-water-hand--5a.jpg"
