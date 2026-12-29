@@ -968,6 +968,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
     if(c.dataset.crop&&!clip){ const [x0,x1]=c.dataset.crop.split(',').map(Number), pw=x1-x0; let W,H; if(w/h>pw*R){ W=w/pw; H=W/R; } else { H=h; W=h*R; }
       Object.assign(m.style,{left:Math.round(mid(w/2-sx*W,w-x1*W,-x0*W))+'px',top:Math.round(mid(h/2-sy*H,h-H,0))+'px',width:Math.round(W)+'px',height:Math.round(H)+'px'}); }
     else { const v=(w/h)/R, at=(s,v)=>v<.999? (mid(s-v/2,0,1-v)/(1-v)*100).toFixed(2) : 50; m.style.objectFit=''; m.style.objectPosition=at(sx,v)+'% '+at(sy,1/v)+'%'; } }
+  else if(!c.dataset.aff&&!c.dataset.crop&&!clip&&Math.abs(w/h-1)<.08){ m.style.objectFit=''; m.style.objectPosition='50% 50%'; }   /* no square chosen: cut in the middle, exactly what the CMS shows (JJ, 29/12) */
   if(portrait&&c.dataset.sm&&c.dataset.px&&!clip&&!c.dataset.reel&&!c.dataset.aff){   /* an upright phone: a small square shows a detail at almost the picture's own size (JJ, December 26), around its subject */
     const d=Math.max(1,devicePixelRatio||1), R=+c.dataset.ir||+c.dataset.r||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
     const full=(cr? +c.dataset.px/(cr[1]-cr[0]) : +c.dataset.px)/d*.9, H=full/R, x0=cr?cr[0]:0, x1=cr?cr[1]:1, seg=(x1-x0)*full;
@@ -988,7 +989,7 @@ function cellSrc(c){ const u=c.dataset.u; if(!c.dataset.sizes) return pvw(u); co
   return sized(c.dataset.fn,c.dataset.sizes.split(',').map(Number),shown,c.dataset.a,c.dataset.nb)||u; }
 /* where to hold a picture in its square: on its subject, not on its middle. If the subject is taller than the square, its top stays in view */
 function aim([x0,y0,x1,y1],R,w,h){ const one=(a,b,v)=>{ if(v>=.999) return 50; const c=(a+b)/2;
-    let s= b-a<=v ? c-v/2 : a-.06*v; s=Math.max(0,Math.min(1-v,s)); return +(s/(1-v)*100).toFixed(1); };
+    const s=Math.max(0,Math.min(1-v,c-v/2));   /* its middle in the middle, even when the subject is wider than the frame (JJ, 29/12) */ return +(s/(1-v)*100).toFixed(1); };
   return w/h<R ? one(x0,x1,(w/h)/R)+'% 50%' : '50% '+one(y0,y1,(h/w)*R)+'%'; }
 const vidObs=new IntersectionObserver(es=>es.forEach(e=>{ e.isIntersecting? e.target.play().catch(()=>{}) : e.target.pause(); }),{threshold:0.15});
 let cellObs=null;
