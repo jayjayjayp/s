@@ -19,6 +19,8 @@
   /* who said it stands right under the words quoted */
   const lines = (a, cls) => a.map((t, i) => `<p${cls ? ` class="${cls}${i && /^\*.*\*$/.test(a[i - 1]) && t.length < 120 && !/^\*/.test(t) ? ' by' : ''}"` : ''}>${rich(t) || '&nbsp;'}</p>`).join('');
   const at = (x, y, w, inner, cls) => `<div class="bx ${cls || ''}" style="left:${x}pt;top:${y}pt;width:${w}pt">${inner}</div>`;
+  /* a piece of text that the CMS lets one rewrite on the page itself: the same drawing, its owner and its name written on it */
+  const ed = (owner, name, inner, cls) => `<div class="ed${cls ? ' ' + cls : ''}" data-f="${owner}|${name}">${inner}</div>`;
   /* the name big, the year (and "triptych") small; in Korean the Hangul big, the other title small, as in the decks */
   const title = (t, l) => { const m = t.match(/^(.*?)((?:, (?:triptych|triptyque|diptych|diptyque))?\s*\(\d{4}\).*)$/); let h = m ? m[1] : t, r = m ? m[2] : '';
     if (l === 'kr') { const k = h.match(/^(.*[\u3000-\u9fff\uac00-\ud7af》〉])(\s+[A-Za-z].*)$/); if (k) { h = k[1]; r = k[2] + r; } }
@@ -55,7 +57,7 @@
       view: one(pg.view, l) || WORDS[l].view, notes: all(pg.notes, l).join('\n') };
   }
   const partBase = (pt, l) => ({ title: one(pt.title, l), info: all(pt.info, l).join('\n'), text: all(pt.text, l).join('\n') });
-  const frontBase = (f, l) => ({ intro: all(f.intro, l).join('\n'), about: all(f.about, l).join('\n'), about2: all(f.about2, l).join('\n'), quote: all(f.quote, l).join('\n') });
+  const frontBase = (f, l) => ({ intro: all(f.intro, l).join('\n'), about: all(f.about, l).concat(all(f.about2, l)).filter(x => x.trim()).join('\n'), quote: all(f.quote, l).join('\n') });
   const mine = (F, key, l) => (((F.text || {})[key] || {})[l]) || {};
 
   /* the pages, in their order, without the works switched off and with the texts rewritten in the CMS */
@@ -94,18 +96,18 @@
       if (kind === 'work') {
         const L = LAYOUT[p.key] || {}, n = L.left && !((data.site.folio || {}).work || []).includes(p.key) ? L.left : 0, view = viewLine(data, p.view, p.pg.works[0]);
         html = picture(main, p.pg.img, p.img)
-          + at(56.7, 56.9, 389.8, title(p.title, l) + lines(p.info) + (n ? '<p>&nbsp;</p>' + lines(p.text.slice(0, n)) : '') + (L.viewRight ? '' : '<p>&nbsp;</p>' + view))
-          + at(461.1, 56.8, 392, lines(p.text.slice(n), 'gp') + (L.viewRight ? `<div class="vr">${view}</div>` : ''));
+          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (L.viewRight ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)))
+          + at(461.1, 56.8, 392, ed(p.key, 'text', lines(p.text.slice(n), 'gp')) + (L.viewRight ? ed(p.key, 'view', view, 'vr') : ''));
       } else if (kind === 'three') {
-        html = at(56.7, 56.9, 793.7, title(p.title, l) + lines(p.info))
+        html = at(56.7, 56.9, 793.7, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)))
           + p.parts.slice(0, 3).map(({ pt, title: name, info, text }, i) => { const x = 56.7 + i * 270.9;
             return picture(null, pt.cut ? pt.cut[0] : pt.img, null, [x, 138, 252, 141.7])
-              + at(63.4 + i * 270.9, 286.4, 252, `<p class="ti">${rich(name)}</p>` + lines(info) + '<p>&nbsp;</p>' + lines(text) + '<p>&nbsp;</p>' + viewLine(data, one(pt.view, l) || wd.view, pt.slug)); }).join('');
+              + at(63.4 + i * 270.9, 286.4, 252, ed(pt.slug, 'title', `<p class="ti">${rich(name)}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + viewLine(data, one(pt.view, l) || wd.view, pt.slug)); }).join('');
       } else {
         const pics = (p.pg.pictures || []), cut = p.pg.cut || [];
         html = (cut.length ? cut.map(c => c.w >= 99 ? picture(c, null, p.img) : picture(null, c, null, [c.x * W / 100, c.y * H / 100, c.w * W / 100, c.h * H / 100])).join('')
           : (pics[0] ? picture(null, { src: pics[0] }, p.img) : '') + (pics[1] ? picture(null, { src: pics[1] }, null, [461.1, 49, 150, 150]) : ''))
-          + at(56.7, 56.9, 389.8, title(p.title, l) + '<p>&nbsp;</p>' + lines(p.text)) + at(634.6, 63.5, 222, lines(p.notes, 'gp'));
+          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text))) + at(634.6, 63.5, 222, ed(p.key, 'notes', lines(p.notes, 'gp')));
       }
       out.push({ key: p.key, kind, html });
       if (alone) out.push({ key: p.key, kind: 'wide', html: full(alone, null, null) });
@@ -116,10 +118,10 @@
     out.push({ key: 'cv', kind: 'cv' });
     const year = new Date().getFullYear(), F = site.folio || {}, fr = Object.assign(frontBase(f, l), mine(F, 'cover', l), mine(F, 'about', l)), sp = t => t ? String(t).split('\n') : [], cv = cvRows(data, l), [name, intro] = cvIntro(cv.intro);
     out[0].html = at(56.7, 56.9, 389.8, `<p class="ti">${esc(wd.name)}${l === 'kr' ? '<span>  Jean-Julien Pous</span>' : ''}</p><p>${esc(wd.portfolio)} ${year}</p><p>&nbsp;</p>`
-      + lines(sp(fr.intro)) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`);
+      + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`);
     const q = sp(fr.quote);
-    out[1].html = at(56.7, 56.5, 389.8, lines(sp(fr.about).filter(x => x.trim()), 'gp'), 'ab') + at(461.1, 56.5, 392, lines(sp(fr.about2).filter(x => x.trim()), 'gp'), 'ab')
-      + (q.length ? at(467.9, 443.7, 385, lines(q), 'ab') : '');
+    out[1].html = at(56.7, 56.5, 796.4, ed('about', 'about', lines(sp(fr.about).filter(x => x.trim()), 'gp'), 'cols'), 'ab')
+      + at(467.9, 443.7, 385, ed('about', 'quote', lines(q)), 'ab qu');
     out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cvTable(data, l), 'cvl');
     return out;
   }
@@ -132,7 +134,7 @@
   const FONT = "Georgia,Gelasio,'Noto Serif KR','Noto Serif CJK KR',serif";
   const CSS = `.pg{position:relative;width:${W}pt;height:${H}pt;overflow:hidden;background:#fff;color:#000;font:10.5pt/12.7pt ${FONT};word-break:keep-all;font-kerning:normal;text-rendering:geometricPrecision}
 .pg p,.cva p{margin:0;white-space:pre-wrap}.pg a{color:#0097a7;text-decoration:underline}.pg .bx{position:absolute;z-index:2}.pg .ti{font-size:18pt;line-height:21.6pt}.pg .ti span{font-size:10.5pt}
-.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .vr{text-align:center;margin-top:12.7pt}
+.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .cols{height:350pt;column-count:2;column-gap:14.6pt;column-fill:auto}.pg .vr{text-align:center;margin-top:12.7pt}
 .pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg .fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
 .pg .cvl{font-size:9.5pt;line-height:11.4pt}.cvl .cvr{display:grid;grid-template-columns:72pt 40.8pt 175.2pt 1fr}.cvl .cvp+.cvp{margin-top:8pt}.pg .cvl a{color:#0097a7;text-decoration:none}
 .cva{color:#000;background:#fff;font:8.5pt/14.55pt ${FONT};word-break:keep-all}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:3pt 0 14.5pt}

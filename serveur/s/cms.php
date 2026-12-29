@@ -1556,14 +1556,18 @@ function folio_page() { global $LANG;
 <style>.fo-t{display:flex;gap:18px;margin:0 0 16px;align-items:baseline}#fo-pdf{margin-left:auto;font-size:14px}#fo-pdf small{color:#777;margin-left:8px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
 .fo-g[hidden],#fo-c[hidden],#fo-e[hidden]{display:none!important}.fo-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 14px}.fo-p{cursor:pointer;min-width:0}.fo-p[draggable=true]{cursor:grab}.fo-p.drag{opacity:.3}.fo-p.over .fo-v{outline:2px solid #0097a7}
 .fo-v{position:relative;width:100%;aspect-ratio:907.09/566.93;overflow:hidden;background:white;box-shadow:0 0 0 1px #333}.fo-p small{color:#777;font-size:12px}.fo-p.long small::after{content:' ●';color:#ff3b30}
-#fo-e .big{max-width:900px;margin:10px 0}#fo-e .big+.big{max-width:240px}#fo-e .big.mv img{cursor:ns-resize}#fo-e .f{max-width:900px;margin:12px 0}#fo-e .f label{display:flex;gap:10px;align-items:baseline;color:#999;font-size:13px;margin-bottom:3px}
-#fo-e textarea,#fo-e input[type=text]{width:100%;box-sizing:border-box}#fo-e textarea{min-height:110px}#fo-e .pics{display:flex;flex-wrap:wrap;gap:6px;max-width:900px}#fo-e .pics button{all:unset;cursor:pointer;outline:1px solid #333}#fo-e .pics button.on{outline:2px solid #0097a7}#fo-e .pics img{display:block;height:54px}
+.fo-w{position:relative}.fo-w>svg,.fo-s svg{width:26px;height:26px;overflow:visible;transition:width .4s cubic-bezier(.22,.8,.3,1),height .4s cubic-bezier(.22,.8,.3,1),opacity .25s}
+.fo-w>svg path,.fo-s path{stroke-width:1px;vector-effect:non-scaling-stroke;fill:none;shape-rendering:crispEdges}.fo-w>svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}.fo-w>svg path{stroke:white}.fo-v{transition:filter .25s}.fo-p:hover .fo-v{filter:brightness(.5)}
+.fo-p:hover .fo-w>svg{opacity:1;width:40px;height:40px}.fo-s{all:unset;cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;margin-left:-7px}.fo-s path{stroke:#fff}.fo-s:hover svg{width:40px;height:40px}.fo-s:focus-visible{outline:1px solid #888}
+.fo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:18px;position:sticky;top:0;z-index:3;background:#000}.fo-bar .fo-r{font-size:16px;line-height:0;padding:12px 0}.fo-bar .fo-r svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3}.fo-bar label{font-size:13px;color:#999}
+#fo-e .big{max-width:1200px;margin:10px 0}#fo-e .big+.big{max-width:240px}#fo-e .big.mv img{cursor:ns-resize}#fo-e .fo-long{display:block;color:#ff3b30}#fo-e>.f{display:block;margin:12px 0;font-size:13px;color:#999}
+#fo-e .pics{display:flex;flex-wrap:wrap;gap:6px;max-width:900px}#fo-e .pics button{all:unset;cursor:pointer;outline:1px solid #333}#fo-e .pics button.on{outline:2px solid #0097a7}#fo-e .pics img{display:block;height:54px}
 #fo-cv{position:relative;max-width:620px;aspect-ratio:595/842;overflow:hidden;background:white}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,700;1,400&family=Noto+Serif+KR:wght@400;700&display=swap">
 <script src="cms.php?fjs=1"></script>
 <script>addEventListener('DOMContentLoaded',async()=>{
   let L=<?= json_encode($LANG) ?>, cur=null;
-  const K=<?= json_encode(csrf()) ?>, W={en:{wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',zoom:'Zoom',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',zoom:'Zoom',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
+  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',zoom:'Zoom',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',zoom:'Zoom',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
   let T=W[L==='fr'?'fr':'en'];
   const $=id=>document.getElementById(id), G=$('fo-g'), E=$('fo-e'), C=$('fo-c'), st=document.getElementById('autos'), enc=encodeURIComponent, mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!==undefined) e.textContent=x; return e; };
   if(!window.Folio){ G.textContent=T.no; return; } G.textContent=T.wait;
@@ -1581,6 +1585,7 @@ function folio_page() { global $LANG;
   const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}</style><div class="pg">'+html+'</div>'; r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); return r; };
   const long=async r=>{ await Promise.all([...r.querySelectorAll('img')].map(i=>i.complete?0:new Promise(ok=>{ i.addEventListener('load',ok); i.addEventListener('error',ok); })));
     const pg=r.querySelector('.pg'); if(!pg) return false; const a=pg.getBoundingClientRect(), s=a.height/PH, P=[...pg.querySelectorAll('.fw')].map(i=>i.getBoundingClientRect());
+    const c=pg.querySelector('.cols'), Q=pg.querySelector('.qu'); if(c){ const qq=Q&&Q.getBoundingClientRect(); if(c.scrollWidth>c.clientWidth+2||qq&&[...c.querySelectorAll('p')].some(p=>[...p.getClientRects()].some(x=>x.bottom>qq.top+2&&x.right>qq.left&&x.left<qq.right))) return true; }
     return [...pg.querySelectorAll('.bx')].some(b=>{ const q=b.getBoundingClientRect(); return q.bottom>a.bottom+1||P.some(p=>q.bottom>p.top+7*s&&q.top<p.bottom&&q.right>p.left&&q.left<p.right); }); };
   /* saved by itself */
   let tm=0, q=Promise.resolve(), dirty=false;
@@ -1592,7 +1597,7 @@ function folio_page() { global $LANG;
   /* every page, small */
   let dragged=null;
   const grid=()=>{ const P=Folio.pages(D,L); G.textContent=''; const seen={};
-    P.forEach((p,n)=>{ const c=mk('div','fo-p'), v=mk('div','fo-v'), no=mk('small','',String(n+1)); c.append(v,no); G.append(c); const r=draw(v,p.html); long(r).then(x=>{ if(x){ c.classList.add('long'); no.title=T.long; } });
+    P.forEach((p,n)=>{ const c=mk('div','fo-p'), v=mk('div','fo-v'), no=mk('small','',String(n+1)), w=mk('div','fo-w'); w.append(v); w.insertAdjacentHTML('beforeend',sign(1)); c.append(w,no); G.append(c); const r=draw(v,p.html); long(r).then(x=>{ if(x){ c.classList.add('long'); no.title=T.long; } });
       c.onclick=()=>p.key==='cv'? tab('cv') : open(p.key);
       if(MOVES(p.key)&&!seen[p.key]){ seen[p.key]=1; c.draggable=true;
         c.ondragstart=e=>{ dragged=p.key; c.classList.add('drag'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',p.key); }; c.ondragend=()=>{ dragged=null; c.classList.remove('drag'); };
@@ -1602,37 +1607,61 @@ function folio_page() { global $LANG;
   /* one page, large, with its words and its picture */
   const mine=(key)=>((F.text[key]=F.text[key]||{})[L]=F.text[key][L]||{});
   const tidy=()=>{ Object.keys(F.text).forEach(k=>{ Object.keys(F.text[k]).forEach(l=>{ if(!Object.keys(F.text[k][l]).length) delete F.text[k][l]; }); if(!Object.keys(F.text[k]).length) delete F.text[k]; }); };
+  /* the site's two signs: − goes back, + goes in */
+  const sign=plus=>'<svg viewBox="-1 -1 2 2" aria-hidden="true"><path d="M-1 0H1'+(plus?'M0 -1V1':'')+'"/></svg>';
+  /* what is written in a zone of the page, back into the plain text it came from: one line per paragraph, **bold**, *italic*, [word](address) */
+  const ser=(el,links)=>{ const out=[]; let cur=''; const flush=()=>{ out.push(cur); cur=''; };
+    const inner=n=>{ let t=''; n.childNodes.forEach(c=>{ t+=c.nodeType===3? c.data : c.nodeName==='BR'? '' : mark(c,inner(c)); }); return t; };
+    const mark=(c,t)=>{ if(!t.trim()) return t; const href=c.getAttribute('href')||''; if(c.nodeName==='A') return links&&/^(https?:|mailto:)/.test(href)? '['+t+']('+href+')' : t;
+      if(/^(B|STRONG)$/.test(c.nodeName)) return '**'+t+'**'; if(/^(I|EM)$/.test(c.nodeName)) return '*'+t+'*'; return t; };
+    const walk=n=>n.childNodes.forEach(c=>{ if(c.nodeType===3){ cur+=c.data; return; } if(c.nodeName==='BR'){ if(c.nextSibling) flush(); return; }
+      if(/^(P|DIV|LI)$/.test(c.nodeName)){ if(cur) flush(); walk(c); flush(); return; } cur+=mark(c,inner(c)); });
+    walk(el); if(cur) flush();
+    return out.join('\n').split('\n').map(x=>x.trim()? x.replace(/\s+$/,'') : '').join('\n').replace(/\n+$/,''); };
   const open=key=>{ cur=key; G.hidden=true; E.hidden=false; E.textContent=''; const site=D.site.portfolio, pg=site.pages.find(p=>((p.works||[])[0]||'research')===key);
-    const back=mk('button','fo-x','←'); back.type='button'; back.onclick=()=>{ send(); E.hidden=true; G.hidden=false; grid(); }; E.append(back);
-    const views=mk('div'); E.append(views); let t0=0;
-    const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===key); while(views.children.length>P.length) views.lastChild.remove(); P.forEach((p,i)=>{ let h=views.children[i]; if(!h){ h=mk('div','big'); h.append(mk('div','fo-v'),mk('small')); views.append(h); } const r=draw(h.firstChild,p.html,true); long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; h.lastChild.style.color='#ff3b30'; }); if(!i&&pg&&!pg.parts?.length) move(h); }); };
+    const bar=mk('div','fo-bar'), back=mk('button','fo-s'); back.type='button'; back.innerHTML=sign(0); back.onclick=()=>{ send(); E.hidden=true; G.hidden=false; grid(); }; bar.append(back); E.append(bar);
+    const views=mk('div'); E.append(views); let t0=0, at=null;
+    const work=()=>F.work.includes(key);
+    /* what a zone says when nothing was rewritten */
+    const dflt=(owner,n)=>{ let v; if(key==='cover'||key==='about') v=Folio.frontBase(site.front,L)[n];
+      else if(owner===key) v=Folio.base(D,pg,L,work())[n]; else v=Folio.partBase(pg.parts.find(p=>p.slug===owner),L)[n];
+      v=String(v||''); return n==='text'? v.split('\n').filter(x=>x.trim()).join('\n') : v; };
+    const changed=()=>at&&(F.text[at[0]]||{})[L]?.[at[1]]!==undefined;
+    /* bold, italic, link, and back to the original for the zone being written */
+    const tool=(html,title,run)=>{ const b=mk('button','fo-r'); b.type='button'; b.innerHTML=html; b.title=title; b.onmousedown=e=>e.preventDefault(); b.onclick=run; bar.append(b); return b; };
+    const cmd=(c,v)=>{ document.execCommand('styleWithCSS',false,false); document.execCommand(c,false,v); };
+    tool('<b>B</b>','Ctrl+B',()=>cmd('bold')); tool('<i>I</i>','Ctrl+I',()=>cmd('italic'));
+    tool('<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',T.link,()=>{ const u=prompt(T.link,'https://'); if(u&&/^(https?:\/\/|mailto:)[^\s)]+$/.test(u)&&u!=='https://') cmd('createLink',u); });
+    const un=tool('↺',T.undo,()=>{ if(!at) return; delete mine(at[0])[at[1]]; tidy(); save(); un.hidden=true; show(); }); un.hidden=true;
+    const check=(h,r)=>long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; });
+    const wire=(h,r)=>{ r.querySelectorAll('.ed').forEach(z=>{ const id=z.dataset.f.split('|'), single=id[1]==='title'||id[1]==='view';
+      z.contentEditable='true'; z.spellcheck=false; z.lang=L==='kr'?'ko':L;
+      z.onfocus=()=>{ at=id; un.hidden=!changed(); };
+      z.onpaste=e=>{ e.preventDefault(); const t=e.clipboardData.getData('text/plain'); document.execCommand('insertText',false,single? t.replace(/\s+/g,' ') : t); };
+      z.onkeydown=e=>{ if(single&&e.key==='Enter') e.preventDefault(); };
+      z.oninput=()=>{ let v=[...r.querySelectorAll('.ed[data-f="'+z.dataset.f+'"]')].map(x=>ser(x,!single)).filter((x,i,a)=>x||a.length===1).join('\n');
+        if(id[1]==='text'||id[1]==='about') v=v.split('\n').filter(x=>x.trim()).join('\n');
+        const m=mine(id[0]); if(v===dflt(...id)) delete m[id[1]]; else m[id[1]]=v; tidy(); save(); un.hidden=!changed(); check(h,r); }; });
+      r.addEventListener('click',e=>{ if(e.target.closest('a')) e.preventDefault(); }); };
+    const EDIT='<style>.ed{outline:1px solid transparent;outline-offset:3px;min-height:12.7pt;cursor:text}.ed:hover{outline-color:#0097a755}.ed:focus{outline-color:#0097a7}.pg a{pointer-events:auto;cursor:text}</style>';
+    const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===key); while(views.children.length>P.length) views.lastChild.remove(); P.forEach((p,i)=>{ let h=views.children[i]; if(!h){ h=mk('div','big'); const v=mk('div','fo-v'); v.setAttribute('contenteditable','false'); h.append(v,mk('small','fo-long')); views.append(h); }
+      const r=draw(h.firstChild,EDIT+p.html,true); wire(h,r); check(h,r); if(!i&&pg&&!pg.parts?.length) move(h); }); };
     const later=()=>{ clearTimeout(t0); t0=setTimeout(show,250); };
     const move=h=>{ const v=h.firstChild, r=v.shadowRoot, im=r.querySelector('.fw'); if(!im) return; h.classList.add('mv'); const el=im.tagName==='IMG'? im : im.querySelector('img'); el.style.cursor='ns-resize';
       im.onpointerdown=e=>{ e.preventDefault(); const set=F.img[key]=F.img[key]||{}, y0=set.y||0, s=v.clientWidth/PW*4/3, from=e.clientY; let y=y0; im.setPointerCapture(e.pointerId);
         im.onpointermove=ev=>{ y=Math.max(-600,Math.min(600,y0+(ev.clientY-from)/s)); if(im.tagName==='IMG') im.style.bottom=(-y)+'pt'; else el.style.objectPosition='50% '+Math.max(0,Math.min(100,50-y/2))+'%'; };
         im.onpointerup=()=>{ im.onpointermove=im.onpointerup=null; if(im.tagName!=='IMG') y=Math.max(-100,Math.min(100,y)); set.y=Math.round(y*10)/10; if(!set.y&&!set.src&&!set.z) delete F.img[key]; save(); later(); }; }; };
-    const field=(owner,n,dflt,label,area)=>{ const box=mk('div','f'), lab=mk('label','',label), t=mk(area?'textarea':'input'), un=mk('button','fo-r','↺'); un.type='button'; un.title=T.undo; if(!area) t.type='text'; t.lang=L==='kr'?'ko':L;
-      const cur=()=>(F.text[owner]||{})[L]?.[n]; t.value=cur()!==undefined? cur() : dflt(); un.hidden=cur()===undefined; lab.append(un); box.append(lab,t); E.append(box); if(area&&window.cmsRich) cmsRich(t);
-      t.addEventListener('input',()=>{ const m=mine(owner); if(t.value===dflt()) delete m[n]; else m[n]=t.value; un.hidden=m[n]===undefined; tidy(); save(); later(); });
-      un.onclick=()=>{ delete mine(owner)[n]; tidy(); t.value=dflt(); un.hidden=true; save(); later(); }; return {t,un}; };
-    if(key==='cover') field('cover','intro',()=>Folio.frontBase(site.front,L).intro,T.intro,1);
-    else if(key==='about') ['about','about2','quote'].forEach(n=>field('about',n,()=>Folio.frontBase(site.front,L)[n],T[n],1));
-    else if(pg){ const work=()=>F.work.includes(key), base=()=>Folio.base(D,pg,L,work()), three=pg.parts&&pg.parts.length;
-      field(key,'title',()=>base().title,T.title); field(key,'info',()=>base().info,T.info,1);
-      if(three) pg.parts.forEach(pt=>['title','info','text'].forEach(n=>field(pt.slug,n,()=>Folio.partBase(pt,L)[n],(Folio.partBase(pt,L).title||pt.slug)+' · '+T[n],n!=='title')));
-      else { let tx;
-        if(pg.works&&Object.keys(pg.text||{}).length&&(D.works[pg.works[0]]||{})['text-'+L]){ const lab=mk('label','f'), c=mk('input'); c.type='checkbox'; c.checked=work(); lab.append(c,' '+T.own); E.append(lab);
-          c.onchange=()=>{ F.work=F.work.filter(x=>x!==key); if(c.checked) F.work.push(key); delete mine(key).text; tidy(); tx.t.value=base().text; tx.un.hidden=true; save(); later(); }; }
-        tx=field(key,'text',()=>base().text,T.text,1);
-        if(pg.kind==='research') field(key,'notes',()=>base().notes,T.notes,1); else field(key,'view',()=>base().view,T.view);
-        /* the picture: the one of the deck, or another of the work */
-        const w=pg.works&&D.works[pg.works[0]]; if(w&&(w.pictures||[]).length){ const zl=mk('label','f',T.zoom+' '), z=mk('input'); z.type='range'; z.min=1; z.max=2; z.step=.01; z.value=F.img[key]?.z||1; zl.append(z); views.after(zl);
-          const strip=mk('div','pics'); views.after(strip); const set=()=>F.img[key]=F.img[key]||{}, clean=()=>{ const s=F.img[key]; if(s&&!s.src&&!s.y&&!(s.z>1)) delete F.img[key]; };
-          const mark=()=>strip.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===(F.img[key]?.src||'')));
-          const pick=(src,thumb)=>{ const b=mk('button'); b.type='button'; b.dataset.src=src; const i=mk('img'); i.loading='lazy'; i.alt=''; i.src=thumb; b.append(i); strip.append(b); b.onclick=()=>{ const s=set(); if(src) s.src=src; else delete s.src; delete s.y; clean(); mark(); save(); later(); }; };
-          const first=(pg.cut||[]).find(c=>!c.alone)||pg.img; if(first){ RW=480; pick('',Folio.res(first.src)); }
-          w.pictures.forEach(p=>{ const s=(p.sizes||[]).slice().sort((a,b)=>a-b); if(!s.length) return; const stem=w.dir+p.file.replace(/\.\w+$/,''), ext=p.a?'.png':'.jpg'; pick('img/_t/'+(s.includes(2400)?2400:s[s.length-1])+'/'+stem+ext,'img/_t/'+s[0]+'/'+stem+ext); });
-          mark(); z.oninput=()=>{ const s=set(); s.z=+z.value; if(s.z<=1) delete s.z; clean(); save(); later(); }; } } }
+    if(pg&&!(pg.parts&&pg.parts.length)){
+      if(pg.works&&Object.keys(pg.text||{}).length&&(D.works[pg.works[0]]||{})['text-'+L]){ const lab=mk('label','f'), c=mk('input'); c.type='checkbox'; c.checked=work(); lab.append(c,' '+T.own); bar.append(lab);
+        c.onchange=()=>{ F.work=F.work.filter(x=>x!==key); if(c.checked) F.work.push(key); delete mine(key).text; tidy(); save(); show(); }; }
+      /* the picture: the one of the deck, or another of the work */
+      const w=pg.works&&D.works[pg.works[0]]; if(w&&(w.pictures||[]).length){ const zl=mk('label','f',T.zoom+' '), z=mk('input'); z.type='range'; z.min=1; z.max=2; z.step=.01; z.value=F.img[key]?.z||1; zl.append(z); views.after(zl);
+        const strip=mk('div','pics'); views.after(strip); const set=()=>F.img[key]=F.img[key]||{}, clean=()=>{ const s=F.img[key]; if(s&&!s.src&&!s.y&&!(s.z>1)) delete F.img[key]; };
+        const mark=()=>strip.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===(F.img[key]?.src||'')));
+        const pick=(src,thumb)=>{ const b=mk('button'); b.type='button'; b.dataset.src=src; const i=mk('img'); i.loading='lazy'; i.alt=''; i.src=thumb; b.append(i); strip.append(b); b.onclick=()=>{ const s=set(); if(src) s.src=src; else delete s.src; delete s.y; clean(); mark(); save(); later(); }; };
+        const first=(pg.cut||[]).find(c=>!c.alone)||pg.img; if(first){ RW=480; pick('',Folio.res(first.src)); }
+        w.pictures.forEach(p=>{ const s=(p.sizes||[]).slice().sort((a,b)=>a-b); if(!s.length) return; const stem=w.dir+p.file.replace(/\.\w+$/,''), ext=p.a?'.png':'.jpg'; pick('img/_t/'+(s.includes(2400)?2400:s[s.length-1])+'/'+stem+ext,'img/_t/'+s[0]+'/'+stem+ext); });
+        mark(); z.oninput=()=>{ const s=set(); s.z=+z.value; if(s.z<=1) delete s.z; clean(); save(); later(); }; } }
     show(); };
   const tab=v=>{ document.querySelectorAll('.fo-t button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!E.hidden) send(); E.hidden=true; G.hidden=v!=='p'; C.hidden=v!=='cv';
     if(v==='p') grid(); else { const h=$('fo-cv'), r=h.shadowRoot||h.attachShadow({mode:'open'}), W=595.28*4/3; r.innerHTML='<style>'+Folio.CSS+'.cva{position:absolute;left:0;top:0;width:499.28pt;padding:50pt 48pt;transform-origin:0 0}a{pointer-events:none}</style>'+Folio.cv(D,L); const c=r.querySelector('.cva'), s=()=>c.style.transform='scale('+h.clientWidth/W+')'; s(); if(!h.ro){ h.ro=new ResizeObserver(()=>{ const c=h.shadowRoot.querySelector('.cva'); if(c) c.style.transform='scale('+h.clientWidth/W+')'; }); h.ro.observe(h); } } };
