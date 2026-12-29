@@ -1226,6 +1226,31 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       $msg = folio_put($F, $sha, 'CMS: portfolio'); } else $msg = 'folio ?';
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => !$msg, 'msg' => $msg], JSON_UNESCAPED_UNICODE); exit;
   }
+  if ($a === 'cv') {                              /* the CV edited on its page: the part of cv.txt for one language is written again */
+    $l = strtoupper((string)($_POST['l'] ?? '')); $in = json_decode((string)($_POST['data'] ?? ''), true);
+    $one = fn($v) => trim(str_replace(["\r", "\n", '|'], [' ', ' ', '/'], mb_substr((string)$v, 0, 2000)));
+    [$txt, $sha] = read_file('content/_site/cv.txt'); $msg = 'cv ?';
+    if ($txt !== null && in_array($l, ['FR', 'EN', 'KR'], true) && is_array($in) && $one($in['intro'] ?? '') !== '') {
+      $new = [$l, '', $one($in['intro']), ''];
+      foreach ((array)($in['parts'] ?? []) as $p) { $rows = [];
+        foreach ((array)($p['rows'] ?? []) as $r) { $r = array_map($one, array_pad(array_slice(array_values((array)$r), 0, 3), 3, '')); if (implode('', $r) !== '') $rows[] = trim(implode(' | ', $r)); }
+        $t = $one($p['title'] ?? ''); if (preg_match('/^(FR|EN|KR)$/', $t)) $t .= '.'; if ($t === '' && !$rows) continue; if ($t !== '') $new[] = $t; array_push($new, ...$rows); $new[] = ''; }
+      $lines = preg_split('/\r\n|\n|\r/', $txt); $from = null; $to = count($lines);
+      foreach ($lines as $i => $x) if (preg_match('/^(FR|EN|KR)$/', trim($x))) { if ($from !== null) { $to = $i; break; } if (trim($x) === $l) $from = $i; }
+      if ($from !== null) { $new[] = ''; array_splice($lines, $from, $to - $from, $new); $msg = write_file('content/_site/cv.txt', rtrim(implode("\n", $lines)) . "\n", $sha, 'CMS: CV'); } }
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => !$msg, 'msg' => $msg], JSON_UNESCAPED_UNICODE); exit;
+  }
+  if ($a === 'links') {                           /* every link of the portfolio and the CVs, tried from the server, a few at a time; public web addresses only */
+    $urls = array_slice(array_values(array_unique(array_filter((array)json_decode((string)($_POST['data'] ?? ''), true), fn($u) => is_string($u) && preg_match('#^https?://[^\s]+$#i', $u)))), 0, 150); $out = [];
+    $public = function($u) { $h = (string)parse_url($u, PHP_URL_HOST); $ip = $h === '' ? '' : gethostbyname($h); return (bool)filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE); };
+    session_write_close();
+    foreach (array_chunk($urls, 8) as $some) { $m = curl_multi_init(); $hs = [];
+      foreach ($some as $u) { if (!$public($u)) { $out[$u] = 0; continue; } $c = curl_init($u); curl_setopt_array($c, [CURLOPT_NOBODY => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_TIMEOUT => 12, CURLOPT_RETURNTRANSFER => true,
+          CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'Mozilla/5.0 (link check, jjpo.us)']); curl_multi_add_handle($m, $c); $hs[$u] = $c; }
+      do { curl_multi_exec($m, $run); if ($run) curl_multi_select($m, 1); } while ($run);
+      foreach ($hs as $u => $c) { $out[$u] = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE); curl_multi_remove_handle($m, $c); curl_close($c); } curl_multi_close($m); }
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok' => true, 'codes' => (object)$out]); exit;
+  }
   if (in_array($a, ['index', 'reel', 'order'], true)) {   /* the two words of the list: Index (in the list of the works, INDEX) and Reel, each on its own; and the place in the index.
      The reel plays the index, and REEL ONLY (in the reel without the index), but not REEL OFF (in the index without the reel) */
     $w = preg_replace('/[^a-z0-9\-]/', '', (string)($_POST['w'] ?? '')); [$txt, $sha] = read_file('content/_site/site.txt');
@@ -1560,24 +1585,25 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
 /* the tab Portfolio: every page as it will print (drawn by folio.js, as in the PDFs), dragged into order, opened to correct its words and place its picture */
 function folio_page() { global $LANG;
 ?>
-<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button><?= pdf_rows() ?></nav>
+<div id="fo"><nav class="fo-t"><button type="button" data-v="p" class="on">Portfolio</button><button type="button" data-v="cv">CV</button><button type="button" id="fo-lk" class="fo-r"></button><?= pdf_rows() ?></nav>
+  <div id="fo-lr" hidden></div>
   <div id="fo-g" class="fo-g"></div><div id="fo-e" hidden></div>
-  <div id="fo-c" hidden><p><a href="cms.php?site=cv"><?= tr('Edit', 'Modifier', '') ?></a></p><div id="fo-cv"></div></div></div>
-<style>.fo-t{display:flex;gap:18px;margin:0 0 16px;align-items:baseline}#fo-pdf{margin-left:auto;font-size:14px}#fo-pdf small{color:#777;margin-left:8px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
+  <div id="fo-c" hidden><div id="fo-cv"></div></div></div>
+<style>.fo-t{display:flex;gap:18px;margin:0 0 10px;align-items:baseline;position:sticky;top:0;z-index:7;background:#000;box-shadow:0 -30px 0 #000;padding:6px 0}#fo-pdf{margin-left:auto;font-size:14px}#fo-pdf small{color:#777;margin-left:8px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
 .fo-g[hidden],#fo-c[hidden],#fo-e[hidden]{display:none!important}.fo-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 14px}.fo-p{cursor:pointer;min-width:0}.fo-p[draggable=true]{cursor:grab}.fo-p.drag{opacity:.3}.fo-p.over .fo-v{outline:2px solid #0097a7}
 .fo-v{position:relative;width:100%;aspect-ratio:907.09/566.93;overflow:hidden;background:white;box-shadow:0 0 0 1px #333}.fo-p small{color:#777;font-size:12px}.fo-p.long small::after{content:' ●';color:#ff3b30}
 .fo-w{position:relative}.fo-w>svg,.fo-s svg{width:26px;height:26px;overflow:visible;transition:width .4s cubic-bezier(.22,.8,.3,1),height .4s cubic-bezier(.22,.8,.3,1),opacity .25s}
 .fo-w>svg path,.fo-s path{stroke-width:1px;vector-effect:non-scaling-stroke;fill:none;shape-rendering:crispEdges}.fo-w>svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}.fo-w>svg path{stroke:white}.fo-v{transition:filter .25s}.fo-p:hover .fo-v{filter:brightness(.5)}
 .fo-p:hover .fo-w>svg{opacity:1;width:40px;height:40px}.fo-s{all:unset;cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;margin-left:-7px}.fo-s path{stroke:#fff}.fo-s:hover svg{width:40px;height:40px}.fo-s:focus-visible{outline:1px solid #888}
-.fo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:18px;position:sticky;top:0;z-index:5;background:#000;box-shadow:0 -30px 0 #000}.fo-bar .fo-r{font-size:16px;line-height:0;padding:12px 0}.fo-bar .fo-r svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3}.fo-bar label{font-size:13px;color:#999}
-#fo-e{position:relative}.fo-tip{position:absolute;z-index:6;display:flex;gap:2px;align-items:center;background:#111;border:1px solid #444;padding:2px 6px;white-space:nowrap}.fo-tip[hidden],.fo-tip [hidden]{display:none}.fo-tip .fo-r{font-size:16px;line-height:1;padding:8px 9px;color:#bbb}.fo-tip .fo-r:hover{color:#fff}.fo-tip svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3;vertical-align:-3px}#fo-e .fo-v{z-index:0}#fo-e .fo-v{overflow:visible}#fo-e .fo-v{clip-path:inset(-14px)}#fo-e .fo-u{scroll-margin-top:64px;margin-bottom:28px}#fo-e .big{max-width:1200px;margin:10px 0}#fo-e .big+.big{max-width:420px}.fo-bar .fo-gr{opacity:.4}.fo-bar .fo-gr.on{opacity:1}.fo-add{display:flex;gap:18px;font-size:13px;margin-top:6px}.fo-add [hidden]{display:none}#fo-e .fo-long{display:block;color:#ff3b30}#fo-e .fo-u>.f{display:block;margin:12px 0;font-size:13px;color:#999}
+.fo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:18px;position:sticky;top:34px;z-index:5;background:#000}.fo-bar .fo-r{font-size:16px;line-height:0;padding:12px 0}.fo-bar .fo-r svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3}.fo-bar label{font-size:13px;color:#999}
+#fo-e{position:relative}.fo-tip{position:absolute;z-index:6;display:flex;gap:2px;align-items:center;background:#111;border:1px solid #444;padding:2px 6px;white-space:nowrap}.fo-tip[hidden],.fo-tip [hidden]{display:none}.fo-tip .fo-r{font-size:16px;line-height:1;padding:8px 9px;color:#bbb}.fo-tip .fo-r:hover{color:#fff}.fo-tip svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3;vertical-align:-3px}#fo-e .fo-v{z-index:0}#fo-e .fo-v{overflow:visible}#fo-e .fo-v{clip-path:inset(-14px)}#fo-e .fo-u{scroll-margin-top:100px;margin-bottom:28px}#fo-e .big{max-width:1200px;margin:10px 0}#fo-e .big+.big{max-width:420px}.fo-bar .fo-gr{opacity:.4}.fo-bar .fo-gr.on{opacity:1}.fo-add{display:flex;gap:18px;font-size:13px;margin-top:6px}.fo-add [hidden]{display:none}#fo-e .fo-long{display:block;color:#ff3b30}#fo-e .fo-u>.f{display:block;margin:12px 0;font-size:13px;color:#999}
 #fo-e .pics{display:flex;flex-wrap:wrap;gap:6px;max-width:900px}#fo-e .pics button{all:unset;cursor:pointer;box-shadow:0 0 0 1px #333}#fo-e .pics button.on{box-shadow:0 0 0 2px #0097a7}#fo-e .pics img{display:block;height:54px}
-#fo-cv{position:relative;max-width:620px;aspect-ratio:595/842;overflow:hidden;background:white}</style>
+#fo-cv{position:relative;max-width:860px}#fo-lr{font-size:13px;margin:0 0 16px;overflow-wrap:anywhere}#fo-lr p{margin:2px 0}#fo-lr .bad{color:#ff3b30}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,700;1,400&family=Noto+Serif+KR:wght@400;700&display=swap">
 <script src="cms.php?fjs=1"></script>
 <script>addEventListener('DOMContentLoaded',async()=>{
   let L=<?= json_encode($LANG) ?>, cur=null;
-  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',left:'Align left',centre:'Centre',right:'Align right',justify:'Justify',lbio:'Linked to the biography of the site',lwork:'Linked to the work',move:'Move',size:'Size',crop:'Crop (double-click)',grid:'Grid',snap:'Snap to grid',newb:'Text block',c2:'2 columns',c3:'3 columns',del:'Remove the block',restore:'Removed blocks',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',left:'Aligner à gauche',centre:'Centrer',right:'Aligner à droite',justify:'Justifier',lbio:'Lié à la bio du site',lwork:'Lié à l\'œuvre',move:'Déplacer',size:'Taille',crop:'Recadrer (double-clic)',grid:'Grille',snap:'Aimanter à la grille',newb:'Bloc de texte',c2:'2 colonnes',c3:'3 colonnes',del:'Enlever le bloc',restore:'Blocs enlevés',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
+  const K=<?= json_encode(csrf()) ?>, W={en:{link:'Link',wait:'Loading…',no:'Not loaded',ing:'Saving…',ok:'Saved',ko:'Not saved',long:'Text too long for the page',own:'Text of the work',undo:'Back to the original',left:'Align left',centre:'Centre',right:'Align right',justify:'Justify',lbio:'Linked to the biography of the site',lwork:'Linked to the work',move:'Move',size:'Size',crop:'Crop (double-click)',grid:'Grid',snap:'Snap to grid',links:'Check links',checking:'Checking…',allok:'links, all working',broken:'broken',row:'Row',sect:'Section',newb:'Text block',c2:'2 columns',c3:'3 columns',del:'Remove the block',restore:'Removed blocks',title:'Title',info:'Facts',text:'Text',view:'Link line',notes:'Notes',intro:'Cover',about:'Column 1',about2:'Column 2',quote:'Quote'},fr:{link:'Lien',wait:'Chargement…',no:'Pas chargé',ing:'Enregistrement…',ok:'Enregistré',ko:'Pas enregistré',long:'Le texte déborde de la page',own:'Texte de l\'œuvre',undo:'Revenir à l\'original',left:'Aligner à gauche',centre:'Centrer',right:'Aligner à droite',justify:'Justifier',lbio:'Lié à la bio du site',lwork:'Lié à l\'œuvre',move:'Déplacer',size:'Taille',crop:'Recadrer (double-clic)',grid:'Grille',snap:'Aimanter à la grille',links:'Vérifier les liens',checking:'Vérification…',allok:'liens, tous bons',broken:'cassés',row:'Ligne',sect:'Rubrique',newb:'Bloc de texte',c2:'2 colonnes',c3:'3 colonnes',del:'Enlever le bloc',restore:'Blocs enlevés',title:'Titre',info:'Fiche',text:'Texte',view:'Ligne du lien',notes:'Notes',intro:'Couverture',about:'Colonne 1',about2:'Colonne 2',quote:'Citation'}};
   let T=W[L==='fr'?'fr':'en'];
   const $=id=>document.getElementById(id), G=$('fo-g'), E=$('fo-e'), C=$('fo-c'), st=document.getElementById('autos'), enc=encodeURIComponent, mk=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!==undefined) e.textContent=x; return e; };
   if(!window.Folio){ G.textContent=T.no; return; } G.textContent=T.wait;
@@ -1681,7 +1707,7 @@ function folio_page() { global $LANG;
     const snap=(v,a)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b,a[0]);
     const EDIT='<style>.ed{outline:1px solid transparent;outline-offset:0;min-height:12.7pt;cursor:text}.ed:hover{outline-color:#0097a755}.ed:focus{outline-color:#0097a7}.pg a{pointer-events:auto;cursor:text}'
       +'.gd{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}.gd rect,.gd path{fill:none;stroke:#0097a7;stroke-opacity:.22;stroke-width:1px;vector-effect:non-scaling-stroke}.gd .mg{stroke-opacity:.55}'
-      +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{right:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}.h.rm{left:-11pt;bottom:-11pt;border-radius:50%;width:11pt;height:11pt;font:10pt/9pt sans-serif;text-align:center;color:black;cursor:pointer}.own{background:#fffc}.own>.ed:empty{outline:1px dashed #0097a7;height:100%}.cb{position:absolute;z-index:4;width:20pt;height:20pt;padding:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid #0097a7;border-radius:50%;background:white;cursor:pointer;line-height:0}.cb[hidden]{display:none}.cb svg{flex:none;width:12pt;height:12pt;fill:none;stroke:black;stroke-width:1.5}'
+      +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{right:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.pic[hidden]{display:none}.h.pic{opacity:1;width:14pt;height:14pt;z-index:4}.h.pic.mv,.h.pic.sz{right:auto;bottom:auto;top:0}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}.h.rm{left:-11pt;bottom:-11pt;border-radius:50%;width:11pt;height:11pt;font:10pt/9pt sans-serif;text-align:center;color:black;cursor:pointer}.own{background:#fffc}.own>.ed:empty{outline:1px dashed #0097a7;height:100%}.cb{position:absolute;z-index:4;width:20pt;height:20pt;padding:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid #0097a7;border-radius:50%;background:white;cursor:pointer;line-height:0}.cb[hidden]{display:none}.cb svg{flex:none;width:12pt;height:12pt;fill:none;stroke:black;stroke-width:1.5}'
       +'.flow[data-next]:empty{outline:1px dashed #0097a755}.ln{position:absolute;font:11pt/12.7pt sans-serif;color:#0097a7;text-decoration:none!important;pointer-events:auto!important;cursor:pointer!important;z-index:3}.pc,img.fw,img.bleed{cursor:pointer}'
       +'.cr{position:absolute;z-index:6;touch-action:none}.cr img{position:absolute;max-width:none}.cr .dim{opacity:.3;cursor:grab}.cr .in{position:absolute;overflow:hidden;cursor:grab}.cr .fr{position:absolute;pointer-events:none;outline:1px solid #0097a7}'
       +'.cr i{position:absolute;width:11pt;height:11pt;box-sizing:border-box;touch-action:none}.cr i.c{border:0 solid black;filter:drop-shadow(0 0 1px white)}.cr .re{position:absolute;width:18pt;height:18pt;padding:0;border:1px solid #0097a7;border-radius:50%;background:white;color:black;font:12pt/1 sans-serif;cursor:pointer;z-index:2}.cr i.z{background:#0097a7;border:1px solid white;border-radius:50%}</style>';
@@ -1717,9 +1743,20 @@ function folio_page() { global $LANG;
         if(id[1][0]==='@'){ const q=own(id[0],id[1].slice(1)); if(q){ q.text=Object.assign({},q.text); if(v) q.text[L]=v; else delete q.text[L]; save(); } place(); return; }
         const m=mine(id[0]); if(v===dflt(k,...id)) delete m[id[1]]; else { m[id[1]]=v; z.closest('.bx')?.querySelector(':scope>.ln[data-of="'+id[1]+'"]')?.remove(); } linked(k,r); tidy(); save(); un.hidden=!changed(); check(h,r); place(); }; });
       r.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a&&!a.classList.contains('ln')) e.preventDefault(); });
+      /* a picture is moved and sized like a block; what it shows is kept */
+      r.querySelectorAll('.pc,img.fw').forEach(el=>{ const pg=r.querySelector('.pg');
+        const hs=['mv','sz'].map(kind=>{ const d=mk('div','h pic '+kind); d.title=kind==='mv'?T.move:T.size; pg.append(d);
+          d.onpointerdown=e=>{ if(el.tagName==='IMG'&&el.dataset.l) return; e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); const s=scale(h.firstChild), x0=pt(el.offsetLeft), y0=pt(el.offsetTop), w0=pt(el.offsetWidth), h0=pt(el.offsetHeight), fx=e.clientX, fy=e.clientY, G=geo(k); let box=null;
+            d.onpointermove=ev=>{ const dx=(ev.clientX-fx)/s, dy=(ev.clientY-fy)/s; if(!box&&Math.abs(dx)+Math.abs(dy)<3) return; let x=x0, y=y0, w=w0, hh=h0;
+              if(kind==='mv'){ x=x0+dx; y=y0+dy; if(stick){ x=snap(x,G.xs.concat(0)); y=snap(y,G.ys.concat(0)); } } else { w=Math.max(30,w0+dx); hh=Math.max(20,h0+dy); if(stick){ w=Math.max(G.cw,snap(x0+w,G.xs.map(v=>v+G.cw).concat(Folio.W))-x0); hh=Math.max(G.rh,snap(y0+hh,G.ys.map(v=>v+G.rh).concat(Folio.H))-y0); } }
+              box=[x,y,w,hh].map(v=>Math.round(v*10)/10); if(el.tagName!=='IMG') Object.assign(el.style,{left:box[0]+'pt',top:box[1]+'pt',width:box[2]+'pt',height:box[3]+'pt'}); else Object.assign(el.style,{left:box[0]+'pt',top:box[1]+'pt',bottom:'auto',width:box[2]+'pt',height:box[3]+'pt',objectFit:'cover'}); place_(); };
+            d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; F.img[el.dataset.i]=Object.assign({},F.img[el.dataset.i],{box}); save(); units[k](); }; }; return d; });
+        const place_=()=>{ const cb=el.cb, x=pt(el.offsetLeft), y=pt(el.offsetTop), R=Math.min(Folio.W,x+pt(el.offsetWidth)), B=Math.min(Folio.H,y+pt(el.offsetHeight)), at_=(n,l,t)=>{ n.style.left=l+'pt'; n.style.top=t+'pt'; };
+          at_(hs[1],R-20,B-20); at_(hs[0],R-50,Math.max(0,y)+8); if(cb) at_(cb,R-26,Math.max(0,y)+6); };
+        el.place_=place_; });
       r.querySelectorAll('.pc,img.fw,img.bleed').forEach(el=>{ el.title=T.crop; el.ondblclick=e=>{ e.preventDefault(); crop(k,h,r,el); };
         const b=mk('button','cb'); b.type='button'; b.title=T.crop; b.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 2v15h15M2 7h15v15"/></svg>'; b.onclick=()=>crop(k,h,r,el);
-        const put=()=>{ b.style.left='calc('+Math.max(0,Math.min(Folio.W*4/3-28,el.offsetLeft+el.offsetWidth-28))+'px - 4pt)'; b.style.top=(Math.max(0,el.offsetTop)+8)+'px'; if(!b.isConnected) r.querySelector('.pg').append(b); };
+        const put=()=>{ b.style.left='calc('+Math.max(0,Math.min(Folio.W*4/3-28,el.offsetLeft+el.offsetWidth-28))+'px - 4pt)'; b.style.top=(Math.max(0,el.offsetTop)+8)+'px'; el.cb=b; if(!b.isConnected) r.querySelector('.pg').append(b); if(el.place_) el.place_(); };
         const img=el.tagName==='IMG'?el:el.querySelector('img'); if(img.complete&&img.naturalWidth) put(); else img.addEventListener('load',put); }); };
     /* cropping, as in Google Slides: the whole picture shows, dimmed; its frame is pulled by the black corners and sides, the picture slides behind it, the round handle sizes it */
     const crop=(k,h,r,el)=>{ cropEnd&&cropEnd(); tip.hidden=true; const pg=r.querySelector('.pg'), img=el.tagName==='IMG'?el:el.querySelector('img'), key=el.dataset.i; if(!img||img.dataset.l||!img.naturalWidth) return;
@@ -1727,7 +1764,7 @@ function folio_page() { global $LANG;
       let f={x:pt(el.offsetLeft),y:pt(el.offsetTop),w:pt(el.offsetWidth),h:pt(el.offsetHeight)}, R;
       if(el.matches('img.fw')){ R={...f}; const x=Math.max(0,f.x), y=Math.max(0,f.y); f={x,y,w:Math.min(PX,f.x+f.w)-x,h:Math.min(PY,f.y+f.h)-y}; }
       else { const z=set.z||1, px=(set.px??50)/100, py=(set.py??50)/100, w=Math.max(f.w,f.h*ar)*z; R={w,h:w/ar}; R.x=f.x+px*(f.w-R.w); R.y=f.y+py*(f.h-R.h); }
-      const ov=mk('div','cr'), dim=mk('img','dim'), inn=mk('div','in'), lit=mk('img'), fr=mk('div','fr'); dim.src=lit.src=img.currentSrc||img.src; inn.append(lit); ov.append(dim,inn,fr); pg.append(ov); el.style.visibility='hidden'; const cbs=[...pg.querySelectorAll('.cb')]; cbs.forEach(b=>b.hidden=true); let moved=false;
+      const ov=mk('div','cr'), dim=mk('img','dim'), inn=mk('div','in'), lit=mk('img'), fr=mk('div','fr'); dim.src=lit.src=img.currentSrc||img.src; inn.append(lit); ov.append(dim,inn,fr); pg.append(ov); el.style.visibility='hidden'; const cbs=[...pg.querySelectorAll('.cb,.h.pic')]; cbs.forEach(b=>b.hidden=true); let moved=false;
       const box=(e,x,y,w,h)=>Object.assign(e.style,{left:x+'pt',top:y+'pt',width:w+'pt',height:h+'pt'});
       const zz=mk('i','z'), H=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]].map(([n,a,b])=>{ const i=mk('i','c'); i.style.borderWidth=[b===0?3:0,a===1?3:0,b===1?3:0,a===0?3:0].map(v=>v+'pt').join(' '); i.style.cursor=n+'-resize'; ov.append(i); return [i,n,a,b]; }); ov.append(zz);
       const re=mk('button','re','↺'); re.type='button';
@@ -1737,8 +1774,10 @@ function folio_page() { global $LANG;
         node.onpointermove=ev=>{ moved=true; run((ev.clientX-fx)/s,(ev.clientY-fy)/s,f0,R0); show(); }; node.onpointerup=node.onpointercancel=()=>{ node.onpointermove=node.onpointerup=node.onpointercancel=null; }; };
       const slide=(dx,dy,f0,R0)=>{ R.x=clamp(R0.x+dx,f.x+f.w-R.w,f.x); R.y=clamp(R0.y+dy,f.y+f.h-R.h,f.y); };
       drag(dim,slide); drag(inn,slide);
-      H.forEach(([i,n])=>drag(i,(dx,dy,f0)=>{ const lo=Math.max(0,R.x), to=Math.max(0,R.y), hi=Math.min(PX,R.x+R.w), bo=Math.min(PY,R.y+R.h); let x1=f0.x, y1=f0.y, x2=f0.x+f0.w, y2=f0.y+f0.h;
-        if(n.includes('w')) x1=clamp(x1+dx,lo,x2-20); if(n.includes('e')) x2=clamp(x2+dx,x1+20,hi); if(n.includes('n')) y1=clamp(y1+dy,to,y2-20); if(n.includes('s')) y2=clamp(y2+dy,y1+20,bo); f={x:x1,y:y1,w:x2-x1,h:y2-y1}; }));
+      H.forEach(([i,n])=>drag(i,(dx,dy,f0,R0)=>{ const lo=0, to=0, hi=PX, bo=PY; let x1=f0.x, y1=f0.y, x2=f0.x+f0.w, y2=f0.y+f0.h;
+        if(n.includes('w')) x1=clamp(x1+dx,lo,x2-20); if(n.includes('e')) x2=clamp(x2+dx,x1+20,hi); if(n.includes('n')) y1=clamp(y1+dy,to,y2-20); if(n.includes('s')) y2=clamp(y2+dy,y1+20,bo); f={x:x1,y:y1,w:x2-x1,h:y2-y1};
+        /* a frame larger than the picture: the picture is enlarged to fill it */
+        const g=Math.max(1,f.w/R0.w,f.h/R0.h), w=R0.w*g, hh=R0.h*g; R={w,h:hh,x:clamp(R0.x-(w-R0.w)/2,f.x+f.w-w,f.x),y:clamp(R0.y-(hh-R0.h)/2,f.y+f.h-hh,f.y)}; }));
       drag(zz,(dx,dy,f0,R0)=>{ const min=Math.max((f.x+f.w-R0.x)/R0.w,(f.y+f.h-R0.y)/R0.h), k2=clamp((R0.w+dx)/R0.w,min,4000/R0.w); R={x:R0.x,y:R0.y,w:R0.w*k2,h:R0.h*k2}; });
       /* back to the framing of the deck */
       re.title=T.undo; ov.append(re); re.onpointerdown=e=>e.stopPropagation(); re.onclick=()=>{ done(false); if(set.src) F.img[key]={src:set.src}; else delete F.img[key]; save(); units[k](); };
@@ -1774,10 +1813,49 @@ function folio_page() { global $LANG;
           mark(); } } });
     E.querySelectorAll('.fo-u').forEach(u=>near.observe(u));
     const first=E.querySelector('.fo-u[data-key="'+key+'"]'); if(first) first.scrollIntoView({block:'start'}); };
-  const tab=v=>{ document.querySelectorAll('.fo-t button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!E.hidden) send(); E.hidden=true; G.hidden=v!=='p'; C.hidden=v!=='cv';
-    if(v==='p') grid(); else { const h=$('fo-cv'), r=h.shadowRoot||h.attachShadow({mode:'open'}), W=595.28*4/3; r.innerHTML='<style>'+Folio.CSS+'.cva{position:absolute;left:0;top:0;width:499.28pt;padding:50pt 48pt;transform-origin:0 0}a{pointer-events:none}</style>'+Folio.cv(D,L); const c=r.querySelector('.cva'), s=()=>c.style.transform='scale('+h.clientWidth/W+')'; s(); if(!h.ro){ h.ro=new ResizeObserver(()=>{ const c=h.shadowRoot.querySelector('.cva'); if(c) c.style.transform='scale('+h.clientWidth/W+')'; }); h.ro.observe(h); } } };
+  const tab=v=>{ document.querySelectorAll('.fo-t button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!E.hidden) send(); E.hidden=true; G.hidden=v!=='p'; C.hidden=v!=='cv';
+    if(v==='p') grid(); else cvDraw(); };
+  /* the CV, written on its own sheets */
+  const cvModel=()=>D.site['cv-'+L]||(D.site['cv-'+L]={intro:'',parts:[]});
+  let ct=0, cdirty=null;
+  const cvSend=()=>{ clearTimeout(ct); if(!cdirty) return q; const l=cdirty; cdirty=null; const fd=new FormData(); fd.set('k',K); fd.set('a','cv'); fd.set('l',l); fd.set('data',JSON.stringify(D.site['cv-'+l])); say(T.ing);
+    return q=q.then(async()=>{ try{ const j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); if(!j.ok) throw j.msg; say(T.ok); }catch(e){ cdirty=l; say(typeof e==='string'?e:T.ko,1); } }); };
+  const cvSave=()=>{ cdirty=L; clearTimeout(ct); ct=setTimeout(cvSend,1500); }; addEventListener('pagehide',cvSend);
+  const cvDraw=()=>{ const cmd=(c,v)=>{ document.execCommand('styleWithCSS',false,false); document.execCommand(c,false,v); }, h=$('fo-cv'), r=h.shadowRoot||h.attachShadow({mode:'open'}), W=595.28*4/3;
+    r.innerHTML='<style>'+Folio.CSS+'.cva{width:595.28pt}.cva .sheet{margin-bottom:18px;box-shadow:0 0 0 1px #8884;overflow:visible}[data-c]{outline:1px solid transparent;cursor:text;min-height:13pt}[data-c]:hover{outline-color:#0097a755}[data-c]:focus{outline-color:#0097a7}.cva a{cursor:text}'
+      +'.cvr{position:relative}.x{position:absolute;right:-22pt;top:0;opacity:0;border:0;background:none;cursor:pointer;font:11pt/13pt sans-serif;color:#000}.cvr:hover>.x{opacity:.6}.add{display:block;border:0;background:none;padding:3pt 0 0 92pt;cursor:pointer;font:9pt sans-serif;color:#0097a7;opacity:0;height:0;position:relative;z-index:2}.cvp:hover>.add{opacity:1}</style>'+Folio.cv(D,L);
+    const a=r.querySelector('.cva'), zoom=()=>{ const x=r.querySelector('.cva'); if(x&&h.clientWidth) x.style.zoom=h.clientWidth/W; };
+    Folio.flow(r); zoom(); document.fonts.ready.then(()=>{ if(!r.activeElement){ Folio.flow(r); zoom(); } }); if(!h.ro){ h.ro=new ResizeObserver(zoom); h.ro.observe(h); }
+    const M=cvModel();
+    r.querySelectorAll('.cvp').forEach(sec=>{ const p=M.parts[+sec.dataset.p];
+      sec.querySelectorAll('.cvr').forEach(row=>{ const j=+row.dataset.r, x=mk('button','x','×'); x.title=T.del; x.type='button'; row.append(x); x.onclick=()=>{ p.rows.splice(j,1); if(!p.rows.length) M.parts.splice(+sec.dataset.p,1); cvSave(); cvDraw(); }; });
+      const add=mk('button','add','+ '+T.row); add.type='button'; add.onclick=()=>{ p.rows.push(['','','']); cvSave(); cvDraw(); r.querySelector('.cvp[data-p="'+sec.dataset.p+'"] .cvr:last-of-type [data-c="0"]')?.focus(); }; sec.append(add); });
+    const last=r.querySelector('.cvp:last-of-type'); if(last){ const ns=mk('button','add','+ '+T.sect); ns.type='button'; ns.onclick=()=>{ M.parts.push({title:T.sect,rows:[['','','']]}); cvSave(); cvDraw(); }; last.append(ns); }
+    r.querySelectorAll('[data-c]').forEach(z=>{ const c=z.dataset.c, row=z.closest('.cvr'); if(c==='t'&&row.dataset.r!=='0') return;
+      const links=c==='2'||(c==='1'&&/\]\(/.test((M.parts[+z.closest('.cvp').dataset.p].rows[+row.dataset.r]||[])[1]||''));
+      z.contentEditable='true'; z.spellcheck=false;
+      z.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); z.blur(); return; } const k=e.key.toLowerCase(); if((e.ctrlKey||e.metaKey)&&!e.altKey&&['b','i','k','u'].includes(k)){ e.preventDefault(); e.stopPropagation();
+          if(k==='b') cmd('bold'); else if(k==='i') cmd('italic'); else if(k==='k'&&links){ const u=prompt(T.link,'https://'); if(u&&/^(https?:\/\/|mailto:)[^\s)]+$/.test(u)&&u!=='https://') cmd('createLink',u); } } };
+      z.onpaste=e=>{ e.preventDefault(); document.execCommand('insertText',false,e.clipboardData.getData('text/plain').replace(/\s+/g,' ')); };
+      z.oninput=()=>{ let v=ser(z,links).replace(/\n/g,' ');
+        if(c==='name'||c==='intro'){ const n=r.querySelector('[data-c="name"]').textContent.trim(), i=r.querySelector('[data-c="intro"]').textContent.trim().replace(/(\S)@(\S)/g,'$1 (at) $2'); M.intro=n+(i?'. '+i:''); }
+        else { const p=M.parts[+z.closest('.cvp').dataset.p]; if(c==='t') p.title=v; else { while(p.rows.length<=+row.dataset.r) p.rows.push(['','','']); p.rows[+row.dataset.r][+c]=v; } }
+        cvSave(); }; });
+    r.addEventListener('click',e=>{ if(e.target.closest('a')) e.preventDefault(); }); };
+  /* every link of the portfolio and of the CVs, in the three languages, tried one by one by the server */
+  const lk=$('fo-lk'), lr=$('fo-lr'); lk.textContent=T.links;
+  lk.onclick=async()=>{ const where={}; ['fr','en','kr'].forEach(l=>{ const seen=(html,at)=>{ new DOMParser().parseFromString(html,'text/html').querySelectorAll('a[href^="http"]').forEach(a=>{ const u=a.getAttribute('href'); (where[u]=where[u]||new Set()).add(l.toUpperCase()+' '+at); }); };
+        Folio.pages(D,l).forEach((p,n)=>seen(p.html,'p. '+(n+1))); seen(Folio.cv(D,l),'CV'); });
+    const urls=Object.keys(where); lr.hidden=false; lr.textContent=T.checking; lk.disabled=true;
+    try{ const fd=new FormData(); fd.set('k',K); fd.set('a','links'); fd.set('data',JSON.stringify(urls)); const j=await (await fetch('cms.php',{method:'POST',body:fd,credentials:'same-origin'})).json(); if(!j.ok) throw 0;
+      /* a page of this site answers even for a work that is not there: the name is checked too */
+      const gone=u=>{ const m=u.match(/^https?:\/\/(?:www\.)?jjpo\.us\/([a-z0-9-]+)\/?$/); return m&&!['portfolio','cv'].includes(m[1])&&(!D.works[m[1]]||D.works[m[1]].offline); };
+      const bad=urls.filter(u=>gone(u)||!(j.codes[u]>=200&&j.codes[u]<400)); lr.textContent='';
+      lr.append(mk('p',bad.length?'bad':'',bad.length?bad.length+' / '+urls.length+' '+T.broken:urls.length+' '+T.allok));
+      bad.forEach(u=>{ const p=mk('p'), a=mk('a','',u); a.href=u; a.target='_blank'; a.rel='noopener'; p.append(a,' · '+(gone(u)?'404':j.codes[u]||'×')+' · '+[...where[u]].join(', ')); lr.append(p); });
+    }catch(e){ lr.textContent=T.ko; } lk.disabled=false; };
   const pdf=()=>{ const a=$('fo-pdf'); if(a) a.href='index.php?pdf='+(C.hidden?'portfolio':'cv')+'-'+L; };
-  document.querySelectorAll('.fo-t button').forEach(b=>b.onclick=()=>{ tab(b.dataset.v); pdf(); });
+  document.querySelectorAll('.fo-t button[data-v]').forEach(b=>b.onclick=()=>{ tab(b.dataset.v); pdf(); });
   /* FR / EN / 한 at the top: what is shown follows at once */
   document.addEventListener('cmslang',e=>{ send(); L=e.detail; T=W[L==='fr'?'fr':'en']; pdf(); if(!E.hidden) open(current()); else if(!C.hidden) tab('cv'); else grid(); });
   grid(); });</script>

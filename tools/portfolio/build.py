@@ -28,7 +28,7 @@ with sync_playwright() as p:
             pg.add_script_tag(content=folio)
             pg.evaluate('''([d, l, k]) => {
               const cv = k === 'CV', css = document.createElement('style');
-              css.textContent = Folio.CSS + (cv ? '@page{size:A4;margin:50pt 48pt}body{margin:0}' : `@page{size:${Folio.W}pt ${Folio.H}pt;margin:0}body{margin:0}.pg{break-after:page}`);
+              css.textContent = Folio.CSS + (cv ? '@page{size:A4;margin:0}body{margin:0}' : `@page{size:${Folio.W}pt ${Folio.H}pt;margin:0}body{margin:0}.pg{break-after:page}`);
               document.head.append(css);
               document.body.innerHTML = cv ? Folio.cv(d, l) : Folio.pages(d, l).map(p => `<div class="pg">${p.html}</div>`).join('');
             }''', [data, lang, kind])

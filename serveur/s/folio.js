@@ -112,8 +112,10 @@
     const link = n => { const s = slugOf(data, n === 'Cycle' ? 'A Room of Quiet Contemplation' : n); return s ? `<a href="${PAGES}${s}/">${esc(n)}</a>` : esc(n); };
     return `<i>${head.split(/(\s·\s|, )/).map((x, i) => i % 2 ? esc(x) : link(x)).join('')}</i>${esc(tail)}`;
   }
-  function cvTable(data, l) {
-    return cvRows(data, l).parts.map(p => `<div class="cvp">${p.rows.map((r, j) => `<div class="cvr"><span>${j ? '' : esc(p.title)}</span><span>${esc(r[0] || '')}</span><span>${r[1] ? cvTitle(data, r[1]) : ''}</span><span>${rich(r.slice(2).join(' '))}</span></div>`).join('')}</div>`).join('');
+  /* every cell says where it comes from (section, row, column), for the CMS to rewrite it in place */
+  function cvPart(data, p, i) {
+    return `<div class="cvp" data-p="${i}">${(p.rows.length ? p.rows : [['', '', '']]).map((r, j) => { const t = r[1] || '';
+      return `<div class="cvr" data-r="${j}"><span data-c="t">${j ? '' : esc(p.title)}</span><span data-c="0">${esc(r[0] || '')}</span><span data-c="1">${/\]\(/.test(t) ? rich(t) : t ? cvTitle(data, t) : ''}</span><span data-c="2">${rich(r.slice(2).join(' '))}</span></div>`; }).join('')}</div>`;
   }
   /* "Jean-Julien Pous. Video artist… jj (at) jjpo.us": the name, then the rest */
   const cvIntro = t => { const i = t.indexOf('. '); return i < 0 ? ['', t] : [t.slice(0, i), t.slice(i + 2).replace(/\s*\(at\)\s*/g, '@')]; };
@@ -167,7 +169,7 @@
     const thread = (box, inner, next) => `<div class="ed flow"${next ? ' data-next' : ''} data-f="about|about" style="height:${box[3]}pt">${inner}</div>`;
     out[1].html = spots.map(([name, d], i) => at(d[0], d[1], d[2], thread(A[name] || d, i ? '' : lines(sp(fr.about).filter(x => x.trim()), 'gp'), i), 'ab', name, A[name] || d)).join('')
       + at(G.x(G.n - 1), low, G.w, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
-    out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cvTable(data, l), 'cvl');
+    out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cv.parts.map((p, i) => cvPart(data, p, i)).join(''), 'cvl');
     /* the text blocks added in the CMS, each on its own view of a page */
     const seen = {};
     out.forEach(p => { seen[p.key] = (seen[p.key] || 0) + 1; p.vk = seen[p.key] > 1 ? p.key + '--' + seen[p.key] : p.key; gone = [];
@@ -177,6 +179,7 @@
 
   /* linked blocks, once on the screen: the lines that pass under the bottom of the first go to the second, cut between two words */
   function flow(root) {
+    sheets(root);
     root.querySelectorAll('.pg').forEach(pg => { const cols = [...pg.querySelectorAll('.flow')], a = cols[0]; if (cols.length < 2 || !a.clientHeight) return;
       cols.slice(1).forEach(c => [...c.children].forEach(p => { const head = a.lastElementChild; if (p.classList.contains('cont') && head) { head.append(' '); while (p.firstChild) head.append(p.firstChild); head.style.textAlignLast = ''; p.remove(); } else a.append(p); }));
       a.normalize();
@@ -199,7 +202,16 @@
 
   function cv(data, l) {
     const [name, intro] = cvIntro(cvRows(data, l).intro);
-    return `<div class="cva"><p class="nm">${esc(name)}</p><p class="in">${esc(intro)}</p>${cvTable(data, l)}</div>`;
+    return `<div class="cva"><div class="sheet"><div class="bd"><div class="hd"><p class="nm" data-c="name">${esc(name)}</p><p class="in" data-c="intro">${esc(intro)}</p></div>${cvRows(data, l).parts.map((p, i) => cvPart(data, p, i)).join('')}</div></div></div>`;
+  }
+  /* A4 sheets: a section that would pass the foot of one goes to the next, whole */
+  function sheets(root) {
+    const a = root.querySelector('.cva'); if (!a) return;
+    const all = [...a.querySelectorAll('.bd > *')], first = a.querySelector('.sheet'), bd = first.firstElementChild;
+    all.forEach(x => bd.append(x)); [...a.querySelectorAll('.sheet')].slice(1).forEach(x => x.remove());
+    let cur = bd;
+    all.forEach(x => { if (x.parentNode !== cur) cur.append(x); if (x.offsetTop + x.offsetHeight > cur.clientHeight + .5 && x.previousElementSibling) {
+      const sh = first.cloneNode(false), next = bd.cloneNode(false); sh.append(next); a.append(sh); next.append(x); cur = next; } });
   }
 
   const FONT = "Georgia,Gelasio,'Noto Serif KR','Noto Serif CJK KR',serif";
@@ -208,8 +220,8 @@
 .pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .flow{position:relative}.pg .flow>.cont{margin-top:0}.pg p[style*=justify]{white-space:normal}.pg .vr{margin-top:12.7pt}.pg .c2{column-count:2;column-gap:14.4pt}
 .pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg img.fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
 .pg .cvl{font-size:9.5pt;line-height:11.4pt}.cvl .cvr{display:grid;grid-template-columns:72pt 40.8pt 175.2pt 1fr}.cvl .cvp+.cvp{margin-top:8pt}.pg .cvl a{color:#0097a7;text-decoration:none}
-.cva{color:#000;background:#fff;font:8.5pt/14.55pt ${FONT};word-break:keep-all}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:3pt 0 14.5pt}
-.cva .cvr{display:grid;grid-template-columns:94pt 44pt 165pt 1fr;break-inside:avoid}.cva .cvr>span{padding-right:4pt}.cva .cvp+.cvp{margin-top:16.7pt}.cva a{color:#000;text-decoration:underline}`;
+.cva{color:#000;font:8.7pt/11.8pt ${FONT};word-break:keep-all}.cva .sheet{width:595.28pt;height:841pt;box-sizing:border-box;padding:42pt 40pt;overflow:hidden;background:#fff;break-after:page}.cva .sheet:last-child{break-after:auto}.cva .bd{position:relative;height:100%}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:4pt 0 0}
+.cva .cvr{display:grid;grid-template-columns:82pt 38pt 164pt 1fr;column-gap:5pt}.cva .cvr+.cvr{margin-top:2.6pt}.cva .cvp{padding-top:15pt}.cva a{color:#000;text-decoration:underline}`;
 
-  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, grid, colsOf, boxKey, viewLine };
+  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, cvPart, grid, colsOf, boxKey, viewLine };
 })(typeof window !== 'undefined' ? window : globalThis);
