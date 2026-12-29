@@ -1190,7 +1190,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
       : grp? [{m:1,t:T('space')},...grp.map((g,i)=>({m:0,f:i,t:T(g.l)||g.l})).reverse()] : [{m:0,t:T(inSp.with?'site':'flat')},{m:1,t:T('space')}];
     if(site) F=grp;
     const tb=el('div','tabs sp'), B=acts.map(a=>{ const b=el('button'); b.textContent=a.t; tb.appendChild(b); return b; }), b1=B[acts.findIndex(a=>a.m===1)], note=el('span','note'), lit=(m,f)=>{ B.forEach((b,i)=>{ b.classList.toggle('on',m===null?i===0:acts[i].m===(m?1:0)&&(!grp||m||acts[i].f===f)); }); note.style.display=m?'':'none';
-      if(tb.classList.contains('solo')){ b1.classList.remove('on'); const t=m?T('flat'):T('space'); if(b1.textContent!==t){ b1.style.opacity=0; later(()=>{ b1.textContent=t; b1.style.opacity=''; },220); } } };   /* the one word under the player says where it goes: In space, then Flat once in the room (JJ, 27/12) */ tb.appendChild(note); lit(null); if(inSp.first) tb.style.display='none';
+      b1.classList.remove('on'); const t=m?T('flat'):T('space'); if(b1.textContent!==t){ b1.style.opacity=0; later(()=>{ b1.textContent=t; b1.style.opacity=''; },220); } };   /* on every player the word of the room is a toggle: it says where it goes, In space, then Flat once in the room (JJ, 29/12) */ b1.dataset.sp=1; tb.appendChild(note); lit(null); if(inSp.first) tb.style.display='none';
     if(inSp.first||grp||inSp.lead) s._space=b1; s.insertBefore(tb,fb);
     /* two sides, nothing drawn: what is watched on the left (Film, Prologue; On site, Floor, Wall, Drain), on the right one word, In space, grey when flat.
        Flat is the normal state and has no word. A second touch on In space goes back flat, to the film chosen on the left */
@@ -1211,7 +1211,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     B.forEach((b,i)=>b.addEventListener('click',()=>{ const a=acts[i]; if(a.m&&COARSE) gyroAsk(); if(inSp.with&&!a.m&&!site){ s._space=null; if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); if(mine()) SPACE.close(); lit(null); v._go? start() : load(k,0,true); return; }   /* On site: another film, from its own start or where it was left */
       if(site&&!a.m){ s._space=null; if(a.f&&mine()){ SPACE.go(0,a.f-1); return; }   /* Floor, Wall, Drain with the room open: the camera goes to that screen and the film keeps playing */ const t0=(inSp.late||{})[F[a.f].g]||0, at0=t0? Math.max(t0,nowAt()) : 0; if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); if(mine()) SPACE.close(); lit(0,a.f); if(k!==a.f||!v._go){ fb.classList.add('loading'); v._ld=1; load(a.f,at0,true); } else start(); return; }
       if(mine()){ SPACE.go(a.m,a.f); return; } if(SPACE===1||!a.m&&!grp) return; if(SPACE&&SPACE.close) SPACE.close(); const t=v._go?v.currentTime:0; let open_=false; lit(a.m,a.f); b.classList.add('wait');
-      openSpace(w.slug,{walkSlot:tb,tabs:acts.map((a_,j)=>({t:a_.t,m:a_.m,f:site&&a_.f!=null?a_.f-1:a_.f,on:()=>B[j].click()})),film:site? inSp.group[0] : inSp.each&&!grp? F[k].g : (inSp.each||grp)&&F[0].g,more:site? inSp.group.slice(1) : grp&&grp.slice(1).map(g=>g.g),start:a.m,face:a.f||0,host:fb,view,noflat:!!inSp.first||!!grp||!!inSp.with,from:t>1&&!inSp.with?t:0,sound:!muted,
+      openSpace(w.slug,{walkSlot:tb,tabs:acts.map((a_,j)=>({t:a_.t,m:a_.m,f:site&&a_.f!=null?a_.f-1:a_.f,hid:B[j].style.display==='none',on:()=>B[j].click()})).filter(x=>!x.hid),film:site? inSp.group[0] : inSp.each&&!grp? F[k].g : (inSp.each||grp)&&F[0].g,more:site? inSp.group.slice(1) : grp&&grp.slice(1).map(g=>g.g),start:a.m,face:a.f||0,host:fb,view,noflat:!!inSp.first||!!grp||!!inSp.with,from:t>1&&!inSp.with?t:0,sound:!muted,
         ready:()=>{ v.pause(); fb.classList.remove('loading'); s.classList.add('spaced'); b.classList.remove('wait'); open_=true; md=a.m; fb._md=a.m?1:0; shape(a.m,1.1); },
         mode:(m,f)=>{ const w0=md; md=m?1:0; fb._md=md; lit(m,site&&!m&&f!=null?f+1:f); if(mine()&&(w0!==md||!m)) shape(md,m?1.1:1.7); },
         idle:(z,paused)=>{ s._z=z; s._p=paused; overFilm(); },
@@ -1281,7 +1281,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   const tabsB=()=>$$('.tabs:not(.sp) button',s);
   function pick(i){ const in3d=SPACE&&SPACE.host===fb; tabsB().forEach(x=>x.classList.toggle('on',+x.dataset.i===i)); s._stop(); k=i; im.src=posterOf(w,F[i].g); if(info) info.textContent=F[i].info||'';
     $('.bar b',ct).style.width='0'; $('.tc',ct).textContent=tc(0)+' / '+tc(0);
-    if(in3d){ if(SPACE.close) SPACE.close(); const b3=$$('.tabs.sp button',s).find(b=>b.textContent===T('space')); if(b3){ b3.click(); return; } }
+    if(in3d){ if(SPACE.close) SPACE.close(); const b3=$('.tabs.sp button[data-sp]',s); if(b3){ b3.click(); return; } }
     fb.classList.add('loading'); lb(0.03); v._ld=1; load(i,0,true); }
   if(apart){ v.addEventListener('loadedmetadata',()=>{ $('.tc',ct).textContent=tc(v.currentTime)+' / '+tc(v.duration); });
     v.addEventListener('ended',()=>{ if(k<F.length-1) pick(k+1); }); }
@@ -1680,7 +1680,7 @@ function switchLang(L){ if(editing) stopEdit(true); lang=L; try{ localStorage.se
     const olds=$$('section.sec',page), news=$$('section.sec',fresh);
     olds.forEach((o,i)=>{ const k=kind(o), same=news.filter(n=>kind(n)===k), j=olds.filter(x=>kind(x)===k).indexOf(o), n=same[j]; if(!n) return;
       if(/\b(desc|cred|rights|quote)\b/.test(k)){ o.replaceWith(n); if(/\bdesc\b/.test(k)){ const np=$$('p',n); refillMix(page,np); if(!$('p',n)) n.remove(); } }                 /* text blocks: the new ones */
-      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent=nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
+      else { const h=$('h2',o), nh=$('h2',n); if(h&&nh) h.textContent=nh.textContent; const nb=$$('.tabs button',n); $$('.tabs button',o).forEach((b,i)=>{ if(nb[i]) b.textContent= b.dataset.sp&&b.closest('.spaced')? T('flat') : nb[i].textContent; }); } });   /* the others keep their pictures and films, only their heading and the words above the film change */
     if(!$('section.desc',page)){ const n=$('section.desc',fresh), mx=$$('.plan .desc.mix',page); if(n&&mx.length) refillMix(page,$$('p',n)); }   /* all the text was between the pictures */
     bar(); penMarks(); return; }   /* the pencils come back beside the new words */
   rebuildPage(); }

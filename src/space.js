@@ -469,7 +469,7 @@ export async function open(opt){ const COARSE_=!!opt.deep; const room=ROOMS[opt.
   /* full screen: the same words as above the film on the page (opt.tabs: label, m = 1 in the room, f = which film, on = what the page does) */
   const tabsTop=document.createElement('div'); tabsTop.style.cssText='position:absolute;top:max(14px,3.5vh);left:max(22px,min(5vw,40px));right:max(22px,min(5vw,40px));display:none;gap:1.6em;flex-wrap:wrap;z-index:3;color:#fff;mix-blend-mode:difference;pointer-events:none';   /* always there, readable on light and dark, no halo */
   const bTabs=(opt.tabs||[]).map(a=>{ const b=btn(a.t,()=>a.on()); b._a=a; tabsTop.appendChild(b); return b; }); box.appendChild(tabsTop);
-  const markTabs=()=>bTabs.forEach(b=>mark(b,b._a.m? want===1 : want===0&&(b._a.f==null||b._a.f===face)));
+  const markTabs=()=>bTabs.forEach(b=>{ if(b._a.m) b.textContent=want===1? T.flat : b._a.t; mark(b,!b._a.m&&want===0&&(b._a.f==null||b._a.f===face)); });   /* the word of the room is a toggle: it says where it goes */
   const first=()=>room.camera?room.camera.start:(act()-1)*.2;
   const act=()=>{ const c=cut(film().currentTime||opt.from||0); return c<0?0:c; };
   const goMark=()=>{ if(bTabs.length) setTimeout(markTabs,0); };
