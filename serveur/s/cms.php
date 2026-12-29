@@ -1658,7 +1658,7 @@ function folio_page() { global $LANG;
       +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{left:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}'
       +'.ln{position:absolute;right:-11pt;top:-11pt;font:11pt/1 sans-serif;color:#0097a7;text-decoration:none!important;pointer-events:auto!important;cursor:pointer!important;z-index:3}.pc,img.fw,img.bleed{cursor:pointer}'
       +'.cr{position:absolute;z-index:6;touch-action:none}.cr img{position:absolute;max-width:none}.cr .dim{opacity:.3;cursor:grab}.cr .in{position:absolute;overflow:hidden;cursor:grab}.cr .fr{position:absolute;pointer-events:none;outline:1px solid #0097a7}'
-      +'.cr i{position:absolute;width:11pt;height:11pt;box-sizing:border-box;touch-action:none}.cr i.c{border:0 solid #000;filter:drop-shadow(0 0 1px white)}.cr i.z{background:#0097a7;border:1px solid white;border-radius:50%}</style>';
+      +'.cr i{position:absolute;width:11pt;height:11pt;box-sizing:border-box;touch-action:none}.cr i.c{border:0 solid #000;filter:drop-shadow(0 0 1px white)}.cr .re{position:absolute;width:18pt;height:18pt;padding:0;border:1px solid #0097a7;border-radius:50%;background:white;color:#000;font:12pt/1 sans-serif;cursor:pointer;z-index:2}.cr i.z{background:#0097a7;border:1px solid white;border-radius:50%}</style>';
     /* a block is moved and sized along the grid */
     const handles=(k,h,r)=>r.querySelectorAll('.bx[data-b]').forEach(b=>{ const name=b.dataset.b;
       ['mv','sz'].forEach(kind=>{ const d=mk('div','h '+kind); d.title=kind==='mv'?T.move:T.size; b.append(d);
@@ -1690,7 +1690,8 @@ function folio_page() { global $LANG;
       const ov=mk('div','cr'), dim=mk('img','dim'), inn=mk('div','in'), lit=mk('img'), fr=mk('div','fr'); dim.src=lit.src=img.currentSrc||img.src; inn.append(lit); ov.append(dim,inn,fr); pg.append(ov); el.style.visibility='hidden'; let moved=false;
       const box=(e,x,y,w,h)=>Object.assign(e.style,{left:x+'pt',top:y+'pt',width:w+'pt',height:h+'pt'});
       const zz=mk('i','z'), H=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]].map(([n,a,b])=>{ const i=mk('i','c'); i.style.borderWidth=[b===0?3:0,a===1?3:0,b===1?3:0,a===0?3:0].map(v=>v+'pt').join(' '); i.style.cursor=n+'-resize'; ov.append(i); return [i,n,a,b]; }); ov.append(zz);
-      const show=()=>{ box(dim,R.x,R.y,R.w,R.h); box(inn,f.x,f.y,f.w,f.h); box(lit,R.x-f.x,R.y-f.y,R.w,R.h); box(fr,f.x,f.y,f.w,f.h); H.forEach(([i,n,a,b])=>{ i.style.left='calc('+(f.x+a*f.w)+'pt - '+a*11+'pt)'; i.style.top='calc('+(f.y+b*f.h)+'pt - '+b*11+'pt)'; }); zz.style.left=(Math.max(12,Math.min(PX-12,R.x+R.w))-5.5)+'pt'; zz.style.top=(Math.max(12,Math.min(PY-12,R.y+R.h))-5.5)+'pt'; };
+      const re=mk('button','re','↺'); re.type='button';
+      const show=()=>{ box(dim,R.x,R.y,R.w,R.h); box(inn,f.x,f.y,f.w,f.h); box(lit,R.x-f.x,R.y-f.y,R.w,R.h); box(fr,f.x,f.y,f.w,f.h); H.forEach(([i,n,a,b])=>{ i.style.left='calc('+(f.x+a*f.w)+'pt - '+a*11+'pt)'; i.style.top='calc('+(f.y+b*f.h)+'pt - '+b*11+'pt)'; }); zz.style.left=(Math.max(12,Math.min(PX-12,R.x+R.w))-5.5)+'pt'; zz.style.top=(Math.max(12,Math.min(PY-12,R.y+R.h))-5.5)+'pt'; re.style.left=(f.x+f.w-28)+'pt'; re.style.top=(f.y+10)+'pt'; };
       const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
       const drag=(node,run)=>node.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); node.setPointerCapture(e.pointerId); const s=scale(h.firstChild), f0={...f}, R0={...R}, fx=e.clientX, fy=e.clientY;
         node.onpointermove=ev=>{ moved=true; run((ev.clientX-fx)/s,(ev.clientY-fy)/s,f0,R0); show(); }; node.onpointerup=node.onpointercancel=()=>{ node.onpointermove=node.onpointerup=node.onpointercancel=null; }; };
@@ -1699,6 +1700,8 @@ function folio_page() { global $LANG;
       H.forEach(([i,n])=>drag(i,(dx,dy,f0)=>{ const lo=Math.max(0,R.x), to=Math.max(0,R.y), hi=Math.min(PX,R.x+R.w), bo=Math.min(PY,R.y+R.h); let x1=f0.x, y1=f0.y, x2=f0.x+f0.w, y2=f0.y+f0.h;
         if(n.includes('w')) x1=clamp(x1+dx,lo,x2-20); if(n.includes('e')) x2=clamp(x2+dx,x1+20,hi); if(n.includes('n')) y1=clamp(y1+dy,to,y2-20); if(n.includes('s')) y2=clamp(y2+dy,y1+20,bo); f={x:x1,y:y1,w:x2-x1,h:y2-y1}; }));
       drag(zz,(dx,dy,f0,R0)=>{ const min=Math.max((f.x+f.w-R0.x)/R0.w,(f.y+f.h-R0.y)/R0.h), k2=clamp((R0.w+dx)/R0.w,min,4000/R0.w); R={x:R0.x,y:R0.y,w:R0.w*k2,h:R0.h*k2}; });
+      /* back to the framing of the deck */
+      re.title=T.undo; ov.append(re); re.onpointerdown=e=>e.stopPropagation(); re.onclick=()=>{ done(false); if(set.src) F.img[key]={src:set.src}; else delete F.img[key]; save(); units[k](); };
       show();
       const done=keep=>{ cropEnd=null; removeEventListener('pointerdown',out,true); removeEventListener('keydown',keyd,true); ov.remove(); el.style.visibility=''; if(!keep||!moved) return;
         const o={}; if(set.src) o.src=set.src; const base=Math.max(f.w,f.h*ar), rn=n=>Math.round(n*10)/10; o.box=[f.x,f.y,f.w,f.h].map(rn); o.z=Math.round(R.w/base*1000)/1000; if(o.z<=1) delete o.z;
