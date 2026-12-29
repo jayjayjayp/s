@@ -426,6 +426,7 @@ if ($ATROOT) { $BASE = '/'; $ASKED = trim(rawurldecode((string)parse_url((string
   if ($ASKED === 'index.php') { $q_ = (string)($_SERVER['QUERY_STRING'] ?? ''); $ASKED = strncmp($q_, '/', 1) === 0 ? trim(rawurldecode((string)strtok($q_, '&')), '/') : ''; }   /* index.php?fbclid=...: the home page */   /* an old address of Indexhibit: index.php?/installations/breath/ */
   elseif ($ASKED === '' && strncmp((string)($_SERVER['QUERY_STRING'] ?? ''), '/', 1) === 0) $ASKED = trim(rawurldecode((string)strtok((string)$_SERVER['QUERY_STRING'], '&')), '/');
   if (preg_match('#^(fr|kr|en)(/|$)#', $ASKED, $m)) { $PLANG = $m[1]; $ASKED = substr($ASKED, strlen($m[0])); }
+  if (preg_match('#^about/(portfolio|cv)(/(fr|en|kr))?$#', $ASKED, $m)) { header('Location: /' . $m[1] . (isset($m[3]) ? '/' . $m[3] : ''), true, 302); exit; }   /* the links the page about gave until 29/12 */
   if ($ASKED === 'robots.txt') { header('Content-Type: text/plain; charset=utf-8');   /* the robots.txt of the root as it is (no training of AI on the site), and the list of the pages */
     $r_ = (string)@file_get_contents(dirname($HERE) . '/robots.txt'); if (trim($r_) === '') $r_ = "User-agent: *\nAllow: /\n";
     echo rtrim(preg_replace('/^Sitemap:.*$/mi', '', $r_)) . "\n\nSitemap: https://jjpo.us/sitemap.xml\n"; exit; }

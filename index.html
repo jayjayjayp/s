@@ -1106,7 +1106,7 @@ function aboutPage(p,inn){ p.classList.add('about');
     dv.appendChild(a); gc.appendChild(dv); });
   /* the portfolio and the CV in PDF, in the page's language: those the Google script put on the server, else those kept with the site's code (pdf/) */
   const PDFS='https://raw.githubusercontent.com/jayjayjayp/s/main/pdf/Jean-Julien-Pous-', pdf=Object.assign({},...['portfolio','cv'].flatMap(k=>['fr','en','kr'].map(l=>({[k+'-'+l]:PDFS+(k==='cv'?'CV':'Portfolio')+'-'+l.toUpperCase()+'.pdf'}))),SITE.pdf||{});
-  [['portfolio',{fr:'Portfolio',en:'Portfolio',kr:'포트폴리오'}],['cv',{fr:'CV',en:'CV',kr:'약력'}]].forEach(([k,n])=>{ const u=pdf[k+'-'+lang]||pdf[k+'-en']; if(!u) return;
+  [['portfolio',{fr:'Portfolio',en:'Portfolio',kr:'포트폴리오'}],['cv',{fr:'CV',en:'CV',kr:'약력'}]].forEach(([k,n])=>{ let u=pdf[k+'-'+lang]||pdf[k+'-en']; if(!u) return; if(!/^(https?:|\/)/.test(u)) u=BASE+u.replace(/\/$/,'');   /* from the root: jjpo.us/cv, not from the page one is on (/about/) */
     const a=el('a'), dv=el('div','pdfl'); a.textContent=n[lang]||n.en; a.href=u; a.download=''; dv.appendChild(a); gp.appendChild(dv); });   /* first in the block */
   /* the newsletter, sent to the same Mailchimp list as the old site, without leaving the page */
   const nl=section('nl'), nh=el('h3'), fm=el('form'), inp=el('input'), bt=el('button'), msg=el('div','msg');
