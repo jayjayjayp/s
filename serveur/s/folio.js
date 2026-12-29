@@ -222,10 +222,10 @@
   /* the CV page of the portfolio is lower than an A4 sheet: when it gets long it is set a little tighter, never under 8pt */
   function fit(root) {
     root.querySelectorAll('.pg .cvl').forEach(c => {
-      const pg = c.closest('.pg'), set = s => { c.style.fontSize = s ? s + 'pt' : ''; c.style.lineHeight = s ? s * 1.2 + 'pt' : '';
-        c.querySelectorAll('.cvp + .cvp').forEach(p => { p.style.marginTop = s ? Math.max(3, 8 - (9.5 - s) * 4) + 'pt' : ''; }); };
+      const pg = c.closest('.pg'), set = s => { c.style.fontSize = s ? s + 'pt' : ''; c.style.lineHeight = s ? s * 1.3 + 'pt' : '';
+        c.querySelectorAll('.cvp').forEach(p => { p.style.paddingBottom = s ? Math.max(4, 11 - (10 - s) * 4) + 'pt' : ''; }); };
       set(0);
-      for (let s = 9.25; s >= 8 && pg.clientHeight && c.offsetTop + c.offsetHeight > pg.clientHeight - 16; s -= .25) set(s);
+      for (let s = 9.75; s >= 8 && pg.clientHeight && c.offsetTop + c.offsetHeight > pg.clientHeight - 16; s -= .25) set(s);
     });
   }
   /* A4 sheets: a section that would pass the foot of one goes to the next, whole */
@@ -240,12 +240,13 @@
 
   const FONT = "Georgia,Gelasio,'Noto Serif KR','Noto Serif CJK KR',serif";
   const CSS = `.pg{position:relative;width:${W}pt;height:${H}pt;overflow:hidden;background:#fff;color:#000;font:10.5pt/12.7pt ${FONT};word-break:keep-all;font-kerning:normal;text-rendering:geometricPrecision}
-.pg p,.cva p{margin:0;white-space:pre-wrap}.pg a{color:#0097a7;text-decoration:underline}.pg .bx{position:absolute;z-index:2}.pg .ti{font-size:18pt;line-height:21.6pt}.pg .ti span{font-size:10.5pt}
+.pg p,.cva p{margin:0;white-space:pre-wrap}.pg a{color:#00f;text-decoration:underline}.pg .bx{position:absolute;z-index:2}.pg .ti{font-size:18pt;line-height:21.6pt}.pg .ti span{font-size:10.5pt}
 .pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .flow{position:relative}.pg .flow>.cont{margin-top:0}.pg p[style*=justify]{white-space:normal}.pg .vr{margin-top:12.7pt}.pg .c2{column-count:2;column-gap:14.4pt}
 .pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg img.fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
-.pg .cvl{font-size:9.5pt;line-height:11.4pt}.cvl .cvr{display:grid;grid-template-columns:72pt 40.8pt 175.2pt 1fr}.cvl .cvp+.cvp{margin-top:8pt}.pg .cvl a{color:#0097a7;text-decoration:none}
+/* the CV on its landscape page: the sections run in two columns, their name above them, so that the width is used and the lines can breathe */
+.pg .cvl{font-size:10pt;line-height:13.5pt;column-count:2;column-gap:22pt}.cvl .cvp{break-inside:avoid;padding-bottom:11pt}.cvl .cvr{display:grid;grid-template-columns:40pt 162pt 1fr;column-gap:6pt}.cvl .cvr+.cvr{margin-top:1pt}.cvl .cvr>[data-c=t]{grid-column:1/-1;margin-bottom:3pt}.cvl .cvr>[data-c=t]:empty{display:none}.pg .cvl a{color:#00f;text-decoration:none}
 .cva{color:#000;font:8.7pt/11.8pt ${FONT};word-break:keep-all}.cva .sheet{width:595.28pt;height:841pt;box-sizing:border-box;padding:42pt 40pt;overflow:hidden;background:#fff;break-after:page}.cva .sheet:last-child{break-after:auto}.cva .bd{position:relative;height:100%}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:4pt 0 0}
-.cva .cvr{display:grid;grid-template-columns:82pt 38pt 164pt 1fr;column-gap:5pt}.cva .cvr+.cvr{margin-top:2.6pt}.cva .cvp{padding-top:15pt}.cva a{color:#000;text-decoration:underline}`;
+.cva .cvr{display:grid;grid-template-columns:82pt 38pt 164pt 1fr;column-gap:5pt}.cva .cvr+.cvr{margin-top:2.6pt}.cva .cvp{padding-top:15pt}.cva a{color:#00f;text-decoration:none}`;
 
   root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, cvPart, grid, colsOf, boxKey, viewLine, cvWork, cvPack, fit };
 })(typeof window !== 'undefined' ? window : globalThis);
