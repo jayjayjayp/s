@@ -36,11 +36,11 @@
             "src": "img/_t/1600/soil-water-hand/jean-julien-pous--soil-water-hand--5a.jpg",
             "box": [
                 0,
-                171.5,
+                170.3,
                 906.8,
-                395.5
+                396.8
             ],
-            "py": 42.3
+            "py": 41.8
         }
     }
 }
