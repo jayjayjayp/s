@@ -1211,7 +1211,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       $pt = fn($v, $lo, $hi) => max($lo, min($hi, round((float)$v, 1)));   /* a frame on the page, in points */
       $frame = fn($v) => is_array($v) && count($v) === 4 ? [$pt($v[0] ?? 0, -900, 900), $pt($v[1] ?? 0, -600, 600), $pt($v[2] ?? 0, 10, 1800), $pt($v[3] ?? 0, 10, 1200)] : null;
       foreach ((array)($in['box'] ?? []) as $key => $by) foreach ((array)$by as $n => $v)
-        if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && preg_match('/^(left|right|head|notes|body|quote|part[1-9])$/', (string)$n) && ($b = $frame($v))) $F['box'][$key][$n] = $b;
+        if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && preg_match('/^(left|right|head|notes|body2?|quote|part[1-9])$/', (string)$n) && ($b = $frame($v))) $F['box'][$key][$n] = $b;
       foreach ((array)($in['img'] ?? []) as $key => $v) if (preg_match('/^[a-z0-9\-]{1,80}$/', (string)$key) && is_array($v)) { $o = [];
         if (is_string($v['src'] ?? null) && preg_match('#^img/[\w\-./]+\.(jpe?g|png|webp)$#i', $v['src']) && strpos($v['src'], '..') === false) $o['src'] = $v['src'];
         if ($b = $frame($v['box'] ?? null)) $o['box'] = $b;
@@ -1587,10 +1587,10 @@ function folio_page() { global $LANG;
   /* a page in its own shadow, so that the styles of the CMS do not touch it */
   const PW=Folio.W*4/3, PH=Folio.H*4/3;
   const fit=new ResizeObserver(list=>list.forEach(x=>{ const p=x.target.shadowRoot&&x.target.shadowRoot.querySelector('.pg'); if(p) p.style.transform='scale('+x.contentRect.width/PW+')'; }));
-  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}</style><div class="pg">'+html+'</div>'; r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); return r; };
+  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}</style><div class="pg">'+html+'</div>'; r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); Folio.flow(r); document.fonts.ready.then(()=>{ if(!r.activeElement) Folio.flow(r); }); return r; };
   const long=async r=>{ await Promise.all([...r.querySelectorAll('img')].map(i=>i.complete?0:new Promise(ok=>{ i.addEventListener('load',ok); i.addEventListener('error',ok); })));
     const pg=r.querySelector('.pg'); if(!pg) return false; const a=pg.getBoundingClientRect(), s=a.height/PH, P=[...pg.querySelectorAll('.fw')].map(i=>i.getBoundingClientRect());
-    const c=pg.querySelector('.cols'), Q=pg.querySelector('.qu'); if(c){ const qq=Q&&Q.getBoundingClientRect(); if(c.scrollWidth>c.clientWidth+2||qq&&[...c.querySelectorAll('p')].some(p=>[...p.getClientRects()].some(x=>x.bottom>qq.top+2&&x.right>qq.left&&x.left<qq.right))) return true; }
+    const c=pg.querySelectorAll('.flow')[1], Q=pg.querySelector('.qu'); if(c){ const qq=Q&&Q.getBoundingClientRect(), end=c.lastElementChild; if(end&&(end.offsetTop+end.offsetHeight>c.clientHeight+1||qq&&[...c.children].some(p=>[...p.getClientRects()].some(x=>x.bottom>qq.top+2&&x.right>qq.left&&x.left<qq.right)))) return true; }
     return [...pg.querySelectorAll('.bx')].some(b=>{ const q=b.getBoundingClientRect(); return q.bottom>a.bottom+1||P.some(p=>q.bottom>p.top+7*s&&q.top<p.bottom&&q.right>p.left&&q.left<p.right); }); };
   /* saved by itself */
   let tm=0, q=Promise.resolve(), dirty=false;
@@ -1656,30 +1656,34 @@ function folio_page() { global $LANG;
     const snap=(v,a)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b,a[0]);
     const EDIT='<style>.ed{outline:1px solid transparent;outline-offset:3px;min-height:12.7pt;cursor:text}.ed:hover{outline-color:#0097a755}.ed:focus{outline-color:#0097a7}.pg a{pointer-events:auto;cursor:text}'
       +'.gd{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}.gd rect,.gd path{fill:none;stroke:#0097a7;stroke-opacity:.22;stroke-width:1px;vector-effect:non-scaling-stroke}.gd .mg{stroke-opacity:.55}'
-      +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{left:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}'
-      +'.ln{position:absolute;right:-11pt;top:-11pt;font:11pt/1 sans-serif;color:#0097a7;text-decoration:none!important;pointer-events:auto!important;cursor:pointer!important;z-index:3}.pc,img.fw,img.bleed{cursor:pointer}'
+      +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{right:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}'
+      +'.flow[data-next]:empty{outline:1px dashed #0097a755}.ln{position:absolute;font:11pt/12.7pt sans-serif;color:#0097a7;text-decoration:none!important;pointer-events:auto!important;cursor:pointer!important;z-index:3}.pc,img.fw,img.bleed{cursor:pointer}'
       +'.cr{position:absolute;z-index:6;touch-action:none}.cr img{position:absolute;max-width:none}.cr .dim{opacity:.3;cursor:grab}.cr .in{position:absolute;overflow:hidden;cursor:grab}.cr .fr{position:absolute;pointer-events:none;outline:1px solid #0097a7}'
       +'.cr i{position:absolute;width:11pt;height:11pt;box-sizing:border-box;touch-action:none}.cr i.c{border:0 solid #000;filter:drop-shadow(0 0 1px white)}.cr .re{position:absolute;width:18pt;height:18pt;padding:0;border:1px solid #0097a7;border-radius:50%;background:white;color:#000;font:12pt/1 sans-serif;cursor:pointer;z-index:2}.cr i.z{background:#0097a7;border:1px solid white;border-radius:50%}</style>';
     /* a block is moved and sized along the grid */
     const handles=(k,h,r)=>r.querySelectorAll('.bx[data-b]').forEach(b=>{ const name=b.dataset.b;
       ['mv','sz'].forEach(kind=>{ const d=mk('div','h '+kind); d.title=kind==='mv'?T.move:T.size; b.append(d);
-        d.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); const s=scale(h.firstChild), x0=pt(b.offsetLeft), y0=pt(b.offsetTop), w0=pt(b.offsetWidth), h0=pt(b.offsetHeight), fx=e.clientX, fy=e.clientY, col=b.querySelector('.cols'); let box=null;
+        d.onpointerdown=e=>{ e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); const s=scale(h.firstChild), x0=pt(b.offsetLeft), y0=pt(b.offsetTop), w0=pt(b.offsetWidth), h0=pt(b.offsetHeight), fx=e.clientX, fy=e.clientY, col=b.querySelector('.flow'); let box=null;
           d.onpointermove=ev=>{ const dx=(ev.clientX-fx)/s, dy=(ev.clientY-fy)/s; if(!box&&Math.abs(dx)+Math.abs(dy)<3) return; let x=x0, y=y0, w=w0, hh=h0;
             if(kind==='mv'){ x=snap(x0+dx,xs); y=snap(y0+dy,ys); } else { w=Math.max(M.cw,snap(x0+w0+dx,xs.map(v=>v+M.cw))-x0); hh=Math.max(M.rh,snap(y0+h0+dy,ys.map(v=>v+M.rh))-y0); }
             box=[x,y,w,hh].map(v=>Math.round(v*10)/10); Object.assign(b.style,{left:box[0]+'pt',top:box[1]+'pt',width:box[2]+'pt',height:box[3]+'pt'}); if(col) col.style.height=box[3]+'pt'; };
-          d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; (F.box[k]=F.box[k]||{})[name]=box; save(); check(h,r); }; }; }); });
+          d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; (F.box[k]=F.box[k]||{})[name]=box; save(); if(col) units[k](); else check(h,r); }; }; }); });
     /* ⇄ : words that are not written here, they come from the work or from the site; a click goes there */
-    const linked=(k,r)=>r.querySelectorAll('.ed').forEach(z=>{ const [owner,n]=z.dataset.f.split('|'), bx=z.closest('.bx'); if((F.text[owner]||{})[L]?.[n]!==undefined||!bx||(owner!==k&&owner!=='about')) return;
-      const src=Folio.from(D,owner==='about'?null:pageOf(k),L,work(k),n); if(!src||bx.querySelector(':scope>.ln')) return; const a=mk('a','ln','⇄'); a.href=src==='bio'?'cms.php?settings#about':'cms.php?w='+enc(k)+'#texts'; a.title=src==='bio'?T.lbio:T.lwork; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); send().then(()=>location.href=a.href); }; bx.append(a); });
+    const mark=(bx,top,left,to,title,w)=>{ const a=mk('a','ln','⇄'); a.href=to; a.title=title; a.style.top=top+'px'; a.style.left=left; if(w) a.dataset.of=w; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); send().then(()=>location.href=a.href); }; bx.append(a); };
+    const linked=(k,r)=>{ r.querySelectorAll('.toc[data-w]').forEach(p=>{ const bx=p.closest('.bx'), w=p.dataset.w; if(!bx.querySelector(':scope>.ln[data-of="'+w+'"]')) mark(bx,p.offsetTop,'-13pt','cms.php?w='+enc(w)+'#texts',T.lwork,w); });
+      r.querySelectorAll('.ed').forEach(z=>{ const [owner,n]=z.dataset.f.split('|'), bx=z.closest('.bx'); if((F.text[owner]||{})[L]?.[n]!==undefined||!bx||(owner!==k&&owner!=='about')) return;
+      const src=Folio.from(D,owner==='about'?null:pageOf(k),L,work(k),n); if(!src||bx.querySelector(':scope>.ln[data-of="'+n+'"]')||(z.hasAttribute('data-next')&&!z.textContent)) return; mark(bx,z.offsetTop,'-13pt',src==='bio'?'cms.php?settings#about':'cms.php?w='+enc(k)+'#texts',src==='bio'?T.lbio:T.lwork,n); }); };
     const wire=(k,h,r)=>{ r.querySelectorAll('.ed').forEach(z=>{ const id=z.dataset.f.split('|'), single=id[1]==='title'||id[1]==='view';
       z.contentEditable='true'; z.spellcheck=false; z.lang=L==='kr'?'ko':L;
       z.onfocus=()=>{ at=[k,...id]; at.z=z; at.b=z.closest('.bx')?.dataset.b; un.hidden=!changed(); als.forEach(b=>b.hidden=single); tip.hidden=false; place(); };
-      z.onblur=()=>setTimeout(()=>{ if(at&&at.z===z&&z.getRootNode().activeElement!==z) tip.hidden=true; },150);
+      z.onblur=()=>setTimeout(()=>{ const now=z.getRootNode().activeElement; if(at&&at.z===z&&now!==z) tip.hidden=true; if(z.classList.contains('flow')&&z.dataset.typed&&!now?.classList.contains('flow')){ delete z.dataset.typed; units[k](); } },150);
       z.onpaste=e=>{ e.preventDefault(); const t=e.clipboardData.getData('text/plain'); document.execCommand('insertText',false,single? t.replace(/\s+/g,' ') : t); };
       z.onkeydown=e=>{ if(single&&e.key==='Enter') e.preventDefault(); };
-      z.oninput=()=>{ let v=[...r.querySelectorAll('.ed[data-f="'+z.dataset.f+'"]')].map(x=>ser(x,!single)).filter((x,i,a)=>x||a.length===1).join('\n');
+      z.oninput=()=>{ const Z=[...r.querySelectorAll('.ed[data-f="'+z.dataset.f+'"]')]; if(z.classList.contains('flow')) Z.forEach(x=>x.dataset.typed=1);
+        /* a paragraph cut between the two linked blocks is one paragraph again */
+        let v=Z.map((x,i)=>{ const t=ser(x,!single); return i&&x.firstElementChild?.classList.contains('cont')&&t? '\u0001'+t.replace(/^\{[crj]\}/,'') : t; }).filter((x,i,a)=>x||a.length===1).join('\n').replace(/\n\u0001/g,' ').replace(/\u0001/g,'');
         if(id[1]==='text'||id[1]==='about') v=v.split('\n').filter(x=>x.trim()).join('\n');
-        const m=mine(id[0]); if(v===dflt(k,...id)) delete m[id[1]]; else { m[id[1]]=v; z.closest('.bx')?.querySelector(':scope>.ln')?.remove(); } linked(k,r); tidy(); save(); un.hidden=!changed(); check(h,r); place(); }; });
+        const m=mine(id[0]); if(v===dflt(k,...id)) delete m[id[1]]; else { m[id[1]]=v; z.closest('.bx')?.querySelector(':scope>.ln[data-of="'+id[1]+'"]')?.remove(); } linked(k,r); tidy(); save(); un.hidden=!changed(); check(h,r); place(); }; });
       r.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a&&!a.classList.contains('ln')) e.preventDefault(); });
       r.querySelectorAll('.pc,img.fw,img.bleed').forEach(el=>{ el.title=T.crop; el.ondblclick=e=>{ e.preventDefault(); crop(k,h,r,el); }; }); };
     /* cropping, as in Google Slides: the whole picture shows, dimmed; its frame is pulled by the black corners and sides, the picture slides behind it, the round handle sizes it */

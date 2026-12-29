@@ -59,11 +59,6 @@ WORK seeking-you
 SOURCE
 seeking-you.jpg | place x 0.0 y 42.7 largeur 100.0 hauteur 62.5 | recadrage haut 7.9 bas 22.7
 
-TITLE
-FR Seeking You (2008)
-EN Seeking You (2008)
-KR 找你 Seeking You (2008)
-
 INFO
 FR Court métrage d'animation, couleur, son stéréo, 3mn17
 Prix NPS Best New Arrival au Festival international du film de Rotterdam 2009
@@ -96,11 +91,6 @@ WORK resonances
 SOURCE
 resonances.jpg | place x 0.0 y 34.5 largeur 100.0 hauteur 67.0 | recadrage aucun
 
-TITLE
-FR Résonances (2016)
-EN Résonances (2016)
-KR 울림 Résonances (2016)
-
 INFO
 FR Installation photo & vidéo, film documentaire, 29 min
 Exposition personnelle, Galerie Keumsan (2016)
@@ -128,11 +118,6 @@ WORK winter-time
 SOURCE
 winter-time.jpg | place x 0.0 y 34.5 largeur 100.0 hauteur 72.2 | recadrage haut 7.9 bas 18.1
 winter-time-plein.jpg | page suivante, seule | place x 0.0 y 0.0 largeur 100.0 hauteur 100.0 | recadrage haut 3.0 bas 3.0
-
-TITLE
-FR Winter Time (2020)
-EN Winter Time (2020)
-KR 세한의 시간 Winter Time (2020)
 
 INFO
 FR Installation vidéo, 2 écrans (8x4 et 5x4m) séparés par un passage
@@ -163,11 +148,6 @@ WORK a-room-of-quiet-contemplation
 SOURCE
 cycle.jpg | place x 0.0 y 37.5 largeur 100.0 hauteur 62.5 | recadrage gauche 2.8 droite 7.5
 
-TITLE
-FR A Room of Quiet Contemplation (2021)
-EN A Room of Quiet Contemplation (2021)
-KR 사유의 방 A Room of Quiet Contemplation (2021)
-
 INFO
 FR Vidéo numérique, couleur, son stéréo, 5mn41
 Musée national de Corée, installation permanente
@@ -192,11 +172,6 @@ WORK barren-garden
 SOURCE
 barren-garden.jpg | place x 0.0 y 31.1 largeur 100.0 hauteur 74.2 | recadrage haut 1.0
 
-TITLE
-FR Barren Garden (2022)
-EN Barren Garden (2022)
-KR 불모의 정원 Barren Garden (2022)
-
 INFO
 FR Installation immersive dans une pièce cubique, son
 Asia Culture Center, Gwangju, exposition *Paysages du Vide, et Asie*
@@ -215,11 +190,6 @@ WORK a-collectors-mind
 
 SOURCE
 a-collectors-mind.jpg | place x 0.0 y 31.2 largeur 100.0 hauteur 69.9 | recadrage haut 5.7 bas 24.3
-
-TITLE
-FR A Collector's Mind (2024)
-EN A Collector's Mind (2024)
-KR 수집가의 마음 A Collector's Mind (2024)
 
 INFO
 FR Installation vidéo avec son
@@ -241,11 +211,6 @@ WORK mouvement
 
 SOURCE
 mouvement.jpg | place x 0.0 y 27.8 largeur 100.0 hauteur 75.8 | recadrage haut 25.6 bas 8.5
-
-TITLE
-FR Mouvement (2024)
-EN Mouvement (2024)
-KR Mouvement (2024)
 
 INFO
 FR Expérience immersive avec son
@@ -355,11 +320,6 @@ WORK beneath-breath-toward-light
 SOURCE
 beneath-breath.jpg | place x 0.0 y 27.8 largeur 100.0 hauteur 74.2 | recadrage haut 24.9 bas 7.9
 
-TITLE
-FR Beneath Breath, Toward Light (2025)
-EN Beneath Breath, Toward Light (2025)
-KR 숨 아래, 빛 위로 Beneath Breath, Toward Light (2025)
-
 INFO
 FR Vidéo numérique, animation 3D, noir & blanc, son stéréo, 6mn08
 Musée de Busan & Musée Seongbo de Beomeosa
@@ -409,11 +369,6 @@ WORK 2030-1500
 SOURCE
 2030-1500.jpg | place x 0.0 y 32.9 largeur 100.0 hauteur 70.1 | recadrage haut 17.9
 
-TITLE
-FR 2030-1500 (2026)
-EN 2030-1500 (2026)
-KR 2030-1500 (2026)
-
 INFO
 FR Triptyque vidéo synchronisé : sol 12×6 m, mur 6×3 m, drain 7×2 m
 Animation 2d-3d, cartographies, photogrammétrie, n&b, son quadri, 4mn30
@@ -439,11 +394,6 @@ WORK afterimage
 
 SOURCE
 afterimage.jpg | place x -0.1 y 49.3 largeur 100.0 hauteur 50.7 | recadrage haut 2.5 bas 2.5
-
-TITLE
-FR Afterimage (2026)
-EN Afterimage (2026)
-KR 잔상 Afterimage (2026)
 
 INFO
 FR Installation vidéo, 3 écrans carrés synchronisés de 3x3 m, noir & blanc, 6mn37

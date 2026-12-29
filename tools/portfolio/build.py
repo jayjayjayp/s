@@ -33,7 +33,8 @@ with sync_playwright() as p:
               document.body.innerHTML = cv ? Folio.cv(d, l) : Folio.pages(d, l).map(p => `<div class="pg">${p.html}</div>`).join('');
             }''', [data, lang, kind])
             pg.evaluate('''async () => { await document.fonts.ready;
-              await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); }''')
+              await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+              Folio.flow(document.body); }''')
             pg.pdf(path=str(out / f'Jean-Julien-Pous-{kind}-{lang.upper()}.pdf'), prefer_css_page_size=True, print_background=True)
     b.close()
 if missing and not os.environ.get('ALLOW_MISSING'):

@@ -59,17 +59,19 @@
     return set && (set.box || set.src) ? framed(p.src, set.box || [0, 0, W, H], set, key, '') : `<img class="bleed" data-i="${key}" src="${esc(url(p.src))}">`; };
 
   /* what a page says before any change made in the CMS: the text of portfolio.txt, else (no text there, or "the text of the work" chosen) the work's own */
+  /* the title of a work as the portfolio writes it: in Korean, with the English one after */
+  const titleOf = (w, l) => { const t = w['title-' + l] || w['title-en'] || ''; return l === 'kr' && w['title-en'] && w['title-en'] !== t ? t + ' ' + w['title-en'] : t; };
   function base(data, pg, l, own) {
     const w = (data.works || {})[(pg.works || [])[0]] || {}, mine = String(w['text-' + l] || w['text-en'] || '').split('\n').filter(x => x.trim()), deck = all(pg.text, l);
     const year = (String(w['subtitle-' + l] || '').match(/\b(19|20)\d\d\b/) || [])[0];
-    return { title: one(pg.title, l) || (w['title-' + l] || w['title-en'] || '') + (year ? ` (${year})` : ''), info: all(pg.info, l).join('\n'), text: (own || !deck.length ? mine : deck).join('\n'),
+    return { title: one(pg.title, l) || (pg.kind === 'research' ? w['title-' + l] || w['title-en'] || '' : titleOf(w, l)) + (year ? ` (${year})` : ''), info: all(pg.info, l).join('\n'), text: (own || !deck.length ? mine : deck).join('\n'),
       view: one(pg.view, l) || WORDS[l].view, notes: all(pg.notes, l).join('\n') };
   }
   /* where the words of a zone come from when nothing was written for them here: the work itself, or the biography of the site */
   function from(data, pg, l, own, n) {
     if (!pg) return n === 'about' && bio(data, l).length ? 'bio' : '';
     const w = (data.works || {})[(pg.works || [])[0]]; if (!w) return '';
-    if (n === 'title') return one(pg.title, l) ? '' : 'work';
+    if (n === 'title') { const year = (String(w['subtitle-' + l] || '').match(/\b(19|20)\d\d\b/) || [])[0]; return !one(pg.title, l) || one(pg.title, l) === titleOf(w, l) + (year ? ` (${year})` : '') ? 'work' : ''; }
     return n === 'text' && (own || !all(pg.text, l).length) && (w['text-' + l] || w['text-en']) ? 'work' : '';
   }
   const partBase = (pt, l) => ({ title: one(pt.title, l), info: all(pt.info, l).join('\n'), text: all(pt.text, l).join('\n') });
@@ -133,19 +135,41 @@
       const wk = p.key + '--wide', ws = ((data.site.folio || {}).img || {})[wk];
       if (alone) out.push({ key: p.key, kind: 'wide', html: full(alone, null, ws, wk) });
       else if (p.pg.wideimg) out.push({ key: p.key, kind: 'wide', html: full(null, p.pg.wideimg, ws, wk) });
-      toc.push({ n: first + (out.length > first ? '-' + out.length : ''), name: short(p.title) });
+      const own = ((((data.site.folio || {}).text || {})[p.key] || {})[l] || {}).title !== undefined;
+      toc.push({ n: first + (out.length > first ? '-' + out.length : ''), name: short(p.title), work: !own && from(data, p.pg, l, false, 'title') ? p.key : '' });
     });
     toc.push({ n: String(out.length + 1), name: wd.cv, i: false });
     out.push({ key: 'cv', kind: 'cv' });
     const year = new Date().getFullYear(), F = site.folio || {}, fr = Object.assign(frontBase(f, l, data), mine(F, 'cover', l), mine(F, 'about', l)), sp = t => t ? String(t).split('\n') : [], cv = cvRows(data, l), [name, intro] = cvIntro(cv.intro);
     out[0].html = at(56.7, 56.9, 389.8, `<p class="ti">${esc(wd.name)}${l === 'kr' ? '<span>  Jean-Julien Pous</span>' : ''}</p><p>${esc(wd.portfolio)} ${year}</p><p>&nbsp;</p>`
-      + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`, '', 'left', boxes('cover').left);
+      + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"${e.work ? ` data-w="${e.work}"` : ''}><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`, '', 'left', boxes('cover').left);
     const q = sp(fr.quote);
-    const A = boxes('about'), body = A.body || [56.7, 56.5, 796.4, H - 56.5 - GRID.m];   /* down to the bottom margin */
-    out[1].html = at(56.7, 56.5, 796.4, `<div class="ed cols" data-f="about|about" style="height:${body[3]}pt">${lines(sp(fr.about).filter(x => x.trim()), 'gp')}</div>`, 'ab', 'body', body)
+    /* two linked blocks, one on each column: what does not fit in the left one goes on in the right one (see flow) */
+    const A = boxes('about'), L1 = A.body || [56.7, 56.5, 389.8, H - 56.5 - GRID.m], L2 = A.body2 || [461.1, 56.5, 392, 372];
+    const thread = (box, inner, next) => `<div class="ed flow"${next ? ' data-next' : ''} data-f="about|about" style="height:${box[3]}pt">${inner}</div>`;
+    out[1].html = at(56.7, 56.5, 389.8, thread(L1, lines(sp(fr.about).filter(x => x.trim()), 'gp')), 'ab', 'body', L1) + at(461.1, 56.5, 392, thread(L2, '', true), 'ab', 'body2', L2)
       + at(467.9, 443.7, 385, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
     out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cvTable(data, l), 'cvl');
     return out;
+  }
+
+  /* linked blocks, once on the screen: the lines that pass under the bottom of the first go to the second, cut between two words */
+  function flow(root) {
+    root.querySelectorAll('.pg').forEach(pg => { const [a, b] = pg.querySelectorAll('.flow'); if (!b || !a.clientHeight) return;
+      [...b.children].forEach(p => { const head = a.lastElementChild; if (p.classList.contains('cont') && head) { head.append(' '); while (p.firstChild) head.append(p.firstChild); head.style.textAlignLast = ''; p.remove(); } else a.append(p); });
+      a.normalize();
+      const limit = a.clientHeight + .5, over = [...a.children].find(p => p.offsetTop + p.offsetHeight > limit); if (!over) return;
+      const top = a.getBoundingClientRect().top, k = a.getBoundingClientRect().height / a.offsetHeight, spots = [], walk = document.createTreeWalker(over, 4);
+      for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\s+/g)) spots.push([n, m.index, m[0].length]);
+      /* the last space such that what comes before it still fits */
+      const r = document.createRange(); let lo = 0, hi = spots.length - 1, cut = null;
+      while (lo <= hi) { const mid = lo + hi >> 1; r.setStart(over, 0); r.setEnd(spots[mid][0], spots[mid][1]); const q = r.getClientRects(), last = q[q.length - 1];
+        if (!last || (last.bottom - top) / k <= limit) { cut = spots[mid]; lo = mid + 1; } else hi = mid - 1; }
+      let next = over;
+      if (cut) { r.setStart(cut[0], cut[1] + cut[2]); r.setEnd(over, over.childNodes.length); next = over.cloneNode(false); next.classList.add('cont'); next.append(r.extractContents());
+        cut[0].data = cut[0].data.slice(0, cut[1]); if (over.style.textAlign === 'justify') over.style.textAlignLast = 'justify'; over.after(next); }
+      while (next) { const after = next.nextElementSibling; b.append(next); next = after; }
+    });
   }
 
   function cv(data, l) {
@@ -156,11 +180,11 @@
   const FONT = "Georgia,Gelasio,'Noto Serif KR','Noto Serif CJK KR',serif";
   const CSS = `.pg{position:relative;width:${W}pt;height:${H}pt;overflow:hidden;background:#fff;color:#000;font:10.5pt/12.7pt ${FONT};word-break:keep-all;font-kerning:normal;text-rendering:geometricPrecision}
 .pg p,.cva p{margin:0;white-space:pre-wrap}.pg a{color:#0097a7;text-decoration:underline}.pg .bx{position:absolute;z-index:2}.pg .ti{font-size:18pt;line-height:21.6pt}.pg .ti span{font-size:10.5pt}
-.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg p[style*=justify]{white-space:normal}.pg .cols{column-count:2;column-gap:14.6pt;column-fill:auto}.pg .vr{text-align:center;margin-top:12.7pt}
+.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .flow{position:relative}.pg .flow>.cont{margin-top:0}.pg p[style*=justify]{white-space:normal}.pg .vr{text-align:center;margin-top:12.7pt}
 .pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg img.fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
 .pg .cvl{font-size:9.5pt;line-height:11.4pt}.cvl .cvr{display:grid;grid-template-columns:72pt 40.8pt 175.2pt 1fr}.cvl .cvp+.cvp{margin-top:8pt}.pg .cvl a{color:#0097a7;text-decoration:none}
 .cva{color:#000;background:#fff;font:8.5pt/14.55pt ${FONT};word-break:keep-all}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:3pt 0 14.5pt}
 .cva .cvr{display:grid;grid-template-columns:94pt 44pt 165pt 1fr;break-inside:avoid}.cva .cvr>span{padding-right:4pt}.cva .cvp+.cvp{margin-top:16.7pt}.cva a{color:#000;text-decoration:underline}`;
 
-  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from };
+  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow };
 })(typeof window !== 'undefined' ? window : globalThis);
