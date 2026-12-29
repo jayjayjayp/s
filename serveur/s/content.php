@@ -488,7 +488,7 @@ function poster_marks(&$w) {
   global $CFG, $LOOKS, $NEWLOOKS, $SYM_ALL;
   $dir = $CFG['img'] . '/' . ($w['dir'] ?? ''); $g = trim(explode('|', (string)($w['films'][0] ?? ''))[0]); $pl = $w['plocal'][$g] ?? ''; $ph = '';
   if ($pl && is_file($pf = $CFG['img'] . '/_t/posters/' . $pl . '.jpg')) { $k = 'pz:' . $pl; if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = zvec($pf); $NEWLOOKS++; } $ph = $LOOKS[$k] ?? ''; }
-  foreach ($w['pictures'] as &$p) { if (preg_match('/--(affiche|poster)\b/i', $p['file'] ?? '')) { $p['aff'] = 1; $p['s'] = 1; if (empty($p['p'])) $p['p'] = 1; continue; }   /* a poster: first, starred, large */
+  foreach ($w['pictures'] as &$p) { if (preg_match('/--(affiche|poster)\b|[-_](affiche|poster)[-_]?\d*[abc]?\.\w+$/i', $p['file'] ?? '')) { $p['aff'] = 1; $p['s'] = 1; if (empty($p['p'])) $p['p'] = 1; continue; }   /* a poster: first, starred, large */
     if ($ph === '' || isset($p['cuts'])) continue; $f = $dir . $p['file']; if (!is_file($f)) continue; $k = 'zv:' . $p['file'] . '@' . filemtime($f);
     if (!isset($LOOKS[$k]) && (!empty($SYM_ALL) || budget())) { $LOOKS[$k] = zvec($f); $NEWLOOKS++; }
     if (isset($LOOKS[$k]) && $LOOKS[$k] !== '' && zdist($LOOKS[$k], $ph) < .5) $p['poster'] = 1; }
