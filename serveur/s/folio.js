@@ -47,7 +47,7 @@
   }
   const viewLine = t0 => { const [st, t] = al(t0); return `<p${st}>${rich(t)}</p>`; };
   /* two columns (one gutter, the decks) or three (two gutters), each cut into near squares */
-  const grid = n => { const w = (W - 2 * GRID.m - (n - 1) * GRID.g) / n, per = n === 3 ? 5 : 7, rows = n === 3 ? 9 : 8;
+  const grid = n => { const w = (W - 2 * GRID.m - (n - 1) * GRID.g) / n, per = n === 3 ? 5 : 7, rows = GRID.rows;
     return { n, w, per, rows, m: GRID.m, g: GRID.g, cw: w / per, rh: (H - 2 * GRID.m) / rows, x: i => GRID.m + i * (w + GRID.g) }; };
   const colsOf = (data, key) => { const pg = (((data.site.portfolio || {}).pages) || []).find(p => ((p.works || [])[0] || 'research') === key);
     return pg && pg.parts && pg.parts.length ? 3 : ((data.site.folio || {}).cols || {})[key] === 3 ? 3 : 2; };
@@ -131,18 +131,19 @@
         /* three columns: the name and facts in the first, the text running through the two others */
         const B = boxes(p.key);
         html = picture(main, p.pg.img, p.img, null, p.key)
-          + at(56.7, 56.9, three ? G.w : 389.8, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (vr ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)), '', 'left', B.left)
-          + at(three ? G.x(1) : 461.1, 56.8, three ? 2 * G.w + G.g : 392, ed(p.key, 'text', lines(p.text.slice(n), 'gp'), three ? 'c2' : '') + (vr ? ed(p.key, 'view', view, 'vr') : ''), '', 'right', B.right);
+          + at(G.x(0), G.m, G.w, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (vr ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)), '', 'left', B.left)
+          + at(G.x(1), G.m, three ? 2 * G.w + G.g : G.w, ed(p.key, 'text', lines(p.text.slice(n), 'gp'), three ? 'c2' : '') + (vr ? ed(p.key, 'view', view, 'vr') : ''), '', 'right', B.right);
       } else if (kind === 'three') {
-        html = at(56.7, 56.9, 793.7, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)), '', 'head', boxes(p.key).head)
-          + p.parts.slice(0, 3).map(({ pt, title: name, info, text, view: see }, i) => { const x = 56.7 + i * 270.9;
-            return picture(null, pt.cut ? pt.cut[0] : pt.img, ((data.site.folio || {}).img || {})[pt.slug], [x, 138, 252, 141.7], pt.slug)
-              + at(63.4 + i * 270.9, 286.4, 252, ed(pt.slug, 'title', `<p class="ti"${al(name)[0]}>${rich(al(name)[1])}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + ed(pt.slug, 'view', viewLine(see)), '', 'part' + (i + 1), boxes(p.key)['part' + (i + 1)]); }).join('');
+        const G = grid(3), base = G.m + 4 * G.rh, ph = G.w * 9 / 16;
+        html = at(G.m, G.m, W - 2 * G.m, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)), '', 'head', boxes(p.key).head)
+          + p.parts.slice(0, 3).map(({ pt, title: name, info, text, view: see }, i) => { const x = G.x(i);
+            return picture(null, pt.cut ? pt.cut[0] : pt.img, ((data.site.folio || {}).img || {})[pt.slug], [x, base - G.g - ph, G.w, ph], pt.slug)
+              + at(x, base, G.w, ed(pt.slug, 'title', `<p class="ti"${al(name)[0]}>${rich(al(name)[1])}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + ed(pt.slug, 'view', viewLine(see)), '', 'part' + (i + 1), boxes(p.key)['part' + (i + 1)]); }).join('');
       } else {
         const G = grid(colsOf(data, p.key)), pics = (p.pg.pictures || []), cut = p.pg.cut || [], B = boxes(p.key), I = (data.site.folio || {}).img || {}, k2 = p.key + '--2';
         html = (cut.length ? cut.map((c, i) => c.w >= 99 ? picture(c, null, p.img, null, p.key) : picture(null, c, I[k2], [c.x * W / 100, c.y * H / 100, c.w * W / 100, c.h * H / 100], k2)).join('')
           : (pics[0] ? picture(null, { src: pics[0] }, p.img, null, p.key) : '') + (pics[1] ? picture(null, { src: pics[1] }, I[k2], [461.1, 49, 150, 150], k2) : ''))
-          + at(56.7, 56.9, G.n === 3 ? 2 * G.w + G.g : 389.8, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text), G.n === 3 ? 'c2' : ''), '', 'left', B.left) + at(G.n === 3 ? G.x(2) : 634.6, 63.5, G.n === 3 ? G.w : 222, ed(p.key, 'notes', lines(p.notes, 'gp')), '', 'notes', B.notes);
+          + at(G.m, G.m, G.n === 3 ? 2 * G.w + G.g : G.w, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text), G.n === 3 ? 'c2' : ''), '', 'left', B.left) + at(G.n === 3 ? G.x(2) : G.x(1) + 3 * G.cw, G.m, G.n === 3 ? G.w : 4 * G.cw, ed(p.key, 'notes', lines(p.notes, 'gp')), '', 'notes', B.notes);
       }
       out.push({ key: p.key, kind, html });
       const wk = p.key + '--wide', ws = ((data.site.folio || {}).img || {})[wk];
@@ -155,17 +156,17 @@
     out.push({ key: 'cv', kind: 'cv' });
     const year = new Date().getFullYear(), F = site.folio || {}, fr = Object.assign(frontBase(f, l, data), mine(F, 'cover', l), mine(F, 'about', l)), sp = t => t ? String(t).split('\n') : [], cv = cvRows(data, l), [name, intro] = cvIntro(cv.intro);
     gone = ((data.site.folio || {}).hide || {}).cover || [];
-    out[0].html = at(56.7, 56.9, 389.8, `<p class="ti">${esc(wd.name)}${l === 'kr' ? '<span>  Jean-Julien Pous</span>' : ''}</p><p>${esc(wd.portfolio)} ${year}</p><p>&nbsp;</p>`
+    out[0].html = at(GRID.m, GRID.m, grid(2).w, `<p class="ti">${esc(wd.name)}${l === 'kr' ? '<span>  Jean-Julien Pous</span>' : ''}</p><p>${esc(wd.portfolio)} ${year}</p><p>&nbsp;</p>`
       + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"${e.work ? ` data-w="${e.work}"` : ''}><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`, '', 'left', boxes('cover').left);
     const q = sp(fr.quote);
     /* two linked blocks, one on each column: what does not fit in the left one goes on in the right one (see flow) */
     gone = ((data.site.folio || {}).hide || {}).about || [];
-    const A = boxes('about'), G = grid(colsOf(data, 'about')), tall = H - 56.5 - GRID.m, three = G.n === 3;
-    const spots = three ? [['body', [G.x(0), 56.5, G.w, tall]], ['body2', [G.x(1), 56.5, G.w, tall]], ['body3', [G.x(2), 56.5, G.w, 372]]]
-      : [['body', [56.7, 56.5, 389.8, tall]], ['body2', [461.1, 56.5, 392, 372]]];
+    const A = boxes('about'), G = grid(colsOf(data, 'about')), tall = H - 2 * GRID.m, three = G.n === 3;
+    const low = G.m + 6 * G.rh;   /* the line the quote stands on */
+    const spots = (three ? [tall, tall, low - G.m] : [tall, low - G.m]).map((h, i) => [i ? 'body' + (i + 1) : 'body', [G.x(i), G.m, G.w, h]]);
     const thread = (box, inner, next) => `<div class="ed flow"${next ? ' data-next' : ''} data-f="about|about" style="height:${box[3]}pt">${inner}</div>`;
     out[1].html = spots.map(([name, d], i) => at(d[0], d[1], d[2], thread(A[name] || d, i ? '' : lines(sp(fr.about).filter(x => x.trim()), 'gp'), i), 'ab', name, A[name] || d)).join('')
-      + at(three ? G.x(2) : 467.9, 443.7, three ? G.w : 385, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
+      + at(G.x(G.n - 1), low, G.w, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
     out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cvTable(data, l), 'cvl');
     /* the text blocks added in the CMS, each on its own view of a page */
     const seen = {};
