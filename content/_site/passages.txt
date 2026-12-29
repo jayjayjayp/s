@@ -43,11 +43,11 @@ a-room-of-quiet-contemplation | 283.27 |  |  |  | 1-installations-ARoomOfQuietCo
 a-room-of-quiet-contemplation | 12.54 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-1
 a-room-of-quiet-contemplation | 38.62 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-2
 a-room-of-quiet-contemplation | 128.4 |  | 2 |  | 1-installations-ARoomOfQuietContemPlation-VideoInstallation,NationalMuseumOfKorea-3
-seeking-you | 49.5 | 10 | | | 1-installations-SeekingYou-AnimationShort-1
-seeking-you | 63.19 | 10 | | | 1-installations-SeekingYou-AnimationShort-2
-seeking-you | 103.13 | 10 | | | 1-installations-SeekingYou-AnimationShort-4
-seeking-you | 116.33 | 10 | | | 1-installations-SeekingYou-AnimationShort-5
-seeking-you | 130.49 | 10 | | | 1-installations-SeekingYou-AnimationShort-6
+seeking-you | 49.5 |  |  |  | 1-installations-SeekingYou-AnimationShort-1
+seeking-you | 63.19 |  |  |  | 1-installations-SeekingYou-AnimationShort-2
+seeking-you | 77.32 |  |  |  | 1-installations-SeekingYou-AnimationShort-3
+seeking-you | 103.13 |  |  |  | 1-installations-SeekingYou-AnimationShort-4
+seeking-you | 130.49 |  |  |  | 1-installations-SeekingYou-AnimationShort-6
 voyage-et-rencontre-de-la-delegation-diplomatique | 84.9 |  |  |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-1 | x28
 voyage-et-rencontre-de-la-delegation-diplomatique | 190.61 |  |  |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-2 | x47
 voyage-et-rencontre-de-la-delegation-diplomatique | 243.4 |  |  |  | 0-installations-VoyageEtRencontreDeLaDélégationDiplomatique-AnimationInstallation,SeoulMuseumOfHistory-4 | x47
@@ -64,7 +64,6 @@ resonances | 559.59 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,Fra
 resonances | 797.5 |  | 2 |  | 3-installations-Résonances-ShortDocumentary,France-Korea-4
 resonances | 1311.69 |  | 2
 afterimage | 265.1 | 10 | | | 0-installations-Afterimage-VideoInstallation,BusanMuseum-4
-seeking-you | 77.32 | 10 | | | 1-installations-SeekingYou-AnimationShort-3
 vessels-of-light | 140.63
 vessels-of-light | 204
 instant-karma | 82.88
