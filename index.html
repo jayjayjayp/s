@@ -228,7 +228,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .pk2{position:absolute;right:4px;bottom:4px;display:flex;gap:2px;z-index:5;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #0009);pointer-events:auto;transition:opacity .9s ease} .cell:not(.done)>.pk2{opacity:0;pointer-events:none}   /* the star and the eye side by side, over the picture, coming with it */
 .pk2 button,.hidpics .pey{width:44px;height:44px;padding:11px;line-height:0;color:#fff;opacity:.8;background:none;border:0;cursor:pointer}
 .pk2 svg,.hidpics .pey svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}
-.pk2 .pst.on svg{fill:currentColor} .pey .x{display:none} .pey.off .x{display:inline} .pk2 button.wait,.hidpics .pey.wait{opacity:.3}
+.pk2 .pst.on svg{fill:currentColor} .pey .x{display:none} .pey.off .x{display:inline} .pk2 button.wait,.hidpics .pey.wait{animation:pkw .45s steps(1,end) infinite} @keyframes pkw{0%{opacity:1}50%{opacity:.15}} .pk2 button.err{color:#ff3b30;opacity:1}
 .hidpics .hg{display:flex;flex-wrap:wrap;gap:8px} .hidpics .hc{position:relative;width:calc((100% - 24px)/4);min-width:140px} .views .vc{position:relative} .views .vc>.pk2{right:calc(var(--m,0px) + 4px)} .hidpics .hc video{display:block;width:100%;opacity:.55} .hidpics .hc img{display:block;width:100%;height:auto;opacity:.55}
 .hidpics .hc .pey{position:absolute;right:2px;bottom:2px;mix-blend-mode:difference}
 .pk button{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;font-size:26px} span.pk{gap:18px} span.pk.dock{position:fixed;left:0;right:0;top:auto;margin:0;padding:4px var(--m);justify-content:flex-end;gap:28px;z-index:60} span.pk.dock .say{order:-1;margin-right:auto}
@@ -1365,30 +1365,43 @@ const STARSVG='<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.
 const EYESVG='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line class="x" x1="4" y1="20" x2="20" y2="4"/></svg>';
 const HIDT={en:'Hidden pictures',fr:'Images cachées',kr:'숨긴 이미지'};
 function picMarks(){ const P=pen._j&&pen._j.pics; if(!page||!P||!P.list||editing||pageSlug==='about') return;
-  $$('[data-pf]',page).forEach(c=>{ if(c.querySelector(':scope > .pk2')) return; const it=P.list.find(x=>x.file===c.dataset.pf); if(!it) return; const n=it.key, d=el('div','pk2');   /* every picture: grid, poster, installation views, making of */
-    const st=el('button','pst'+(P.star.includes(n)?' on':''),STARSVG); st.setAttribute('aria-label','Star'); st.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(n,'star',st); });
-    const ey=el('button','pey',EYESVG); ey.setAttribute('aria-label','Hide'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(n,'hide',ey); });
-    d.append(st,ey); if(getComputedStyle(c).position==='static') c.style.position='relative'; c.appendChild(d); });
+  $$('[data-pf]',page).forEach(c=>{ if(c.querySelector(':scope > .pk2')) return; const it=P.list.find(x=>x.file===c.dataset.pf); if(!it) return; const n=it.key, d=el('div','pk2'); d.dataset.n=n;   /* every picture: grid, poster, installation views, making of */
+    const st=el('button','pst'+(P.star.includes(n)?' on':''),STARSVG); st.setAttribute('aria-label','Star'); st.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(n,'star'); });
+    const ey=el('button','pey',EYESVG); ey.setAttribute('aria-label','Hide'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(n,'hide'); });
+    d.append(st,ey); picShow(st,n,'star'); picShow(ey,n,'hide'); if(getComputedStyle(c).position==='static') c.style.position='relative'; c.appendChild(d); });
   const hid=P.list.filter(x=>P.hide.includes(x.key)); let z=$('.hidpics',page);
   if(!hid.length){ if(z) z.remove(); return; }
   if(z&&z.dataset.k===hid.map(x=>x.key).join(',')+lang) return; if(z) z.remove();
   z=section('hidpics',HIDT[lang]||HIDT.en); z.dataset.k=hid.map(x=>x.key).join(',')+lang; const g=el('div','hg');
-  hid.forEach(x=>{ const c=el('div','hc'), im=document.createElement(x.clip?'video':'img'); im.src=AB+x.u; if(x.clip){ im.muted=true; im.preload='metadata'; } else { im.alt=''; im.loading='lazy'; } c.appendChild(im);
-    const ey=el('button','pey off',EYESVG); ey.setAttribute('aria-label','Show'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(x.key,'hide',ey); }); c.appendChild(ey); g.appendChild(c); });
+  hid.forEach(x=>{ const c=el('div','hc'); c.dataset.n=x.key; const im=document.createElement(x.clip?'video':'img'); im.src=AB+x.u; if(x.clip){ im.muted=true; im.preload='metadata'; } else { im.alt=''; im.loading='lazy'; } c.appendChild(im);
+    const ey=el('button','pey off',EYESVG); ey.setAttribute('aria-label','Show'); ey.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); picToggle(x.key,'hide'); }); if(x.key+' hide' in picWait) ey.classList.add('wait'); c.appendChild(ey); g.appendChild(c); });
   z.appendChild(g); const cr=$('.sec.cred',page); (cr? cr.parentNode : page).appendChild(z); }   /* last of all, after the making of */
 function renamed(w,x,to){ const was=x.file, bare=f=>f.replace(/\.\w+$/,''), A=bare(was), Z=bare(to); x.file=to; if(x.u) x.u=x.u.replace(was,to);
   if(w) ['pictures','clips','installation','making'].forEach(k=>[...(w[k]||[]),...((w._allpics||{})[k]||[])].forEach(p=>{ if(p.file===was) p.file=to; }));
   document.querySelectorAll('[data-u],[data-fn],[data-pf],[data-poster]').forEach(c=>['u','fn','pf','poster'].forEach(k=>{ if(c.dataset[k]&&c.dataset[k].includes(A+'.')) c.dataset[k]=c.dataset[k].replace(A+'.',Z+'.'); }));
   document.querySelectorAll('img[src*="'+A+'."]').forEach(m=>{ m.src=m.getAttribute('src').replace(A+'.',Z+'.'); }); }
-function picToggle(n,what,b){ const j=pen._j, slug=pen._slug, P=j&&j.pics; if(!P||b.disabled) return; const x=P.list.find(x=>x.key===n); if(!x) return;
-  const fd=new FormData(); fd.append('a','pic'); fd.append('k',j.k); fd.append('file',x.file); fd.append(what,'1'); fd.append('ajax','1'); b.disabled=true; b.classList.add('wait');
-  fetch(AB+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
-    if(!a.ok){ b.title=a.msg||T('notsaved'); return; } P.hide=a.hide; P.star=a.star; if(a.sha) j.sha=a.sha; const w=WK[slug];
+/* one save at a time (two at once on the same work.txt: one is refused), tried again twice. Until it is saved the sign blinks, already full or empty as asked;
+   refused for good, it goes back to what it was, in red for a moment */
+let picQ=Promise.resolve(); const picWait={};   /* 'key star' or 'key hide': the state asked */
+function picShow(b,n,what){ const k=n+' '+what, P=pen._j.pics, w=k in picWait, on=w? picWait[k] : P[what].includes(n); b.classList.toggle('wait',w); b.classList.toggle(what==='star'?'on':'off',on); }
+const picBtns=(n,what)=>$$('.pk2,.hidpics .hc').flatMap(d=>d.dataset.n===n? $$(what==='star'?'.pst':'.pey',d) : []);
+function picToggle(n,what){ const j=pen._j, slug=pen._slug, P=j&&j.pics, k=n+' '+what; if(!P||k in picWait) return; const x=P.list.find(x=>x.key===n); if(!x) return;
+  picWait[k]=!P[what].includes(n); picBtns(n,what).forEach(b=>{ b.classList.remove('err'); picShow(b,n,what); });
+  picQ=picQ.then(async()=>{ const want=picWait[k]; let a=null;
+    for(let i=0;i<3;i++){ const fd=new FormData(); fd.append('a','pic'); fd.append('k',j.k); fd.append('file',x.file); fd.append(what,'1'); fd.append('ajax','1');
+      try{ a=await (await fetch(AB+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'})).json(); }catch(e){ a=null; }
+      if(a&&a.ok) break; await new Promise(r=>setTimeout(r,1300));
+      try{ const c=await (await fetch(AB+'cms.php?ed='+encodeURIComponent(slug),{credentials:'same-origin',cache:'no-store'})).json(); if(c.ok&&c.pics){ P.hide=c.pics.hide; P.star=c.pics.star; if(P[what].includes(n)===want){ a={ok:true,hide:P.hide,star:P.star}; break; } } }catch(e){} }   /* saved after all, the answer lost: never toggled back */
+    delete picWait[k]; const w=WK[slug];
+    if(!a||!a.ok){ picBtns(n,what).forEach(b=>{ picShow(b,n,what); b.classList.add('err'); b.title=(a&&a.msg)||T('notsaved'); later(()=>b.classList.remove('err'),3000); }); return; }
+    P.hide=a.hide; P.star=a.star; if(a.sha) j.sha=a.sha;
     if(a.file&&a.file!==x.file) renamed(w,x,a.file);
-    if(w){ if(what==='star'){ const on=new Set(P.list.filter(y=>a.star.includes(y.key)).map(y=>y.file)); (w.pictures||[]).forEach(p=>{ if(on.has(p.file)) p.s=1; else delete p.s; }); b.classList.toggle('on',a.star.includes(n)); }
+    picBtns(n,what).forEach(b=>picShow(b,n,what));
+    if(w){ if(what==='star'){ const on=new Set(P.list.filter(y=>a.star.includes(y.key)).map(y=>y.file)); (w.pictures||[]).forEach(p=>{ if(on.has(p.file)) p.s=1; else delete p.s; }); }
       else { const KS=['pictures','clips','installation','making'], A=w._allpics||(w._allpics=Object.fromEntries(KS.map(k=>[k,(w[k]||[]).slice()]))), off=new Set(P.list.filter(y=>a.hide.includes(y.key)).map(y=>y.file));
-        KS.forEach(k=>{ if(w[k]) w[k]=A[k].filter(p=>!off.has(p.file)); }); if(!off.has(x.file)&&!KS.some(k=>A[k].some(p=>p.file===x.file))) b.title=T('savedwait');
-        delete ORDER[slug]; rebuildPage(); } } }).catch(()=>{ b.title=T('notsaved'); }).finally(()=>{ b.disabled=false; b.classList.remove('wait'); later(picMarks,50); }); }
+        KS.forEach(k=>{ if(w[k]) w[k]=A[k].filter(p=>!off.has(p.file)); });
+        delete ORDER[slug]; rebuildPage(); } }
+    later(picMarks,50); }); }
 { const mo=()=>new MutationObserver(()=>{ if(EDIT&&page&&!editing&&!$('.pn',page)) penMarks(); if(EDIT&&page&&!editing&&$('[data-pf]',page)&&!$('.pk2',page)) picMarks(); }).observe(document.body,{childList:true}); document.body? mo() : document.addEventListener('DOMContentLoaded',mo); }   /* a page built again (a turn of the phone, a language): its pencils come back */
 /* the words as written in the file: a title in italics goes back to *its stars* */
 const srcOf=x=>{ const c=x.cloneNode(true); $$('.pn,.pk',c).forEach(n=>n.remove()); $$('em',c).forEach(e=>e.replaceWith('*'+e.textContent+'*')); return c.textContent; };
