@@ -2664,7 +2664,7 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
     const L=$('#list'), phone=matchMedia('(max-width:899px)'), home=()=>{ if(phone.matches){ document.body.append(L,lt); } else { $('#side').append(L); $('#secs').prepend(lt); } };   /* on a phone the parts and the page are two screens: the button and the column stand outside them */
     if(L){ if(phone.matches) home(); phone.addEventListener('change',home); } }
   const signs=()=>{ const inn=B.dataset.in!=='0'; mi.classList.toggle('no',!mi.dataset.to&&(wide()||!side||!inn)); pl.classList.toggle('no',(PG==='work'||PG==='sub')&&(wide()||!side||inn)); };
-  const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); };
+  const level=n=>{ B.dataset.in=n; put('in',n?location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,''):null); signs(); document.dispatchEvent(new Event('cmspart')); dispatchEvent(new Event('resize')); };   /* said again once the part shows: on a phone, its player waits to be seen */
   const part=(x,anim)=>{ if(!x) return; const same=cur===x; cur=x; secs.forEach(s=>{ s.hidden=s!==x; s._b&&s._b.classList.toggle('on',s===x); }); put('sec:'+PG,x.id);
     x.classList.remove('si'); if(anim&&!same){ void x.offsetWidth; x.classList.add('si'); CMS.sc().scrollTop=0; } { const f=x.querySelector('iframe[data-src]'); if(f&&wide()){ f.src=f.dataset.src; f.removeAttribute('data-src'); } } document.dispatchEvent(new Event('cmspart')); dispatchEvent(new Event('resize')); };
   if(side&&secs.length){ const h=$('#cont>h1'), see=$('#cont>.see'); if(h) side.append(h); if(see) side.append(see);
