@@ -990,7 +990,7 @@ if (isset($_GET['cut'])) { $n_ = (string)$_GET['cut']; $w_ = (int)($_GET['w'] ??
     $im_ = $b_ !== null ? @imagecreatefromstring($b_) : false;
     if ($im_) { $W_ = min($w_, imagesx($im_)); $H_ = max(1, (int)round(imagesy($im_) * $W_ / imagesx($im_))); $to_ = imagecreatetruecolor($W_, $H_); imagecopyresampled($to_, $im_, 0, 0, 0, 0, $W_, $H_, imagesx($im_), imagesy($im_)); @mkdir(dirname($f_), 0755, true); imagejpeg($to_, $f_, 82); }
     if (!is_file($f_)) { http_response_code(404); exit; } }
-  header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=86400'); header_remove('Pragma'); readfile($f_); exit; }
+  header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=86400'); header_remove('Pragma'); header('Content-Length: ' . filesize($f_)); readfile($f_); exit; }
 if (isset($_GET['ed'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['ed']); $ec_ = null;
   if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); if ($et_ !== null) $ec_ = ed_config($sl_, $et_); } echo json_encode($ec_ ? ['ok' => true] + $ec_ : ['ok' => false], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 /* the pictures of a work that have a line along an edge: cms.php?edges=<work>, for JJ only; what was found is remembered until the file changes */
@@ -1589,11 +1589,20 @@ function folio_page() { global $LANG;
   Folio.res=src=>{ let m; if((m=src.match(/content\/_site\/portfolio\/cut\/([^\/?]+)$/))) return 'cms.php?cut='+enc(m[1])+'&w='+(RW>480?1200:480); if(/^https?:/.test(src)) return src;
     if((m=src.match(/^img\/_t\/(\d+)\/(.+)\.(jpg|png)$/))){ const p=sizes[m[2]]; if(!p) return src; const s=(p.sizes||[]).slice().sort((a,b)=>a-b).find(x=>x>=RW)||+m[1]; return 'img/_t/'+s+'/'+m[2]+'.'+m[3]; }
     if((m=src.match(/^img\/([a-z0-9-]+\/[^\/]+\.(jpe?g|png|webp))$/i))) return 'cms.php?pv='+enc(m[1])+'&w='+(RW>480?960:480); return src; };
+  /* a picture on its way: a grey block of its size, filling from the left as the bytes arrive. Once here it is kept, so a page drawn again shows it at once */
+  const PIX='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', got={};
+  const pull=src=>got[src]||(got[src]=(o=>{ o.done=(async()=>{ try{ const res=await fetch(src,{credentials:'same-origin'}); if(!res.ok||!res.body) throw 0; const all=+res.headers.get('Content-Length')||0, rd=res.body.getReader(), parts=[]; let n=0;
+        for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; o.at=all?Math.min(1,n/all):1-Math.exp(-n/2e5); o.on.forEach(f=>f(o.at)); }
+        o.url=URL.createObjectURL(new Blob(parts,{type:res.headers.get('Content-Type')||'image/jpeg'})); }catch(e){ o.url=src; delete got[src]; } o.on.clear(); return o.url; })(); return o; })({at:0,on:new Set(),url:'',done:null}));
+  const load=img=>{ const src=img.dataset.src; img.removeAttribute('data-src'); const o=got[src]; if(o&&o.url){ img.src=o.url; return; }
+    const p=img.parentElement, box=p.classList.contains('pc')?p:img, was=img.style.height; img.dataset.l=1; if(img.dataset.ph) img.style.height=img.dataset.ph+'pt'; else if(img.classList.contains('fw')) img.style.height=(Folio.H-198)+'pt';
+    const fill=f=>{ const x=(f*100).toFixed(1)+'%'; box.style.background='linear-gradient(90deg,#bdbdbd '+x+',#e6e6e6 '+x+')'; }, q=pull(src); fill(q.at); q.on.add(fill);
+    img.ready=q.done.then(url=>new Promise(ok=>{ img.onload=img.onerror=()=>{ img.onload=img.onerror=null; img.style.height=was; box.style.background=''; delete img.dataset.l; ok(); }; img.src=url; })); };
   /* a page in its own shadow, so that the styles of the CMS do not touch it */
   const PW=Folio.W*4/3, PH=Folio.H*4/3;
   const fit=new ResizeObserver(list=>list.forEach(x=>{ const p=x.target.shadowRoot&&x.target.shadowRoot.querySelector('.pg'); if(p) p.style.transform='scale('+x.contentRect.width/PW+')'; }));
-  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}</style><div class="pg">'+html+'</div>'; r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); Folio.flow(r); document.fonts.ready.then(()=>{ if(!r.activeElement) Folio.flow(r); }); return r; };
-  const long=async r=>{ await Promise.all([...r.querySelectorAll('img')].map(i=>i.complete?0:new Promise(ok=>{ i.addEventListener('load',ok); i.addEventListener('error',ok); })));
+  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}img[data-l]{display:block}</style><div class="pg">'+html.replace(/<img([^>]*?) src="([^"]*)"/g,'<img$1 src="'+PIX+'" data-src="$2"')+'</div>'; r.querySelectorAll('img[data-src]').forEach(load); r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); Folio.flow(r); document.fonts.ready.then(()=>{ if(!r.activeElement) Folio.flow(r); }); return r; };
+  const long=async r=>{ await Promise.all([...r.querySelectorAll('img')].map(i=>i.ready||i.complete?i.ready:new Promise(ok=>{ i.addEventListener('load',ok); i.addEventListener('error',ok); })));
     const pg=r.querySelector('.pg'); if(!pg) return false; const a=pg.getBoundingClientRect(), s=a.height/PH, P=[...pg.querySelectorAll('.fw')].map(i=>i.getBoundingClientRect());
     const fl=pg.querySelectorAll('.flow'), c=fl.length>1?fl[fl.length-1]:null, Q=pg.querySelector('.qu'); if(c){ const qq=Q&&Q.getBoundingClientRect(), end=c.lastElementChild; if(end&&(end.offsetTop+end.offsetHeight>c.clientHeight+1||qq&&[...c.children].some(p=>[...p.getClientRects()].some(x=>x.bottom>qq.top+2&&x.right>qq.left&&x.left<qq.right)))) return true; }
     return [...pg.querySelectorAll('.bx')].some(b=>{ const q=b.getBoundingClientRect(); return q.bottom>a.bottom+1||!b.classList.contains('own')&&P.some(p=>q.bottom>p.top+7*s&&q.top<p.bottom&&q.right>p.left&&q.left<p.right); }); };
@@ -1708,7 +1717,7 @@ function folio_page() { global $LANG;
         const put=()=>{ b.style.left='calc('+Math.max(0,Math.min(Folio.W*4/3-28,el.offsetLeft+el.offsetWidth-28))+'px - 4pt)'; b.style.top=(Math.max(0,el.offsetTop)+8)+'px'; if(!b.isConnected) r.querySelector('.pg').append(b); };
         const img=el.tagName==='IMG'?el:el.querySelector('img'); if(img.complete&&img.naturalWidth) put(); else img.addEventListener('load',put); }); };
     /* cropping, as in Google Slides: the whole picture shows, dimmed; its frame is pulled by the black corners and sides, the picture slides behind it, the round handle sizes it */
-    const crop=(k,h,r,el)=>{ cropEnd&&cropEnd(); tip.hidden=true; const pg=r.querySelector('.pg'), img=el.tagName==='IMG'?el:el.querySelector('img'), key=el.dataset.i; if(!img||!img.naturalWidth) return;
+    const crop=(k,h,r,el)=>{ cropEnd&&cropEnd(); tip.hidden=true; const pg=r.querySelector('.pg'), img=el.tagName==='IMG'?el:el.querySelector('img'), key=el.dataset.i; if(!img||img.dataset.l||!img.naturalWidth) return;
       const PX=Folio.W, PY=Folio.H, ar=img.naturalWidth/img.naturalHeight, set=Object.assign({},F.img[key]);
       let f={x:pt(el.offsetLeft),y:pt(el.offsetTop),w:pt(el.offsetWidth),h:pt(el.offsetHeight)}, R;
       if(el.matches('img.fw')){ R={...f}; const x=Math.max(0,f.x), y=Math.max(0,f.y); f={x,y,w:Math.min(PX,f.x+f.w)-x,h:Math.min(PY,f.y+f.h)-y}; }

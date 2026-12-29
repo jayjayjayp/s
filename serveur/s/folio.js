@@ -64,7 +64,7 @@
     if (own && !box) { const t = cut ? Math.max(0, cut.y * H / 100) : 198; return framed(p.src, [0, t, W, H - t], set, key, ' fw'); }   /* chosen in the CMS: the same band as the deck's */
     if (box) return framed(p.src, box, set, key, '');
     const x = c ? c.x * W / 100 : 0, w = c ? c.w * W / 100 : W;
-    return `<img class="fw" data-i="${key}" src="${esc(url(p.src))}" style="left:${x}pt;width:${w}pt;bottom:0pt">`;
+    return `<img class="fw" data-i="${key}"${c && c.h ? ` data-ph="${c.h * H / 100}"` : ''} src="${esc(url(p.src))}" style="left:${x}pt;width:${w}pt;bottom:0pt">`;
   }
   const full = (cut, img, set, key) => { const p = set && set.src ? { src: set.src } : cut || img; if (!p) return '';
     return set && (set.box || set.src) ? framed(p.src, set.box || [0, 0, W, H], set, key, '') : `<img class="bleed" data-i="${key}" src="${esc(url(p.src))}">`; };
