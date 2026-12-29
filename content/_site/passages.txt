@@ -1,7 +1,6 @@
 # Passages of the reel: each 5-second clip lengthened to 10 s from the same moment of its film (found by ?clipmatch, checked by eye).
 # work | start (s) | length (s) | film (its number in the work's BUNNY ID list, 1 when empty: a film put back on Bunny keeps its passages) | noir (black words) | the clip it lengthens | x/y: the part of a wider film the clip showed
-# A clip with no line here plays as before. Lines starting with # are notes.
-# Write "off" alone on the first line to play the 5-second clips again everywhere.
+# A clip with no line here is not played: the site shows no 5-second clip file any more (JJ, 29/12).
 2030-1500 | 16.99 | 10 | 3 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-6
 2030-1500 | 22.37 | 10 | 2 | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-3
 2030-1500 | 36.58 | 10 | | | 0-installations-2030-1500-VideoInstallation,InsaHistoricSitesMuseum-2
@@ -71,8 +70,6 @@ instant-karma | 123.99
 instant-karma | 151
 instant-karma | 235.38
 instant-karma | 230.81 |  | 2
-# Kept on their 5-second clips until found: Winter Time 1, 2, 3 (views of the exhibition, from a film in space not yet known here), Résonances 6 (not in the full film,
-# perhaps from the trailer, which is never used). Voyage et rencontre 3: the bridge near the end of the film, another light (~: its clip's picture is not used). Subtitles burnt into the film show in Voyage et rencontre, Rétablir la communication and Résonances (JJ: fine).
 sous-l-eau | 149.63 | 10 | | | 3-installations-SousL'Eau-ShortFilm-1
 sous-l-eau | 164.88 | 10 | | | 3-installations-SousL'Eau-ShortFilm-2
 sous-l-eau | 176.64 | 10 | | | 3-installations-SousL'Eau-ShortFilm-3
@@ -85,3 +82,24 @@ drift-away | 109.58
 drift-away | 152.26
 drift-away | 201.74
 drift-away | 261.27
+# 29/12: works that only had 5-second clips, 10 s around pictures taken from their film
+soil-water-hand | 196.47 |  | 
+soil-water-hand | 357.4 |  | 
+soil-water-hand | 388.7 |  | 
+soil-water-hand | 486.29 |  | 
+song-of-the-stones | 21.27 |  | 
+song-of-the-stones | 106.4 |  | 
+song-of-the-stones | 191.57 |  | 
+song-of-the-stones | 233.99 |  | 
+winter-time | 124.87 |  | 
+winter-time | 156.54 |  | 
+winter-time | 274.09 |  | 
+winter-time | 393.48 |  | 
+from-the-hands | 12.03 |  | 
+from-the-hands | 23.57 |  | 
+from-the-hands | 109.74 |  | 
+from-the-hands | 297.18 |  | 
+de-pierre-et-de-lumiere | 14.28 |  | 
+de-pierre-et-de-lumiere | 74.9 |  | 
+de-pierre-et-de-lumiere | 175.05 |  | 
+de-pierre-et-de-lumiere | 224.64 |  | 

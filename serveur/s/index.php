@@ -522,7 +522,7 @@ $head .= '<meta name="hit" content="' . $HB . 'index.php?hit=1">';
 if ($PAGE === '' && isset($_GET['films'])) {   /* for now only with ?films in the address, until the opening on a film is checked */ $D0 = json_decode($json_raw, true); $r0 = $D0['reelp'][0] ?? null; $p0 = $r0 && isset($r0['p']) ? ($D0['site']['passages'][$r0['s']][$r0['p']] ?? null) : null;
   if ($p0) { $ST = 'https://vz-50877253-d2a.b-cdn.net/'; $g = $p0[2]; $t = (float)$p0[0];
     $enc = fn($u) => preg_replace_callback('/[^\x21-\x7E]/', fn($m) => rawurlencode($m[0]), $u);
-    $still = $p0[4] !== '' ? $HB . 'img/_t/passages/' . $p0[4] : ($p0[5] !== '' && empty($p0[7]) ? 'https://jjpous.b-cdn.net/' . $enc($p0[5]) . '.jpg' : '');
+    $still = $p0[4] !== '' ? $HB . 'img/_t/passages/' . $p0[4] : '';
     $f = $CACHE . '/hls-' . preg_replace('/[^0-9a-f-]/', '', $g) . '.json'; $L = @json_decode(@file_get_contents($f), true);
     if (!$L || time() - ($L['t'] ?? 0) > 30 * 86400) { $L = ['t' => time(), 'r' => '', 'seg' => []];
       $cx = stream_context_create(['http' => ['timeout' => 2, 'header' => "User-Agent: jjpo.us\r\n"]]);

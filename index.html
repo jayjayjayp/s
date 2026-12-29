@@ -518,13 +518,12 @@ function ink(){ slides.forEach((sl,i)=>$$('.ttl .t, .ttl .s',sl).forEach(e=>e.cl
 /* a passage weighs what the screen shows: a phone counts its pixels once (its film is cut to its narrow shape), a large screen up to twice */
 const passDpr=()=>Math.min(innerWidth<700? 1 : 2, devicePixelRatio||1);
 const lean=()=>{ const c=navigator.connection; return !!(c&&(c.saveData||/(^|-)2g|3g/.test(c.effectiveType||''))); };
-/* iPhone and iPad: the 5-second clips until passages there are tried on a real iPhone (?ios in the address turns them on, to try) */
+/* every device plays the films themselves, iPhone and iPad too: no 5-second clip file is shown anywhere (JJ, 29/12) */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const IOSTRY=/[?&]ios\b/.test(location.search);
 function armPass(v,r,k){ const [t,d,g]=r.p, R0=window.REEL0, hu= k===0&&R0&&R0.g===g&&!r.p._r0? (r.p._r0=1, R0.hu) : STREAM+g+'/playlist.m3u8', fp=r.p[6]||'';
   v.addEventListener('canplay',()=>{ if(cur===k&&level==='reel'&&!busy&&v.paused&&!document.hidden) v.play().then(()=>DIAG.play='ok (when it could)').catch(e=>{ DIAG.play='refused: '+e.name; armTouch(); }); },{once:true});   /* the passage on screen plays as soon as its film can: a play() asked before hls.js had attached its film is refused (the first opening froze on its still for that) */ v.style.objectPosition= fp[0]==='x'? fp.slice(1)+'% 50%' : fp[0]==='y'? '50% '+fp.slice(1)+'%' : ''; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true});
-  const fail=v._fail=()=>{ if(!r.p) return; v._fail=null; v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } delete r.p; v.removeAttribute('src'); v._src=0; if(r.base){ v.poster=CDN+r.base+'.jpg'; const a=arm(k); if(cur===k&&level==='reel'&&a) a.play().catch(()=>{}); } else if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); };
-  needHls().then(()=>{ if(!r.p) return;
+  const fail=v._fail=()=>{ v._fail=null; v.style.objectPosition=''; if(v._h){ v._h.destroy(); v._h=null; } v.removeAttribute('src'); v._src=0; slides[k].classList.remove('live'); standIn(k); if(cur===k&&level==='reel'&&n()>1) later(()=>{ if(cur===k&&level==='reel') step(1); },4000); };   /* a film that cannot be read: the work's picture, then the next one */
+  needHls().then(()=>{
     if(window.Hls&&Hls.isSupported()){ v.disableRemotePlayback=true;   /* Safari's ManagedMediaSource plays only so (or with an AirPlay source) */
       const h=new Hls({startPosition:t,maxBufferLength:d,maxMaxBufferLength:d,backBufferLength:0,abrEwmaDefaultEstimate:8e6}); v._h=h;
       h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[], top=innerWidth<700? 719 : 720;   /* the reel is a glimpse, not the film: 720 lines on a computer, below 720 on a phone where the film has such a level (JJ: the reel is not there for the best quality); the opened film keeps its full quality */
@@ -537,8 +536,10 @@ function armPass(v,r,k){ const [t,d,g]=r.p, R0=window.REEL0, hu= k===0&&R0&&R0.g
     else if(v.canPlayType('application/vnd.apple.mpegurl')){   /* Safari's own HLS: no choice of level, so the rendition that fits the screen is asked directly, the whole list if it is not there */
       const ru=STREAM+g+'/'+(innerWidth<700||lean()? '720p' : '1080p')+'/video.m3u8';
       v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t; }catch(e){} },{once:true});
-      v.addEventListener('error',()=>{ if(v.src===ru){ v.addEventListener('error',fail,{once:true}); v.src=hu; v.load(); } else fail(); },{once:true}); v.src=ru; }
+      v.addEventListener('error',()=>{ if(v.src===ru){ v.addEventListener('error',fail,{once:true}); v.src=hu; v.load(); } else fail(); },{once:true}); v.src=ru; v.load(); if(cur===k&&level==='reel'&&!document.hidden) v.play().catch(()=>{}); }   /* an older iPhone loads nothing until asked */
     else fail(); }); }
+/* a film that does not play (refused, or unreadable): the work's picture in its place */
+function standIn(k){ const s=slides[k], st=s&&$('img.st',s), w=REEL[k]&&WK[REEL[k].slug], p=w&&first(w); if(st&&!st.getAttribute('src')&&p) st.src=light(w,p,innerWidth); }
 function arm(i){ const k=mod(i), s=slides[k], v=s&&s.querySelector('video'), st=s&&s.querySelector('img.st'); if(v&&!v._src&&REEL[k].p){ v._src=1; v.preload='auto'; if(st&&!st.src&&stillOf(REEL[k].p)) st.src=stillOf(REEL[k].p); armPass(v,REEL[k],k); return v; }   /* under a passage, only its own first picture (another picture would show through as it comes) */
   if(v&&!v._src){ v._src=1; v._t0=performance.now(); v.addEventListener('playing',()=>{ if(!v._t1) v._t1=performance.now(); },{once:true}); const r=REEL[k]; if(st&&!st.src) st.src=CDN+r.base+'.jpg'; v.src=CDN+r.base+'.mp4'; v.preload='auto';
     v.addEventListener('error',()=>{ markBad(r.base); if(cur===k&&level==='reel'&&n()>1) later(()=>step(1),400); },{once:true}); }   /* a clip gone from Bunny: never drawn again, and the reel moves on */
@@ -550,8 +551,8 @@ function playCur(keep,was){ slides.forEach((s,i)=>{ const v=s.querySelector('vid
     if(v&&v._h&&i!==cur&&i!==was&&i!==mod(cur+1)&&i!==mod(cur-1)){ v._h.destroy(); v._h=null; v._src=0; v.removeAttribute('src'); try{ v.load(); }catch(e){} } });   /* a passage far from the screen lets its film go (its pieces stay in the browser's cache) */
   if(was!==undefined) later(()=>{ const o=slides[was], w=o&&o.querySelector('video'); if(was!==cur&&w) w.pause(); },DUR);   /* the clip that leaves plays on until it is out of sight */
   if(!keep) PLAYN++; if(REEL[cur]&&!REEL[cur].p&&!REEL[cur].base&&!REEL[cur].still&&n()>1){ const c1=cur; later(()=>{ if(cur===c1&&level==='reel') step(1); },300); return; }
-  const v=arm(cur); if(v){ if(!keep) v._lp=0; if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; const P0=REEL[cur].p&&REEL[cur].p[0], B=v.buffered; if(v._h&&v._stop&&P0!=null&&!(B.length&&B.start(0)<=P0+.1&&B.end(B.length-1)>=P0+REEL[cur].p[1]-.1)){ v._stop=0; v._h.startLoad(P0); }   /* fetched again only if its seconds are no longer there */ }catch(e){} if(REEL[cur].p&&!v.currentSrc&&v.readyState===0){ DIAG.play='waits for its film'; } else v.play().then(()=>{ DIAG.play='ok'; }).catch(e=>{ DIAG.play='refused: '+(e&&e.name||e); armTouch(); const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.paused&&n()>1) step(1); },(SITE.passlen||10)*1000); }); }   /* a play refused (battery saving): its still shows, and the reel goes on */
-  if(v&&REEL[cur]&&REEL[cur].p){ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.readyState<3&&v._fail) v._fail(); },9000); }   /* a passage that does not come within 9 s gives way to its clip */
+  const v=arm(cur); if(v){ if(!keep) v._lp=0; if(!keep) try{ v.currentTime=REEL[cur]&&REEL[cur].p? REEL[cur].p[0] : 0; const P0=REEL[cur].p&&REEL[cur].p[0], B=v.buffered; if(v._h&&v._stop&&P0!=null&&!(B.length&&B.start(0)<=P0+.1&&B.end(B.length-1)>=P0+REEL[cur].p[1]-.1)){ v._stop=0; v._h.startLoad(P0); }   /* fetched again only if its seconds are no longer there */ }catch(e){} if(REEL[cur].p&&!v.currentSrc&&v.readyState===0){ DIAG.play='waits for its film'; } else v.play().then(()=>{ DIAG.play='ok'; }).catch(e=>{ DIAG.play='refused: '+(e&&e.name||e); if(e&&e.name==='NotAllowedError') standIn(cur); armTouch(); const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.paused&&n()>1) step(1); },(SITE.passlen||10)*1000); }); }   /* a play refused (battery saving): its still shows, and the reel goes on */
+  if(v&&REEL[cur]&&REEL[cur].p){ const c1=cur; later(()=>{ if(cur===c1&&level==='reel'&&v.readyState<3&&v._fail) v._fail(); },9000); }   /* a passage that does not come within 9 s gives way to the work's picture, then to the next */
   const c0=cur, next=()=>{ if(cur===c0) arm(cur+1); };   /* the next clip is fetched once this one can play to its end: one clip at a time on the line */
   if(!v||v.readyState>=4) later(next,600); else { v.addEventListener('canplaythrough',next,{once:true}); later(next,5000); } }
 if(/[?&]dbg\b/.test(location.search)){ try{ performance.setResourceTimingBufferSize(5000); }catch(e){} const o=document.createElement('pre'); o.id='dbg'; o.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:11px monospace;color:#0f0;background:rgba(0,0,0,.7);padding:6px;margin:0;pointer-events:none;white-space:pre';
@@ -626,7 +627,7 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
       v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } });
       v.addEventListener('timeupdate',()=>{ if(v.currentTime>=t1-.05||v.currentTime<t0-1) v.currentTime=t0; });   /* it loops inside its passage */
       v._go=()=>{ if(v._on) return; v._on=1; needHls().then(()=>{   /* the passage in its film, asked only when the tile is played: a small level, only its seconds */
-        if(window.Hls&&Hls.isSupported()){ const h=new Hls({startPosition:t0,maxBufferLength:d,maxMaxBufferLength:d,backBufferLength:d+2}); v._h=h;
+        if(window.Hls&&Hls.isSupported()){ v.disableRemotePlayback=true; const h=new Hls({startPosition:t0,maxBufferLength:d,maxMaxBufferLength:d,backBufferLength:d+2}); v._h=h;
           h.on(Hls.Events.MANIFEST_PARSED,(e,x)=>{ const L=x.levels||[]; let b=-1; L.forEach((l,j)=>{ if(l.height<=480&&(b<0||l.height>L[b].height)) b=j; }); if(b<0) L.forEach((l,j)=>{ if(b<0||l.height<L[b].height) b=j; }); h.startLevel=b; h.autoLevelCapping=b; });
           h.on(Hls.Events.FRAG_BUFFERED,()=>{ const B=v.buffered; if(B.length&&B.end(B.length-1)>=t1-.05) h.stopLoad(); });
           h.loadSource(STREAM+pp[2]+'/playlist.m3u8'); h.attachMedia(v); }
@@ -634,10 +635,6 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
         if(v._want) v.play().catch(()=>{}); }); };
       v.dataset.src=''; fr.appendChild(v);
       if(HOV){ const run=()=>{ if(level!=='strip'||stack) return; v._want=1; v._go(); v.play().catch(()=>{}); }; a.addEventListener('mouseenter',run); a.addEventListener('mousemove',()=>{ if(!v._want) run(); });   /* a hand already there when the strip arrives: its first move is enough */ a.addEventListener('mouseleave',()=>{ if(!stack){ v._want=0; v.pause(); } }); } }
-    else if(r&&r.base){ const v=document.createElement('video'); v.muted=true; v.loop=true; v.playsInline=true; ['muted','playsinline','webkit-playsinline'].forEach(x=>v.setAttribute(x,'')); v.preload='none'; v.setAttribute('aria-label',altOf(w));
-      const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; st.src=CDN+r.base+'.jpg'; fr.appendChild(st);
-      v.addEventListener('loadeddata',()=>{ v.classList.add('ok'); if(!stripMarked){ stripMarked=1; mark('strip clip'); } }); v.dataset.src=CDN+r.base+'.mp4#t=0.5'; fr.appendChild(v);
-      a.addEventListener('mouseenter',()=>{ if(level==='strip'&&!stack) v.play().catch(()=>{}); }); a.addEventListener('mouseleave',()=>{ if(!stack) v.pause(); }); }
     else { const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p=first(w), f=films(w)[0];
       st.src= p? light(w,p,420) : f? posterOf(w,f.g) : ''; fr.appendChild(st); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
@@ -769,7 +766,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     if(first) first.lead=1;
     const list=pick;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
-      if(r&&r.base) list.push({u:CDN+r.base+'.jpg',r:1.7778,lead:1}); else if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
+      if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
     ORDER[key]={list,seed:Math.floor(Math.random()*1e9),spare:(typeof film!=='undefined'? [...new Map(film.filter(x=>!list.some(l=>l.u===x.u)).map(x=>[x.u,x])).values()] : [])}; }
   const {list:all,seed}=ORDER[key], dpr=gridDpr();
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
@@ -1212,7 +1209,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   { let mx=0, on=0, pt=0; const fin=()=>{ clearTimeout(pt); if(!on) return; on=0; ST({t:'q',w:w.slug,f:Math.round(mx*100)/100}); mx=0; };   /* counts: a film started, and how much of it was watched (sent when it ends, after half a minute of pause, or when the page is left) */
     v.addEventListener('play',()=>{ clearTimeout(pt); if(!on){ on=1; ST({t:'p',w:w.slug}); } }); v.addEventListener('timeupdate',()=>{ if(v.duration&&on) mx=Math.max(mx,v.currentTime/v.duration); });
     v.addEventListener('pause',()=>{ clearTimeout(pt); pt=setTimeout(fin,30000); }); v.addEventListener('ended',fin); addEventListener('pagehide',fin); }
-  im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ const r=REEL.find(r=>r.slug===w.slug); if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; else if(r&&r.base) im.src=CDN+r.base+'.jpg'; };
+  im.alt=altOf(w); im.src=posterOf(w,F[0].g); im.onerror=()=>{ if(!/\/thumbnail\.jpg$/.test(im.src)) im.src=STREAM+F[k].g+'/thumbnail.jpg'; };
   /* the frame takes the shape of the film it shows, each time another one is chosen (Instant Karma: In space is not 16:9, On site is) */
   const RT={}, ratio=i=>{ const g=F[i].g; (RT[g]=RT[g]||fetch(STREAM+g+'/playlist.m3u8').then(r=>r.text()).then(t=>{ const m=[...t.matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map(a=>[+a[1],+a[2]]).sort((a,b)=>b[0]-a[0])[0]; return m? (m[0]/m[1]).toFixed(4) : ''; }).catch(()=>'')).then(x=>{ if(x&&k===i&&!(SPACES[w.slug]||{}).first) fb.style.setProperty('--fr',x); }); };
   ratio(0);
@@ -1695,7 +1692,7 @@ function drawWorks(list){ const by=new Map(); list.forEach(it=>{ const s=matchWo
 function makeReel(videos){ REEL.length=0; const seen=new Set();
   /* the server's draw comes as it is (10 works); a longer list (the clips kept in this browser) is drawn here */
   let list=videos||[]; if(new Set(list.map(matchWork).filter(s=>s&&INREEL.includes(s))).size>10) list=drawWorks(list);
-  const noPass=NOPASS||CLIPTEST||(IOS&&!IOSTRY);
+  const noPass=NOPASS||CLIPTEST;
   list.forEach(it=>{ if(it.passonly&&!noPass){ const s=matchWork(it); if(s&&INREEL.includes(s)&&!seen.has(s)&&(SITE.passages||{})[s]){ seen.add(s); REEL.push({slug:s,sub:''}); return; } }   /* a work with passages and no clip */
     if(it.passonly) it=it.alt||{}; const s=matchWork(it); if(s&&INREEL.includes(s)&&!seen.has(s)&&it.base_filename){   /* only the selected works and those in the reel only: the others keep their page, but stay out of the reel */ seen.add(s); REEL.push({slug:s,base:it.base_filename,sub:(it.subtitle||'').trim()}); } });
   if(REEL.length>10) REEL.length=10;
@@ -1706,15 +1703,13 @@ function makeReel(videos){ REEL.length=0; const seen=new Set();
 /* the passages of the films (content/_site/passages.txt, set in the CMS): a work that has some plays one of them, drawn at random, right in its film;
    its clip stays as a spare. A selected work with passages and no clip takes its chance in the draw too. ?nopass: the clips only, to compare */
 const NOPASS=/[?&]nopass/.test(location.search);
-/* the reel drawn by content.php from the films themselves (reelp): every work plays a passage of its film, the first one too; a clip never found in its
-   film stays as it is until it is found. For now only with ?films in the address, until it is checked on JJ's phones; iPhone keeps the clips (?ios) */
-const FILMS=/[?&]films\b/.test(location.search);
+/* the reel drawn by content.php from the films themselves (reelp): every work plays a passage of its film */
 function reelFromFilms(content){ const R=content&&content.reelp, P=SITE.passages||{};
-  if(!FILMS||!R||!R.length||NOPASS||CLIPTEST||/[?&]pass=/.test(location.search)||(IOS&&!IOSTRY)) return false;
-  REEL.length=0; R.forEach(x=>{ if(!WK[x.s]) return; if(x.p!=null&&P[x.s]&&P[x.s][x.p]) REEL.push({slug:x.s,sub:'',p:P[x.s][x.p]}); else if(x.c) REEL.push({slug:x.s,base:x.c,sub:x.sub||''}); });
+  if(!R||!R.length) return false;
+  REEL.length=0; R.forEach(x=>{ if(!WK[x.s]) return; if(x.p!=null&&P[x.s]&&P[x.s][x.p]) REEL.push({slug:x.s,sub:'',p:P[x.s][x.p]}); });
   return REEL.length>0; }
-const stillOf=p=>p&&(p[4]? IMG+'_t/passages/'+p[4] : p[5]&&!p[7]? CDN+p[5]+'.jpg' : '');   /* a passage's first picture: the one the CMS made, or its clip's when the clip is the same moment */
-function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST||(IOS&&!IOSTRY&&!/[?&]pass=/.test(location.search))) return;
+const stillOf=p=>p&&p[4]? IMG+'_t/passages/'+p[4] : '';   /* a passage's first picture, when one was made from its film */
+function addPassages(){ let P=SITE.passages||{}; if(NOPASS||CLIPTEST) return;
   const PT=(location.search.match(/[?&]pass=([^&]+)/)||[])[1];   /* ?pass=<work>:<start>:<length>,…: these passages first, to try them before they are written down */
   if(PT){ P={}; decodeURIComponent(PT).split(',').forEach(x=>{ const [s,t,d,k]=x.split(':'), f=films(WK[s])[0]; if(f) (P[s]=P[s]||[]).push([+t,+d||10,f.g,k==='noir'?1:0]); });
     Object.keys(P).reverse().forEach(s=>{ const j=REEL.findIndex(r=>r.slug===s); const r=j>=0? REEL.splice(j,1)[0] : {slug:s,sub:''}; REEL.unshift(r); }); }
@@ -1919,7 +1914,7 @@ function start(content,videos){ WEBP=!!(content&&content.site&&content.site.webp
   (SITE.subtitles||[]).forEach(([en,fr,kr])=>SUBD[subKey(en)]={en,fr,kr});
   const ok=s=>WK[s]; SEL=(SITE.index||[]).filter(ok); COM=[]; INREEL=SEL.concat((SITE.reelonly||[]).filter(s=>ok(s)&&!SEL.includes(s))).filter(s=>!(SITE.reeloff||[]).includes(s));
   /* the reel: the clips the server drew, in the order it drew them */
-  if(!reelFromFilms(content)){ makeReel(videos); addPassages(); }
+  if(CLIPTEST) makeReel(videos); else { reelFromFilms(content); if(/[?&]pass=/.test(location.search)) addPassages(); }   /* the clip files: only for the tool ?clip= */
   if(!REEL.length) SEL.forEach(s=>{ const w=WK[s], p=(w.pictures||[])[0]; if(p) REEL.push({slug:s,still:p.file? light(w,p,innerWidth) : IMG+(w.dir||'')+'jean-julien-pous-'+w.images+'-'+pad(p.n)+'.jpg'}); });
   [...(content.clips||[]),...(videos||[])].forEach(it=>{ const s=matchWork(it); if(s&&it.subtitle&&!CLIPSUB[s]) CLIPSUB[s]=it.subtitle; });
   measure(); texts(); buildReel(); buildStrip(); cur=0; layReel(false); if(REEL.length){ playCur(); setTitle(); } ui();
@@ -1991,7 +1986,6 @@ const BADKEY='jjpous-bad', bad=()=>{ try{ return new Set(JSON.parse(localStorage
 const markBad=b=>{ try{ const s=bad(); s.add(b); localStorage.setItem(BADKEY,JSON.stringify([...s].slice(-200))); }catch(e){} };
 const pool=()=>{ const m=new Map(), no=bad(); [CLIPS0,(window.CONTENT_DATA&&window.CONTENT_DATA.pool)||[],keptClips()].forEach(l=>l.forEach(x=>x&&x.base_filename&&!no.has(x.base_filename)&&m.set(x.base_filename,x))); return [...m.values()]; };
 let refreshed=false; const refresh=()=>{ if(!refreshed){ refreshed=true; setTimeout(()=>VIDEOS(),3000); } };   /* once per visit, after the opening */
-const DRAWN=(window.CONTENT_DATA&&window.CONTENT_DATA.reel&&window.CONTENT_DATA.reel.length)? null : (refresh(), Promise.resolve(drawKept(pool())));
 /* ?cliplist in the address: get_videos.php asked forty times, every clip met once, with the weight of its file and whether it can start
    before it is whole (its index, 'moov', in the first bytes); written on the page as one list, to be put in CLIPS here. A tool, not for visitors */
 /* ?tonetable in the address: every clip of CLIPS0 read second by second (16 samples at most), each frame cut in 16 × 9 cells, the light of
@@ -2036,7 +2030,7 @@ if(SHEET){ document.body.innerHTML=''; document.body.style.cssText='background:#
       +`<b style="position:absolute;left:4px;bottom:2px;background:#000a;padding:0 3px">${n}</b>`;
     const v=d.querySelector('video'), t=d.querySelector('b'); v.addEventListener('timeupdate',()=>t.textContent=n+' · '+v.currentTime.toFixed(1)+'/'+(v.duration||0).toFixed(1)); v.addEventListener('error',()=>d.remove());
     document.body.appendChild(d); } }
-else if(!CLIPLIST&&!PFINFO&&!/[?&]tonetable/.test(location.search)) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); return (c&&c.reel&&c.reel.length&&!NOREEL)? [c,c.reel] : (DRAWN||Promise.resolve(drawKept(pool()))).then(v=>[c,v]); }).then(([c,v])=>start(c,v));
+else if(!CLIPLIST&&!PFINFO&&!/[?&]tonetable/.test(location.search)) ldStart(), CONTENT.then(c=>{ ldSet(0.18); mark('texts'); start(c,(c&&c.reel)||[]); });
 </script>
 </body>
 </html>

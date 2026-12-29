@@ -965,7 +965,7 @@ $data['site']['trim'] = (object)$TR_;
 $data['site']['passages'] = [];
 $PL = @file($src . '/_site/passages.txt', FILE_IGNORE_NEW_LINES) ?: [];
 foreach ($PL as $l) { $l = trim($l); if ($l === '' || $l[0] === '#') continue; if (preg_match('/^(off|non|aucun)$/i', $l)) $PL = []; break; }
-if (!empty($data['site']['passoff'])) $PL = [];   /* "off" as the first line: the reel plays its 5-second clips again, as before */
+if (!empty($data['site']['passoff'])) $PL = [];
 foreach ($PL as $l) {
   $p = array_map('trim', explode('|', $l)); if (count($p) < 2 || !preg_match('/^[a-z0-9-]+$/', $p[0]) || !is_numeric($p[1])) continue;
   $g = preg_match('/^[0-9a-f-]{36}$/', $p[3] ?? '') ? $p[3] : '';
@@ -987,22 +987,20 @@ foreach (@file($src . '/_site/subtitles.txt', FILE_IGNORE_NEW_LINES) ?: [] as $l
   $p = array_map('trim', explode('|', $l)); if (count($p) === 3 && $p[0] !== '') $data['site']['subtitles'][] = $p;
 }
 /* the reel drawn from the films (no clip file): 10 works, in the order of arrange(), as the clips are drawn;
-   each plays one of its passages, drawn at random. A clip never found in its film stays in the draw as it is, until it is found; the first one is always
+   each plays one of its passages, drawn at random. No 5-second clip file is ever drawn: only the films (JJ, 29/12); the first one is always
    a passage with its first picture, which the page announces at once (index.php) */
 function reelp() {
   global $data;
   $P = $data['site']['passages'] ?? []; if (!$P) return [];
-  $by = $GLOBALS['CLIPBY'] ?? []; $stars = $GLOBALS['CLIPSTARS'] ?? [];
+  $stars = $GLOBALS['CLIPSTARS'] ?? [];
   $items = [];
   foreach (array_diff(array_unique(array_merge($data['site']['index'] ?? [], $data['site']['reelonly'] ?? [])), $data['site']['reeloff'] ?? []) as $s) {   /* the works chosen, and the hidden ones put in the reel only */
     if (empty($data['works'][$s])) continue; $it = [];
     foreach ($P[$s] ?? [] as $i => $p) $it[] = ['s' => $s, 'p' => $i];
-    $used = []; foreach ($P[$s] ?? [] as $p) if (($p[5] ?? '') !== '') $used[ltrim($p[5], '~')] = 1;
-    foreach ($by[$s] ?? [] as $c) if (!isset($used[$c['base_filename']])) $it[] = ['s' => $s, 'c' => $c['base_filename'], 'sub' => $c['subtitle']];
     if ($it) $items[$s] = $it;
   }
   $star = fn($s) => $data['site']['importance'][$s] ?? $stars[$s] ?? 1;
-  $still = fn($s) => array_values(array_filter($items[$s], fn($x) => isset($x['p']) && ($P[$s][$x['p']][4] !== '' || ($P[$s][$x['p']][5] !== '' && empty($P[$s][$x['p']][7])))));
+  $still = fn($s) => array_values(array_filter($items[$s], fn($x) => isset($x['p']) && ($P[$s][$x['p']][4] !== '')));
   $works = array_keys($items); $can = array_values(array_filter($works, fn($s) => $still($s)));
   $tops = array_values(array_filter($can, fn($s) => $star($s) === 3));
   $first = $tops ? $tops[array_rand($tops)] : null;   /* if no 3-star work has a first picture, a 3-star work opens it all the same */
