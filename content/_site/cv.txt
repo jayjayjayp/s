@@ -8,7 +8,7 @@ Jean-Julien Pous. Artiste vidéo et cinéaste français. Né en 1984 à Wuhan. V
 = | @vessels-of-light | =
 
 Installations
-= | @afterimage | Musée de Busan, Comité du patrimoine mondial de l'Unesco
+= | @afterimage | Musée de Busan, Sommet mondial de l'UNESCO
 = | @beneath-breath-toward-light | =
 | Rétablir · Voyage · Une nuit | Musée d'histoire de Séoul
 = | @soil-water-hand | =
@@ -56,7 +56,7 @@ Prix
 ~2006 | Prix du jury, prix du public | FlashLIFE
 
 Sélections
-2008-26 | Près de 90 | Rotterdam, Ars Electronica Linz, Slamdance, Sitges, Animafest Zagreb, Busan International Short Film Festival
+2008-26 | Près de 90 | Rotterdam, Ars Electronica Linz, Slamdance, Sitges
 ~2008-24 | Près de 90 | Rotterdam, Prix Ars Electronica Linz, Slamdance, Sitges, Festival des films du monde de Montréal, Raindance, Animafest Zagreb, onedotzero, Centre Pompidou, Short Film Corner Cannes, Festival Jean Rouch Paris, Busan International Short Film Festival
 
 Formation
@@ -98,7 +98,7 @@ Permanent works
 = | @vessels-of-light | =
 
 Installations
-= | @afterimage | Busan Museum, UNESCO World Heritage Committee
+= | @afterimage | Busan Museum, UNESCO World Summit
 = | @beneath-breath-toward-light | =
 | Restoring · Journey · A Night | Seoul Museum of History
 = | @soil-water-hand | =
@@ -146,7 +146,7 @@ Awards
 ~2006 | Jury Prize, Audience Prize | FlashLIFE
 
 Selections
-2008-26 | Nearly 90 | Rotterdam, Ars Electronica Linz, Slamdance, Sitges, Animafest Zagreb, Busan International Short Film Festival
+2008-26 | Nearly 90 | Rotterdam, Ars Electronica Linz, Slamdance, Sitges
 ~2008-24 | Nearly 90 | Rotterdam, Prix Ars Electronica Linz, Slamdance, Sitges, Montreal World Film Festival, Raindance, Animafest Zagreb, onedotzero, Centre Pompidou, Short Film Corner Cannes, Jean Rouch Festival Paris, Busan International Short Film Festival
 
 Education
@@ -188,7 +188,7 @@ KR
 = | @vessels-of-light | =
 
 영상 설치
-= | @afterimage | 부산박물관, 유네스코 세계유산위원회
+= | @afterimage | 부산박물관, 유네스코 세계정상회의
 = | @beneath-breath-toward-light | =
 | 다시 믿음으로 · 여정과 만남 · 하룻밤 | 서울역사박물관
 = | @soil-water-hand | =
@@ -236,7 +236,7 @@ KR
 ~2006 | 심사위원상, 관객상 | FlashLIFE
 
 상영
-2008-26 | 약 90회 | 로테르담, 프리 아르스 일렉트로니카(린츠), 슬램댄스, 시체스, 애니마페스트 자그레브, 부산국제단편영화제
+2008-26 | 약 90회 | 로테르담, 프리 아르스 일렉트로니카(린츠), 슬램댄스, 시체스
 ~2008-24 | 약 90회 | 로테르담, 프리 아르스 일렉트로니카(린츠), 슬램댄스, 시체스, 몬트리올 세계영화제, 레인댄스, 애니마페스트 자그레브, onedotzero, 퐁피두센터, 칸 쇼트필름코너, 파리 장 루슈 영화제, 부산국제단편영화제
 
 학력
