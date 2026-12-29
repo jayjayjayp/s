@@ -1589,7 +1589,7 @@ function folio_page() { global $LANG;
   <div id="fo-lr" hidden></div>
   <div id="fo-g" class="fo-g"></div><div id="fo-e" hidden></div>
   <div id="fo-c" hidden><div id="fo-cv"></div></div></div>
-<style>.fo-t{display:flex;gap:18px;margin:0 0 10px;align-items:baseline;position:sticky;top:0;z-index:7;background:#000;box-shadow:0 -30px 0 #000;padding:6px 0}#fo-pdf{margin-left:auto;font-size:14px}#fo-pdf small{color:#777;margin-left:8px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
+<style>.fo-t{display:flex;gap:18px;margin:0 0 10px;align-items:baseline;position:sticky;top:0;z-index:7;background:#000;box-shadow:0 -30px 0 #000;padding:6px 0}@media (max-width:899px){.fo-t{box-shadow:none}}   #fo-pdf{margin-left:auto;font-size:14px}#fo-pdf small{color:#777;margin-left:8px}.fo-t button,.fo-x,.fo-r{all:unset;cursor:pointer;color:#777}.fo-t button.on{color:#fff}
 .fo-g[hidden],#fo-c[hidden],#fo-e[hidden]{display:none!important}.fo-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 14px}.fo-p{cursor:pointer;min-width:0}.fo-p[draggable=true]{cursor:grab}.fo-p.drag{opacity:.3}.fo-p.over .fo-v{outline:2px solid #0097a7}
 .fo-v{position:relative;width:100%;aspect-ratio:907.09/566.93;overflow:hidden;background:white;box-shadow:0 0 0 1px #333}.fo-p small{color:#777;font-size:12px}.fo-p.long small::after{content:' ●';color:#ff3b30}
 .fo-w{position:relative}.fo-w>svg,.fo-s svg{width:26px;height:26px;overflow:visible;transition:width .4s cubic-bezier(.22,.8,.3,1),height .4s cubic-bezier(.22,.8,.3,1),opacity .25s}
