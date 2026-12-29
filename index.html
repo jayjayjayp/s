@@ -55,6 +55,8 @@ body.portrait #hd .ln::after,body.portrait #hd .nm::after{bottom:calc(4px - .38e
 #lang{margin-left:auto;display:flex;gap:0;align-items:baseline} #lang button{padding:8px 6px;margin:-8px 0;font-size:inherit;line-height:1;opacity:.62;transition:opacity .3s} #lang button:hover{opacity:1} #lang button.on{display:none}
 body:not(.portrait) #lang button{opacity:.8} body:not(.portrait) #lang button:hover{opacity:1}
 body.light #hd{color:var(--ink)}
+/* a large screen: the languages stand above the second column of About (Portfolio, CV), never at the far right, where a very wide screen loses them (JJ, 29/12) */
+@media (min-width:961px){ body:not(.portrait) #lang{position:absolute;left:calc(50% + var(--g)*2 - 6px);margin:0} }
 /* computer: the same three sizes, on one line of text */
 body:not(.portrait) #hd{align-items:baseline;box-sizing:border-box;padding-top:calc(var(--m)*.8 - .8em)}
 body:not(.portrait) #hd .nm{line-height:1} body:not(.portrait) #hd .ln{opacity:.8} body:not(.portrait) #hd .ln:hover{opacity:1}
@@ -259,7 +261,9 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .about .desc{max-width:44em;margin-top:0}
 .about h3{font-size:var(--fx);font-weight:400;margin:0 0 .5em}
 .about .contact{font-size:var(--fx);line-height:1.6} .about .contact .grp+.grp{margin-top:2.6em} .about .contact h3{margin:0 0 .25em}   /* tight inside a group, wide between groups */
-.about .contact a,.about .collab a{border-bottom:1px solid rgba(255,255,255,.3)}
+.about .contact a:not(.ig){position:relative;display:inline-block} .about .contact a.ml{display:inline-flex}
+.about .contact a:not(.ig)::after{content:'';position:absolute;left:0;right:0;bottom:0;height:var(--px);background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .45s var(--ez)}   /* the same moving line as Video artist in the header (JJ, 29/12) */
+@media (hover:hover){ .about .contact a:not(.ig):hover::after{transform:scaleX(1);transform-origin:left} } .about .contact a:not(.ig):focus-visible::after{transform:scaleX(1);transform-origin:left}
 
 .pn.pfilm{top:12px;right:12px;margin:0;z-index:5;color:#fff;opacity:.85;filter:drop-shadow(0 0 3px #000)} .film.idle .pfilm{opacity:0} .film:fullscreen .pfilm{display:none} .framed #hd,.framed #pm{display:none!important}
 /* JJ only, signed in to the CMS: one pencil beside the name puts every editing sign away, or back (29/12) */
