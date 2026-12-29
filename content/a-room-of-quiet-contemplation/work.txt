@@ -51,6 +51,9 @@ BUNNY ID
 d152ba78-d349-4e2f-84d9-13b70a24fbab | Cycle G
 (hidden) 85827f8e-ad46-45a8-a59e-db2d0fdfdb2d | Lighthouse
 
+PLAYER
+tabs
+
 CREDITS
 FR
 Emmanuel Wolfs - Collaboration artistique

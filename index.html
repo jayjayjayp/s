@@ -157,6 +157,8 @@ body:not(.stack) #rail:hover .tile.here:not(:hover) .cap .ct{opacity:.55}
 .plan .chunk{position:relative} .plan .mix{margin:calc(var(--air)*.7) 0} .plan .mix p:last-child{margin-bottom:0} .page.narrow .plan .mix{padding:0 var(--m)} .plan .mix .quote{margin:0}   /* pictures and text together (mixText) */
 .plan .side{position:absolute;margin:0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 clamp(12px,2.2vw,36px)} .plan .side.l{padding-left:0} .plan .side.r{padding-right:0} .plan .side .quote{max-width:none!important;margin:0} .plan .side p:last-child{margin-bottom:0}   /* two columns: words beside pictures (large screens) */
 .side.measure{position:absolute;visibility:hidden;left:0;top:0;display:block}
+.side .desc p,.side>p,.side .quote p{font-size:clamp(var(--fx),1.2vw,32px);max-width:34em}   /* very wide screens: the words beside the pictures grow with their column (JJ, 29/12) */
+.side.desc p{font-size:clamp(var(--fx),1.2vw,32px);max-width:34em}
 .page.narrow .plan,.page.narrow .making>div,.page.narrow .views,.page.narrow .fbox{margin-left:calc(-1*var(--m));margin-right:calc(-1*var(--m))}
 .page.narrow .fbox{width:auto}
 .page.narrow .plan .ttl{left:var(--m)}
@@ -845,7 +847,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
      never one long column. Built in order, not drawn: each block of words has its picture; the pictures left over make whole lines
      between them, and the starred ones run across the width where the lines allow. */
   function zigzag(){ const beside=C-zone[0]>0, seen=new Set(list.map(x=>x.u)), extra=(ORDER[key].spare||[]).filter(x=>!seen.has(x.u)&&!bands.includes(x));
-    const need=side.max+(beside?1:0), pool=[...list,...extra.slice(0,Math.max(0,need-list.length))].sort((a,b)=>(a.o??a.n)-(b.o??b.n));
+    const need=side.max+(beside?1:0), pool=[...list,...extra.slice(0,Math.max(0,need-list.length))].sort((a,b)=>(b.aff|0)-(a.aff|0)||(b.poster|0)-(a.poster|0)||(a.o??a.n)-(b.o??b.n));
     const n=Math.min(side.max,pool.length-(beside?1:0)); if(n<1) return null;
     const blocks=side.groups(n), placed=[], put=[];
     const hFor=(it,w,min)=>{ if(it.r<1.05) return w; for(let h=Math.max(1,min);h<w;h++) if(S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15) return h; return w; };
@@ -1055,7 +1057,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
   if(cr.children.length) inn.appendChild(cr);
   /* 6. installation views, full width: at the bottom, after the credits, like the making of */
   if(w.installation&&w.installation.length){ const v=section('views',T('instview')); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
-    if(x.r) im.style.aspectRatio=x.r; if(x.w) im.style.maxWidth=x.w+'px'; const t1=performance.now();   /* never larger than the picture itself */ im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; const own=IMG+(w.dir||'')+x.file, small=sized((w.dir||'')+x.file,x.sizes,NW?VW:Wd,x.a); if(small) im.onerror=()=>{ im.onerror=null; im.src=own; }; im.src=small||(x.sizes&&x.sizes.length? own : pvw(own)); const vc=el('div','vc'); vc.dataset.pf=x.file; vc.appendChild(im); v.appendChild(vc); }); { const by=w['viewsby-'+lang]||w['viewsby-en']; if(by){ const c=el('p','vby'); c.textContent=by; v.appendChild(c); } } inn.appendChild(v); }
+    if(x.r) im.style.aspectRatio=x.r; const t1=performance.now();   /* always the whole width, even short of pixels (JJ, 29/12) */ im.onload=()=>{ if(performance.now()-t1<220) im.classList.add('now'); im.classList.add('ok'); }; const own=IMG+(w.dir||'')+x.file, small=sized((w.dir||'')+x.file,x.sizes,NW?VW:Wd,x.a); if(small) im.onerror=()=>{ im.onerror=null; im.src=own; }; im.src=small||(x.sizes&&x.sizes.length? own : pvw(own)); const vc=el('div','vc'); vc.dataset.pf=x.file; vc.appendChild(im); v.appendChild(vc); }); { const by=w['viewsby-'+lang]||w['viewsby-en']; if(by){ const c=el('p','vby'); c.textContent=by; v.appendChild(c); } } inn.appendChild(v); }
   /* 7. making of: the last thing of the page, after the credits, never right after the film. A single picture takes the whole width */
   const mkF= tabbed? [] : films(w).filter(isMk), mkP=w.making||[];
   if(mkP.length||mkF.length){ const s=section('making'), h=el('h2'), tg=el('button','mk'), folded=[]; tg.type='button'; tg.textContent=T('making'); tg.appendChild(el('i')); h.appendChild(tg); s.appendChild(h); inn.appendChild(s);
