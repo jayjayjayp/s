@@ -817,6 +817,11 @@ if (isset($_GET['portfolio']) && file_exists($src . '/_site/portfolio.txt')) {
     unset($pt);
   }
   unset($pg);
+  /* the exact pictures of JJ's decks (SOURCE), cut once as there (content/_site/portfolio/cut/), with their place on the page in % */
+  $cut = function (&$at) { foreach ($at['source'] ?? [] as $l) if (preg_match('/^([\w.\-]+\.jpg)\s*\|.*?place x (-?[\d.]+) y (-?[\d.]+) largeur ([\d.]+) hauteur ([\d.]+)/u', $l, $m))
+    $at['cut'][] = ['src' => 'https://raw.githubusercontent.com/jayjayjayp/s/main/content/_site/portfolio/cut/' . $m[1], 'x' => (float)$m[2], 'y' => (float)$m[3], 'w' => (float)$m[4], 'h' => (float)$m[5], 'alone' => strpos($l, 'page suivante') !== false]; };
+  foreach ($data['site']['portfolio']['pages'] as &$pg) { $cut($pg); if (!empty($pg['parts'])) { foreach ($pg['parts'] as &$pt) $cut($pt); unset($pt); } }
+  unset($pg);
 }
 
 

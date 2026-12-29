@@ -15,7 +15,7 @@ const PAGES = 'https://jjpo.us/';                // the pages of the works, for 
 const KEY = '';                                   // the same word as 'portfolio_key' in config.php, on the server
 const MODEL = '1k0FgBDOy3UaXoH2H2MQQLOcEKdmE7MiDfIO_cFhpR_4';   // Portfolio 2026 KR: its size and its theme
 const FOLDER = 'jjpo.us portfolio';
-const VERSION = 1;                                // a new number remakes everything, after a change in this script
+const VERSION = 2;                                // a new number remakes everything, after a change in this script
 const LANGS = ['fr', 'en', 'kr'];
 
 /* the page, in points, as Portfolio 2026 KR */
@@ -116,10 +116,11 @@ function plan(site, l) {
     if (pg.parts && pg.parts.length) { pages.push({ kind: 'three', pg }); return; }
     const left = leftText(pg, l), right = rightText(pg, l);
     const top = Math.max(M + guess(left, COL), 63.9 + guess(right, COL)) + 18;
-    const room = pg.img && H - top > 140;                        /* no room for the picture: it goes on a page of its own */
+    const main = (pg.cut || []).find(c => !c.alone), alone = (pg.cut || []).find(c => c.alone);
+    const room = !!main || (pg.img && H - top > 140);            /* no room for the picture: it goes on a page of its own */
     pages.push({ kind: 'work', pg, top, room });
-    if (pg.img && !room) pages.push({ kind: 'wide', img: pg.img, of: pg });
-    if (pg.wideimg) pages.push({ kind: 'wide', img: pg.wideimg, of: pg });
+    if (!main && pg.img && !room) pages.push({ kind: 'wide', img: pg.img, of: pg });
+    if (alone || pg.wideimg) pages.push({ kind: 'wide', img: alone || pg.wideimg, of: pg });
   });
   pages.push({ kind: 'cv' });
   pages.forEach((p, i) => p.n = i + 1);
@@ -130,7 +131,7 @@ function leftText(pg, l) {
   return [{ t: one(pg.title, l), title: true, size: BIG }].concat(all(pg.info, l).map(t => ({ t })), [{ t: '' }, { t: view, link: PAGES + pg.works[0] + '/', linkLen: linkLen(view) }]);
 }
 function rightText(pg, l) { return all(pg.text, l).map(t => ({ t, after: 6 })); }
-const linkLen = v => v.split(/\s+\(|\s+·/)[0].length;          /* the link is on "View the work", not on what follows */
+const linkLen = v => v.replace(/\*/g, '').split(/\s+\(|\s+·/)[0].length;          /* the link is on "View the work", not on what follows */
 
 function makeDeck(site, l) {
   const id = fileFor('portfolio-' + l, () => DriveApp.getFileById(MODEL).makeCopy('Portfolio ' + l.toUpperCase() + ' (jjpo.us)', folder()).getId());
@@ -145,8 +146,21 @@ function makeDeck(site, l) {
   return id;
 }
 
+/* a picture of JJ's decks at its place on the page (%); a full width one stands on the bottom of the page, as there */
+function placed(s, c) {
+  if (c.w < 99) return picture(s, c, c.x * W / 100, c.y * H / 100, c.w * W / 100, c.h * H / 100);
+  const pic = picture(s, c, c.x * W / 100, 0, c.w * W / 100);
+  if (pic) pic.setTop(H - pic.getHeight());
+  return pic;
+}
+
 /* a text box: paragraphs {t, size, title, link, linkLen, after}; Georgia, and Noto Serif KR for Hangul */
 function box(s, x, y, w, h, paras, l) {
+  const marks = [];                                               /* *italic* and **bold**, as written in the texts */
+  let at = 0;
+  paras = paras.map(p => { let out = '', open = {};
+    String(p.t).split(/(\*\*|\*)/).forEach(t => { if (t === '*' || t === '**') { if (open[t] === undefined) open[t] = at + out.length; else { marks.push([t, open[t], at + out.length]); delete open[t]; } } else out += t; });
+    at += out.length + 1; return Object.assign({}, p, { t: out }); });
   const sh = s.insertTextBox(paras.map(p => p.t).join('\n') || ' ', x, y, w, h), tr = sh.getText();
   const base = paras.length && paras.every(p => p.size === paras[0].size) && paras[0].size || SIZE;   /* empty lines take it too */
   tr.getTextStyle().setFontFamily(LATIN).setFontSize(base).setForegroundColor('#000000');
@@ -169,13 +183,15 @@ function box(s, x, y, w, h, paras, l) {
     }
     i += n + 1;
   });
+  marks.forEach(m => { if (m[2] > m[1]) { const st = tr.getRange(m[1], m[2]).getTextStyle(); if (m[0] === '*') st.setItalic(true); else st.setBold(true); } });
   tr.find(CJK).forEach(r => r.getTextStyle().setFontFamily(HANGUL));
   return sh;
 }
 /* a picture of the site, width w at x, y; null if the site does not give it */
 function picture(s, img, x, y, w, h) {
   if (!img) return null;
-  let p; try { p = s.insertImage(SITE + (img.src || img)); } catch (e) { return null; }
+  const src = img.src || img;
+  let p; try { p = s.insertImage(/^https?:/.test(src) ? src : SITE + src); } catch (e) { return null; }
   const r = p.getWidth() / p.getHeight();
   if (h) { if (w / h > r) { const nw = h * r; x += (w - nw) / 2; w = nw; } else { const nh = w / r; y += (h - nh) / 2; h = nh; } }
   else h = w / r;
@@ -188,7 +204,7 @@ function cover(s, p, site, l, pages) {
   const toc = pages.filter(q => q.n > 2).reduce((a, q) => {
     const name = q.kind === 'cv' ? wd.cv : q.kind === 'research' ? short(one(q.pg.title, l)) : q.kind === 'wide' ? null : short(one(q.pg.title, l));
     if (name === null) { a[a.length - 1].last = q.n; return a; }
-    a.push({ n: q.n, name }); return a; }, []);
+    a.push({ n: q.n, name: q.kind === 'cv' ? name : '*' + name + '*' }); return a; }, []);
   const paras = [{ t: l === 'kr' ? wd.name + '  Jean-Julien Pous' : wd.name, size: SIZE }, { t: wd.portfolio + ' ' + new Date().getFullYear() }, { t: '' }]
     .concat(all(f.intro, l).map(t => ({ t })), [{ t: '' }], toc.map(e => ({ t: e.n + (e.last ? '-' + e.last : '') + '\t' + e.name })), [{ t: '' }, { t: wd.contact }]);
   box(s, M, M, COL, 454, paras, l).getText().getRange(0, wd.name.length).getTextStyle().setFontSize(BIG);
@@ -205,7 +221,9 @@ function about(s, p, site, l) {
 function work(s, p, site, l) {
   box(s, M, M, COL, 170, leftText(p.pg, l), l);
   box(s, COL2, 63.9, COL, 170, rightText(p.pg, l), l);
-  if (p.room) {                                                   /* the whole width, down to the bottom of the page or beyond */
+  const main = (p.pg.cut || []).find(c => !c.alone);
+  if (main) placed(s, main);
+  else if (p.room) {                                              /* the whole width, down to the bottom of the page or beyond */
     const pic = picture(s, p.pg.img, 0, p.top, W);
     if (pic && p.top + pic.getHeight() < H) pic.setTop(H - pic.getHeight());
   }
@@ -223,7 +241,7 @@ function three(s, p, site, l) {                                   /* three works
   box(s, M, M, 793.7, 70.9, [{ t: one(pg.title, l), title: true, size: BIG }].concat(all(pg.info, l).map(t => ({ t }))), l);
   pg.parts.slice(0, 3).forEach((pt, i) => {
     const x = M + i * 270.85;
-    picture(s, pt.img, x, 138, 252, 141.7);
+    if (pt.cut) placed(s, pt.cut[0]); else picture(s, pt.img, x, 138, 252, 141.7);
     const view = one(pt.view, l) || WORDS[l].view;
     box(s, x - 7.2, 291.5, 266.4, 207.9, [{ t: one(pt.title, l), size: MID }].concat(all(pt.info, l).map(t => ({ t, after: 6 })),
       all(pt.text, l).map(t => ({ t, after: 6 })), [{ t: view, link: PAGES + pt.slug + '/', linkLen: linkLen(view) }]), l);
@@ -234,8 +252,8 @@ function research(s, p, site, l) {
   const pg = p.pg, pics = pg.pictures || [];
   box(s, M, M, COL, 150, [{ t: one(pg.title, l), after: 6 }].concat(all(pg.text, l).map(t => ({ t, after: 6 }))), l);
   box(s, 628, M, 222, 200, all(pg.notes, l).map(t => ({ t, after: 6 })), l);
-  if (pics[1]) picture(s, pics[1], COL2, 49, 150, 150);
-  if (pics[0]) picture(s, pics[0], 0, 212, W);
+  if (pg.cut) pg.cut.forEach(c => placed(s, c));
+  else { if (pics[1]) picture(s, pics[1], COL2, 49, 150, 150); if (pics[0]) picture(s, pics[0], 0, 212, W); }
 }
 
 /* the CV, landscape, on the last page: four columns of lines (part, year, work, place) */
