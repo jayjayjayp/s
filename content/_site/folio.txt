@@ -24,6 +24,9 @@
     "img": {
         "song-of-the-stones": {
             "src": "img/_t/1600/song-of-the-stones/jean-julien-pous--song-of-the-stones--9a.jpg"
+        },
+        "soil-water-hand": {
+            "src": "img/_t/1600/soil-water-hand/jean-julien-pous--soil-water-hand--5a.jpg"
         }
     }
 }
