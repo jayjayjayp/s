@@ -637,9 +637,10 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
           h.on(Hls.Events.FRAG_BUFFERED,()=>{ const B=v.buffered; if(B.length&&B.end(B.length-1)>=t1-.05) h.stopLoad(); });
           h.loadSource(STREAM+pp[2]+'/playlist.m3u8'); h.attachMedia(v); }
         else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.addEventListener('loadedmetadata',()=>{ try{ v.currentTime=t0; }catch(e){} },{once:true}); v.src=STREAM+pp[2]+'/720p/video.m3u8'; }
-        if(v._want) v.play().catch(()=>{}); }); };
+        v.play().catch(()=>{}); }); };
+      v.addEventListener('playing',()=>{ if(!v._want) v.pause(); });   /* a tile at rest plays just long enough to show its clip, then holds */
       v.dataset.src=''; fr.appendChild(v);
-      if(HOV){ const run=()=>{ if(level!=='strip'||stack) return; v._want=1; v._go(); v.play().catch(()=>{}); }; a.addEventListener('mouseenter',run); a.addEventListener('mousemove',()=>{ if(!v._want) run(); });   /* a hand already there when the strip arrives: its first move is enough */ } }
+      if(HOV){ const run=()=>{ if(level!=='strip'||stack) return; v._want=1; v._go(); v.play().catch(()=>{}); }; a.addEventListener('mouseenter',run); a.addEventListener('mousemove',()=>{ if(!v._want) run(); }); a.addEventListener('mouseleave',()=>{ v._want=0; v.pause(); });   /* a hand already there when the strip arrives: its first move is enough */ } }
     else { const st=document.createElement('img'); st.className='st'; st.alt=''; st.decoding='async'; const p=first(w), f=films(w)[0];
       st.src= p? light(w,p,420) : f? posterOf(w,f.g) : ''; fr.appendChild(st); }
     a.appendChild(el('div','cap')); rail.appendChild(a);
@@ -648,9 +649,11 @@ function buildStrip(){ rail.innerHTML=''; stripMarked=0;
   rail.style.setProperty('--n',SEL.length); SEL.forEach(add);
   stripText(); }
 /* in the strip, the drawn works play their little clip */
-/* the clips of the strip: no still and no poster, only the clip, which plays while its tile is on screen, with a mouse as without (JJ, 29/12) */
-const stripObs=new IntersectionObserver(es=>es.forEach(e=>{ const v=e.target; if(v._go){ if(e.isIntersecting&&level==='strip'){ v._want=1; v._go(); v.play().catch(()=>{}); } else { v._want=0; v.pause(); } return; }   /* a passage in its film plays by itself while its tile is on screen, on a phone as on a computer; off screen it rests */
-  if(e.isIntersecting&&level==='strip'&&!v.src&&v.dataset.src){ v.preload='auto'; v.src=v.dataset.src; } }),{root:stripEl,rootMargin:'0px'});
+/* the clips of the strip: no still and no poster, only the clip. A tile on screen is loaded and holds; one clip only plays (JJ, 29/12):
+   the one under the mouse, or, on a phone, the one in focus at mid-height */
+const stripObs=new IntersectionObserver(es=>{ es.forEach(e=>{ const v=e.target; if(e.isIntersecting&&level==='strip') v._go(); else { v._want=0; v.pause(); } }); stripPick(); },{root:stripEl,rootMargin:'0px'});
+function stripPick(){ if(level!=='strip') return; const t=stack? $('.tile.foc',rail) : HOV? $('.tile:hover',rail) : stripFocus();
+  $$('.tile',rail).forEach(a=>{ const v=$('video',a); if(!v) return; if(a===t){ v._want=1; v._go(); if(v.paused) v.play().catch(()=>{}); } else { v._want=0; if(!v.paused) v.pause(); } }); }
 function stripPlay(on){ $$('.tile video',rail).forEach(v=>{ if(on) stripObs.observe(v); else { stripObs.unobserve(v); v.pause(); } }); if(on) focusStrip(); }
 /* phone: the frame in focus is the one at mid-height. The first ones cannot climb down to the middle, so at the very top
    the line of focus starts on the first frame and joins the middle as the strip scrolls: every frame gets its turn */
@@ -661,9 +664,10 @@ function focusStrip(){ if(level!=='strip') return; const ts=$$('.tile',rail); if
   if(!stack) return;
   const at=Math.min(y+VH/2,tileMid(ts[0])+2*y); let best=ts[0];
   ts.forEach(t=>{ if(Math.abs(tileMid(t)-at)<Math.abs(tileMid(best)-at)) best=t; });
-  if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>{ if(!v._go) v.pause(); }); }
-  clearTimeout(focT); focT=later(()=>{ if(level!=='strip') return; const v=$('video',best); if(!v) return; if(v._go){ v._want=1; v._go(); } else if(!v.src){ v.preload='auto'; v.src=v.dataset.src; } if(v.paused) v.play().catch(()=>{}); },140); }   /* its clip plays once the strip rests on it, not on the way */
+  if(!best.classList.contains('foc')){ ts.forEach(t=>t.classList.toggle('foc',t===best)); $$('.tile:not(.foc) video',rail).forEach(v=>{ v._want=0; v.pause(); }); }
+  clearTimeout(focT); focT=later(stripPick,140); }   /* its clip plays once the strip rests on it, not on the way */
 stripEl.addEventListener('scroll',focusStrip,{passive:true});
+if(!HOV) stripEl.addEventListener('scroll',()=>{ if(!stack){ clearTimeout(focT); focT=later(stripPick,140); } },{passive:true});
 /* the strip: the + stands on the frame in focus (on a phone the one at mid-height, on a computer the one nearest the middle of the screen) and opens it */
 const stripFocus=()=>{ const ts=$$('.tile',rail); if(!ts.length) return null; if(stack) return $('.tile.foc',rail)||ts[0];
   let best=null, bd=1e9; ts.forEach(t=>{ const r=$('.fr',t).getBoundingClientRect(), d=Math.hypot(r.left+r.width/2-VW/2,r.top+r.height/2-VH/2); if(d<bd){ bd=d; best=t; } }); return best; };
