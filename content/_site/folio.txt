@@ -7,7 +7,7 @@
         },
         "winter-time": {
             "en": {
-                "text": "To imagine what Chusa, a calligrapher condemned to exile on Jeju Island, may have felt, I drew on my own isolation, my own loneliness as an eternal foreigner, to show Jeju differently. Shot both on film and on digital video, at night on Jeju and on the Dune du Pilat in south-west France, whose pines and sand resemble Jeju's landscapes, where I began my visual experiments.\nWith"
+                "text": "To imagine what Chusa, a calligrapher condemned to exile on Jeju Island, may have felt, I drew on my own isolation, my own loneliness as an eternal foreigner, to show Jeju differently. Shot both on film and on digital video, at night on Jeju and on the Dune du Pilat in south-west France, whose pines and sand resemble Jeju's landscapes, where I began my visual experiments.\n*With*"
             }
         }
     },
