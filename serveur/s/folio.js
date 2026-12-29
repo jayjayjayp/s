@@ -50,7 +50,8 @@
   /* what a page says before any change made in the CMS: the text of portfolio.txt, else (no text there, or "the text of the work" chosen) the work's own */
   function base(data, pg, l, own) {
     const w = (data.works || {})[(pg.works || [])[0]] || {}, mine = String(w['text-' + l] || w['text-en'] || '').split('\n').filter(x => x.trim()), deck = all(pg.text, l);
-    return { title: one(pg.title, l), info: all(pg.info, l).join('\n'), text: (own || !deck.length ? mine : deck).join('\n'),
+    const year = (String(w['subtitle-' + l] || '').match(/\b(19|20)\d\d\b/) || [])[0];
+    return { title: one(pg.title, l) || (w['title-' + l] || w['title-en'] || '') + (year ? ` (${year})` : ''), info: all(pg.info, l).join('\n'), text: (own || !deck.length ? mine : deck).join('\n'),
       view: one(pg.view, l) || WORDS[l].view, notes: all(pg.notes, l).join('\n') };
   }
   const partBase = (pt, l) => ({ title: one(pt.title, l), info: all(pt.info, l).join('\n'), text: all(pt.text, l).join('\n') });
@@ -60,7 +61,7 @@
   /* the pages, in their order, without the works switched off and with the texts rewritten in the CMS */
   function list(data, l) {
     const site = data.site, pf = site.portfolio || { front: {}, pages: [] }, F = site.folio || {}, off = F.off || [];
-    let P = pf.pages.map(pg => ({ pg, key: pg.kind === 'research' ? 'research' : pg.works[0] })).filter(p => !off.includes(p.key));
+    let P = pf.pages.map(pg => ({ pg, key: (pg.works || [])[0] || 'research' })).filter(p => !off.includes(p.key));
     const order = F.order || [];
     if (order.length) { const pos = {}; let last = -1; P.forEach((p, i) => { const k = order.indexOf(p.key); if (k >= 0) last = k; pos[p.key] = [k >= 0 ? k : last + .5, i]; });
       P.sort((a, b) => pos[a.key][0] - pos[b.key][0] || pos[a.key][1] - pos[b.key][1]); }

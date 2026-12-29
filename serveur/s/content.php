@@ -207,7 +207,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF','OFFLINE'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -278,6 +278,7 @@ function work($file) {
   $s = readtxt($file);
   $dur = implode(' ', plain($s, 'DURATION')); $fmt = implode(' ', plain($s, 'FORMAT')); $year = implode(' ', plain($s, 'YEAR'));
   $w = [];
+  if (plain($s, 'OFFLINE')) $w['offline'] = 1;   /* in the portfolio only: not on the site, not in the reel */
   foreach (['EN' => 'en', 'FR' => 'fr', 'KR' => 'kr'] as $L => $l) {
     $w["title-$l"] = implode(' ', pick($s, 'TITLE', $L));
     [$sizes, $tech] = setup_split(implode(' ', pick($s, 'SETUP', $L)));
@@ -749,6 +750,8 @@ file_put_contents($CACHE . '/ratios.json', json_encode($ratios));
 put_whole($WF, serialize(['code' => $CODE, 'sig' => $sig_, 't' => time(), 'pending' => ($PENDING ?? 0) - $before_, 'works' => $data['works']]));
 }
 
+if (!isset($_GET['portfolio'])) $data['works'] = array_filter($data['works'], fn($w) => empty($w['offline']));
+
 /* the portfolio, content/_site/portfolio.txt, drawn by folio.js (CMS tab Portfolio, PDFs made by GitHub).
    First INTRO, ABOUT, ABOUT 2, QUOTE (the cover and the second page). Then WORK <folder> starts a page
    (WORK a + b + c: one page for three works, each then under PART <folder>); under it TITLE, INFO, TEXT
@@ -760,8 +763,9 @@ function portfolio($file) {
   $front = []; $pages = []; $cur = &$front; $key = null; $lang = null;
   $heads = ['TITLE', 'INFO', 'TEXT', 'VIEW', 'IMAGE', 'WIDE', 'INTRO', 'ABOUT', 'ABOUT 2', 'QUOTE', 'NOTES', 'PICTURE', 'SOURCE'];
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) { $l = trim($l); if ($l === '') continue;
-    if (preg_match('/^WORK\s+(.+)$/', $l, $m) || $l === 'RESEARCH') {
-      unset($cur); $pages[] = $l === 'RESEARCH' ? ['kind' => 'research'] : ['works' => array_map('trim', explode('+', $m[1])), 'parts' => []];
+    $res = preg_match('/^RESEARCH(?:\s+([a-z0-9-]+))?$/', $l, $r);
+    if ($res || preg_match('/^WORK\s+(.+)$/', $l, $m)) {
+      unset($cur); $pages[] = $res ? ['kind' => 'research', 'works' => isset($r[1]) ? [$r[1]] : [], 'parts' => []] : ['works' => array_map('trim', explode('+', $m[1])), 'parts' => []];
       $cur = &$pages[count($pages) - 1]; $key = null; continue; }
     if (preg_match('/^PART\s+(\S+)$/', $l, $m) && isset($cur['parts'])) { $cur['parts'][] = ['slug' => $m[1]]; $key = null; continue; }
     if (in_array($l, $heads, true)) { $key = str_replace(' ', '', strtolower($l)); $lang = null; continue; }

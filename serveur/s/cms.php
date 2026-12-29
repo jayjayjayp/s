@@ -351,7 +351,7 @@ function write_file($path, $text, $sha, $msg) {
 function folio_get() { [$t, $sha] = read_file('content/_site/folio.txt'); $j = json_decode((string)$t, true); return [is_array($j) ? $j : [], $sha]; }
 function folio_put($F, $sha, $msg) { $F = array_filter($F); return write_file('content/_site/folio.txt', json_encode($F ?: new stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n", $sha, $msg); }
 function folio_keys($F) { global $CACHE; $keys = []; $listed = [];
-  preg_match_all('/^WORK[ \t]+(.+?)\s*$/m', (string)@file_get_contents("$CACHE/content/_site/portfolio.txt"), $m);
+  preg_match_all('/^(?:WORK|RESEARCH)[ \t]+(.+?)\s*$/m', (string)@file_get_contents("$CACHE/content/_site/portfolio.txt"), $m);
   foreach ($m[1] as $line) { $p = array_map('trim', explode('+', $line)); foreach ($p as $s) { $keys[$s] = $p[0]; $listed[$s] = 1; } }
   foreach (array_merge(field((string)@file_get_contents("$CACHE/content/_site/site.txt"), 'INDEX'), $F['add'] ?? []) as $s) if (!isset($keys[$s])) { $keys[$s] = $s; if (!in_array($s, $F['add'] ?? [], true)) $listed[$s] = 1; }
   return [$keys, $listed];
@@ -363,7 +363,7 @@ function pic_room($f) { $s = @getimagesize($f); return $s ? ' style="width:min(1
 const ED_WAIT = '<div class="edsk"><i></i><i></i><i></i></div>';
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF'];   /* the last ones: in site.txt */
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF','OFFLINE'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -1540,9 +1540,12 @@ function works_html($cur = '') { global $CACHE, $DEEPL; $k = e(csrf());
   $FO = json_decode((string)@file_get_contents($CACHE . '/content/_site/folio.txt'), true) ?: []; [$FK] = folio_keys($FO);
   foreach ($list as $s) { $n = $ST[$s] ?? 1; $on = in_array($s, $order, true); $ro = !in_array($s, $RX, true) && ($on || in_array($s, $RO, true));
     $sw = fn($a, $v, $l, $tt) => '<form method="post" class="sw"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="' . $a . '"><input type="hidden" name="w" value="' . e($s) . '"><button aria-pressed="' . ($v ? 'true' : 'false') . '" title="' . e($tt) . '">' . $l . '</button></form>';
+    $folio = $sw('folio1', isset($FK[$s]) && !in_array($FK[$s], $FO['off'] ?? [], true), 'Folio', tr('In the portfolio', 'Dans le portfolio', '포트폴리오에 있음'));
+    if (field((string)@file_get_contents("$CACHE/content/$s/work.txt"), 'OFFLINE')) {   /* in the portfolio only: no Reel, no stars, no Index */
+      echo '<div class="row' . ($s === $cur ? ' at' : '') . '" id="s-' . e($s) . '" data-i="1"><a href="cms.php?w=' . e($s) . '" title="' . e($all[$s]) . '"><b>' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</b></a><span class="yr">' . ($YR[$s] ?: '') . '</span><span></span><span></span><span></span>' . $folio . '</div>'; continue; }
     echo '<div class="row' . ($on || $ro ? '' : ' off') . ($ro ? '' : ' noreel') . ($s === $cur ? ' at' : '') . '" id="s-' . e($s) . '" data-i="1"><a href="cms.php?w=' . e($s) . '" title="' . e($all[$s]) . '"><b>' . e($all[$s]) . (!empty($TD[$s]) ? '*' : '') . '</b>' . (no_moment($s) ? '<i class="nt" title="' . e(tr('Pictures without a known moment in the film', 'Des images sans moment connu dans le film', '')) . '"></i>' : '') . '</a><span class="yr">' . ($YR[$s] ?: '') . '</span>' . $sw('reel', $ro, 'Reel', tr('Can be drawn in the reel', 'Peut être tirée dans la reel', '릴에 나올 수 있음')) . '<form method="post" class="stars" title="' . tr('How often in the reel', 'Présence dans la reel', '릴에 나오는 정도') . '"><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="stars"><input type="hidden" name="w" value="' . e($s) . '">';
     for ($i = 1; $i <= 3; $i++) echo '<button name="n" value="' . $i . '"' . ($i <= $n ? ' class="on"' : '') . ' aria-label="' . $i . '">' . ICON_STAR . '</button>';
-    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . $sw('folio1', isset($FK[$s]) && !in_array($FK[$s], $FO['off'] ?? [], true), 'Folio', tr('In the portfolio', 'Dans le portfolio', '포트폴리오에 있음')) . '</div>'; }
+    echo '</form>' . $sw('index', $on, 'Index', tr('In the list of the works (Selected works)', 'Dans la liste des œuvres (Œuvres choisies)', '작품 목록에 있음')) . $folio . '</div>'; }
   echo '</div>';
   ?>
   <details style="margin-top:1.4em"><summary class="lnk">+ <?= tr('New work', 'Nouvelle œuvre', '새 작품') ?></summary>
@@ -1603,7 +1606,7 @@ function folio_page() { global $LANG;
   /* one page, large, with its words and its picture */
   const mine=(key)=>((F.text[key]=F.text[key]||{})[L]=F.text[key][L]||{});
   const tidy=()=>{ Object.keys(F.text).forEach(k=>{ Object.keys(F.text[k]).forEach(l=>{ if(!Object.keys(F.text[k][l]).length) delete F.text[k][l]; }); if(!Object.keys(F.text[k]).length) delete F.text[k]; }); };
-  const open=key=>{ G.hidden=true; E.hidden=false; E.textContent=''; const site=D.site.portfolio, pg=site.pages.find(p=>(p.kind==='research'?'research':p.works[0])===key);
+  const open=key=>{ G.hidden=true; E.hidden=false; E.textContent=''; const site=D.site.portfolio, pg=site.pages.find(p=>((p.works||[])[0]||'research')===key);
     const back=mk('button','fo-x','←'); back.type='button'; back.onclick=()=>{ send(); E.hidden=true; G.hidden=false; grid(); }; E.append(back);
     const views=mk('div'); E.append(views); let t0=0;
     const show=()=>{ const P=Folio.pages(D,L).filter(p=>p.key===key); while(views.children.length>P.length) views.lastChild.remove(); P.forEach((p,i)=>{ let h=views.children[i]; if(!h){ h=mk('div','big'); h.append(mk('div','fo-v'),mk('small')); views.append(h); } const r=draw(h.firstChild,p.html,true); long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; h.lastChild.style.color='#ff3b30'; }); if(!i&&pg&&!pg.parts?.length) move(h); }); };
@@ -1908,13 +1911,13 @@ elseif ($slug || $site) {
     if (isset($_GET['err'])) echo '<p class="msg">' . e($_GET['err']) . '</p>';
     if (($_GET['ok'] ?? '') === '0') { echo '<p class="ok">' . tr('Nothing changed.', "Rien n'a changé.", '바뀐 것이 없습니다.') . '</p>'; unset($_GET['ok']); }
     if (isset($_GET['ok'])) { $nf = (int)$_GET['ok']; echo '<p class="ok">' . (isset($_GET['prep']) ? tr($nf . ' file' . ($nf > 1 ? 's' : '') . ' added.', $nf . ' fichier' . ($nf > 1 ? 's' : '') . ' ajouté' . ($nf > 1 ? 's' : '') . '.', '파일 ' . $nf . '개를 추가했습니다.') : tr('Saved', 'Enregistré', '저장됨')) . '</p>'; }
-    if ($slug) echo '<p class="see"><a href="' . ((!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . e($slug) . '/' : './#/' . e($slug)) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
+    if ($slug && !field($txt, 'OFFLINE')) echo '<p class="see"><a href="' . ((!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . e($slug) . '/' : './#/' . e($slug)) . '" target="_blank">' . tr('See the page', 'Voir la page', '페이지 보기') . '</a></p>';
     ?>
     <?php if ($slug && !isset($_GET['raw'])) { $name = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? $slug);
       $hide = array_map('intval', preg_split('/[\s,]+/', implode(',', field($txt, 'HIDE'))));
       /* the page as visitors see it, with its pencils: the texts, the player and the pictures are corrected right there */
       $pn_ = (!function_exists('rt_now') || rt_now() === 'new') ? '/' . ($LANG === 'en' ? '' : "$LANG/") . $slug . '/' : './#/' . $slug;
-      echo '<section class="sec" id="page"><h2>Page</h2><iframe title="' . e($slug) . '" data-src="' . e($pn_) . '" allow="fullscreen"></iframe></section>';
+      if (!field($txt, 'OFFLINE')) echo '<section class="sec" id="page"><h2>Page</h2><iframe title="' . e($slug) . '" data-src="' . e($pn_) . '" allow="fullscreen"></iframe></section>';
       step_(tr('Films', 'Films', '영상'));
       if (($EC = ed_config($slug, $txt))) { step_(tr('Player', 'Lecteur', '플레이어')); echo '<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"><section class="sec" id="film"><h2>Film</h2><div id="ed">' . ED_WAIT . '</div><script>window.ED=' . json_encode($EC, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script><script src="cms.php?js=editor&amp;v=' . substr(md5_file(__FILE__), 0, 8) . '"></script></section>'; }
       step_(tr('Pictures', 'Images', '이미지'));

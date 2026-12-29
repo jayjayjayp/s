@@ -1,0 +1,20 @@
+TITLE
+EN Current research
+FR Recherches en cours
+KR 진행 중인 작업
+
+YEAR
+2026
+
+TEXT
+FR Une autofiction animée en cours, qui relie les deux villes qui m'ont construit. Wuhan jusqu'en juin 1989, à hauteur d'enfant, telle que la racontent mes parents et leurs amis dans des entretiens enregistrés. Hong Kong vers 2000, la suite de Seeking You : le lycée, les premières amours, mes amis de l'époque qui se souviennent avec moi. Les deux histoires s'achèvent sur la disparition de la liberté.
+
+EN An animated autofiction in progress, joining the two cities that shaped me. Wuhan up to June 1989, at a child's height, as my parents and their friends tell it in recorded interviews. Hong Kong around 2000, the sequel to Seeking You: high school, first loves, my friends from that time remembering with me. Both stories end with the disappearance of freedom.
+
+KR 나를 만든 두 도시를 잇는 자전적 허구의 애니메이션. 우한은 1989년 6월까지, 아이의 눈높이에서 그려진다. 부모님과 그 친구들이 녹음된 인터뷰에서 들려주는 이야기다. 홍콩은 2000년 무렵, 〈找你〉의 후속편이다. 고등학교, 첫사랑, 나와 함께 기억을 더듬는 그 시절의 친구들. 두 이야기 모두 자유가 사라지며 끝난다.
+
+IMAGES
+current-research
+
+OFFLINE
+yes
