@@ -366,21 +366,26 @@ function img_scaled($src, $w, $h, $alpha) {
   return $im;
 }
 const SIZES = [480, 960, 1600, 2400];
+/* once: the PNGs converted on 29/12 before img/_src/ come back from img/_trash/, to be converted again (quality 80) */
+if (empty($DEFER_NET)) foreach (glob($CFG['img'] . '/_trash/*/*.png') ?: [] as $x_) if (preg_match('/^20261229-\d{6}-(.*(?:space|view).*)\.png$/i', basename($x_), $m_)) {
+  $to_ = $CFG['img'] . '/' . basename(dirname($x_)) . '/' . $m_[1]; if (!is_file("$to_.png") && @rename($x_, "$to_.png")) { touch("$to_.png"); @unlink("$to_.jpg"); } }
 /* an installation view sent as a PNG becomes a JPG of the same name (JJ, 29/12), unless parts of it are really transparent; the PNG is set aside
-   in img/_trash/, never deleted. Returns the file to use. Done by the CMS only, never during a visit. */
+   in img/_src/<work>/, never deleted. Returns the file to use. Done by the CMS only, never during a visit. */
 function png_to_jpg($f) {
   global $CFG;
-  $jpg = preg_replace('/\.png$/i', '.jpg', $f); $aside = $CFG['img'] . '/_trash/' . basename(dirname($f));
-  $put_aside = function ($x) use ($aside) { if (!is_dir($aside)) @mkdir($aside, 0755, true); return @rename($x, "$aside/" . date('Ymd-His') . '-' . basename($x)); };
+  $jpg = preg_replace('/\.png$/i', '.jpg', $f);
+  $move = function ($x, $where) use ($CFG) { $d = $CFG['img'] . "/$where/" . basename(dirname($x)); if (!is_dir($d)) @mkdir($d, 0755, true);
+    $to = "$d/" . basename($x); if (is_file($to)) $to = "$d/" . date('Ymd-His') . '-' . basename($x); return @rename($x, $to); };
+  $put_aside = fn($x) => $move($x, '_src');
   if (is_file($jpg) && filemtime($jpg) >= filemtime($f)) return $put_aside($f) ? $jpg : $f;   /* the same PNG sent again */
   $z = @getimagesize($f); if (!$z || $z[2] !== IMAGETYPE_PNG || !img_fits($z[0], $z[1], (int)@filesize($f)) || !budget()) return $f;   /* too large to open whole: left as it is */
   $b = (string)@file_get_contents($f); $im = @imagecreatefromstring($b); if (!$im) return $f;
   if (!imageistruecolor($im)) imagepalettetotruecolor($im);
   if (alpha_of($f)) for ($y = 0; $y < $z[1]; $y++) for ($x = 0; $x < $z[0]; $x++) if ((imagecolorat($im, $x, $y) >> 24) & 127) return $f;   /* really transparent: stays a PNG */
   $tmp = $jpg . '.tmp-' . getmypid(); $ok = false;
-  if (class_exists('Imagick')) { try { $m = new Imagick(); $m->readImageBlob($b); $m->setImageBackgroundColor('black'); $m->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE); $m->setImageFormat('jpeg'); $m->setImageCompressionQuality(92); $ok = $m->writeImage('jpeg:' . $tmp); $m->clear(); } catch (\Throwable $e) {} }   /* keeps the colour profile */
-  if (!$ok) { if (strpos($b, 'iCCP') !== false) return $f; imageinterlace($im, true); $ok = imagejpeg($im, $tmp, 92); }   /* without Imagick, a picture with its own colour profile is left alone */
-  if (!$ok || (is_file($jpg) && !$put_aside($jpg)) || !@rename($tmp, $jpg)) { @unlink($tmp); return $f; }
+  if (class_exists('Imagick')) { try { $m = new Imagick(); $m->readImageBlob($b); $m->setImageBackgroundColor('black'); $m->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE); $m->setImageFormat('jpeg'); $m->setImageCompressionQuality(80); $ok = $m->writeImage('jpeg:' . $tmp); $m->clear(); } catch (\Throwable $e) {} }   /* keeps the colour profile */
+  if (!$ok) { if (strpos($b, 'iCCP') !== false) return $f; imageinterlace($im, true); $ok = imagejpeg($im, $tmp, 80); }   /* without Imagick, a picture with its own colour profile is left alone */
+  if (!$ok || (is_file($jpg) && !$move($jpg, '_trash')) || !@rename($tmp, $jpg)) { @unlink($tmp); return $f; }
   @chmod($jpg, 0644); $put_aside($f); return $jpg;
 }
 $T0 = microtime(true); $WEBP = function_exists('imagewebp');
