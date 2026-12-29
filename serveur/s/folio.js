@@ -25,7 +25,8 @@
   /* who said it stands right under the words quoted */
   const lines = (a, cls) => a.map((r, i) => { const [st, t] = al(r); return `<p${cls ? ` class="${cls}${i && /^\*.*\*$/.test(al(a[i - 1])[1]) && t.length < 120 && !/^\*/.test(t) ? ' by' : ''}"` : ''}${st}>${rich(t) || '&nbsp;'}</p>`; }).join('');
   /* a block of the page: where the deck had it, or where it was put in the CMS (set = [x, y, width, height] in pt) */
-  const at = (x, y, w, inner, cls, name, set) => { if (set) [x, y, w] = set;
+  let gone = [];   /* the blocks of the page being made that were removed in the CMS */
+  const at = (x, y, w, inner, cls, name, set) => { if (name && gone.includes(name)) return ''; if (set) [x, y, w] = set;
     return `<div class="bx ${cls || ''}"${name ? ` data-b="${name}"` : ''} style="left:${x}pt;top:${y}pt;width:${w}pt${set ? `;height:${set[3]}pt` : ''}">${inner}</div>`; };
   /* a piece of text that the CMS lets one rewrite on the page itself: the same drawing, its owner and its name written on it */
   const ed = (owner, name, inner, cls) => `<div class="ed${cls ? ' ' + cls : ''}" data-f="${owner}|${name}">${inner}</div>`;
@@ -37,11 +38,21 @@
   const slugOf = (data, name) => { const n = name.replace(/\*/g, '').trim().toLowerCase();
     for (const [s, w] of Object.entries(data.works || {})) for (const k of ['title', 'title-en', 'title-fr', 'title-kr']) if (w[k] && String(w[k]).toLowerCase() === n) return s;
     return null; };
-  /* "View the work · Follow-up: *Drift Away* *(pass…)*": the first words lead to the page, a named work to its own */
-  function viewLine(data, t, slug) {
-    const m = t.match(/^(.*?)(\s+(?:\*\(|\(|·).*)?$/), head = m[1], rest = m[2] || '';
-    return `<p><a href="${PAGES}${slug}/">${esc(head)}</a>${rich(rest).replace(/<i>([^<(]+)<\/i>/g, (x, n) => { const s = slugOf(data, n); return s ? `<i><a href="${PAGES}${s}/">${n}</a></i>` : x; })}</p>`;
+  /* "View the work · Follow-up: *Drift Away*": the first words lead to the page, a named work to its own. Written out as links, so that the CMS
+     shows them as they are and they can be changed or taken off like any other words */
+  function viewText(data, t0, slug) {
+    const t = String(t0); if (!t || /\]\(/.test(t)) return t;
+    const m = t.match(/^(.*?)(\s+(?:\*\(|\(|·).*)?$/), rest = (m[2] || '').replace(/(^|[^*])\*([^*(]+)\*(?!\*)/g, (x, a, n) => { const s = slugOf(data, n); return s ? `${a}*[${n}](${PAGES}${s}/)*` : x; });
+    return `[${m[1]}](${PAGES}${slug}/)${rest}`;
   }
+  const viewLine = t0 => { const [st, t] = al(t0); return `<p${st}>${rich(t)}</p>`; };
+  /* two columns (one gutter, the decks) or three (two gutters), each cut into near squares */
+  const grid = n => { const w = (W - 2 * GRID.m - (n - 1) * GRID.g) / n, per = n === 3 ? 5 : 7, rows = n === 3 ? 9 : 8;
+    return { n, w, per, rows, m: GRID.m, g: GRID.g, cw: w / per, rh: (H - 2 * GRID.m) / rows, x: i => GRID.m + i * (w + GRID.g) }; };
+  const colsOf = (data, key) => { const pg = (((data.site.portfolio || {}).pages) || []).find(p => ((p.works || [])[0] || 'research') === key);
+    return pg && pg.parts && pg.parts.length ? 3 : ((data.site.folio || {}).cols || {})[key] === 3 ? 3 : 2; };
+  /* where the blocks were put is kept apart for each number of columns */
+  const boxKey = (data, key) => key + (((data.site.folio || {}).cols || {})[key] === 3 ? '--c3' : '');
   const url = src => root.Folio.res ? root.Folio.res(src) : /^https?:/.test(src) ? src : SITE + src;
   /* a picture: the one chosen in the CMS, else the one of the decks, else the work's own. Once cropped in the CMS, set.box is its frame [x, y, width, height],
      set.px / set.py where the picture stands behind the frame (%), set.z how much larger than the frame needs */
@@ -65,7 +76,7 @@
     const w = (data.works || {})[(pg.works || [])[0]] || {}, mine = String(w['text-' + l] || w['text-en'] || '').split('\n').filter(x => x.trim()), deck = all(pg.text, l);
     const year = (String(w['subtitle-' + l] || '').match(/\b(19|20)\d\d\b/) || [])[0];
     return { title: one(pg.title, l) || (pg.kind === 'research' ? w['title-' + l] || w['title-en'] || '' : titleOf(w, l)) + (year ? ` (${year})` : ''), info: all(pg.info, l).join('\n'), text: (own || !deck.length ? mine : deck).join('\n'),
-      view: one(pg.view, l) || WORDS[l].view, notes: all(pg.notes, l).join('\n') };
+      view: viewText(data, one(pg.view, l) || WORDS[l].view, (pg.works || [])[0]), notes: all(pg.notes, l).join('\n') };
   }
   /* where the words of a zone come from when nothing was written for them here: the work itself, or the biography of the site */
   function from(data, pg, l, own, n) {
@@ -74,7 +85,7 @@
     if (n === 'title') { const year = (String(w['subtitle-' + l] || '').match(/\b(19|20)\d\d\b/) || [])[0]; return !one(pg.title, l) || one(pg.title, l) === titleOf(w, l) + (year ? ` (${year})` : '') ? 'work' : ''; }
     return n === 'text' && (own || !all(pg.text, l).length) && (w['text-' + l] || w['text-en']) ? 'work' : '';
   }
-  const partBase = (pt, l) => ({ title: one(pt.title, l), info: all(pt.info, l).join('\n'), text: all(pt.text, l).join('\n') });
+  const partBase = (pt, l, data) => ({ title: one(pt.title, l), info: all(pt.info, l).join('\n'), text: all(pt.text, l).join('\n'), view: viewText(data, one(pt.view, l) || WORDS[l].view, pt.slug) });
   /* the second page says the biography of the site (Settings), unless rewritten on the page */
   const bio = (data, l) => String((data && data.site && data.site['about-' + l]) || '').split('\n').filter(x => x.trim());
   const frontBase = (f, l, data) => ({ intro: all(f.intro, l).join('\n'), about: (bio(data, l).length ? bio(data, l) : all(f.about, l).concat(all(f.about2, l)).filter(x => x.trim())).join('\n'), quote: all(f.quote, l).join('\n') });
@@ -89,7 +100,7 @@
       P.sort((a, b) => pos[a.key][0] - pos[b.key][0] || pos[a.key][1] - pos[b.key][1]); }
     return P.map(({ pg, key }) => {
       const v = Object.assign(base(data, pg, l, (F.work || []).includes(key)), mine(F, key, l)), split = t => t ? String(t).split('\n') : [];
-      const parts = (pg.parts || []).map(pt => { const q = Object.assign(partBase(pt, l), mine(F, pt.slug, l)); return { pt, title: q.title, info: split(q.info), text: split(q.text) }; });
+      const parts = (pg.parts || []).map(pt => { const q = Object.assign(partBase(pt, l, data), mine(F, pt.slug, l)); return { pt, title: q.title, info: split(q.info), text: split(q.text), view: q.view }; });
       return { key, pg, parts, title: v.title, info: split(v.info), text: split(v.text).filter(x => x.trim()), view: v.view, notes: split(v.notes), img: (F.img || {})[key] || null };
     });
   }
@@ -108,28 +119,30 @@
   const cvIntro = t => { const i = t.indexOf('. '); return i < 0 ? ['', t] : [t.slice(0, i), t.slice(i + 2).replace(/\s*\(at\)\s*/g, '@')]; };
 
   function pages(data, l) {
-    const boxes = k => ((data.site.folio || {}).box || {})[k] || {};
+    const boxes = k => ((data.site.folio || {}).box || {})[boxKey(data, k)] || {};
     const site = data.site, f = (site.portfolio || {}).front || {}, wd = WORDS[l], P = list(data, l), out = [{ key: 'cover', kind: 'cover' }, { key: 'about', kind: 'about' }];
     const toc = [];
     P.forEach(p => {
       const cuts = p.pg.cut || [], main = cuts.find(c => !c.alone), alone = cuts.find(c => c.alone), first = out.length + 1;
       let html, kind = p.pg.kind === 'research' ? 'research' : p.pg.parts && p.pg.parts.length ? 'three' : 'work';
+      gone = ((data.site.folio || {}).hide || {})[p.key] || [];
       if (kind === 'work') {
-        const L = LAYOUT[p.key] || {}, n = L.left && !((data.site.folio || {}).work || []).includes(p.key) ? L.left : 0, view = viewLine(data, p.view, p.pg.works[0]);
+        const L = LAYOUT[p.key] || {}, view = viewLine(p.view), G = grid(colsOf(data, p.key)), three = G.n === 3, n = !three && L.left && !((data.site.folio || {}).work || []).includes(p.key) ? L.left : 0, vr = L.viewRight && !three;
+        /* three columns: the name and facts in the first, the text running through the two others */
         const B = boxes(p.key);
         html = picture(main, p.pg.img, p.img, null, p.key)
-          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (L.viewRight ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)), '', 'left', B.left)
-          + at(461.1, 56.8, 392, ed(p.key, 'text', lines(p.text.slice(n), 'gp')) + (L.viewRight ? ed(p.key, 'view', view, 'vr') : ''), '', 'right', B.right);
+          + at(56.7, 56.9, three ? G.w : 389.8, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)) + (n ? '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text.slice(0, n))) : '') + (vr ? '' : '<p>&nbsp;</p>' + ed(p.key, 'view', view)), '', 'left', B.left)
+          + at(three ? G.x(1) : 461.1, 56.8, three ? 2 * G.w + G.g : 392, ed(p.key, 'text', lines(p.text.slice(n), 'gp'), three ? 'c2' : '') + (vr ? ed(p.key, 'view', view, 'vr') : ''), '', 'right', B.right);
       } else if (kind === 'three') {
         html = at(56.7, 56.9, 793.7, ed(p.key, 'title', title(p.title, l)) + ed(p.key, 'info', lines(p.info)), '', 'head', boxes(p.key).head)
-          + p.parts.slice(0, 3).map(({ pt, title: name, info, text }, i) => { const x = 56.7 + i * 270.9;
+          + p.parts.slice(0, 3).map(({ pt, title: name, info, text, view: see }, i) => { const x = 56.7 + i * 270.9;
             return picture(null, pt.cut ? pt.cut[0] : pt.img, ((data.site.folio || {}).img || {})[pt.slug], [x, 138, 252, 141.7], pt.slug)
-              + at(63.4 + i * 270.9, 286.4, 252, ed(pt.slug, 'title', `<p class="ti">${rich(name)}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + viewLine(data, one(pt.view, l) || wd.view, pt.slug), '', 'part' + (i + 1), boxes(p.key)['part' + (i + 1)]); }).join('');
+              + at(63.4 + i * 270.9, 286.4, 252, ed(pt.slug, 'title', `<p class="ti"${al(name)[0]}>${rich(al(name)[1])}</p>`) + ed(pt.slug, 'info', lines(info)) + '<p>&nbsp;</p>' + ed(pt.slug, 'text', lines(text)) + '<p>&nbsp;</p>' + ed(pt.slug, 'view', viewLine(see)), '', 'part' + (i + 1), boxes(p.key)['part' + (i + 1)]); }).join('');
       } else {
-        const pics = (p.pg.pictures || []), cut = p.pg.cut || [], B = boxes(p.key), I = (data.site.folio || {}).img || {}, k2 = p.key + '--2';
+        const G = grid(colsOf(data, p.key)), pics = (p.pg.pictures || []), cut = p.pg.cut || [], B = boxes(p.key), I = (data.site.folio || {}).img || {}, k2 = p.key + '--2';
         html = (cut.length ? cut.map((c, i) => c.w >= 99 ? picture(c, null, p.img, null, p.key) : picture(null, c, I[k2], [c.x * W / 100, c.y * H / 100, c.w * W / 100, c.h * H / 100], k2)).join('')
           : (pics[0] ? picture(null, { src: pics[0] }, p.img, null, p.key) : '') + (pics[1] ? picture(null, { src: pics[1] }, I[k2], [461.1, 49, 150, 150], k2) : ''))
-          + at(56.7, 56.9, 389.8, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text)), '', 'left', B.left) + at(634.6, 63.5, 222, ed(p.key, 'notes', lines(p.notes, 'gp')), '', 'notes', B.notes);
+          + at(56.7, 56.9, G.n === 3 ? 2 * G.w + G.g : 389.8, ed(p.key, 'title', title(p.title, l)) + '<p>&nbsp;</p>' + ed(p.key, 'text', lines(p.text), G.n === 3 ? 'c2' : ''), '', 'left', B.left) + at(G.n === 3 ? G.x(2) : 634.6, 63.5, G.n === 3 ? G.w : 222, ed(p.key, 'notes', lines(p.notes, 'gp')), '', 'notes', B.notes);
       }
       out.push({ key: p.key, kind, html });
       const wk = p.key + '--wide', ws = ((data.site.folio || {}).img || {})[wk];
@@ -141,35 +154,46 @@
     toc.push({ n: String(out.length + 1), name: wd.cv, i: false });
     out.push({ key: 'cv', kind: 'cv' });
     const year = new Date().getFullYear(), F = site.folio || {}, fr = Object.assign(frontBase(f, l, data), mine(F, 'cover', l), mine(F, 'about', l)), sp = t => t ? String(t).split('\n') : [], cv = cvRows(data, l), [name, intro] = cvIntro(cv.intro);
+    gone = ((data.site.folio || {}).hide || {}).cover || [];
     out[0].html = at(56.7, 56.9, 389.8, `<p class="ti">${esc(wd.name)}${l === 'kr' ? '<span>  Jean-Julien Pous</span>' : ''}</p><p>${esc(wd.portfolio)} ${year}</p><p>&nbsp;</p>`
       + ed('cover', 'intro', lines(sp(fr.intro))) + '<p>&nbsp;</p>' + toc.map(e => `<p class="toc"${e.work ? ` data-w="${e.work}"` : ''}><span>${e.n}</span>${e.i === false ? esc(e.name) : `<i>${esc(e.name)}</i>`}</p>`).join('') + `<p>&nbsp;</p><p>${esc(wd.contact)}</p>`, '', 'left', boxes('cover').left);
     const q = sp(fr.quote);
     /* two linked blocks, one on each column: what does not fit in the left one goes on in the right one (see flow) */
-    const A = boxes('about'), L1 = A.body || [56.7, 56.5, 389.8, H - 56.5 - GRID.m], L2 = A.body2 || [461.1, 56.5, 392, 372];
+    gone = ((data.site.folio || {}).hide || {}).about || [];
+    const A = boxes('about'), G = grid(colsOf(data, 'about')), tall = H - 56.5 - GRID.m, three = G.n === 3;
+    const spots = three ? [['body', [G.x(0), 56.5, G.w, tall]], ['body2', [G.x(1), 56.5, G.w, tall]], ['body3', [G.x(2), 56.5, G.w, 372]]]
+      : [['body', [56.7, 56.5, 389.8, tall]], ['body2', [461.1, 56.5, 392, 372]]];
     const thread = (box, inner, next) => `<div class="ed flow"${next ? ' data-next' : ''} data-f="about|about" style="height:${box[3]}pt">${inner}</div>`;
-    out[1].html = at(56.7, 56.5, 389.8, thread(L1, lines(sp(fr.about).filter(x => x.trim()), 'gp')), 'ab', 'body', L1) + at(461.1, 56.5, 392, thread(L2, '', true), 'ab', 'body2', L2)
-      + at(467.9, 443.7, 385, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
+    out[1].html = spots.map(([name, d], i) => at(d[0], d[1], d[2], thread(A[name] || d, i ? '' : lines(sp(fr.about).filter(x => x.trim()), 'gp'), i), 'ab', name, A[name] || d)).join('')
+      + at(three ? G.x(2) : 467.9, 443.7, three ? G.w : 385, ed('about', 'quote', lines(q)), 'ab qu', 'quote', A.quote);
     out[out.length - 1].html = at(53.2, 44.6, 30, `<p>${esc(wd.cv)}</p>`) + at(92.8, 44.6, 110, `<p>${esc(name)}</p>`) + at(205.6, 44.6, 660, `<p>${esc(intro)}</p>`) + at(92.8, 68.8, 780, cvTable(data, l), 'cvl');
+    /* the text blocks added in the CMS, each on its own view of a page */
+    const seen = {};
+    out.forEach(p => { seen[p.key] = (seen[p.key] || 0) + 1; p.vk = seen[p.key] > 1 ? p.key + '--' + seen[p.key] : p.key; gone = [];
+      (((data.site.folio || {}).blocks || {})[p.vk] || []).forEach(b => { p.html += at(b.box[0], b.box[1], b.box[2], ed(p.vk, '@' + b.id, lines(sp((b.text || {})[l]))), 'own', b.id, b.box); }); });
     return out;
   }
 
   /* linked blocks, once on the screen: the lines that pass under the bottom of the first go to the second, cut between two words */
   function flow(root) {
-    root.querySelectorAll('.pg').forEach(pg => { const [a, b] = pg.querySelectorAll('.flow'); if (!b || !a.clientHeight) return;
-      [...b.children].forEach(p => { const head = a.lastElementChild; if (p.classList.contains('cont') && head) { head.append(' '); while (p.firstChild) head.append(p.firstChild); head.style.textAlignLast = ''; p.remove(); } else a.append(p); });
+    root.querySelectorAll('.pg').forEach(pg => { const cols = [...pg.querySelectorAll('.flow')], a = cols[0]; if (cols.length < 2 || !a.clientHeight) return;
+      cols.slice(1).forEach(c => [...c.children].forEach(p => { const head = a.lastElementChild; if (p.classList.contains('cont') && head) { head.append(' '); while (p.firstChild) head.append(p.firstChild); head.style.textAlignLast = ''; p.remove(); } else a.append(p); }));
       a.normalize();
-      const limit = a.clientHeight + .5, over = [...a.children].find(p => p.offsetTop + p.offsetHeight > limit); if (!over) return;
-      const top = a.getBoundingClientRect().top, k = a.getBoundingClientRect().height / a.offsetHeight, spots = [], walk = document.createTreeWalker(over, 4);
-      for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\s+/g)) spots.push([n, m.index, m[0].length]);
-      /* the last space such that what comes before it still fits */
-      const r = document.createRange(); let lo = 0, hi = spots.length - 1, cut = null;
-      while (lo <= hi) { const mid = lo + hi >> 1; r.setStart(over, 0); r.setEnd(spots[mid][0], spots[mid][1]); const q = r.getClientRects(), last = q[q.length - 1];
-        if (!last || (last.bottom - top) / k <= limit) { cut = spots[mid]; lo = mid + 1; } else hi = mid - 1; }
-      let next = over;
-      if (cut) { r.setStart(cut[0], cut[1] + cut[2]); r.setEnd(over, over.childNodes.length); next = over.cloneNode(false); next.classList.add('cont'); next.append(r.extractContents());
-        cut[0].data = cut[0].data.slice(0, cut[1]); if (over.style.textAlign === 'justify') over.style.textAlignLast = 'justify'; over.after(next); }
-      while (next) { const after = next.nextElementSibling; b.append(next); next = after; }
+      cols.slice(1).forEach((b, i) => spill(cols[i], b));
     });
+  }
+  function spill(a, b) {
+      const limit = a.clientHeight + .5, over = [...a.children].find(p => p.offsetTop + p.offsetHeight > limit); if (!over) return;
+    const top = a.getBoundingClientRect().top, k = a.getBoundingClientRect().height / a.offsetHeight, spots = [], walk = document.createTreeWalker(over, 4);
+    for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\s+/g)) spots.push([n, m.index, m[0].length]);
+    /* the last space such that what comes before it still fits */
+    const r = document.createRange(); let lo = 0, hi = spots.length - 1, cut = null;
+    while (lo <= hi) { const mid = lo + hi >> 1; r.setStart(over, 0); r.setEnd(spots[mid][0], spots[mid][1]); const q = r.getClientRects(), last = q[q.length - 1];
+      if (!last || (last.bottom - top) / k <= limit) { cut = spots[mid]; lo = mid + 1; } else hi = mid - 1; }
+    let next = over;
+    if (cut) { r.setStart(cut[0], cut[1] + cut[2]); r.setEnd(over, over.childNodes.length); next = over.cloneNode(false); next.classList.add('cont'); next.append(r.extractContents());
+      cut[0].data = cut[0].data.slice(0, cut[1]); if (over.style.textAlign === 'justify') over.style.textAlignLast = 'justify'; over.after(next); }
+    while (next) { const after = next.nextElementSibling; b.append(next); next = after; }
   }
 
   function cv(data, l) {
@@ -180,11 +204,11 @@
   const FONT = "Georgia,Gelasio,'Noto Serif KR','Noto Serif CJK KR',serif";
   const CSS = `.pg{position:relative;width:${W}pt;height:${H}pt;overflow:hidden;background:#fff;color:#000;font:10.5pt/12.7pt ${FONT};word-break:keep-all;font-kerning:normal;text-rendering:geometricPrecision}
 .pg p,.cva p{margin:0;white-space:pre-wrap}.pg a{color:#0097a7;text-decoration:underline}.pg .bx{position:absolute;z-index:2}.pg .ti{font-size:18pt;line-height:21.6pt}.pg .ti span{font-size:10.5pt}
-.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .flow{position:relative}.pg .flow>.cont{margin-top:0}.pg p[style*=justify]{white-space:normal}.pg .vr{text-align:center;margin-top:12.7pt}
+.pg .gp+.gp{margin-top:12.7pt}.pg .gp+.gp.by{margin-top:0}.pg .ab{font-size:11pt;line-height:15.1pt}.pg .ab .gp+.gp{margin-top:12pt}.pg .flow{position:relative}.pg .flow>.cont{margin-top:0}.pg p[style*=justify]{white-space:normal}.pg .vr{margin-top:12.7pt}.pg .c2{column-count:2;column-gap:14.4pt}
 .pg .fw,.pg .bleed,.pg .pc{position:absolute}.pg img.fw{height:auto}.pg .bleed{left:0;top:0;width:100%;height:100%;object-fit:cover}.pg .pc{overflow:hidden}.pg .toc span{display:inline-block;width:36pt}
 .pg .cvl{font-size:9.5pt;line-height:11.4pt}.cvl .cvr{display:grid;grid-template-columns:72pt 40.8pt 175.2pt 1fr}.cvl .cvp+.cvp{margin-top:8pt}.pg .cvl a{color:#0097a7;text-decoration:none}
 .cva{color:#000;background:#fff;font:8.5pt/14.55pt ${FONT};word-break:keep-all}.cva .nm{font-size:15pt;line-height:18pt}.cva .in{margin:3pt 0 14.5pt}
 .cva .cvr{display:grid;grid-template-columns:94pt 44pt 165pt 1fr;break-inside:avoid}.cva .cvr>span{padding-right:4pt}.cva .cvp+.cvp{margin-top:16.7pt}.cva a{color:#000;text-decoration:underline}`;
 
-  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow };
+  root.Folio = { W, H, GRID, CSS, pages, cv, list, base, partBase, frontBase, from, flow, grid, colsOf, boxKey, viewLine };
 })(typeof window !== 'undefined' ? window : globalThis);

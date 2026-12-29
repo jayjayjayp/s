@@ -261,9 +261,9 @@ EN In 1606, after Japan had devastated Korea during the Imjin War, leaving the c
 KR 1606년, 임진왜란으로 나라가 피폐해진 뒤, 조선의 비변사는 일본에 어떤 태도를 취할지 논의하기 위해 모인다. 대신들은 딜레마에 놓인다. 국교를 회복해야 하지만, 쇼군의 공식 국서를 받지 못해 일본의 진의를 알 수 없다. 대신들은 외교의 안개 속에서 출구를 찾아 정신의 여행에 빠져든다.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 PART voyage-et-rencontre-de-la-delegation-diplomatique
 
@@ -286,9 +286,9 @@ EN At the beginning of the 18th century, to officially restore diplomatic relati
 KR 18세기 초, 조선은 국교를 공식적으로 회복하기 위해 수백 명의 사절단을 일본의 쇼군에게 보낸다. 작품은 부산에서 아이노시마, 오사카, 후지산을 지나 에도까지, 바다와 땅을 건너는 이들의 여정을 따라간다. 일본 군중은 오늘날에도 기념되는 이 보기 드문 행렬을 환호로 맞이한다.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 PART une-nuit-a-akamagaseki
 
@@ -311,9 +311,9 @@ EN In 1763, after Joseon, the former Korea, had established diplomatic relations
 KR 1763년, 일본과 국교를 맺은 조선은 아카마가세키에 사절단을 보낸다. 밤이 되자 서예가들과 제자들이 만난다. 말이 아니라 한자를 쓰는 붓으로, 가장 세련된 형태의 지적 토론이 이어진다.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 WORK beneath-breath-toward-light
 
@@ -334,9 +334,9 @@ EN Beomeosa, a Buddhist temple in Busan, was a centre of resistance to the Japan
 KR 부산의 사찰 범어사는 항일 운동의 거점이었다. 나는 이곳을 팔림프세스트, 겹겹이 지우고 다시 쓴 양피지처럼 촬영했다. 스님들의 몸짓과 독립운동가들의 묘비에서, 고요함 아래로 말할 수 없는 고통의 흔적이 떠오른다.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 WORK breath
 
@@ -360,9 +360,9 @@ EN For the reopening of the calligraphy gallery at the National Museum of Korea,
 KR 국립중앙박물관 서화실의 재개관을 맞아, 숨이라는 개념을 통해 서예가의 마음 상태에 다가가고자 했다. 붓을 통해 불어넣은 생명이 흔적으로 굳는 것. 이 예술의 바탕이 되는 돌, 물, 먹, 붓, 그리고 중국, 프랑스, 한국에서 만난 서예가들과의 대화에서 출발해 장인과 재료와 자연의 숨을 담고 싶었다. 촬영 중 한순간에 작업 전체가 응축되었다. 먹 장인의 가마에서 모은 그을음을 한지 위에 체로 치자, 저절로 풍경이 그려졌다. 단숨에 추상의 세계에 몸을 주는 서예처럼.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 WORK 2030-1500
 
@@ -386,9 +386,9 @@ EN A journey back in time to 1500, following the pimatgil of Insadong, the commo
 KR 인사동의 서민 골목 피맛길을 따라 1500년으로 거슬러 오르는 여행. 현대의 건물들이 해체되어 조선의 기와집으로 돌아가고, 옛 지도와 새 지도가 뒤얽힌다. 도시는 팔림프세스트다. 각 층에는 이전 층이 유령처럼 남아 있다. 영화는 기록이 걸러 낸 것을 넌지시 보여 준다. 아내의 고향으로 돌아가 살게 되었을 때, 아내는 자신이 태어난 거리를 보여 주었다. 아무것도 남아 있지 않았다. 건물도, 길의 선조차도. 이 작품은 거기서 태어났다.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 WORK afterimage
 
@@ -409,9 +409,9 @@ EN The Busan Museum commissioned this work for the UNESCO World Heritage Committ
 KR 부산박물관이 유네스코 세계유산위원회를 위해 의뢰한 작품으로, 한국의 유산을 다른 시각에서 보여 준다. 서울을 상징하는 두 장소, 창덕궁과 종묘를 담았다. 두 곳은 건축이 주변의 자연과 맺는 관계가 특별하다. 수백 년 된 나무와 정원, 연못이 궁궐과 사당에 어우러져, 서울 한복판에 식물의 고요를 이룬다. 나는 오랫동안 경계에 관심을 가졌다. 이상하리만큼 고요한 이 장소들이 시끄럽고 혼란스러운 콘크리트의 바다 바로 곁, 서울의 한가운데에 있기 때문이다. 장소 자체에 집중하면서, 그곳을 현재로 끌어당기는 색과 도시의 배경을 걷어 냈다. 흑백과 비워 낸 배경은 장소를 시대에서 해방한다. 그림자와 빛의 덩어리로 생각하게 한다. 책과 책장을 그린 전통 정물화 책거리에서 착안해, 디테일과 소실점을 줄이며 일종의 미니멀리즘을 추구했다.
 
 VIEW
-FR Voir l'oeuvre *(mot de passe après 30 s : voir)*
-EN View the work *(pass after 30” : voir)*
-KR 작품 보기 (30초 후 비밀번호: voir)
+FR Voir l'oeuvre
+EN View the work
+KR 작품 보기
 
 RESEARCH current-research
 
