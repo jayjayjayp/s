@@ -1645,7 +1645,7 @@ function folio_page() { global $LANG;
   let dragged=null;
   const grid=()=>{ const P=Folio.pages(D,L); G.textContent=''; const seen={};
     P.forEach((p,n)=>{ const c=mk('div','fo-p'), v=mk('div','fo-v'), no=mk('small','',String(n+1)), w=mk('div','fo-w'); w.append(v); w.insertAdjacentHTML('beforeend',sign(1)); c.dataset.key=p.key; c.append(w,no); G.append(c); const r=draw(v,p.html); long(r).then(x=>{ if(x){ c.classList.add('long'); no.title=T.long; } });
-      c.onclick=()=>p.key==='cv'? tab('cv') : open(p.key);
+      c.onclick=()=>open(p.key);
       if(MOVES(p.key)&&!seen[p.key]){ seen[p.key]=1; c.draggable=true;
         c.ondragstart=e=>{ dragged=p.key; c.classList.add('drag'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',p.key); }; c.ondragend=()=>{ dragged=null; c.classList.remove('drag'); };
         c.ondragover=e=>{ if(dragged&&dragged!==p.key){ e.preventDefault(); c.classList.add('over'); } }; c.ondragleave=()=>c.classList.remove('over');
