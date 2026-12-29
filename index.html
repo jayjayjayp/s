@@ -361,7 +361,7 @@ const FRAMED=(()=>{ try{ return self!==top&&top.location.host===location.host; }
 const AB=window.SITE_ASSETS||(location.hostname==='jjpo.us'?'/s/':BASE);   /* the folder of the pictures, the texts, the counts and the CMS: /s/, also when the pages are at the root */
 const IMG=AB+'img/';
 /* the pictures exist in several sizes (img/_t/<width>/, made by content.php): the smallest that fills px pixels of screen */
-let WEBP=false; const DPR=Math.min(2,devicePixelRatio||1);
+let WEBP=false; const DPR=FRAMED? 1 : Math.min(2,devicePixelRatio||1);   /* inside the CMS: the size shown, not the screen's density (JJ, 29/12) */
 const sized=(fn,sizes,px,a,nb)=>{ if(!fn||!sizes||!sizes.length) return ''; px*=DPR; const top=sizes[sizes.length-1], w=sizes.find(s=>s>=px*0.92)||(nb||top>=1600? top : 0);   /* from 1600 up, the heavy original is never sent (JJ, 28/12) */   /* nb: a very large original, never sent: its largest size */
   return w? IMG+'_t/'+w+'/'+fn.replace(/\.(jpe?g|png|webp)$/i, WEBP?'.webp':a?'.png':'.jpg') : ''; };   /* larger than the largest size: the picture itself; with transparency, PNG where WebP is not read */
 const pad=n=>String(n).padStart(2,'0');
