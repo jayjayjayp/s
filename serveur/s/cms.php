@@ -1994,7 +1994,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 @media (min-width:900px){#secs{position:sticky;top:-14px;margin-top:-14px;padding:14px 0 1px;background:#000;z-index:1}}#secs .see{font-size:13px;color:#999;display:block;margin:0 0 12px}
 .works .row>a{font-size:18px;line-height:1.25;padding:6px 0}@media (min-width:900px){#secs button svg{display:none}}.works .row{border-top:0;gap:0 .3em}.works .row{scroll-margin:36px 0 8px}.works .row:hover a,.works .row.at a{text-decoration:none}.works .stars button{margin:0}.works .yr{font-size:13px}
 .works form.wait{opacity:.35;pointer-events:none}.works .row.at>a{background:linear-gradient(#fff,#fff) 0 calc(100% - 3px)/0 1px no-repeat}
-#order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
+#list .works .row{height:44px;box-sizing:border-box}#order .row>a{font-size:17px;padding:3px 0}#order .row{border-top:0}#order .ord button{padding:3px 8px;margin:0}
 .kv{font-size:14px}.kv td{padding:4px 0}.nums{margin:.5em 0}.nums b{font-size:30px;line-height:1.2}.note{margin-top:1em}
 .tbl td{padding:2px 8px 2px 0}.app .tbl input{padding:6px 8px}.sec h3:first-child{margin-top:0}
 #updtip{display:none;position:fixed;top:48px;right:var(--m);z-index:10;background:#000;border:1px solid #444;padding:8px 12px;font-size:12px;line-height:1.6;color:#ddd;white-space:pre-wrap;max-width:min(520px,90vw);pointer-events:none}#updtip.on{display:block}
@@ -2673,7 +2673,7 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
   secs.forEach(x=>x.classList.add('sec'));
   if(wide()&&!/[?&]take=/.test(location.search)&&secs.some(x=>x.id==='page')){ const i=secs.findIndex(x=>x.id==='film'); if(i>=0) secs.splice(i,1)[0].remove(); }   /* the timelines are in the page, under each player */
   const lt=$('#lt'); if(lt){ const H=document.documentElement, narrow=()=>innerWidth<1400;   /* the three lines: folded, names, everything, and round again */
-    const step=n=>{ H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; lt.dataset.n=n; }, kept=get('list');
+    let at=null; const step=n=>{ const l=$('#list'), was=H.classList.contains('nolist'); if(l&&!was) at=l.scrollTop; H.classList.toggle('nolist',n===0); H.classList.toggle('names',n===1); lt._n=n; lt.dataset.n=n; if(l&&n&&was&&at!=null) l.scrollTop=at; }, kept=get('list');   /* opened again, the column is where it was left */
     step(narrow()? 0 : kept==null? 2 : +kept); lt.onclick=()=>{ step((lt._n+1)%3); if(!narrow()) put('list',String(lt._n)); setTimeout(()=>dispatchEvent(new Event('resize')),300); };
     CMS.list=open=>{ if(open===undefined) open=H.classList.contains('nolist'); step(open?2:0); };   /* on a phone: the column of the works opens and closes in place */
     addEventListener('click',e=>{ if(narrow()&&e.target.closest('#list a')) step(0); });
