@@ -20,5 +20,10 @@
                 57
             ]
         }
+    },
+    "img": {
+        "song-of-the-stones": {
+            "src": "img/_t/1600/song-of-the-stones/jean-julien-pous--song-of-the-stones--9a.jpg"
+        }
     }
 }
