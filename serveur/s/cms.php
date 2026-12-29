@@ -984,7 +984,7 @@ JS;
 /* the drawing of the portfolio and the CV (serveur/s/folio.js, the same that GitHub uses for the PDFs), and the pictures of the decks made small */
 if (isset($_GET['fjs'])) { header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-store'); if (!signed_in() || $TOKEN === '') { http_response_code(403); exit; }
   [$js_] = read_file('serveur/s/folio.js'); if ($js_ === null) { http_response_code(404); exit; } echo $js_; exit; }
-if (isset($_GET['cut'])) { $n_ = (string)$_GET['cut']; $w_ = (int)($_GET['w'] ?? 0); if (!signed_in() || !preg_match('/^[\w\-]+(\.[\w\-]+)*\.jpg$/', $n_) || !in_array($w_, [480, 1200], true)) { http_response_code(404); exit; }
+if (isset($_GET['cut'])) { $n_ = (string)$_GET['cut']; $w_ = (int)($_GET['w'] ?? 0); if (!signed_in() || !preg_match('/^[\w\-]+(\.[\w\-]+)*\.jpg$/', $n_) || !in_array($w_, [480, 960, 1200], true)) { http_response_code(404); exit; }
   $f_ = "$CACHE/cut/$w_/$n_";
   if (!is_file($f_) || time() - filemtime($f_) > 86400) { $b_ = raw_get('https://raw.githubusercontent.com/' . REPO . '/' . BRANCH . '/content/_site/portfolio/cut/' . $n_);
     $im_ = $b_ !== null ? @imagecreatefromstring($b_) : false;
@@ -1615,14 +1615,21 @@ function folio_page() { global $LANG;
   const pull=src=>got[src]||(got[src]=(o=>{ o.done=(async()=>{ try{ const res=await fetch(src,{credentials:'same-origin'}); if(!res.ok||!res.body) throw 0; const all=+res.headers.get('Content-Length')||0, rd=res.body.getReader(), parts=[]; let n=0;
         for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; o.at=all?Math.min(1,n/all):1-Math.exp(-n/2e5); o.on.forEach(f=>f(o.at)); }
         o.url=URL.createObjectURL(new Blob(parts,{type:res.headers.get('Content-Type')||'image/jpeg'})); }catch(e){ o.url=src; delete got[src]; } o.on.clear(); return o.url; })(); return o; })({at:0,on:new Set(),url:'',done:null}));
-  const load=img=>{ const src=img.dataset.src; img.removeAttribute('data-src'); const o=got[src]; if(o&&o.url){ img.src=o.url; return; }
+  /* the size asked for follows the size on the screen: the smallest that gives at least 7 pixels out of 10 */
+  const fitted=(src,w)=>{ const pick=a=>a.find(x=>x>=.7*w)||a[a.length-1]; let m;
+    if((m=src.match(/^(cms\.php\?cut=.*&w=)\d+$/))) return m[1]+pick([480,960,1200]);
+    if((m=src.match(/^(cms\.php\?pv=.*&w=)\d+$/))) return m[1]+pick([480,960,1600]);
+    if((m=src.match(/^img\/_t\/\d+\/(.+)\.(jpg|png)$/))){ const p=sizes[m[1]]; if(p&&p.sizes?.length) return 'img/_t/'+pick(p.sizes.slice().sort((a,b)=>a-b))+'/'+m[1]+'.'+m[2]; } return src; };
+  /* and nothing is asked for before it comes into sight */
+  const sight=new IntersectionObserver(list=>list.forEach(x=>{ if(x.isIntersecting){ sight.unobserve(x.target); x.target.go(); } }),{rootMargin:'200px'});
+  const load=img=>{ const base=img.dataset.src, at=()=>{ const w=img.getBoundingClientRect().width; return w?fitted(base,w):''; }; img.removeAttribute('data-src'); const o=got[at()]; if(o&&o.url){ img.src=o.url; return; }
     const p=img.parentElement, box=p.classList.contains('pc')?p:img, was=img.style.height; img.dataset.l=1; if(img.dataset.ph) img.style.height=img.dataset.ph+'pt'; else if(img.classList.contains('fw')) img.style.height=(Folio.H-198)+'pt';
-    const fill=f=>{ const x=(f*100).toFixed(1)+'%'; box.style.background='linear-gradient(90deg,#bdbdbd '+x+',#e6e6e6 '+x+')'; }, q=pull(src); fill(q.at); q.on.add(fill);
-    img.ready=q.done.then(url=>new Promise(ok=>{ img.onload=img.onerror=()=>{ img.onload=img.onerror=null; img.style.height=was; box.style.background=''; delete img.dataset.l; ok(); }; img.src=url; })); };
+    const fill=f=>{ const x=(f*100).toFixed(1)+'%'; box.style.background='linear-gradient(90deg,#bdbdbd '+x+',#e6e6e6 '+x+')'; }; fill(0);
+    img.ready=new Promise(ok=>{ img.go=()=>{ const q=pull(at()||base); fill(q.at); q.on.add(fill); q.done.then(url=>{ img.onload=img.onerror=()=>{ img.onload=img.onerror=null; img.style.height=was; box.style.background=''; delete img.dataset.l; ok(); }; img.src=url; }); }; }); sight.observe(img); };
   /* a page in its own shadow, so that the styles of the CMS do not touch it */
   const PW=Folio.W*4/3, PH=Folio.H*4/3;
   const fit=new ResizeObserver(list=>list.forEach(x=>{ const p=x.target.shadowRoot&&x.target.shadowRoot.querySelector('.pg'); if(p) p.style.transform='scale('+x.contentRect.width/PW+')'; }));
-  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}img[data-l]{display:block}</style><div class="pg">'+html.replace(/<img([^>]*?) src="([^"]*)"/g,'<img$1 src="'+PIX+'" data-src="$2"')+'</div>'; r.querySelectorAll('img[data-src]').forEach(load); r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); Folio.flow(r); document.fonts.ready.then(()=>{ if(!r.activeElement) Folio.flow(r); }); return r; };
+  const draw=(host,html,big)=>{ RW=big?1200:480; const r=host.shadowRoot||host.attachShadow({mode:'open'}); r.innerHTML='<style>'+Folio.CSS+'.pg{position:absolute;left:0;top:0;transform-origin:0 0}.pg a{pointer-events:none}img{user-select:none;-webkit-user-drag:none}img[data-l]{display:block}</style><div class="pg">'+html.replace(/<img([^>]*?) src="([^"]*)"/g,'<img$1 src="'+PIX+'" data-src="$2"')+'</div>'; r.querySelector('.pg').style.transform='scale('+(host.clientWidth||230)/PW+')'; fit.observe(host); r.querySelectorAll('img[data-src]').forEach(load); Folio.flow(r); document.fonts.ready.then(()=>{ if(!r.activeElement) Folio.flow(r); }); return r; };
   const long=async r=>{ await Promise.all([...r.querySelectorAll('img')].map(i=>i.ready||i.complete?i.ready:new Promise(ok=>{ i.addEventListener('load',ok); i.addEventListener('error',ok); })));
     const pg=r.querySelector('.pg'); if(!pg) return false; const a=pg.getBoundingClientRect(), s=a.height/PH, P=[...pg.querySelectorAll('.fw')].map(i=>i.getBoundingClientRect());
     const fl=pg.querySelectorAll('.flow'), c=fl.length>1?fl[fl.length-1]:null, Q=pg.querySelector('.qu'); if(c){ const qq=Q&&Q.getBoundingClientRect(), end=c.lastElementChild; if(end&&(end.offsetTop+end.offsetHeight>c.clientHeight+1||qq&&[...c.children].some(p=>[...p.getClientRects()].some(x=>x.bottom>qq.top+2&&x.right>qq.left&&x.left<qq.right)))) return true; }
@@ -1718,11 +1725,11 @@ function folio_page() { global $LANG;
             else if(kind==='mv'){ x=snap(x0+dx,G.xs); y=snap(y0+dy,G.ys); } else { w=Math.max(G.cw,snap(x0+w0+dx,G.xs.map(v=>v+G.cw))-x0); hh=Math.max(G.rh,snap(y0+h0+dy,G.ys.map(v=>v+G.rh))-y0); }
             box=[x,y,w,hh].map(v=>Math.round(v*10)/10); Object.assign(b.style,{left:box[0]+'pt',top:box[1]+'pt',width:box[2]+'pt',height:box[3]+'pt'}); if(col) col.style.height=box[3]+'pt'; };
           d.onpointerup=d.onpointercancel=()=>{ d.onpointermove=d.onpointerup=d.onpointercancel=null; if(!box) return; const q=own(vk,name); if(q) q.box=box; else { const bk=Folio.boxKey(D,k); (F.box[bk]=F.box[bk]||{})[name]=box; } save(); if(col) units[k](); else check(h,r); }; }; }); });
-    /* ⇄ : words that are not written here, they come from the work or from the site; a click goes there */
-    const mark=(bx,top,left,to,title,w)=>{ const a=mk('a','ln','⇄'); a.href=to; a.title=title; a.style.top=top+'px'; a.style.left=left; if(w) a.dataset.of=w; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); send().then(()=>location.href=a.href); }; bx.append(a); };
-    const linked=(k,r)=>{ r.querySelectorAll('.toc[data-w]').forEach(p=>{ const bx=p.closest('.bx'), w=p.dataset.w; if(!bx.querySelector(':scope>.ln[data-of="'+w+'"]')) mark(bx,p.offsetTop,'-13pt','cms.php?w='+enc(w)+'#texts',T.lwork,w); });
+    /* ↗ : words that are not written here, they come from the work or from the site; a click goes there */
+    const mark=(bx,top,left,to,title,w)=>{ const a=mk('a','ln','↗'); a.href=to; a.title=title; a.style.top=top+'px'; a.style.left=left; if(w) a.dataset.of=w; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); send().then(()=>location.href=a.href); }; bx.append(a); };
+    const linked=(k,r)=>{ r.querySelectorAll('.toc[data-w]').forEach(p=>{ const bx=p.closest('.bx'), w=p.dataset.w; if(!bx.querySelector(':scope>.ln[data-of="'+w+'"]')) mark(bx,p.offsetTop,'-13pt','cms.php?w='+enc(w)+'#f-TITLE',T.lwork,w); });
       r.querySelectorAll('.ed').forEach(z=>{ const [owner,n]=z.dataset.f.split('|'), bx=z.closest('.bx'); if((F.text[owner]||{})[L]?.[n]!==undefined||!bx||(owner!==k&&owner!=='about')) return;
-      const src=Folio.from(D,owner==='about'?null:pageOf(k),L,work(k),n); if(!src||bx.querySelector(':scope>.ln[data-of="'+n+'"]')||(z.hasAttribute('data-next')&&!z.textContent)) return; mark(bx,z.offsetTop,'-13pt',src==='bio'?'cms.php?settings#about':'cms.php?w='+enc(k)+'#texts',src==='bio'?T.lbio:T.lwork,n); }); };
+      const src=Folio.from(D,owner==='about'?null:pageOf(k),L,work(k),n); if(!src||bx.querySelector(':scope>.ln[data-of="'+n+'"]')||(z.hasAttribute('data-next')&&!z.textContent)) return; mark(bx,z.offsetTop,'-13pt',src==='bio'?'cms.php?settings#about':'cms.php?w='+enc(k)+'#f-'+(n==='title'?'TITLE':'TEXT'),src==='bio'?T.lbio:T.lwork,n); }); };
     const wire=(k,h,r)=>{ r.querySelectorAll('.ed').forEach(z=>{ const id=z.dataset.f.split('|'), single=id[1]==='title'||id[1]==='view';
       z.contentEditable='true'; z.spellcheck=false; z.lang=L==='kr'?'ko':L;
       z.onfocus=()=>{ at=[k,...id]; at.z=z; at.b=z.closest('.bx')?.dataset.b; un.hidden=!changed(); tip.hidden=false; place(); };
@@ -1818,15 +1825,15 @@ function folio_page() { global $LANG;
   const cvSave=()=>{ cdirty=L; clearTimeout(ct); ct=setTimeout(cvSend,1500); }; addEventListener('pagehide',cvSend);
   const cvDraw=()=>{ const cmd=(c,v)=>{ document.execCommand('styleWithCSS',false,false); document.execCommand(c,false,v); }, h=$('fo-cv'), r=h.shadowRoot||h.attachShadow({mode:'open'}), W=595.28*4/3;
     r.innerHTML='<style>'+Folio.CSS+'.cva{width:595.28pt}.cva .sheet{margin-bottom:18px;box-shadow:0 0 0 1px #8884;overflow:visible}[data-c]{outline:1px solid transparent;cursor:text;min-height:13pt}[data-c]:hover{outline-color:#0097a755}[data-c]:focus{outline-color:#0097a7}.cva a{cursor:text}'
-      +'.cvr{position:relative}.cva .cvr>.ln{position:absolute;left:121pt;top:0;text-decoration:none;color:#0097a7;font:8pt/11.8pt sans-serif;cursor:pointer}.x{position:absolute;right:-22pt;top:0;opacity:0;border:0;background:none;cursor:pointer;font:11pt/13pt sans-serif;color:#000}.cvr:hover>.x{opacity:.6}.add{display:block;border:0;background:none;padding:3pt 0 0 92pt;cursor:pointer;font:9pt sans-serif;color:#0097a7;opacity:0;height:0;position:relative;z-index:2}.cvp:hover>.add{opacity:1}</style>'+Folio.cv(D,L);
+      +'.cvr{position:relative}.cva .cvr>.ln{position:absolute;top:0;text-decoration:none;color:#0097a7;font:8pt/11.8pt sans-serif;cursor:pointer}.cva .cvr>.c1{left:121pt}.cva .cvr>.c0,.cva .cvr>.c2{opacity:0}.cva .cvr>.c0{left:80pt}.cva .cvr>.c2{left:291pt}.cva .cvr:hover>.ln{opacity:1}.x{position:absolute;right:-22pt;top:0;opacity:0;border:0;background:none;cursor:pointer;font:11pt/13pt sans-serif;color:#000}.cvr:hover>.x{opacity:.6}.add{display:block;border:0;background:none;padding:3pt 0 0 92pt;cursor:pointer;font:9pt sans-serif;color:#0097a7;opacity:0;height:0;position:relative;z-index:2}.cvp:hover>.add{opacity:1}</style>'+Folio.cv(D,L);
     const a=r.querySelector('.cva'), zoom=()=>{ const x=r.querySelector('.cva'); if(x&&h.clientWidth) x.style.zoom=h.clientWidth/W; };
     Folio.flow(r); zoom(); document.fonts.ready.then(()=>{ if(!r.activeElement){ Folio.flow(r); zoom(); } }); if(!h.ro){ h.ro=new ResizeObserver(zoom); h.ro.observe(h); }
     const M=cvModel();
     r.querySelectorAll('.cvp').forEach(sec=>{ const p=M.parts[+sec.dataset.p];
       sec.querySelectorAll('.cvr').forEach(row=>{ const j=+row.dataset.r;
-        /* ⇄ : what this row takes from a work, and a click goes to it */
-        const tie=()=>{ row.querySelector(':scope>.ln')?.remove(); const k=Folio.cvWork(D,L,p.rows[j]||[]); if(!k) return;
-          const a=mk('a','ln','⇄'); a.href='cms.php?w='+enc(k.slug)+'#texts'; a.title=[T.ft,k.year&&T.fy,k.place&&T.fp].filter(Boolean).join(' · '); a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); cvSend().then(()=>location.href=a.href); }; row.append(a); };
+        /* ↗ : before each cell that comes from a work, the way to its field. Writing here changes the CV only, never the work */
+        const tie=()=>{ row.querySelectorAll(':scope>.ln').forEach(a=>a.remove()); const k=Folio.cvWork(D,L,p.rows[j]||[]); if(!k) return;
+          [[1,'TITLE',T.ft],[k.year&&0,'YEAR',T.fy],[k.place&&2,'PLACE',T.fp]].forEach(([c,h,n])=>{ if(c===false) return; const a=mk('a','ln c'+c,'↗'); a.href='cms.php?w='+enc(k.slug)+'#f-'+h; a.title=n; a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); cvSend().then(()=>location.href=a.href); }; row.append(a); }); };
         tie(); row.addEventListener('input',tie);
         const x=mk('button','x','×'); x.title=T.del; x.type='button'; row.append(x); x.onclick=()=>{ p.rows.splice(j,1); if(!p.rows.length) M.parts.splice(+sec.dataset.p,1); cvSave(); cvDraw(); }; });
       const add=mk('button','add','+ '+T.row); add.type='button'; add.onclick=()=>{ p.rows.push(['','','']); cvSave(); cvDraw(); r.querySelector('.cvp[data-p="'+sec.dataset.p+'"] .cvr:last-of-type [data-c="0"]')?.focus(); }; sec.append(add); });
@@ -2306,7 +2313,7 @@ elseif ($slug || $site) {
     <?php foreach (SHOWN as $h) { $b = $B[$h] ?? null; $langs = $b ? array_values(array_filter(array_keys($b['parts']), 'strlen')) : [];
         if (!$b && !in_array($h, ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'TEXT', 'DURATION', 'YEAR', 'BUNNY ID'], true)) continue;
         $isl = $langs || in_array($h, LANGF, true); $one = in_array($h, ONELINE, true);
-        echo '<div class="fld" data-h="' . e($h) . '"><label>' . e($NAMES[$h] ?? $h) . '</label>';
+        echo '<div class="fld" id="f-' . e(str_replace(' ', '_', $h)) . '" data-h="' . e($h) . '"><label>' . e($NAMES[$h] ?? $h) . '</label>';
         if ($h === 'BUNNY ID') {   /* one field for each film: - before it takes it away, + after the last one adds one */
           $fl = field($txt, 'BUNNY ID') ?: ['']; $ph = tr('Bunny id | caption', 'identifiant Bunny | légende', 'Bunny ID | 설명'); $dl = tr('Remove this film', 'Retirer ce film', '이 영상 빼기');
           echo '<input type="hidden" name="fbx" value="1"><div class="films" id="films">';
@@ -2614,7 +2621,7 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
     const at=()=>{ const id=decodeURIComponent(location.hash.slice(1)), t=id&&document.getElementById(id); return t&&secs.find(x=>x===t||x.contains(t)); };
     const h0=at(), m0=secs.find(x=>x.querySelector('.msg,.ok:not(:empty)')), last=get('sec:'+PG);
     part(h0||m0||/[?&]take=/.test(location.search)&&secs.find(x=>x.id==='film')||secs.find(x=>x.id===last&&(last!=='film')&&(wide()||last!=='page'))||secs.find(x=>wide()||x.id!=='page'&&x.id!=='film')||secs[0]); const back=get('in')===location.search.replace(/[?&](ok|y|lang|tr|todo|prep|err)=[^&]*/g,'');
-    level(h0||m0||back?1:0); flag(); const toH=()=>{ const x=at(); if(!x) return; part(x); level(1); const t=document.getElementById(location.hash.slice(1)); if(t!==x) t.scrollIntoView({block:'center'}); }; if(h0) addEventListener('load',toH); addEventListener('hashchange',toH); }
+    level(h0||m0||back?1:0); flag(); const toH=()=>{ const x=at(); if(!x) return; part(x); level(1); const t=document.getElementById(location.hash.slice(1)); if(t!==x){ t.scrollIntoView({block:'center'}); if(t.matches('.fld')) [...t.querySelectorAll('.ed,input[type=text],textarea')].find(f=>f.offsetParent)?.focus({preventScroll:true}); } }; if(h0) addEventListener('load',toH); addEventListener('hashchange',toH); }
   else B.dataset.in=1;
   /* on a computer, the works stay on the left: a click changes only what is on the right */
   const list=$('#list'); if(list){ const t=get('ltop'); if(t!=null) list.scrollTop=+t; const a=$('.at',list); if(a) a.scrollIntoView({block:'nearest'}); addEventListener('pagehide',()=>put('ltop',list.scrollTop)); }
