@@ -164,17 +164,15 @@ SOURCE
 cycle.jpg | place x 0.0 y 37.5 largeur 100.0 hauteur 62.5 | recadrage gauche 2.8 droite 7.5
 
 TITLE
-FR Cycle (2021)
-EN Cycle (2021)
-KR 순환 Cycle (2021)
+FR A Room of Quiet Contemplation (2021)
+EN A Room of Quiet Contemplation (2021)
+KR 사유의 방 A Room of Quiet Contemplation (2021)
 
 INFO
 FR Vidéo numérique, couleur, son stéréo, 5mn41
-Musée national de Corée, installation permanente,
-A Room of Quiet Contemplation
+Musée national de Corée, installation permanente
 EN Digital video, colour, stereo sound, 5'41"
-National Museum of Korea, permanent installation,
-A Room of Quiet Contemplation
+National Museum of Korea, permanent installation
 KR 디지털 영상, 컬러, 스테레오 사운드, 5분 41초
 국립중앙박물관 사유의 방, 상설 설치
 

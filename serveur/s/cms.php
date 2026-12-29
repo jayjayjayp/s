@@ -215,7 +215,7 @@ if ($READY && signed_in() && ($_POST['a'] ?? '') === 'token') { check_form(); $t
    cms.php?pdf=portfolio-fr&part=0&of=5, the key in the header X-Key, the piece as the body ---------- */
 if (isset($_GET['pdf'])) {
   header('Content-Type: text/plain; charset=utf-8');
-  $key = (string)($CONF['portfolio_key'] ?? ''); $name = (string)$_GET['pdf']; $part = (int)($_GET['part'] ?? 0); $of = (int)($_GET['of'] ?? 1);
+  $key = (string)($CONF['portfolio_key'] ?? ''); if ($key === '') $key = (string)(@include "$CACHE/portfolio-key.php"); $name = (string)$_GET['pdf']; $part = (int)($_GET['part'] ?? 0); $of = (int)($_GET['of'] ?? 1);
   if ($key === '' || !hash_equals($key, (string)($_SERVER['HTTP_X_KEY'] ?? ''))) { http_response_code(403); exit('key'); }
   if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', $name) || $part < 0 || $of < 1 || $of > 40 || $part >= $of) { http_response_code(400); exit('name'); }
   @mkdir("$HERE/files", 0755, true); $tmp = "$CACHE/pdf-$name.part";
@@ -692,6 +692,7 @@ function pdf_state() {
     [$c, $r] = gh('GET', 'commits?path=' . rawurlencode($path) . '&sha=' . BRANCH . '&per_page=1');
     $d = $c === 200 && isset($r[0]['commit']['committer']['date']) ? strtotime($r[0]['commit']['committer']['date']) : 0; $p["$k-$l"] = $d; if ($d) { $j["$k-$l"] = [$sha, $d]; $ch = true; } }
   if ($ch) file_put_contents($f, json_encode($j));
+  global $HERE; foreach (array_keys($p) as $n) if (is_file($m = "$HERE/files/jean-julien-pous-$n.pdf")) $p[$n] = filemtime($m);
   return $p;
 }
 /* one language at a time: FR EN 한 above the fields, the other languages kept in the form (hidden), so nothing is lost when saving.
@@ -706,6 +707,7 @@ function pdf_rows() {
     $o .= '<form method="post" enctype="multipart/form-data" class="row"' . lp(strtoupper($l)) . '><input type="hidden" name="k" value="' . $k . '"><input type="hidden" name="a" value="pdf"><input type="hidden" name="p" value="' . $key . '-' . $l . '">'
       . '<a href="' . $key . '/' . ($l === 'en' ? '' : "$l/") . '" target="_blank">' . $label . '</a><small>' . ($d ? date('d/m/Y', $d) : tr('not found', 'introuvable', '없음')) . '</small>'
       . '<label class="lnk">' . tr('Replace', 'Remplacer', '교체') . '<input type="file" name="f" accept="application/pdf,.pdf" hidden onchange="this.form.submit()"></label></form>'; }
+  $o .= '<p><button type="button" class="lnk" onclick="const b=this;fetch(\'cms.php?gs=1\').then(r=>r.ok?r.text():Promise.reject()).then(t=>navigator.clipboard.writeText(t)).then(()=>b.textContent=\'' . tr('Copied', 'Copié', '복사됨') . '\').catch(()=>b.textContent=\'' . tr('Not copied', 'Pas copié', '') . '\')">' . tr('Copy the Google script', 'Copier le script Google', 'Google 스크립트 복사') . '</button> <a class="lnk" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com ↗</a></p>';
   return $o . '</div>';
 }
 /* ---------- cms.php?maj: the page that updates the site (maj.php) cannot replace itself, so this page does it, then opens it.
@@ -1008,6 +1010,14 @@ if(window.ED&&document.getElementById('ed')){ const b=document.getElementById('e
 JS;
   exit; }
 
+if (isset($_GET['gs'])) { header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');   /* the Google script of the portfolio, ready to paste */
+  if (!signed_in()) { http_response_code(403); exit; }
+  $key = (string)($CONF['portfolio_key'] ?? ''); $kf = "$CACHE/portfolio-key.php";
+  if ($key === '') $key = (string)(@include $kf);
+  if (!preg_match('/^.{16,}$/', $key)) { $key = bin2hex(random_bytes(24)); if (!@file_put_contents($kf, "<?php return '$key';\n", LOCK_EX)) { http_response_code(500); exit; } }
+  $js = raw_get('https://raw.githubusercontent.com/' . REPO . '/' . BRANCH . '/tools/portfolio/portfolio.gs');
+  if ($js === null) { http_response_code(502); exit; }
+  echo str_replace("const KEY = '';", 'const KEY = ' . json_encode($key) . ';', $js); exit; }
 if (isset($_GET['ed'])) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); $sl_ = preg_replace('/[^a-z0-9\-]/', '', (string)$_GET['ed']); $ec_ = null;
   if (signed_in() && $TOKEN !== '' && $sl_ !== '') { [$et_] = read_file("content/$sl_/work.txt"); if ($et_ !== null) $ec_ = ed_config($sl_, $et_); } echo json_encode($ec_ ? ['ok' => true] + $ec_ : ['ok' => false], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 /* the pictures of a work that have a line along an edge: cms.php?edges=<work>, for JJ only; what was found is remembered until the file changes */
@@ -1219,7 +1229,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
       else { @set_time_limit(180); $path = 'pdf/' . pdf_name($m[1], $m[2]); [$c, $j] = gh('GET', 'contents/' . $path . '?ref=' . BRANCH);
         $body = ['message' => "CMS: $pp PDF", 'content' => base64_encode($b), 'branch' => BRANCH]; if ($c === 200 && !empty($j['sha'])) $body['sha'] = $j['sha'];
         [$c2] = gh('PUT', 'contents/' . $path, $body, 150);
-        if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
+        if (in_array($c2, [200, 201], true)) { file_put_contents("$CACHE/pdf-$pp.pdf", $b); @unlink("$HERE/files/jean-julien-pous-$pp.pdf"); @unlink("$CACHE/pdfstate.json"); $back('pdf'); }
         $msg = tr("GitHub refused the PDF (code $c2).", "GitHub a refusé le PDF (code $c2).", "GitHub에서 PDF를 거부했습니다 (코드 $c2)."); } }
   }
   if (in_array($a, ['index', 'reel', 'order'], true)) {   /* the two words of the list: Index (in the list of the works, INDEX) and Reel, each on its own; and the place in the index.

@@ -11,6 +11,7 @@
    Install once: see LISEZMOI.md. */
 
 const SITE = 'https://jjpo.us/s/';
+const PAGES = 'https://jjpo.us/';                // the pages of the works, for the links of the PDFs
 const KEY = '';                                   // the same word as 'portfolio_key' in config.php, on the server
 const MODEL = '1k0FgBDOy3UaXoH2H2MQQLOcEKdmE7MiDfIO_cFhpR_4';   // Portfolio 2026 KR: its size and its theme
 const FOLDER = 'jjpo.us portfolio';
@@ -126,7 +127,7 @@ function plan(site, l) {
 }
 function leftText(pg, l) {
   const view = one(pg.view, l) || WORDS[l].view;
-  return [{ t: one(pg.title, l), title: true, size: BIG }].concat(all(pg.info, l).map(t => ({ t })), [{ t: '' }, { t: view, link: SITE + '#/' + pg.works[0], linkLen: linkLen(view) }]);
+  return [{ t: one(pg.title, l), title: true, size: BIG }].concat(all(pg.info, l).map(t => ({ t })), [{ t: '' }, { t: view, link: PAGES + pg.works[0] + '/', linkLen: linkLen(view) }]);
 }
 function rightText(pg, l) { return all(pg.text, l).map(t => ({ t, after: 6 })); }
 const linkLen = v => v.split(/\s+\(|\s+·/)[0].length;          /* the link is on "View the work", not on what follows */
@@ -225,7 +226,7 @@ function three(s, p, site, l) {                                   /* three works
     picture(s, pt.img, x, 138, 252, 141.7);
     const view = one(pt.view, l) || WORDS[l].view;
     box(s, x - 7.2, 291.5, 266.4, 207.9, [{ t: one(pt.title, l), size: MID }].concat(all(pt.info, l).map(t => ({ t, after: 6 })),
-      all(pt.text, l).map(t => ({ t, after: 6 })), [{ t: view, link: SITE + '#/' + pt.slug, linkLen: linkLen(view) }]), l);
+      all(pt.text, l).map(t => ({ t, after: 6 })), [{ t: view, link: PAGES + pt.slug + '/', linkLen: linkLen(view) }]), l);
   });
 }
 

@@ -787,8 +787,29 @@ function pfimage($slug, $n = 0) {
   foreach ($w['plocal'] ?? [] as $stem) return ['src' => "img/_t/posters/$stem.jpg", 'r' => 1.778];
   return null;
 }
+/* every selected work is in the portfolio: one without its page in portfolio.txt gets one, made from its own texts, placed by year */
+function portfolio_complete($pages) {
+  global $data;
+  $have = []; foreach ($pages as $pg) { foreach ($pg['works'] ?? [] as $s) $have[$s] = 1; foreach ($pg['parts'] ?? [] as $pt) $have[$pt['slug']] = 1; }
+  $year = fn($s) => preg_match('/\b(19|20)\d\d\b/', (string)($data['works'][$s]['subtitle-full-en'] ?? $data['works'][$s]['subtitle-en'] ?? ''), $m) ? (int)$m[0] : 0;
+  $plain = fn($t) => trim(str_replace(['**', '*'], '', preg_replace('/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/u', '$1', (string)$t)));
+  foreach ($data['site']['index'] ?? [] as $s) { $w = $data['works'][$s] ?? null; if (!$w || isset($have[$s])) continue;
+    $pg = ['works' => [$s], 'parts' => [], 'title' => [], 'info' => [], 'text' => []]; $y = $year($s);
+    foreach (['fr', 'en', 'kr'] as $l) {
+      $t = $plain($w["title-$l"] ?? $w['title'] ?? $s); if ($l === 'kr' && !empty($w['title-en']) && $w['title-en'] !== $t) $t .= ' ' . $w['title-en'];
+      $pg['title'][$l] = [$t . ($y ? " ($y)" : '')];
+      $sub = trim(preg_replace('/(\s*·\s*)?\b(19|20)\d\d\b/u', '', (string)($w["subtitle-$l"] ?? '')), " ·");
+      $pg['info'][$l] = array_values(array_filter([str_replace(' · ', ', ', $sub), $plain($w["place-$l"] ?? '')]));
+      $pg['text'][$l] = array_values(array_filter(array_map($plain, preg_split('/\r\n|\n|\r/', (string)($w["text-$l"] ?? ''))))); }
+    $at = count($pages);
+    foreach ($pages as $i => $q) { $first = $q['works'][0] ?? null; if (($q['kind'] ?? '') === 'research' || ($first && $year($first) > $y)) { $at = $i; break; } }
+    array_splice($pages, $at, 0, [$pg]);
+  }
+  return $pages;
+}
 if (isset($_GET['portfolio']) && file_exists($src . '/_site/portfolio.txt')) {
   $data['site']['portfolio'] = portfolio($src . '/_site/portfolio.txt');
+  $data['site']['portfolio']['pages'] = portfolio_complete($data['site']['portfolio']['pages']);
   foreach ($data['site']['portfolio']['pages'] as &$pg) { if (empty($pg['works'])) continue;
     $pg['img'] = pfimage($pg['works'][0], $pg['image'] ?? 0);
     if (!empty($pg['wide'])) $pg['wideimg'] = pfimage($pg['works'][0], $pg['wide']);

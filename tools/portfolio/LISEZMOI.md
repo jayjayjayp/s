@@ -10,14 +10,11 @@ Il regarde le site toutes les dix minutes. Quand tu changes le portfolio, le CV 
 
 Les fichiers Google sont dans le dossier Drive « jjpo.us portfolio ». Ils sont refaits à chaque changement : change les textes dans le CMS (Portfolio, CV), pas dans les présentations. Si tu veux retoucher une présentation à la main pour un envoi, fais-en une copie.
 
-## Installation (une fois, 5 minutes, sur un ordinateur)
+## Installation (une fois)
 
-1. Sur le serveur, dans `/s/config.php`, ajoute une ligne avec un mot de passe long que tu inventes :
-   `'portfolio_key' => 'un-mot-long-que-tu-inventes',`
-2. Va sur https://script.google.com avec ton compte Google, puis **Nouveau projet**. Appelle-le « jjpo.us portfolio ».
-3. Efface le code qui est là et colle tout le contenu de `portfolio.gs`.
-4. En haut du code, à la ligne `const KEY = '';`, mets le même mot qu'à l'étape 1 entre les guillemets. Enregistre (Ctrl+S).
-5. Dans la liste des fonctions en haut, choisis **install**, puis **Exécuter**. Google te demande d'autoriser le script : il a besoin de Drive, Slides, Docs et d'appeler ton site. Accepte.
+1. Dans le CMS, bloc « Portfolio, CV » : **Copier le script Google** (le mot de passe du script y est déjà écrit).
+2. Va sur https://script.google.com/home/projects/create avec le compte Google qui a tes présentations. Efface le code, colle, Ctrl+S.
+3. Dans la liste des fonctions en haut, choisis **install**, puis **Exécuter**. Google demande l'autorisation : « Paramètres avancés », puis « Accéder au projet », puis accepte.
 
 C'est tout. La première fois, il fait un peu de travail à chaque passage de dix minutes, jusqu'à ce que les six PDF soient sur le site.
 

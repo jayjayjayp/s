@@ -447,12 +447,14 @@ if (isset($_GET['pdf'])) {
   if (!preg_match('/^(portfolio|cv)-(fr|en|kr)$/', (string)$_GET['pdf'], $m)) { http_response_code(404); exit; }
   $name = 'Jean-Julien-Pous-' . ($m[1] === 'cv' ? 'CV' : 'Portfolio') . '-' . strtoupper($m[2]) . '.pdf';
   $f = "$CACHE/pdf-{$m[1]}-{$m[2]}.pdf";
-  if (!is_file($f) || time() - filemtime($f) > 600) {
+  $mine = "$HERE/files/jean-julien-pous-{$m[1]}-{$m[2]}.pdf";   /* made by the Google script: it goes first */
+  if (is_file($mine)) $f = $mine;
+  elseif (!is_file($f) || time() - filemtime($f) > 600) {
     @touch($f);
     $b = @file_get_contents("https://raw.githubusercontent.com/$REPO/main/pdf/$name", false, stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 20]]));
     if ($b !== false && strncmp($b, '%PDF-', 5) === 0) file_put_contents($f, $b);
   }
-  if (!is_file($f) || filesize($f) < 5) $f = "$HERE/files/jean-julien-pous-{$m[1]}-{$m[2]}.pdf";
+  if (is_file($f) && filesize($f) < 5) $f = '';
   if (!is_file($f)) { header('Location: https://raw.githubusercontent.com/' . $REPO . '/main/pdf/' . $name); exit; }
   st_dl("{$m[1]}-{$m[2]}");
   header('Content-Type: application/pdf');
