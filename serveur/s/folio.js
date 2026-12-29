@@ -123,9 +123,13 @@
   const cvPack = (data, l, cv) => ({ intro: cv.intro, parts: cv.parts.map(p => ({ title: p.title, rows: p.rows.map(r => { const k = cvWork(data, l, r);
     return k ? [k.year ? '=' : r[0], '@' + k.slug + k.tail, k.place ? '=' : r[2]] : r; }) })) });
   /* every cell says where it comes from (section, row, column), for the CMS to rewrite it in place */
-  function cvPart(data, p, i) {
-    return `<div class="cvp" data-p="${i}">${(p.rows.length ? p.rows : [['', '', '']]).map((r, j) => { const t = r[1] || '';
-      return `<div class="cvr" data-r="${j}"><span data-c="t">${j ? '' : esc(p.title)}</span><span data-c="0">${esc(r[0] || '')}</span><span data-c="1">${/\]\(/.test(t) ? rich(t) : t ? cvTitle(data, t) : ''}</span><span data-c="2">${rich(r.slice(2).join(' '))}</span></div>`; }).join('')}</div>`;
+  /* a row whose year begins with ~ is set aside: kept in cv.txt, printed nowhere; only the CMS asks for it (all) */
+  const cvOff = r => /^~/.test((r && r[0]) || '');
+  function cvPart(data, p, i, all) {
+    const rows = p.rows.length ? p.rows : [['', '', '']], first = rows.findIndex(r => !cvOff(r));
+    if (first < 0 && !all) return '';
+    return `<div class="cvp${first < 0 ? ' none' : ''}" data-p="${i}">${rows.map((r, j) => { const t = r[1] || ''; if (cvOff(r) && !all) return '';
+      return `<div class="cvr${cvOff(r) ? ' off' : ''}" data-r="${j}"><span data-c="t">${j === first ? esc(p.title) : ''}</span><span data-c="0">${esc((r[0] || '').replace(/^~\s*/, ''))}</span><span data-c="1">${/\]\(|\*/.test(t) ? rich(t) : t ? cvTitle(data, t) : ''}</span><span data-c="2">${rich(r.slice(2).join(' '))}</span></div>`; }).join('')}</div>`;
   }
   /* "Jean-Julien Pous. Video artist… jj (at) jjpo.us": the name, then the rest */
   const cvIntro = t => { const i = t.indexOf('. '); return i < 0 ? ['', t] : [t.slice(0, i), t.slice(i + 2).replace(/\s*\(at\)\s*/g, '@')]; };
@@ -211,9 +215,9 @@
     while (next) { const after = next.nextElementSibling; b.append(next); next = after; }
   }
 
-  function cv(data, l) {
+  function cv(data, l, all) {
     const [name, intro] = cvIntro(cvRows(data, l).intro);
-    return `<div class="cva"><div class="sheet"><div class="bd"><div class="hd"><p class="nm" data-c="name">${esc(name)}</p><p class="in" data-c="intro">${esc(intro)}</p></div>${cvRows(data, l).parts.map((p, i) => cvPart(data, p, i)).join('')}</div></div></div>`;
+    return `<div class="cva"><div class="sheet"><div class="bd"><div class="hd"><p class="nm" data-c="name">${esc(name)}</p><p class="in" data-c="intro">${esc(intro)}</p></div>${cvRows(data, l).parts.map((p, i) => cvPart(data, p, i, all)).join('')}</div></div></div>`;
   }
   /* the CV page of the portfolio is lower than an A4 sheet: when it gets long it is set a little tighter, never under 8pt */
   function fit(root) {
