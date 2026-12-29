@@ -1072,7 +1072,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     show(!!MKOPEN[slug]); tg.addEventListener('click',()=>{ MKOPEN[slug]=!MKOPEN[slug]; show(MKOPEN[slug]); }); }
   p._title=tt; return p; }
 /* *words between stars* are titles: in italics */
-const RICH=/\*\*([^*]+(?:\*[^*]+\*[^*]*)*)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
+const RICH=/\*\*((?:[^*]|\*[^*]+\*)+)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
 function rich(to,x){ let m; x=String(x); while((m=x.match(RICH))){ if(m.index) to.appendChild(document.createTextNode(x.slice(0,m.index)));
     const e=el(m[1]!==undefined?'strong':m[2]!==undefined?'em':'a'); if(m[3]!==undefined){ e.className='rl'; e.href=m[4]; e.target='_blank'; e.rel='noopener'; } rich(e,m[1]??m[2]??m[3]); to.appendChild(e); x=x.slice(m.index+m[0].length); }
   if(x) to.appendChild(document.createTextNode(x)); return to; }

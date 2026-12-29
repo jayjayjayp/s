@@ -1700,6 +1700,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 .5em}h2{font-size:21px;line-height:
 .app #texts .fld textarea{width:100%;field-sizing:content;min-height:4.5em;font-size:16px!important;line-height:1.6}
 #texts .bar{grid-column:1/-1}
 @media (max-width:899px){.app #texts .fields .fld{grid-column:span 3!important}}@media (max-width:520px){.app #texts .fields .fld{grid-column:1/-1!important}}
+.ed{box-sizing:border-box;width:100%;min-height:4.5em;border:1px solid #333;background:#0b0b0b;color:#eee;padding:14px;font:16px/1.6 var(--se);white-space:pre-wrap;overflow-wrap:break-word;cursor:text}.ed:focus{outline:0;border-color:#888}.ed:empty::before{content:attr(data-ph);color:#777}.ed b{font-weight:700}.ed i{font-style:italic}.ed a{color:inherit;text-decoration:underline;text-underline-offset:.18em}
 .tb{display:flex;gap:2px;margin:0 0 4px}.app .tb button{border:0;background:none;color:#999;margin:0;padding:3px 9px;font:15px/1.4 Georgia,serif;cursor:pointer}.app .tb button:hover{color:#fff}.tb button:first-child{font-weight:700;padding-left:0}.tb button:nth-child(2){font-style:italic}.tb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;vertical-align:-3px}
 </style><script>
 /* the state of the server, at the bottom left of every page of the CMS; while something is left to do, the page also has it done */
@@ -2336,29 +2337,53 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
   mi.onclick=back; pl.onclick=deep;
   document.addEventListener('click',e=>{ const a=e.target.closest('a'); if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||a.target||a.classList.contains('lsw')) return; const u=new URL(a.href,location.href); if(u.origin!==location.origin||!/\/cms\.php$/.test(u.pathname)||u.searchParams.has('out')||u.searchParams.has('maj')) return;
     if(u.search===location.search&&u.hash) return; e.preventDefault(); if(PG==='work'&&wide()&&u.searchParams.has('w')&&!u.searchParams.has('raw')){ if(u.searchParams.get('w')!==W) swap(a.href); return; } const lv=q=>q.has('settings')||q.has('stats')?0 : q.has('site')||q.has('raw')?3 : q.has('w')?2 : 1; go(a.href,lv(u.searchParams)>=lv(new URLSearchParams(location.search))?1:-1); });
-  document.addEventListener('keydown',e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey) return; if(t.matches('input:not([type=range]),textarea,select')){ if(e.key==='Escape') t.blur(); return; }
+  document.addEventListener('keydown',e=>{ const t=e.target; if(e.metaKey||e.ctrlKey||e.altKey) return; if(t.matches('input:not([type=range]),textarea,select,[contenteditable]')){ if(e.key==='Escape') t.blur(); return; }
     if(e.key==='Escape'||e.key==='-') back(); else if(e.key==='+'||e.key==='=') deep();
     else if(PG==='index'&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ const l=rows(), i=l.indexOf(row); e.preventDefault(); show(l[Math.max(0,Math.min(l.length-1,i+(e.key==='ArrowDown'?1:-1)))],1); }
     else if(PG==='index'&&(e.key==='ArrowRight'||e.key==='Enter'&&t===B)) deep(); });
-  let ax=0, t0=0, hold=performance.now()+700; addEventListener('wheel',e=>{ const n=performance.now(); if(Math.abs(e.deltaX)<Math.abs(e.deltaY)*2||e.target.closest('input,textarea')) { ax=0; return; } if(n-t0>200) ax=0; t0=n; if(n<hold){ hold=Math.max(hold,n+150); return; } ax+=e.deltaX; if(Math.abs(ax)>180){ hold=n+900; ax>0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); ax=0; } },{passive:true});
-  let p0=null; addEventListener('touchstart',e=>{ const t=e.touches[0]; p0=e.touches.length===1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest('input,textarea,select,video,svg.map,.curve')? [t.clientX,t.clientY] : null; },{passive:true});
+  let ax=0, t0=0, hold=performance.now()+700; addEventListener('wheel',e=>{ const n=performance.now(); if(Math.abs(e.deltaX)<Math.abs(e.deltaY)*2||e.target.closest('input,textarea,[contenteditable]')) { ax=0; return; } if(n-t0>200) ax=0; t0=n; if(n<hold){ hold=Math.max(hold,n+150); return; } ax+=e.deltaX; if(Math.abs(ax)>180){ hold=n+900; ax>0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); ax=0; } },{passive:true});
+  let p0=null; addEventListener('touchstart',e=>{ const t=e.touches[0]; p0=e.touches.length===1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest('input,textarea,select,[contenteditable],video,svg.map,.curve')? [t.clientX,t.clientY] : null; },{passive:true});
   addEventListener('touchend',e=>{ if(!p0) return; const t=e.changedTouches[0], x=t.clientX-p0[0], y=t.clientY-p0[1]; p0=null; if(Math.abs(x)<90||Math.abs(y)>45) return; x<0? pl.classList.contains('no')||deep() : mi.classList.contains('no')||back(); },{passive:true});
   matchMedia('(min-width:900px)').addEventListener('change',signs); signs();
   const d=+get('dir'); put('dir',null); if(d) B.classList.add(d>0?'fr-r':'fr-l'); B.classList.add('rdy'); setTimeout(()=>B.classList.remove('fr-r','fr-l'),700);
 })();</script>
 
-<script>/* bold, italic, link: written in the box as **bold**, *italic*, [words](address), shown so on the site. Ctrl+B, Ctrl+I, Ctrl+K; Ctrl+Z undoes */
-(()=>{ const L=<?= json_encode(['b' => tr('Bold (Ctrl+B)', 'Gras (Ctrl+B)', ''), 'i' => tr('Italic (Ctrl+I)', 'Italique (Ctrl+I)', ''), 'k' => tr('Link (Ctrl+K)', 'Lien (Ctrl+K)', ''), 'ask' => tr('Address of the link', 'Adresse du lien', '')], JSON_UNESCAPED_UNICODE) ?>;
-  const put=(t,a,b,v)=>{ t.focus(); t.setSelectionRange(a,b); if(!document.execCommand('insertText',false,v)){ t.setRangeText(v,a,b,'end'); t.dispatchEvent(new Event('input',{bubbles:true})); } };
-  const act=(t,k)=>{ let a=t.selectionStart, b=t.selectionEnd; while(a<b&&/\s/.test(t.value[a])) a++; while(b>a&&/\s/.test(t.value[b-1])) b--; const sel=t.value.slice(a,b);
-    if(k==='k'){ let u=(prompt(L.ask,'https://')||'').trim(); if(!u||u==='https://') return; if(/^[^\s@\/]+@[^\s@]+\.\w+$/.test(u)) u='mailto:'+u; else if(!/^(https?:\/\/|mailto:)/.test(u)) u='https://'+u;
-      u=u.replace(/\)/g,'%29').replace(/ /g,'%20'); const w=sel||u.replace(/^(mailto:|https?:\/\/(www\.)?)/,''); put(t,a,b,'['+w+']('+u+')'); return; }
-    const m=k==='b'? '**' : '*', n=m.length, stars=(i,d)=>{ let c=0; while(t.value[i+c*d]==='*') c++; return c; }, have=Math.min(stars(a-1,-1),stars(b,1)), on=k==='b'? have>=2 : have%2===1;
-    if(on){ put(t,a-n,b+n,sel); t.setSelectionRange(a-n,b-n); } else { put(t,a,b,m+sel+m); t.setSelectionRange(a+n,b+n); } };
+<script>/* bold, italic, link, shown as such while writing. The hidden textarea keeps the plain text that is saved (**bold**, *italic*, [words](address)),
+   and it is only rewritten when something is typed here. Ctrl+B, Ctrl+I, Ctrl+K; Ctrl+Z undoes */
+(()=>{ const L=<?= json_encode(['b' => tr('Bold (Ctrl+B)', 'Gras (Ctrl+B)', ''), 'i' => tr('Italic (Ctrl+I)', 'Italique (Ctrl+I)', ''), 'k' => tr('Link (Ctrl+K)', 'Lien (Ctrl+K)', ''), 'ask' => tr('Address of the link (empty: no link)', 'Adresse du lien (vide : pas de lien)', '')], JSON_UNESCAPED_UNICODE) ?>;
+  const RICH=/\*\*((?:[^*]|\*[^*]+\*)+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
+  const draw=(to,x)=>{ let m; while((m=x.match(RICH))){ to.append(x.slice(0,m.index)); const e=document.createElement(m[1]!==undefined?'b':m[2]!==undefined?'i':'a'); if(m[3]!==undefined) e.setAttribute('href',m[4]); draw(e,m[1]??m[2]??m[3]); to.append(e); x=x.slice(m.index+m[0].length); } to.append(x); };
+  /* back to plain text: the box is read letter run by letter run, each with its bold, italic and address */
+  const read=box=>{ const R=[]; let last='\n';
+    const add=(s,f)=>{ if(!s) return; R.push({s,...f}); last=s.slice(-1); };
+    const walk=(n,f)=>n.childNodes.forEach(c=>{ if(c.nodeType===3) return add(c.data.replace(/\u00a0/g,' '),f); if(c.nodeType!==1) return; const g={...f}, t=c.tagName, st=c.style;
+      if(t==='BR') return add('\n',f); if((t==='DIV'||t==='P')&&last!=='\n') add('\n',f);
+      if(t==='B'||t==='STRONG'||+st.fontWeight>=600||st.fontWeight==='bold') g.b=true; if(st.fontWeight==='normal') g.b=false; if(t==='I'||t==='EM'||st.fontStyle==='italic') g.i=true; if(st.fontStyle==='normal') g.i=false; if(t==='A') g.a=c.getAttribute('href'); walk(c,g); });
+    walk(box,{b:false,i:false,a:''});
+    const P=[]; R.forEach(r=>r.s.split(/(\n)/).forEach(s=>{ if(!s) return; const p=P[P.length-1], f= s==='\n'? {b:false,i:false,a:''} : r; if(p&&s!=='\n'&&p.s!=='\n'&&p.b===f.b&&p.i===f.i&&p.a===f.a) p.s+=s; else P.push({s,b:f.b,i:f.i,a:f.a}); }));
+    const mark=r=>{ const m=(r.b?'**':'')+(r.i?'*':''), x=r.s.match(/^(\s*)([\s\S]*?)(\s*)$/); return m&&x[2]? x[1]+m+x[2]+m+x[3] : r.s; };
+    let out=''; for(let n=0;n<P.length;){ const a=P[n].a; let t=''; while(n<P.length&&P[n].a===a) t+=mark(P[n++]); const w=t.match(/^(\s*)([\s\S]*?)(\s*)$/); out+= a&&w[2]? w[1]+'['+w[2].replace(/[\[\]]/g,'')+']('+a+')'+w[3] : t; }
+    return out.replace(/\n$/,''); };
+  const native=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
   document.querySelectorAll('#texts .fld:is([data-h=TEXT],[data-h=QUOTE],[data-h=CREDITS],[data-h=AWARDS],[data-h=SCREENINGS],[data-h=BROADCASTING]) textarea, #about textarea[name^="ab["]').forEach(t=>{
-    const d=document.createElement('div'); d.className='tb';
-    [['b','B'],['i','I'],['k','<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>']].forEach(([k,h])=>{ const x=document.createElement('button'); x.type='button'; x.innerHTML=h; x.title=L[k]; x.setAttribute('aria-label',L[k]); x.onmousedown=e=>e.preventDefault(); x.onclick=()=>act(t,k); d.appendChild(x); });
-    t.before(d); t.addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if((e.ctrlKey||e.metaKey)&&!e.altKey&&'bik'.includes(k)&&k.length===1){ e.preventDefault(); act(t,k); } }); }); })();</script>
+    const box=document.createElement('div'); box.className='ed'; box.contentEditable='true'; box.spellcheck=true; box.lang=t.lang; box.setAttribute('role','textbox'); box.setAttribute('aria-multiline','true'); box.dataset.ph=t.placeholder;
+    const show=()=>{ box.textContent=''; const v=native.get.call(t).replace(/\r\n?/g,'\n'); draw(box,v); if(v.endsWith('\n')) box.append(document.createElement('br')); };
+    Object.defineProperty(t,'value',{configurable:true,get:()=>native.get.call(t),set:v=>{ native.set.call(t,v); show(); }});
+    let changed=false;
+    box.addEventListener('input',e=>{ e.stopPropagation(); if(!box.textContent&&box.children.length<2) box.textContent=''; native.set.call(t,read(box)); changed=true; t.dispatchEvent(new Event('input',{bubbles:true})); });
+    box.addEventListener('blur',()=>{ if(changed){ changed=false; t.dispatchEvent(new Event('change',{bubbles:true})); } });
+    const run=(c,v)=>{ document.execCommand('styleWithCSS',false,false); document.execCommand(c,false,v); };
+    const link=()=>{ box.focus(); const s=getSelection(); if(!s.rangeCount) return; const r=s.getRangeAt(0); let a=r.commonAncestorContainer; a=(a.nodeType===3? a.parentNode : a).closest('a'); if(a&&!box.contains(a)) a=null;
+      const keep=r.cloneRange(); let u=prompt(L.ask,a? a.getAttribute('href') : 'https://'); if(u===null) return; u=u.trim(); box.focus(); s.removeAllRanges(); if(a){ const all=document.createRange(); all.selectNodeContents(a); s.addRange(all); } else s.addRange(keep);
+      if(!u||u==='https://'){ if(a) run('unlink'); return; } if(/^[^\s@\/]+@[^\s@]+\.\w+$/.test(u)) u='mailto:'+u; else if(!/^(https?:\/\/|mailto:)/.test(u)) u='https://'+u; u=u.replace(/\)/g,'%29').replace(/ /g,'%20');
+      if(s.isCollapsed){ const n=document.createElement('a'); n.href=u; n.setAttribute('href',u); n.textContent=u.replace(/^(mailto:|https?:\/\/(www\.)?)/,''); run('insertHTML',n.outerHTML); } else run('createLink',u); };
+    const act=k=>{ if(k==='k') return link(); box.focus(); run(k==='b'? 'bold' : 'italic'); };
+    box.addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='b'||k==='i'||k==='k'||k==='u')){ e.preventDefault(); if(k!=='u') act(k); return; } if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); run('insertLineBreak'); } });
+    box.addEventListener('paste',e=>{ e.preventDefault(); run('insertText',(e.clipboardData.getData('text/plain')||'').replace(/\r\n?/g,'\n')); });
+    box.addEventListener('drop',e=>e.preventDefault());
+    const bar=document.createElement('div'); bar.className='tb';
+    [['b','B'],['i','I'],['k','<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>']].forEach(([k,h])=>{ const x=document.createElement('button'); x.type='button'; x.innerHTML=h; x.title=L[k]; x.setAttribute('aria-label',L[k]); x.onmousedown=e=>e.preventDefault(); x.onclick=()=>act(k); bar.appendChild(x); });
+    show(); t.style.display='none'; t.before(bar,box); }); })();</script>
 
 <script>/* the fields of a work save by themselves: at once when a field is left, or after a pause in the typing. Undo, at the top, puts back what the last save replaced (every save of the CMS, not only the fields) */
 (()=>{ const T=<?= json_encode(['ing' => tr('Saving…', 'Enregistrement…', ''), 'ok' => tr('Saved', 'Enregistré', ''), 'no' => tr('Not saved', 'Pas enregistré', '')], JSON_UNESCAPED_UNICODE) ?>, st=document.getElementById('autos'), un=document.getElementById('undo'); let tm=0, hide=0, q=Promise.resolve();
