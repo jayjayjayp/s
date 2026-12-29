@@ -32,6 +32,18 @@ if (!is_file("$CACHE/once-voyage-making")) {
   if (!$left_) @touch("$CACHE/once-voyage-making");
 }
 
+/* once (JJ, 29/12): the posters of A Room of Quiet Contemplation were named with single dashes; they take the usual form, …--1a--poster.jpg, and their small sizes follow */
+if (!is_file("$CACHE/once-room-posters")) {
+  $v_ = 'a-room-of-quiet-contemplation'; $left_ = 0;
+  foreach (glob($CFG['img'] . "/$v_/$v_-poster-*.*") ?: [] as $f_) {
+    if (!preg_match('/-poster-(\d+[abc]?)\.(\w+)$/i', basename($f_), $m_)) continue;
+    $old_ = pathinfo($f_, PATHINFO_FILENAME); $new_ = "jean-julien-pous--$v_--{$m_[1]}--poster"; $to_ = dirname($f_) . "/$new_.{$m_[2]}";
+    if (file_exists($to_) || !@rename($f_, $to_)) { $left_++; continue; }
+    foreach (glob($CFG['img'] . "/_t/*/$v_/$old_.*") ?: [] as $t_) @rename($t_, dirname($t_) . "/$new_" . substr($t_, strrpos($t_, '.')));
+  }
+  if (!$left_ && is_dir($CFG['img'] . "/$v_")) @touch("$CACHE/once-room-posters");
+}
+
 function get($url) {
   $ctx = stream_context_create(['http' => ['header' => "User-Agent: jjpo.us\r\n", 'timeout' => 8]]);
   return @file_get_contents($url, false, $ctx);
