@@ -1649,12 +1649,13 @@ function folio_page() { global $LANG;
     const check=(h,r)=>long(r).then(x=>{ h.lastChild.textContent=x?T.long:''; });
     const scale=v=>v.clientWidth/PW*4/3;   /* screen pixels per point of the page */
     const pt=n=>Math.round(n*7.5)/10;      /* page pixels (96 per inch) back to points */
-    /* the grid under the hand: margins of 2 cm, 14 columns, 8 rows */
-    const M=Folio.GRID, xs=[], ys=[]; for(let i=0;i<M.cols;i++) xs.push(M.m+i*(M.cw+M.g)); for(let j=0;j<M.rows;j++) ys.push(M.m+j*(M.rh+M.g));
-    const guides=()=>'<svg class="gd" viewBox="0 0 '+Folio.W+' '+Folio.H+'">'+xs.map(x=>ys.map(y=>'<rect x="'+x+'" y="'+y+'" width="'+M.cw+'" height="'+M.rh+'"/>').join('')).join('')+'<rect class="mg" x="'+M.m+'" y="'+M.m+'" width="'+(Folio.W-2*M.m)+'" height="'+(Folio.H-2*M.m)+'"/></svg>';
+    /* the grid under the hand: margins of 2 cm, one gutter in the middle, squares that touch */
+    const M=Folio.GRID, half=M.cols/2, hw=half*M.cw, xs=[], ys=[]; for(let i=0;i<M.cols;i++) xs.push(M.m+i*M.cw+(i<half?0:M.g)); for(let j=0;j<M.rows;j++) ys.push(M.m+j*M.rh);
+    const guides=()=>{ let lines='', frame=''; [M.m,M.m+hw+M.g].forEach(x=>{ for(let i=1;i<half;i++) lines+='M'+(x+i*M.cw)+' '+M.m+'V'+(Folio.H-M.m); for(let j=1;j<M.rows;j++) lines+='M'+x+' '+(M.m+j*M.rh)+'h'+hw; frame+='<rect class="mg" x="'+x+'" y="'+M.m+'" width="'+hw+'" height="'+(Folio.H-2*M.m)+'"/>'; });
+      return '<svg class="gd" viewBox="0 0 '+Folio.W+' '+Folio.H+'"><path d="'+lines+'"/>'+frame+'</svg>'; };
     const snap=(v,a)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b,a[0]);
     const EDIT='<style>.ed{outline:1px solid transparent;outline-offset:3px;min-height:12.7pt;cursor:text}.ed:hover{outline-color:#0097a755}.ed:focus{outline-color:#0097a7}.pg a{pointer-events:auto;cursor:text}'
-      +'.gd{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}.gd rect{fill:none;stroke:#0097a7;stroke-opacity:.22;stroke-width:1px;vector-effect:non-scaling-stroke}.gd .mg{stroke-opacity:.55}'
+      +'.gd{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}.gd rect,.gd path{fill:none;stroke:#0097a7;stroke-opacity:.22;stroke-width:1px;vector-effect:non-scaling-stroke}.gd .mg{stroke-opacity:.55}'
       +'.h{position:absolute;width:9pt;height:9pt;box-sizing:border-box;background:white;border:1px solid #0097a7;opacity:0;z-index:3;touch-action:none}.bx:hover>.h,.bx:focus-within>.h{opacity:1}.h.mv{left:-11pt;top:-11pt;cursor:move;border-radius:50%}.h.sz{right:-11pt;bottom:-11pt;cursor:nwse-resize}'
       +'.ln{position:absolute;right:-11pt;top:-11pt;font:11pt/1 sans-serif;color:#0097a7;text-decoration:none!important;pointer-events:auto!important;cursor:pointer!important;z-index:3}.pc,img.fw,img.bleed{cursor:pointer}'
       +'.cr{position:absolute;z-index:6;touch-action:none}.cr img{position:absolute;max-width:none}.cr .dim{opacity:.3;cursor:grab}.cr .in{position:absolute;overflow:hidden;cursor:grab}.cr .fr{position:absolute;pointer-events:none;outline:1px solid #0097a7}'

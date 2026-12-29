@@ -10,9 +10,9 @@
   };
   /* where the decks did not follow the common page: the first paragraph under the facts, the link under the right column */
   const LAYOUT = { 'seeking-you': { left: 1, viewRight: 1 } };
-  /* the grid: margins of 2 cm, 14 columns by 8 rows of near squares, gutters of 14.4 pt. The two columns of the decks are 7 of them */
+  /* the grid: margins of 2 cm, one gutter of 14.4 pt in the middle (the two columns of the decks), each half cut in 7 by 8 near squares that touch */
   const GRID = { m: 56.7, g: 14.4, cols: 14, rows: 8 };
-  GRID.cw = (W - 2 * GRID.m - (GRID.cols - 1) * GRID.g) / GRID.cols; GRID.rh = (H - 2 * GRID.m - (GRID.rows - 1) * GRID.g) / GRID.rows;
+  GRID.cw = (W - 2 * GRID.m - GRID.g) / GRID.cols; GRID.rh = (H - 2 * GRID.m) / GRID.rows;
   /* {c} {r} {j} at the head of a paragraph: centred, ranged right, justified (the last line left) */
   const ALIGN = { c: 'center', r: 'right', j: 'justify' };
   const al = t => { const m = String(t).match(/^\{([crj])\}/); return m ? [` style="text-align:${ALIGN[m[1]]}"`, String(t).slice(3)] : ['', String(t)]; };
