@@ -783,7 +783,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
-  const sense=(it,w,h)=> (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9) && (BANDOK || S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15);   /* never a cell taller than wide, nor taller than the screen, nor a band cut out of a picture: wider than 2:1 only for a panorama */   /* never a cell taller than wide, nor taller than the screen */
+  const sense=(it,w,h)=> !(C>=5&&h===1&&w>=3&&w<C) && (w===h&&w===1 || (it.r<1.05? w===h : w>=h)) && (h===1||S1(h)<=VH*.9) && (BANDOK || S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15);   /* never a cell taller than wide, nor taller than the screen, nor a band cut out of a picture: wider than 2:1 only for a panorama */   /* never a cell taller than wide, nor taller than the screen */
   const sharp=(it,w,h)=>{ const pw=pxOf(it); return !!it.clip||!pw|| dpr*Math.max(S1(w)/pw,S1(h)/(pw/it.r))<=1.05; };
   const fine=(it,w,h)=> GRIDOLD || sense(it,w,h)&&sharp(it,w,h);
   /* full width: every starred picture (p 1), where the screen is wide enough for it. On an upright phone it is cropped to a square
@@ -864,13 +864,20 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
       placed.push({it,r:0,c:zone[0],w,h}); foot=h; }
     let y=Math.max(zone[1],foot); leads.forEach(b=>{ const h=bandH(b); placed.push({it:b,r:y,c:0,w:C,h,band:2}); y+=h; });   /* under the title and under the picture beside it, whichever goes lower */
     let spare=pool.length-blocks.length;
-    const next=()=>{ const k=pool[0].whole&&pool[0].p===1? pool.findIndex(x=>x.whole&&x.p!==1) : 0; return pool.splice(Math.max(0,k),1)[0]; };   /* a starred one keeps the full width: another stands beside the words */
-    blocks.forEach((t,i)=>{ const it=next(), w=C-t.tw, h=Math.max(t.rows,standing(it)? rowsOf(it,w) : hFor(it,w,t.rows));
-      put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h}); y+=h;   /* as high as its words: cut to fit, no black above or under it (a poster stays whole) */
-      let take=Math.round(spare/(blocks.length-i)); if(take===1&&spare>1) take=2;
-      if(pool.length&&pool.every(x=>x.whole)){ for(take=Math.min(pool.length,Math.max(1,take));take>0&&spare>0;take--,spare--){ const {crop,sq,...x}=pool.shift(), off=h=>Math.abs(Math.log(S1(C)/S1(h)/x.whole)), h=[1,2,3].sort((a,b)=>off(a)-off(b))[0];   /* always whole squares: 6x2 on six columns is the picture itself */
-          placed.push({it:{...x,r:x.whole},r:y,c:0,w:C,h,band:1}); y+=h; } }
-      while(take>=2){ const k=C>=6&&take===3? 3 : 2, its=pool.splice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>standing(x)? 1 : hFor(x,ws[j],1)))), hs=its.map((x,j)=>standing(x)? rowsOf(x,ws[j]) : rh);
+    /* a very wide picture (about 3:1) takes the whole width of the page, 6x2 squares, never a strip of 3x1 on half of it (JJ, 30/12):
+       beside the words stands the next picture that is less wide; when there are only very wide ones, 3x2 */
+    const pano=x=>!x.clip&&!!(x.whole||C>=5&&x.r>=2.6);
+    const next=()=>{ let k=pool.findIndex(x=>x.whole? x.p!==1 : !pano(x)); if(k<0) k=pool.findIndex(x=>x.p!==1); return pool.splice(Math.max(0,k),1)[0]; };
+    blocks.forEach((t,i)=>{ const it=next(), w=C-t.tw, h=Math.max(t.rows,C>=5? 2 : 1,standing(it)? rowsOf(it,w) : hFor(it,w,t.rows));
+      put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h}); y+=h;   /* as high as its words: cut to fit, no black above or under it (a poster stays whole); on a large screen never a strip of one square, squeezed between two large pictures (JJ, 30/12) */
+      let take=Math.round(spare/(blocks.length-i)); if(take===1&&spare>1&&!pool.some(pano)) take=2;
+      while(take>0&&pool.length){
+        const flat=pool.filter(x=>!pano(x)), pair=take>=2&&flat.length-(blocks.length-1-i)>=2;
+        if(pano(pool[0])||!pair){ const j=pool.findIndex(pano); if(j<0) break;
+          const {crop,sq,...x}=pool.splice(j,1)[0], r=x.whole||x.r, off=h=>Math.abs(Math.log(S1(C)/S1(h)/r)), h=[1,2,3].sort((a,b)=>off(a)-off(b))[0];   /* always whole squares: 6x2 on six columns is the picture itself */
+          placed.push({it:{...x,r},r:y,c:0,w:C,h,band:1}); y+=h; take--; spare--; continue; }
+        const k=C>=6&&take===3&&flat.length-(blocks.length-1-i)>=3? 3 : 2, its=flat.slice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>standing(x)? 1 : hFor(x,ws[j],1)))), hs=its.map((x,j)=>standing(x)? rowsOf(x,ws[j]) : rh);
+        its.forEach(x=>pool.splice(pool.indexOf(x),1));
         let c=0; its.forEach((x,j)=>{ placed.push({it:x,r:y,c,w:ws[j],h:hs[j]}); c+=ws[j]; }); y+=Math.max(...hs); take-=k; spare-=k; } });
     /* never one cell over another (JJ, 30/12): if it ever happened, this planche is refused and the draw, which cannot overlap, takes over */
     { const o=new Set(); let hit=false; const mark=(r,c,w,h)=>{ for(let a=r;a<r+h;a++) for(let b=c;b<c+w;b++){ const k=a*C+b; if(o.has(k)) hit=true; o.add(k); } };
