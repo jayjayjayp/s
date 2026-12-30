@@ -64,7 +64,8 @@ body:not(.portrait) #hd .nm{line-height:1} body:not(.portrait) #hd .ln{opacity:.
 /* the reel */
 #reel{z-index:2;background:#000;overflow:hidden;cursor:pointer}
 .sl{position:absolute;inset:0;background:#000;will-change:transform}
-.sl video,.sl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+img:not([src]),img[src=""]{visibility:hidden}   /* a picture still without its file: the browser would draw a thin light frame around it (JJ, 30/12) */
+.sl video,.sl img,.sl canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .sl video{opacity:0;transition:opacity .5s} .sl.live video{opacity:1}
 .ttl .t{font-size:var(--ft);line-height:1.08;font-weight:400;margin:0}
 .ttl .s{margin-top:.7em;font-size:var(--fx);line-height:1.5}
@@ -711,14 +712,22 @@ function backToReel(then,open){ if(busy) return; busy=true; level='reel'; ui(); 
   const D=open?OPEN_ZOOM:DUR;   /* opening a work: the slower growth */
   const slug=(REEL[cur]||{}).slug; centreStrip(slug); const r=frameRect(slug); layReel(false);
   const t=tileOf(slug); if(t) t.classList.add('hold');   /* the frame empties as the clip leaves it: one picture only */
+  if(open) carry(t,slides[cur],D);
   reelBox(r,false); reelEl.style.visibility='visible'; playCur(); setTitle(); reelEl.classList.add('nott'); void reelEl.offsetWidth; reelBox(null,true,D,open?OPEN_EZ:'');
   stripEl.style.transition=`opacity ${D*0.5}ms ease`; stripEl.style.opacity=0;
   later(()=>{ reelBox(null,false); if(!open) reelEl.classList.remove('nott'); stripEl.classList.remove('on'); if(t) t.classList.remove('hold');
     const go=()=>{ if(go.done) return; go.done=1; ['pointerdown','wheel','keydown','touchstart'].forEach(k=>removeEventListener(k,go,true)); reelEl.classList.remove('nott'); busy=false; ui(); if(then) then(); else nav(''); };
     if(open&&OPEN_HOLD){ ['pointerdown','wheel','keydown','touchstart'].forEach(k=>addEventListener(k,go,{capture:true,passive:true})); later(go,OPEN_HOLD); } else go(); },D); }   /* the picture alone a moment; a touch, a scroll or a key brings the page at once */
+/* what the frame shows goes with it: its picture is laid under the reel's clip, which may not be there yet */
+const hasPic=v=>!!v&&v.readyState>=2&&v.videoWidth>0;
+function carry(t,sl,D){ const v=t&&$('video',t); if(!sl||!hasPic(v)) return; $$('canvas',sl).forEach(c=>c.remove());
+  const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; try{ c.getContext('2d').drawImage(v,0,0); }catch(e){ return; }
+  sl.insertBefore(c,$('video',sl)); later(()=>c.remove(),D+OPEN_HOLD+DUR+300); }
+/* nothing to show yet, neither in the frame nor on the reel: no empty window that grows, the page comes at once (JJ, 30/12) */
+const canGrow=(slug,ri)=>{ const t=tileOf(slug), sl=slides[ri], st=sl&&$('img',sl); return hasPic(t&&$('video',t))||!!(st&&st.getAttribute('src')&&st.complete&&st.naturalWidth)||!!(sl&&sl.classList.contains('live')&&hasPic($('video',sl))); };
 function fromStrip(slug){ if(busy) return; const ri=REEL.findIndex(r=>r.slug===slug);
-  if(ri>=0){ cur=ri; backToReel(()=>openPage(slug,{from:'strip'}),true); }
-  else { /* a work not in this draw: no clip; its page comes up from below the strip */
+  if(ri>=0&&canGrow(slug,ri)){ cur=ri; backToReel(()=>openPage(slug,{from:'strip'}),true); }
+  else { /* a work not in this draw, or whose clip is not there yet: its page comes up from below the strip */
     stripPlay(false); stripEl.style.transition=`opacity ${DUR*0.5}ms ease`; stripEl.style.opacity=0; openPage(slug,{from:'strip'});
     later(()=>stripEl.classList.remove('on'),DUR); } }
 
