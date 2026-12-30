@@ -502,13 +502,12 @@ function clip_info($f) { $n = (int)@filesize($f); if (!$n) return ' · 0 Mo'; $b
   $c = ''; foreach (['avc1' => 'H.264', 'avc3' => 'H.264', 'hvc1' => 'H.265', 'hev1' => 'H.265', 'av01' => 'AV1', 'vp09' => 'VP9', 'mp4v' => 'MPEG-4', 'apch' => 'ProRes', 'apcn' => 'ProRes', 'ap4h' => 'ProRes'] as $k => $v) if (strpos($b, $k) !== false) { $c = $v; break; }
   if ($c === 'H.264' && ($i = strpos($b, 'avcC')) !== false && isset($b[$i + 5])) { $pr = ord($b[$i + 5]); $c .= ' ' . ([66 => 'Baseline', 77 => 'Main', 100 => 'High', 110 => 'High 10 bits', 122 => 'High 4:2:2', 244 => 'High 4:4:4'][$pr] ?? "profil $pr"); }   /* browsers count on 8 bits 4:2:0 (Baseline, Main, High) */
   return ' · ' . max(0.1, round($n / 1e6, 1)) . ' Mo' . ($c !== '' ? ' · ' . $c : ''); }
-/* the frame kept for a clip before it comes, at its own size (read in the file), over its still or, without one, the picture of the same number */
+/* the frame kept for a clip before it comes, at its own size (read in the file), over its own still when it has one */
 function clip_size($f) { $n = (int)@filesize($f); if (!$n) return null; $b = (string)@file_get_contents($f, false, null, 0, 4000000); if ($n > 4000000) $b .= (string)@file_get_contents($f, false, null, max(4000000, $n - 4000000));
   for ($i = 0; ($i = strpos($b, 'tkhd', $i)) !== false; $i += 4) { if ($i < 4) continue; $len = unpack('N', substr($b, $i - 4, 4))[1]; $d = substr($b, $i - 4 + $len - 8, 8); if ($len < 92 || strlen($d) < 8) continue; $x = unpack('nw/x2/nh', $d); if ($x['w'] && $x['h']) return [$x['w'], $x['h']]; }
   return null; }
 function clip_room($name, $x) { global $IMG; $f = "$IMG/$name/" . $x['file']; $still = clip_still($name, $x['file']); $u = '';
   if (@filemtime($still) >= (int)@filemtime($f)) $u = "img/_t/clips/$name/" . preg_replace('/\.mp4$/i', '.jpg', $x['file']) . '?v=' . (int)@filemtime($still);
-  elseif ($x['n']) foreach (pics($name) as $y) if ($y['n'] === $x['n'] && $y['ext'] !== 'mp4') $u = thumb($name, $y['file']) . '?v=' . (int)@filemtime("$IMG/$name/" . $y['file']);
   $s = clip_size($f) ?: [16, 9];
   return ' class="cl" style="width:min(100%,' . $s[0] . 'px,calc(85vh*' . round($s[0] / $s[1], 4) . '));aspect-ratio:' . $s[0] . '/' . $s[1] . ($u !== '' ? ';background-image:url(\'' . e($u) . '\')' : '') . '"'; }
 /* the making-of and the installation views (-making-1.jpg, -space-1.jpg…): [file, what], in number order, as on the site */
