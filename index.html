@@ -749,7 +749,8 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a,nb:p.nb};
-      if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) if(!(p.axs&&p.axs[i]===-2)) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,o:(p.o??p.n)+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R],ax:p.axs&&p.axs[i]>0?p.axs[i]:undefined,sq:p.sq&&p.sq[0]>=b[i]&&p.sq[0]<b[i+1]?[p.sq[0],p.sq[1],R]:undefined}); }   /* ax: the axis of that screen, as a share of it */   /* a split screen: each screen is its own picture, never cropped across the line */
+      if(p.cuts&&p.cuts.length&&Math.abs(R-3)<.03){ const v=1/R, x0=Math.max(0,Math.min(1-v,(p.sq?p.sq[0]:.5)-v/2)); items.push({u,...sz,r:1,n:p.n,o:p.o??p.n,p:p.p||0,s:p.s,crop:[x0,x0+v,R]}); }   /* three square screens (Afterimage): one square, the one the CMS shows (the middle when none was chosen); the line found by content.php is not where the screens meet */
+      else if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) if(!(p.axs&&p.axs[i]===-2)) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,o:(p.o??p.n)+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R],ax:p.axs&&p.axs[i]>0?p.axs[i]:undefined,sq:p.sq&&p.sq[0]>=b[i]&&p.sq[0]<b[i+1]?[p.sq[0],p.sq[1],R]:undefined}); }   /* ax: the axis of that screen, as a share of it */   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,o:p.o??p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s,ax:p.ax,poster:p.poster,aff:p.aff,sq:p.sq?[p.sq[0],p.sq[1],R]:undefined}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1,frame:c.frame? IMG+c.frame : undefined,poster:c.frame? IMG+c.frame : undefined}); });   /* frame: the still taken at the clip's middle, shown while it loads */
     /* a clip and a picture with the same number: the clip is the moving version of the picture.
@@ -991,7 +992,7 @@ function loadCell(c){ const u=c.dataset.u, clip=/\.mp4$/.test(u), line=$('polyli
 /* the picture of a square, in the smallest size that fills it */
 function cellSrc(c){ const u=c.dataset.u; if(!c.dataset.sizes) return pvw(u); const w=c.clientWidth, h=c.clientHeight, R=+c.dataset.ir||1.6, cr=c.dataset.crop? c.dataset.crop.split(',').map(Number) : null;
   const shown= cr? (w/h>(cr[1]-cr[0])*R ? w/(cr[1]-cr[0]) : h*R) : (w/h<R? h*R : w);   /* the width the whole picture takes on screen */
-  return sized(c.dataset.fn,c.dataset.sizes.split(',').map(Number),shown,c.dataset.a,c.dataset.nb)||u; }
+  return sized(c.dataset.fn,c.dataset.sizes.split(',').map(Number),cr&&FRAMED? shown*1.5 : shown,c.dataset.a,c.dataset.nb)||u; }   /* one screen of a wide picture: the lighter sizes of the CMS preview would be blurred */
 /* where to hold a picture in its square: on its subject, not on its middle. If the subject is taller than the square, its top stays in view */
 function aim([x0,y0,x1,y1],R,w,h){ const one=(a,b,v)=>{ if(v>=.999) return 50; const c=(a+b)/2;
     const s=Math.max(0,Math.min(1-v,c-v/2));   /* its middle in the middle, even when the subject is wider than the frame (JJ, 29/12) */ return +(s/(1-v)*100).toFixed(1); };
