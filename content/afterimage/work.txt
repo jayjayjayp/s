@@ -65,3 +65,6 @@ afterimage
 
 OLD URL
 installations/afterimage
+
+STAR
+2
