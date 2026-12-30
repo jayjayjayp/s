@@ -228,7 +228,6 @@ seeking-you | 9 | ad70f72e-45b0-4abd-b6d8-6213483e7be4 | 113.804 | keep
 seeking-you | 10 | ad70f72e-45b0-4abd-b6d8-6213483e7be4 | 137.592 | keep
 afterimage | 2 | ce9cf6a6-b8e4-4bda-a02d-81527bc102c2 | 52
 afterimage | 3 | ce9cf6a6-b8e4-4bda-a02d-81527bc102c2 | 82
-afterimage | 7 | ce9cf6a6-b8e4-4bda-a02d-81527bc102c2 | 275
 afterimage | 8 | ce9cf6a6-b8e4-4bda-a02d-81527bc102c2 | 350
 afterimage | 9 | ce9cf6a6-b8e4-4bda-a02d-81527bc102c2 | 267.02
 afterimage | 10 | ce9cf6a6-b8e4-4bda-a02d-81527bc102c2 | 217.408
