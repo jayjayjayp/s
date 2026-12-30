@@ -616,13 +616,14 @@ function splits(&$items, $dir) {
     $groups[$z[0] . 'x' . $z[1]][] = $i; }
   foreach ($groups as $size => $idx) {
     if (count($idx) < 3) continue;
-    $key = md5(implode('|', array_map(fn($i) => $items[$i]['file'] . '@' . filemtime($dir . $items[$i]['file']), $idx)));
+    $z_ = explode('x', $size); if (abs($z_[0] / max(1, $z_[1]) - 3) < .03) { foreach ($idx as $i) $items[$i]['cuts'] = [.3333, .6667]; continue; }   /* three square screens (Afterimage): they meet at the thirds */
+    $key = 'v2' . md5(implode('|', array_map(fn($i) => $items[$i]['file'] . '@' . filemtime($dir . $items[$i]['file']), $idx)));
     if (!isset($SEAMS[$key])) { $SEAMS[$key] = seams(array_map(fn($i) => $dir . $items[$i]['file'], $idx)); $NEWSEAMS = true; }
     if ($SEAMS[$key]) foreach ($idx as $i) $items[$i]['cuts'] = $SEAMS[$key];
   }
 }
 function seams($files) {
-  $W = 500; $tot = array_fill(0, $W - 1, 0.0); $n = 0;
+  $W = 500; $tot = array_fill(0, $W - 1, 0.0); $n = 0; $each = [];
   foreach ($files as $f) {
     $src = img_open($f); if (!$src) continue;
     $H = max(8, (int)round(imagesy($src) * $W / imagesx($src)));
@@ -633,10 +634,10 @@ function seams($files) {
         if ($prev !== null) { $d = abs($l - $prev); $g[$y][$x - 1] = $d; $hist[min(255, (int)$d)]++; } $prev = $l; } }
    
     $half = $H * ($W - 1) / 2; $acc = 0; $med = 0; for ($k = 0; $k < 256; $k++) { $acc += $hist[$k]; if ($acc >= $half) { $med = $k; break; } }
-    for ($x = 0; $x < $W - 1; $x++) { $s = 0;
+    $one = []; for ($x = 0; $x < $W - 1; $x++) { $s = 0;
       for ($y = 0; $y < $H; $y++) { $nb = max($x > 0 ? $g[$y][$x - 1] : 0, $x < $W - 2 ? $g[$y][$x + 1] : 0); $s += max(0, $g[$y][$x] - $nb); }   /* a step that stands out against its neighbours */
-      $tot[$x] += $s / $H / ($med + 1); }
-    $n++;
+      $one[$x] = $s / $H / ($med + 1); $tot[$x] += $one[$x]; }
+    $each[] = $one; $n++;
   }
   if (!$n) return [];
   foreach ($tot as &$v) $v /= $n; unset($v);
@@ -645,7 +646,8 @@ function seams($files) {
   for ($x = (int)($W * .1); $x < (int)($W * .9); $x++) {
     $v = $tot[$x]; if ($v < 1.8 || $v < 5 * $med) continue;
     $loc = true; for ($k = max(0, $x - 6); $k <= min($W - 2, $x + 6); $k++) if ($tot[$k] > $v) { $loc = false; break; }
-    if ($loc) $cand[] = [$x, $v];
+    /* the line must be seen in most of the pictures one by one: a single one with a hard edge (a brush, a post) is not two screens (Breath, Song of the Stones) */
+    if ($loc) { $votes = 0; foreach ($each as $one) if (max($one[$x - 1], $one[$x], $one[$x + 1]) >= 1.8) $votes++; if ($votes >= .6 * $n) $cand[] = [$x, $v]; }
   }
   usort($cand, fn($a, $b) => $b[1] <=> $a[1]);
   $cuts = [];

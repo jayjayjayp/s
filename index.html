@@ -749,7 +749,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a,nb:p.nb};
-      if(p.cuts&&p.cuts.length&&Math.abs(R-3)<.03){ const v=1/R, x0=Math.max(0,Math.min(1-v,(p.sq?p.sq[0]:.5)-v/2)); items.push({u,...sz,r:1,n:p.n,o:p.o??p.n,p:p.p||0,s:p.s,crop:[x0,x0+v,R]}); }   /* three square screens (Afterimage): one square, the one the CMS shows (the middle when none was chosen); the line found by content.php is not where the screens meet */
+      if(p.cuts&&p.cuts.length&&Math.abs(R-3)<.03){ const v=1/R, x0=Math.max(0,Math.min(1-v,(p.sq?p.sq[0]:.5)-v/2)); items.push({u,...sz,r:1,n:p.n,o:p.o??p.n,p:p.p||0,s:p.s,crop:[x0,x0+v,R]}); }   /* three square screens (Afterimage): one square, the one the CMS shows (the middle when none was chosen) */
       else if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) if(!(p.axs&&p.axs[i]===-2)) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,o:(p.o??p.n)+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R],ax:p.axs&&p.axs[i]>0?p.axs[i]:undefined,sq:p.sq&&p.sq[0]>=b[i]&&p.sq[0]<b[i+1]?[p.sq[0],p.sq[1],R]:undefined}); }   /* ax: the axis of that screen, as a share of it */   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,o:p.o??p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s,ax:p.ax,poster:p.poster,aff:p.aff,sq:p.sq?[p.sq[0],p.sq[1],R]:undefined}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1,frame:c.frame? IMG+c.frame : undefined,poster:c.frame? IMG+c.frame : undefined}); });   /* frame: the still taken at the clip's middle, shown while it loads */
@@ -761,10 +761,10 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
        never follow each other (1, 3, 5 rather than 1, 2, 3: neighbours look too much alike); the first picture, and those marked a or b, always */
     const film=items.slice().sort((a,b)=>(b.aff|0)-(a.aff|0)||(b.poster|0)-(a.poster|0)||(a.o??a.n)-(b.o??b.n));   /* the poster first (the film's or the exhibition's, then the player's own picture), never last beside the player (JJ, 27/12); then the order of the film */
     let pick=film; if(film.length>MAXPIC){
-      /* one screen for each picture (a marked one, else drawn; the first screen of the first picture) */
+      /* one screen for each picture (the one where the square was placed in the CMS, else a marked one, else drawn; the first screen of the first picture) */
       const by=new Map(); film.forEach(x=>by.set(x.u,[...(by.get(x.u)||[]),x]));
       const marked=x=>x.p===1||x.p===2||x.s||x.poster||x.aff;
-      const one=[...by.values()].map((g,k)=>g.find(marked)||(k? g[Math.floor(Math.random()*g.length)] : g[0]));
+      const one=[...by.values()].map((g,k)=>g.find(x=>x.sq)||g.find(marked)||(k? g[Math.floor(Math.random()*g.length)] : g[0]));
       pick=one;
       if(one.length>MAXPIC){ /* the marked pictures first, the others at even steps from a random start */
         const keep=new Set(one.filter(marked).slice(0,MAXPIC)); if(!keep.size) keep.add(one.find(x=>!x.clip)||one[0]);
@@ -777,7 +777,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     const list=pick;
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
       if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
-    ORDER[key]={list,seed:Math.floor(Math.random()*1e9),spare:(typeof film!=='undefined'? [...new Map(film.filter(x=>!list.some(l=>l.u===x.u)).map(x=>[x.u,x])).values()] : [])}; }
+    ORDER[key]={list,seed:Math.floor(Math.random()*1e9),spare:(typeof film!=='undefined'? [...new Map(film.filter(x=>!list.some(l=>l.u===x.u)&&(x.sq||!film.some(y=>y.u===x.u&&y.sq))).map(x=>[x.u,x])).values()] : [])}; }
   const {list:all,seed}=ORDER[key], dpr=gridDpr();
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
