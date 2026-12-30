@@ -67,4 +67,4 @@ OLD URL
 installations/afterimage
 
 STAR
-2, 11
+2, 10, 11
