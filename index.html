@@ -795,7 +795,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   const bandH=b=> b.aff&&b.r<.95? rowsOf(b,C) : tall&&b.p===1&&!b.clip&&!b.aff? C : Math.max(1,Math.round(C/(b.r||1.78)));
   const full=x=>{ const h=bandH(x); return (tall||x.r>=1.05||h===C) && (h===1||S1(h)<=VH) && S1(C)/S1(h)<=Math.max(1,x.r||1.78)*1.15; };
   const few= C<4 && all.length<=8, wideEnough=x=> x.clip || !pxOf(x) || pxOf(x)>=S1(C);
-  const bands= all.filter(x=> x.p===1&&full(x) || few&&sense(x,C,bandH(x))&&wideEnough(x)), list=all.filter(x=>!bands.includes(x));
+  const bands= all.filter(x=> !(x.whole&&C>=4) && x.p===1&&full(x) || few&&sense(x,C,bandH(x))&&wideEnough(x)), list=all.filter(x=>!bands.includes(x));
   const zone=[C>=5?3 : C===4?2 : C, zrows];
   /* a full-width picture that comes first in the film (no picture before it): right under the title, its line kept free from the start,
      because later no line may be free there and it would fall to the end */
@@ -861,17 +861,21 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     const n=Math.min(side.max,pool.length-(beside?1:0)); if(n<1) return null;
     const blocks=side.groups(n), placed=[], put=[];
     const hFor=(it,w,min)=>{ if(it.r<1.05) return w; for(let h=Math.max(1,min);h<w;h++) if(S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15) return h; return w; };
-    { let top=zone[1]; leads.forEach(b=>{ const h=bandH(b); placed.push({it:b,r:top,c:0,w:C,h,band:2}); top+=h; }); }
     let foot=0; if(beside){ const it=pool.shift(), w=C-zone[0], h=standing(it)? rowsOf(it,w) : it.whole&&S1(w)<=VH? Math.max(w,zone[1]) : zone[1];   /* a square screen stays square beside the title, as beside the words below */
       placed.push({it,r:0,c:zone[0],w,h}); foot=h; }
-    let y=Math.max(leadEnd,foot), spare=pool.length-blocks.length;
-    blocks.forEach((t,i)=>{ const it=pool.shift(), w=C-t.tw, h=Math.max(t.rows,standing(it)? rowsOf(it,w) : hFor(it,w,t.rows));
+    let y=Math.max(zone[1],foot); leads.forEach(b=>{ const h=bandH(b); placed.push({it:b,r:y,c:0,w:C,h,band:2}); y+=h; });   /* under the title and under the picture beside it, whichever goes lower */
+    let spare=pool.length-blocks.length;
+    const next=()=>{ const k=pool[0].whole&&pool[0].p===1? pool.findIndex(x=>x.whole&&x.p!==1) : 0; return pool.splice(Math.max(0,k),1)[0]; };   /* a starred one keeps the full width: another stands beside the words */
+    blocks.forEach((t,i)=>{ const it=next(), w=C-t.tw, h=Math.max(t.rows,standing(it)? rowsOf(it,w) : hFor(it,w,t.rows));
       put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h}); y+=h;   /* as high as its words: cut to fit, no black above or under it (a poster stays whole) */
       let take=Math.round(spare/(blocks.length-i)); if(take===1&&spare>1) take=2;
       if(pool.length&&pool.every(x=>x.whole)){ for(take=Math.min(pool.length,Math.max(1,take));take>0&&spare>0;take--,spare--){ const {crop,sq,...x}=pool.shift(), off=h=>Math.abs(Math.log(S1(C)/S1(h)/x.whole)), h=[1,2,3].sort((a,b)=>off(a)-off(b))[0];   /* always whole squares: 6x2 on six columns is the picture itself */
           placed.push({it:{...x,r:x.whole},r:y,c:0,w:C,h,band:1}); y+=h; } }
       while(take>=2){ const k=C>=6&&take===3? 3 : 2, its=pool.splice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>standing(x)? 1 : hFor(x,ws[j],1)))), hs=its.map((x,j)=>standing(x)? rowsOf(x,ws[j]) : rh);
         let c=0; its.forEach((x,j)=>{ placed.push({it:x,r:y,c,w:ws[j],h:hs[j]}); c+=ws[j]; }); y+=Math.max(...hs); take-=k; spare-=k; } });
+    /* never one cell over another (JJ, 30/12): if it ever happened, this planche is refused and the draw, which cannot overlap, takes over */
+    { const o=new Set(); let hit=false; const mark=(r,c,w,h)=>{ for(let a=r;a<r+h;a++) for(let b=c;b<c+w;b++){ const k=a*C+b; if(o.has(k)) hit=true; o.add(k); } };
+      mark(0,0,zone[0],zone[1]); placed.forEach(p=>mark(p.r,p.c,p.w,p.h)); put.forEach(t=>mark(t.r,t.c,t.tw,t.rows)); if(hit) return null; }
     return {placed,rows:Math.max(y,zone[1]),put}; }
   let best=side? zigzag() : null; if(!best&&side){ for(let n=side.max;n>=1;n--){ const t=draw(side.groups(n)); if(!best||t.lost*100+t.bare<best.lost*100+best.bare) best=t; if(!t.lost&&!t.bare) break; } } else if(!best) best=draw([]);
   const {placed,rows,put}=best;
@@ -900,7 +904,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     const at2=rest.map(b=>{ const nx=placed.filter(p=>ord(p.it)>ord(b)).sort((a,c)=>a.r-c.r)[0], row=nx? nx.r : rows; const ok=cuts.filter(c=>c<=row); return ok.length? ok[ok.length-1] : (cuts[0]!=null? cuts[0] : rows); });   /* at its place in the film: just before the first picture that comes after it */
     let shift=[]; rest.forEach((b,i)=>{ const h=bandH(b); shift.push([at2[i],h,b]); });
     shift.sort((a,b)=>a[0]-b[0]); let add=0;
-    shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add && !p.band) p.r+=h; }); put.forEach(t=>{ if(t.r>=cut+add) t.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
+    shift.forEach(([cut,h,b])=>{ placed.forEach(p=>{ if(p.r>=cut+add) p.r+=h; }); put.forEach(t=>{ if(t.r>=cut+add) t.r+=h; }); placed.push({it:b,r:cut+add,c:0,w:C,h,band:1}); add+=h; });
     rowsAll=rows+add; }
   const X=c=>c*(U+G), S=k=>k*U+(k-1)*G;
   placed.forEach(p=>{ const c=el('div','cell'); Object.assign(c.style,{left:X(p.c)+'px',top:X(p.r)+'px',width:S(p.w)+'px',height:S(p.h)+'px'});
