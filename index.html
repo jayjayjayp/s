@@ -749,7 +749,7 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
   if(!ORDER[key]){ const items=[];
     const fn=(x,ext)=> x.file || ('jean-julien-pous-'+w.images+'-'+pad(x.n)+'.'+ext);
     (w.pictures||[]).forEach(p=>{ const u=IMG+(w.dir||'')+fn(p,'jpg'), R=p.r||1.6, sz={fn:(w.dir||'')+fn(p,'jpg'),sizes:p.sizes,px:p.px,a:p.a,nb:p.nb};
-      if(p.cuts&&p.cuts.length&&Math.abs(R-3)<.03){ const v=1/R, x0=Math.max(0,Math.min(1-v,(p.sq?p.sq[0]:.5)-v/2)); items.push({u,...sz,r:1,n:p.n,o:p.o??p.n,p:p.p||0,s:p.s,crop:[x0,x0+v,R]}); }   /* three square screens (Afterimage): one square, the one the CMS shows (the middle when none was chosen) */
+      if(p.cuts&&p.cuts.length&&Math.abs(R-3)<.03){ const v=1/R, x0=Math.max(0,Math.min(1-v,(p.sq?p.sq[0]:.5)-v/2)); items.push({u,...sz,r:1,n:p.n,o:p.o??p.n,p:p.p||0,s:p.s,crop:[x0,x0+v,R],whole:R}); }   /* three square screens (Afterimage): beside words, one square, the one the CMS shows (the middle when none was chosen); elsewhere on a large screen the three of them, whole, across the width (zigzag) */
       else if(p.cuts&&p.cuts.length){ const b=[0,...p.cuts,1]; for(let i=0;i<b.length-1;i++) if(!(p.axs&&p.axs[i]===-2)) items.push({u,...sz,r:(b[i+1]-b[i])*R,n:p.n+i/10,o:(p.o??p.n)+i/10,p:p.p||0,s:p.s,crop:[b[i],b[i+1],R],ax:p.axs&&p.axs[i]>0?p.axs[i]:undefined,sq:p.sq&&p.sq[0]>=b[i]&&p.sq[0]<b[i+1]?[p.sq[0],p.sq[1],R]:undefined}); }   /* ax: the axis of that screen, as a share of it */   /* a split screen: each screen is its own picture, never cropped across the line */
       else items.push({u,...sz,r:R,n:p.n,o:p.o??p.n,p:p.p||0,f:p.f,fill:p.fill,l:p.l,s:p.s,ax:p.ax,poster:p.poster,aff:p.aff,sq:p.sq?[p.sq[0],p.sq[1],R]:undefined}); });
     (w.clips||[]).forEach(c=>{ c=typeof c==='object'?c:{n:c}; items.push({u:IMG+(w.dir||'')+fn(c,'mp4'),r:1.7778,n:c.n,p:c.p||0,clip:1,frame:c.frame? IMG+c.frame : undefined,poster:c.frame? IMG+c.frame : undefined}); });   /* frame: the still taken at the clip's middle, shown while it loads */
@@ -860,11 +860,14 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     const blocks=side.groups(n), placed=[], put=[];
     const hFor=(it,w,min)=>{ if(it.r<1.05) return w; for(let h=Math.max(1,min);h<w;h++) if(S1(w)/S1(h)<=Math.max(1,it.r||1.78)*1.15) return h; return w; };
     { let top=zone[1]; leads.forEach(b=>{ const h=bandH(b); placed.push({it:b,r:top,c:0,w:C,h,band:2}); top+=h; }); }
-    let foot=0; if(beside){ const it=pool.shift(), w=C-zone[0], h=standing(it)? rowsOf(it,w) : zone[1]; placed.push({it,r:0,c:zone[0],w,h}); foot=h; }
+    let foot=0; if(beside){ const it=pool.shift(), w=C-zone[0], h=standing(it)? rowsOf(it,w) : it.whole&&S1(w)<=VH? Math.max(w,zone[1]) : zone[1];   /* a square screen stays square beside the title, as beside the words below */
+      placed.push({it,r:0,c:zone[0],w,h}); foot=h; }
     let y=Math.max(leadEnd,foot), spare=pool.length-blocks.length;
     blocks.forEach((t,i)=>{ const it=pool.shift(), w=C-t.tw, h=Math.max(t.rows,standing(it)? rowsOf(it,w) : hFor(it,w,t.rows));
       put.push({...t,r:y,rows:h}); placed.push({it,r:y,c:t.c?0:t.tw,w,h}); y+=h;   /* as high as its words: cut to fit, no black above or under it (a poster stays whole) */
       let take=Math.round(spare/(blocks.length-i)); if(take===1&&spare>1) take=2;
+      if(pool.length&&pool.every(x=>x.whole)){ for(take=Math.min(pool.length,Math.max(1,take));take>0&&spare>0;take--,spare--){ const {crop,sq,...x}=pool.shift(), off=h=>Math.abs(Math.log(S1(C)/S1(h)/x.whole)), h=[1,2,3].sort((a,b)=>off(a)-off(b))[0];   /* always whole squares: 6x2 on six columns is the picture itself */
+          placed.push({it:{...x,r:x.whole},r:y,c:0,w:C,h,band:1}); y+=h; } }
       while(take>=2){ const k=C>=6&&take===3? 3 : 2, its=pool.splice(0,k), ws=k===3? [2,2,C-4] : [Math.ceil(C/2),Math.floor(C/2)], rh=Math.min(Math.min(...ws),Math.max(...its.map((x,j)=>standing(x)? 1 : hFor(x,ws[j],1)))), hs=its.map((x,j)=>standing(x)? rowsOf(x,ws[j]) : rh);
         let c=0; its.forEach((x,j)=>{ placed.push({it:x,r:y,c,w:ws[j],h:hs[j]}); c+=ws[j]; }); y+=Math.max(...hs); take-=k; spare-=k; } });
     return {placed,rows:Math.max(y,zone[1]),put}; }
