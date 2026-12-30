@@ -97,3 +97,6 @@ IMAGES
 
 OLD URL
 installations/2030-1500
+
+HIDE
+jean-julien-pous--2030-1500--space-2.jpg
