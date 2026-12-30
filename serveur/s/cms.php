@@ -2659,7 +2659,9 @@ document.addEventListener('error',e=>{ const im=e.target; if(!im||im.tagName!=='
   CMS.sc=()=>wide()? cont : document.scrollingElement;
   const get=k=>{ try{ return sessionStorage.getItem('cms:'+k); }catch(e){ return null; } }, put=(k,v)=>{ try{ v==null? sessionStorage.removeItem('cms:'+k) : sessionStorage.setItem('cms:'+k,v); }catch(e){} };
   /* what is typed and not saved is never lost without a word */
-  const dirty=()=>$$('form[data-dirty]').some(f=>!f.dataset.auto&&f.method.toLowerCase()==='post'&&f.enctype!=='multipart/form-data');
+  /* a password box filled by the browser alone is not something typed: these forms count only once a key was pressed or something pasted in them */
+  const typed=new WeakSet(); ['keydown','paste','drop'].forEach(n=>addEventListener(n,e=>{ const f=e.key!=='Tab'&&e.target.closest&&e.target.closest('form'); if(f) typed.add(f); },true));
+  const dirty=()=>$$('form[data-dirty]').some(f=>!f.dataset.auto&&f.method.toLowerCase()==='post'&&f.enctype!=='multipart/form-data'&&(typed.has(f)||!f.querySelector('input[type=password]')));
   addEventListener('beforeunload',e=>{ if(!CMS.leave&&dirty()){ e.preventDefault(); e.returnValue=''; } });
   addEventListener('submit',e=>{ if(!e.defaultPrevented) CMS.leave=1; });
   /* to another page: the rail slides away at once, the next page slides in from the other side */
