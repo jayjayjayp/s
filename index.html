@@ -778,7 +778,9 @@ function planche(w,box,C,U,zrows,side){ const key=w.slug, S1=k=>k*U+(k-1)*G, mw=
     if(!list.length){ const r=REEL.find(r=>r.slug===key), f=films(w)[0];
       if(f) list.push({u:posterOf(w,f.g),u2:STREAM+f.g+'/thumbnail.jpg',r:1.7778,lead:1}); }
     ORDER[key]={list,seed:Math.floor(Math.random()*1e9),spare:(typeof film!=='undefined'? [...new Map(film.filter(x=>!list.some(l=>l.u===x.u)&&(x.sq||!film.some(y=>y.u===x.u&&y.sq))).map(x=>[x.u,x])).values()] : [])}; }
-  const {list:all,seed}=ORDER[key], dpr=gridDpr();
+  const {list:drawn,seed}=ORDER[key], dpr=gridDpr();
+  /* three square screens on an upright phone (Afterimage; JJ, 30/12): the squares (2x2) mixed with wide cells (2x1), for the pictures that a large screen shows whole */
+  const all= C<4&&portrait? drawn.map((x,i)=>{ if(!x.whole||i<2||i%5===0) return x; const {crop,...y}=x, m=(crop[0]+crop[1])/2; return {...y,r:x.whole,sq:Math.abs(m-.5)>.01? [m,.5,x.whole] : undefined}; }) : drawn;
   /* two rules that no square breaks: a picture is never shown larger than its pixels (in CSS pixels, see gridDpr),
      and it keeps its sense: a picture standing up never gets a lying square, a lying picture never a standing one */
   const pxOf=it=>{ const pw= it.px || (GRIDEST&&it.sizes&&it.sizes.length? Math.max(...it.sizes)/.9 : 0); return it.crop&&pw? pw*(it.crop[1]-it.crop[0]) : pw; };   /* with an older content.php, no width: no rule on size, except in ?gridcheck, where the largest size made (under 90% of the picture) stands in for it */
