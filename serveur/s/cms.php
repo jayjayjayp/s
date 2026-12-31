@@ -2456,7 +2456,7 @@ elseif ($slug || $site) {
 
   /* the Video artist page */
   $mail = ''; $ig = ''; foreach (field($stxt, 'CONTACT') as $l) { if (strpos($l, 'mail:') === 0) $mail = strrev((string)base64_decode(substr($l, 5))); elseif (strpos($l, '@') !== false && strpos($l, 'http') !== 0) $mail = $l; elseif (stripos($l, 'instagram.com') !== false) $ig = $l; }
-  echo '<section id="about"><h2>' . tr('Video artist', 'Artiste vidéo', '비디오 아티스트') . '</h2><form method="post" class="fields">' . $hid('about');
+  echo '<section id="about"><h2>' . tr('Video artist', 'Artiste vidéo', '영상 아티스트') . '</h2><form method="post" class="fields">' . $hid('about');
   $abe = array_values(array_filter(['FR', 'EN', 'KR'], fn($L) => trim((string)(part_of($stxt, 'ABOUT', $L) ?? '')) === ''));
   echo '<div class="fld"><label>' . tr('Text', 'Texte', '글') . '</label>' . ltabs($abe);
   foreach (['FR', 'EN', 'KR'] as $L) { $v = (string)(part_of($stxt, 'ABOUT', $L) ?? ''); echo '<div' . lp($L) . '><textarea name="ab[' . $L . ']" rows="' . max(4, min(16, substr_count($v, "\n") * 2 + 3)) . '" lang="' . ['FR' => 'fr', 'EN' => 'en', 'KR' => 'ko'][$L] . '">' . e($v) . '</textarea></div>'; }

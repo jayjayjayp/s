@@ -177,7 +177,7 @@ function seo($json, $page, $lang, $base) {
   $HOME = ['en' => ['Jean-Julien Pous · video artist, video installations, films, animation', 'Jean-Julien Pous, French video artist and filmmaker based between France and Korea: video installations, films and animation for museums, including the National Museum of Korea.'],
            'fr' => ['Jean-Julien Pous · artiste vidéo, installations vidéo, films, animation', 'Jean-Julien Pous, artiste vidéo et réalisateur français, entre la France et la Corée : installations vidéo, films et animation pour des musées, dont le Musée national de Corée.'],
            'kr' => ['장줄리앙 푸스 · 영상 작가, 미디어아트, 비디오 설치, 영상, 애니메이션', '장줄리앙 푸스(Jean-Julien Pous), 프랑스와 한국을 오가는 프랑스 영상 작가. 국립중앙박물관 등 박물관을 위한 비디오 설치, 영상, 애니메이션, 미디어아트.']];
-  $ABOUT = ['en' => 'Video artist', 'fr' => 'Artiste vidéo', 'kr' => '비디오 아티스트'];
+  $ABOUT = ['en' => 'Video artist', 'fr' => 'Artiste vidéo', 'kr' => '영상 아티스트'];
   $person = ['@type' => 'Person', '@id' => 'https://jjpo.us/#person', 'name' => 'Jean-Julien Pous', 'alternateName' => ['장줄리앙 푸스', '布晓光'], 'url' => 'https://jjpo.us/', 'jobTitle' => ['en' => 'Video artist and filmmaker', 'fr' => 'Artiste vidéo et réalisateur', 'kr' => '영상 작가'][$l], 'nationality' => 'French', 'knowsLanguage' => ['fr', 'en', 'ko', 'zh'], 'sameAs' => array_values(array_filter($S['contact'] ?? [], fn($c) => strpos($c, 'http') === 0))];
   $ld = [$person];
   if ($page === '') { [$title, $desc] = $HOME[$l]; $image = ''; foreach ($S['index'] ?? [] as $s) if (isset($W[$s]) && ($image = $img($W[$s]))) break; }
