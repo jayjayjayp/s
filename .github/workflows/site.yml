@@ -5,12 +5,12 @@ on:
   push:
     branches: [main]
 permissions: {}
-concurrency:
-  group: site
-  cancel-in-progress: false
 jobs:
   tell:
     runs-on: ubuntu-latest
+    concurrency:   # here only: a new version never waits for the PDFs of the one before
+      group: site
+      cancel-in-progress: false
     timeout-minutes: 8
     steps:
       - name: Tell jjpo.us
@@ -41,7 +41,7 @@ jobs:
         id: in
         run: |
           curl -sSf -m 200 -A "jjpo.us github" "https://jjpo.us/s/content.php?portfolio=1" -o "$RUNNER_TEMP/content.json"
-          h=$( (python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("built",None); print(json.dumps(d,sort_keys=True))' "$RUNNER_TEMP/content.json"; cat serveur/s/folio.js tools/portfolio/build.py; git ls-files -s content/_site/portfolio) | sha256sum | cut -c1-64 )
+          h=$( (python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("built",None); [d["site"].pop(k,None) for k in ("passages","passlen","passoff","trim","subtitles")]; [w.pop(k) for w in d["works"].values() for k in list(w) if k.startswith("credits")]; print(json.dumps(d,sort_keys=True))' "$RUNNER_TEMP/content.json"; cat serveur/s/folio.js tools/portfolio/build.py; git ls-files -s content/_site/portfolio) | sha256sum | cut -c1-64 )
           echo "hash=$h" >> "$GITHUB_OUTPUT"
           old=$(curl -sf "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pdf/hash.txt" || true)
           [ "$h" = "$old" ] && echo "same=1" >> "$GITHUB_OUTPUT" || echo "same=0" >> "$GITHUB_OUTPUT"
