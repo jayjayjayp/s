@@ -585,9 +585,7 @@ const DIAG={err:[],play:'-',hls:[],ua:navigator.userAgent.replace(/^Mozilla\/5\.
 addEventListener('error',e=>{ DIAG.err.push((e.message||'error')+' @'+(e.lineno||'?')); if(DIAG.err.length>4) DIAG.err.shift(); }); addEventListener('unhandledrejection',e=>{ const m=String(e.reason&&(e.reason.name||e.reason.message)||e.reason); if(!/NotAllowed|AbortError/.test(m)){ DIAG.err.push('promise: '+m.slice(0,80)); if(DIAG.err.length>4) DIAG.err.shift(); } });
 let touchArmed=false; const armTouch=()=>{ if(touchArmed) return; touchArmed=true; const go=()=>{ touchArmed=false; ['pointerdown','touchend','keydown'].forEach(t=>removeEventListener(t,go,true)); if(level==='reel'&&slides[cur]) playCur(true); }; ['pointerdown','touchend','keydown'].forEach(t=>addEventListener(t,go,true)); };   /* a browser that refuses to play by itself (battery saving): the first touch starts the reel */
 let PASSKB=0, PASSFR=0, PASSHIT=0, PASSCC='', PASSNET=0, PLAYN=0;   /* what the reel's passages fetched, for ?dbg */
-let RESUME=null;   /* the work opened from a passage: its film starts where the reel left it */
-function enter(){ if(level==='reel'&&!busy&&REEL[cur]){ const r=REEL[cur], v=slides[cur]&&$('video',slides[cur]); const own=!r.p&&r.base&&((SITE.passages||{})[r.slug]||[]).find(x=>x[5]===r.base);
-    RESUME= r.p&&v&&v.currentTime>r.p[0]? {slug:r.slug,g:r.p[2],t:v.currentTime} : own&&v&&v.currentTime>0? {slug:r.slug,g:own[2],t:own[0]+v.currentTime} : null;   /* a clip with its passage: the same moment in the film */ openPage(r.slug); } }
+function enter(){ if(level==='reel'&&!busy&&REEL[cur]) openPage(REEL[cur].slug); }
 /* from one clip to the next, the things move one after the other: the title, the first line under it, the second line, then the clip.
    Those that leave go first and fade on their way; those that come rise and fade in at the end, in the same order. A gesture during the move
    waits for its end; with less motion asked for (prefers-reduced-motion), all moves at once */
@@ -1244,14 +1242,14 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     if(site&&inSp.late){ const T0=acts.map(a=>!a.m&&inSp.late[F[a.f].g]||0), dim=(b,on)=>{ b.style.transition='opacity .9s'; b.style.opacity=on?'':0; b.style.visibility=on?'':'hidden'; }, seen=T0.map(t=>!t);
       const look=()=>{ const t=nowAt(); T0.forEach((x,i)=>{ if(!x) return; if(t>=x) seen[i]=true; dim(B[i],seen[i]); $$('button',fb).forEach(b=>{ if(b.textContent===B[i].textContent) dim(b,seen[i]); }); }); };
       T0.forEach((x,i)=>{ if(x) dim(B[i],false); }); const iv=setInterval(()=>{ if(!s.isConnected&&look._in){ clearInterval(iv); return; } if(s.isConnected) look._in=1; look(); },400); }
-    B.forEach((b,i)=>b.addEventListener('click',()=>{ const a=acts[i]; if(a.m&&COARSE) gyroAsk(); if(inSp.with&&!a.m&&!site){ s._space=null; if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); const at=mine()? nowAt() : posOf(F[k].g); if(mine()) SPACE.close(); lit(null); v._go? start() : load(k,at,true); return; }   /* On site: another film, from its own start or where it was left */
+    B.forEach((b,i)=>b.addEventListener('click',()=>{ const a=acts[i]; if(a.m&&COARSE) gyroAsk(); if(inSp.with&&!a.m&&!site){ s._space=null; if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); const at=mine()? nowAt() : v._at||0; if(mine()) SPACE.close(); lit(null); v._go? start() : load(k,at,true); return; }   /* On site: another film, from its own start or where it was left */
       if(site&&!a.m){ s._space=null; if(a.f&&mine()){ SPACE.go(0,a.f-1); return; }   /* Floor, Wall, Drain with the room open: the camera goes to that screen and the film keeps playing */ const t0=(inSp.late||{})[F[a.f].g]||0, at0=mine()? Math.max(t0,nowAt()) : t0? Math.max(t0,nowAt()) : 0; if(mine()&&document.fullscreenElement&&s.requestFullscreen) s.requestFullscreen().catch(()=>{}); if(mine()) SPACE.close(); lit(0,a.f); if(k!==a.f||!v._go){ fb.classList.add('loading'); v._ld=1; load(a.f,at0,true); } else start(); return; }
-      if(mine()){ SPACE.go(a.m,a.f); return; } if(SPACE===1||!a.m&&!grp) return; if(SPACE&&SPACE.close) SPACE.close(); const t=v._go? (v.ended?0:v.currentTime) : posOf(F[k].g); let open_=false; lit(a.m,a.f); b.classList.add('wait');
+      if(mine()){ SPACE.go(a.m,a.f); return; } if(SPACE===1||!a.m&&!grp) return; if(SPACE&&SPACE.close) SPACE.close(); const t=v._go? (v.ended?0:v.currentTime) : v._at||0; let open_=false; lit(a.m,a.f); b.classList.add('wait');
       openSpace(w.slug,{walkSlot:tb,tabs:acts.map((a_,j)=>({t:a_.t,m:a_.m,f:site&&a_.f!=null?a_.f-1:a_.f,hid:B[j].style.display==='none',on:()=>B[j].click()})).filter(x=>!x.hid),film:site? inSp.group[0] : inSp.each&&!grp? F[k].g : (inSp.each||grp)&&F[0].g,more:site? inSp.group.slice(1) : grp&&grp.slice(1).map(g=>g.g),start:a.m,face:a.f||0,host:fb,view,noflat:!!inSp.first||!!grp||!!inSp.with,from:t>1?t:0,sound:!muted,
         ready:()=>{ if(v._go&&!v.paused&&SPACE&&SPACE.video&&Math.abs(SPACE.video.currentTime-v.currentTime)>1) try{ SPACE.video.currentTime=v.currentTime; }catch(e){} v.pause(); fb.classList.remove('loading'); s.classList.add('spaced'); b.classList.remove('wait'); open_=true; md=a.m; fb._md=a.m?1:0; shape(a.m,1.1); },
         mode:(m,f)=>{ const w0=md; md=m?1:0; fb._md=md; lit(m,site&&!m&&f!=null?f+1:f); if(mine()&&(w0!==md||!m)) shape(md,m?1.1:1.7); },
         idle:(z,paused)=>{ s._z=z; s._p=paused; overFilm(); },
-        closed:(at,snd)=>{ s.classList.remove('spaced'); s._z=false; fb.style.height=fb.style.transition=fb.style.aspectRatio=''; fb.classList.remove('loading'); b.classList.remove('wait'); lit(null); if(!open_){ s._space=null; if(inSp.lead&&at===undefined&&fb.isConnected) load(k,0,true); }   /* the room could not open (no 3D here): the film shot on site, flat */ if(snd!==undefined){ muted=!snd; v.muted=muted; $('.snd',ct).classList.toggle('muted',muted); } if(at){ keepPos(F[k].g,at); if(v._go&&fb.isConnected) try{ v.currentTime=at; }catch(e){} } }}); })); }
+        closed:(at,snd)=>{ s.classList.remove('spaced'); s._z=false; fb.style.height=fb.style.transition=fb.style.aspectRatio=''; fb.classList.remove('loading'); b.classList.remove('wait'); lit(null); if(!open_){ s._space=null; if(inSp.lead&&at===undefined&&fb.isConnected) load(k,0,true); }   /* the room could not open (no 3D here): the film shot on site, flat */ if(snd!==undefined){ muted=!snd; v.muted=muted; $('.snd',ct).classList.toggle('muted',muted); } if(at){ v._at=at; if(v._go&&fb.isConnected) try{ v.currentTime=at; }catch(e){} } }}); })); }
   const v=$('video',fb), im=$('img',fb); let k=0, hls=null; v._film=1; v.addEventListener('play',()=>onlyOne(v));
   { let mx=0, on=0, pt=0; const fin=()=>{ clearTimeout(pt); if(!on) return; on=0; ST({t:'q',w:w.slug,f:Math.round(mx*100)/100}); mx=0; };   /* counts: a film started, and how much of it was watched (sent when it ends, after half a minute of pause, or when the page is left) */
     v.addEventListener('play',()=>{ clearTimeout(pt); if(!on){ on=1; ST({t:'p',w:w.slug}); } }); v.addEventListener('timeupdate',()=>{ if(v.duration&&on) mx=Math.max(mx,v.currentTime/v.duration); });
@@ -1284,7 +1282,7 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
     else v.src= v.canPlayType('application/vnd.apple.mpegurl')? hu : mu;
     v._go=1; }
   function start(){ v.muted=muted; v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); }); ct.classList.add('on'); }
-  function toggle(){ if(s._space){ fb.classList.add('loading'); s._space.click(); return; } if(fb.classList.contains('loading')) return; if(!v._go){ fb.classList.add('loading'); lb(0.03); v._ld=1; const rs=RESUME&&RESUME.slug===w.slug&&RESUME.g===F[k].g? RESUME.t : posOf(F[k].g); RESUME=null; load(k,rs,true); return; } v.paused? start() : v.pause(); }
+  function toggle(){ if(s._space){ fb.classList.add('loading'); s._space.click(); return; } if(fb.classList.contains('loading')) return; if(!v._go){ fb.classList.add('loading'); lb(0.03); v._ld=1; const rs=v._at||0; v._at=0; load(k,rs,true); return; } v.paused? start() : v.pause(); }
   const lbEl=$('.lb',fb), lb=p=>{ lbEl.style.width=(Math.max(parseFloat(lbEl.style.width)||0,Math.min(1,p)*100))+'%'; };
   v.addEventListener('progress',()=>{ if(v._ld) lb((bufEnd(v)-v.currentTime)/4); });
   v.addEventListener('playing',()=>{ if(v._ld){ v._ld=0; lb(1); later(()=>{ lbEl.style.transition='none'; lbEl.style.width='0'; void lbEl.offsetWidth; lbEl.style.transition=''; },500); } });
@@ -1292,8 +1290,6 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   v.addEventListener('waiting',()=>{ if(v._go&&!v.paused) fb.classList.add('loading'); });
   v.addEventListener('playing',()=>{ fb.classList.remove('loading'); fb.classList.add('on'); fb.classList.remove('paused'); $('.pp',ct).classList.remove('paused'); });
   v.addEventListener('pause',()=>{ fb.classList.add('paused'); $('.pp',ct).classList.add('paused'); });
-  { let last=0; const note=()=>{ if(v._go&&v.duration&&v.currentTime>0){ last=Date.now(); keepPos(F[k].g,v.currentTime,v.duration); } };
-    v.addEventListener('timeupdate',()=>{ if(Date.now()-last>4000) note(); }); v.addEventListener('pause',note); v.addEventListener('ended',()=>keepPos(F[k].g,0)); addEventListener('pagehide',note); }
   v.addEventListener('play',()=>{ fb.classList.remove('paused'); $('.pp',ct).classList.remove('paused'); });   /* the sign changes at the touch, without waiting for the first picture */
   v.addEventListener('timeupdate',()=>{ $('.bar b',ct).style.width=(v.duration?v.currentTime/v.duration*100:0)+'%'; $('.tc',ct).textContent=tc(v.currentTime)+' / '+tc(v.duration); });
   fb.addEventListener('click',toggle); $('.pp',ct).addEventListener('click',toggle);
@@ -1328,10 +1324,6 @@ function filmBox(w,F,grp,apart){ const s=section('film'); s.classList.add('film'
   s._g=()=>F[k].g; s._t=()=>v._go? v.currentTime||0 : 0;   /* the film shown and where it is, for the pencil */
   s._stop=()=>{ hush_(); v._ld=0; v.pause(); if(hls){ hls.destroy(); hls=null; } v.removeAttribute('src'); v.load(); v._go=0; fb.classList.remove('on','paused','loading'); ct.classList.remove('on'); };
   return s; }
-/* where each film was left, kept 24 hours in this browser (JJ, 29/12); a film seen to its end starts again at the beginning */
-const POSKEY='jjpous-pos', positions=()=>{ try{ const o=JSON.parse(localStorage.getItem(POSKEY)||'{}'); for(const g in o) if(!(Date.now()-o[g][1]<864e5)) delete o[g]; return o; }catch(e){ return {}; } };
-const posOf=g=>(positions()[g]||[0])[0];
-function keepPos(g,t,d){ try{ const o=positions(); if(t>2&&!(d&&t>d-5)) o[g]=[Math.round(t),Date.now()]; else delete o[g]; localStorage.setItem(POSKEY,JSON.stringify(o)); }catch(e){} }
 let muted=false;
 function stopPage(p){ if(!p) return; if(SPACE&&SPACE.close) SPACE.close(); SPTOK++; SPACE=null; $$('.film',p).forEach(s=>s._stop&&s._stop()); $$('video',p).forEach(v=>v.pause()); }
 
