@@ -262,6 +262,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:var(--fx);line-height:1.75}
 .cred ul{list-style:none;margin:0;padding:0;opacity:.85} .cred ul.after{margin-top:.9em}
 .cred a{border-bottom:1px solid rgba(255,255,255,.3)}
+.cred .role{opacity:.55} .cred .sep{font-size:0} .cred .sep+span{margin-left:.7em}
 .about .desc{max-width:44em;margin-top:0}
 .about h3{font-size:var(--fx);font-weight:400;margin:0 0 .5em}
 .about .contact{font-size:var(--fx);line-height:1.6} .about .contact .grp+.grp{margin-top:2.6em} .about .contact h3{margin:0 0 .25em}   /* tight inside a group, wide between groups */
@@ -1085,7 +1086,7 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     let cut=list.length; if(k==='credits'&&isInst){ const i=list.findIndex(x=>prodRe.test(String(x).trim())); if(i>=0) cut=i; if(cut>0&&!list.some(x=>/ - (Réalisation|Director|Co-?direct|연출|감독)/i.test(String(x)))) h.textContent=T('with'); }
     const after=cut<list.length&&cut>0?el('ul','after'):null;
     list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*[|:\-–]?\s*(https?:\/\/\S+)\s*$/);   /* "label | url": the bar is only a separator */
-      if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else rich(li,k==='credits'? String(x).replace(/ - /g,' — ') : x); (after&&list.indexOf(x)>=cut?after:ul).appendChild(li); });
+      if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else if(k==='credits') credit(li,x); else rich(li,x); (after&&list.indexOf(x)>=cut?after:ul).appendChild(li); });
     d.append(h,ul); if(after) d.appendChild(after); cr.appendChild(d); });
   if(cr.children.length) inn.appendChild(cr);
   /* 6. installation views, full width: at the bottom, after the credits, like the making of */
@@ -1122,6 +1123,11 @@ function rich(to,x){ let m; x=String(x); const al=x.match(/^\{([crj])\}/); if(al
     const e=el(m[1]!==undefined?'strong':m[2]!==undefined?'em':'a'); if(m[3]!==undefined){ e.className='rl'; e.href=m[4]; e.target='_blank'; e.rel='noopener'; } rich(e,m[1]??m[2]??m[3]); to.appendChild(e); x=x.slice(m.index+m[0].length); }
   if(x) to.appendChild(document.createTextNode(x)); return to; }
 const para=x=>rich(el('p'),x);
+/* a credit: the name in ink, the role in grey, no sign between them (JJ, 1/1/27). The dash stays in the text, unseen, for the pencil and a copy.
+   "Production - the museum" is written the other way round: there the first part is the role */
+function credit(li,x){ const t=String(x), i=t.indexOf(' - '); if(i<0) return rich(li,t);
+  const a=el('span'), s=el('span','sep'), b=el('span'), back=/^(Production|Co-?production|Production support|Soutien à la production|제작)$/i.test(t.slice(0,i).trim());
+  a.className=back?'role':''; b.className=back?'':'role'; s.textContent=' — '; rich(a,t.slice(0,i)); rich(b,t.slice(i+3).replace(/ - /g,' — ')); li.append(a,s,b); return li; }
 /* the address is never written in the page: it is put together when it is shown */
 const unmail=x=>{ try{ if(x[1]==='~'){ const b=x.slice(2).match(/../g).map(h=>parseInt(h,16)), k=b.splice(0,8); return b.map((c,i)=>String.fromCharCode((c^k[i%8]^(i*37+11))&255)).reverse().join(''); }
   return atob(x.slice(5)).split('').reverse().join(''); }catch(e){ return ''; } };
