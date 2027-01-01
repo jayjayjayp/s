@@ -66,6 +66,7 @@ FR
 Tony Hayère - Musique
 In Vitro - Animation procédurale
 Ronan Polcri - Animation des personnages
+Damien Hautefaye, Lou Francastel, Lee Bomin - Graphistes 3D
 Bak Jowon - Prise de son
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon - Voix
 Parametra - Ville procédurale
@@ -75,6 +76,7 @@ EN
 Tony Hayère - Music
 In Vitro - Procedural animation
 Ronan Polcri - Character animation
+Damien Hautefaye, Lou Francastel, Lee Bomin - CG artists
 Bak Jowon - Sound recording
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon - Vocals
 Parametra - Procedural city
@@ -84,6 +86,7 @@ KR
 토니하예르 - 음악
 In Vitro - 절차적 애니메이션
 Ronan Polcri - 캐릭터 애니메이션
+Damien Hautefaye, Lou Francastel, Lee Bomin - CG 아티스트
 Bak Jowon - 녹음
 Kim Woosang, Seo Yae-Eun, Pous Louis, Pous Manon - 목소리
 Parametra - 절차적 도시

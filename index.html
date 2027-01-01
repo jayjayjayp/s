@@ -264,6 +264,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:var(--fx);line-height:1.75}
 .cred ul{list-style:none;margin:0;padding:0;opacity:.85} .cred ul.after{margin-top:.9em}
 .cred a{border-bottom:1px solid rgba(255,255,255,.3)}
+.cred>div.fold li:not(.co),.cred>div.fold ul.after{display:none}
 .cred .role{opacity:.55} .cred .sep{font-size:0} .cred .sep+span{margin-left:.7em}
 .about .desc{max-width:44em;margin-top:0}
 .about h3{font-size:var(--fx);font-weight:400;margin:0 0 .5em}
@@ -1027,6 +1028,7 @@ function aim([x0,y0,x1,y1],R,w,h){ const one=(a,b,v)=>{ if(v>=.999) return 50; c
 const vidObs=new IntersectionObserver(es=>es.forEach(e=>{ e.isIntersecting? e.target.play().catch(()=>{}) : e.target.pause(); }),{threshold:0.15});
 let cellObs=null;
 
+const CROPEN={};   /* the same for the credits */
 const MKOPEN={};   /* the works whose making of was opened, for this visit */
 function section(cls,title){ const s=el('section','sec '+cls); if(title){ const h=el('h2'); h.textContent=title; s.appendChild(h); } return s; }
 /* the grey line: type · duration · format · year. On a phone the type is left out when the line above already says it, so that it holds on one line */
@@ -1088,7 +1090,12 @@ function buildPage(slug){ const p=el('div','page layer'); p.dataset.slug=slug; c
     const after=cut<list.length&&cut>0?el('ul','after'):null;
     list.forEach(x=>{ const li=el('li'); const m=String(x).match(/^(.*?)\s*[|:\-–]?\s*(https?:\/\/\S+)\s*$/);   /* "label | url": the bar is only a separator */
       if(k==='links'&&m){ const a=el('a'); a.href=m[2]; a.target='_blank'; a.rel='noopener'; a.textContent=m[1]||m[2].replace(/^https?:\/\/(www\.)?/,''); li.appendChild(a); } else if(k==='credits') credit(li,x); else rich(li,x); (after&&list.indexOf(x)>=cut?after:ul).appendChild(li); });
-    d.append(h,ul); if(after) d.appendChild(after); cr.appendChild(d); });
+    d.append(h,ul); if(after) d.appendChild(after); cr.appendChild(d);
+    if(k==='credits'){ /* folded like the making of: a cross opens the whole list; only a co-direction stays in sight (JJ, 1/1/27) */
+      $$('li',d).forEach((li,i)=>{ if(/co-?direct|coréalis|공동 연출|Jean-Julien Pous &/i.test(String(list[i]))) li.classList.add('co'); });
+      const tg=el('button','mk'); tg.type='button'; tg.textContent=T('credits'); tg.appendChild(el('i')); h.textContent=''; h.appendChild(tg);
+      const show=on=>{ tg.setAttribute('aria-expanded',on); d.classList.toggle('fold',!on); };
+      show(!!CROPEN[slug]); tg.addEventListener('click',()=>{ CROPEN[slug]=d.classList.contains('fold'); show(CROPEN[slug]); }); } });
   if(cr.children.length) inn.appendChild(cr);
   /* 6. installation views, full width: at the bottom, after the credits, like the making of */
   if(w.installation&&w.installation.length){ const v=section('views',T('instview')); w.installation.forEach((x,i)=>{ const im=new Image(); im.loading='lazy'; im.decoding='async'; im.alt=altOf(w,'view',i+1);
@@ -1439,7 +1446,7 @@ function penMarks(){ if(!page||!pen._j||editing) return;
   Object.entries(FIELDS).forEach(([h,F])=>{ if(!F.spec&&LKEY(h)===null) return; const els=F.els(); if(!els.length) return;
     (F.each? els : [F.top? els[0].parentNode : F.at? F.at(els) : els[0]]).forEach(x=>{ if(!x||x.querySelector(':scope > .pn')) return; const b=el('button','pn'+(F.top?' top':''),PENSVG); b.setAttribute('aria-label','Edit'); b.dataset.h=h;
       if(F.top){ if(getComputedStyle(x).position==='static') x.style.position='relative'; const p0=els[0]; b.style.left=(p0.offsetLeft+p0.offsetWidth+2)+'px'; b.style.top=(p0.offsetTop-4)+'px'; }   /* just right of the first line */
-      b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); startEdit(h,x); }); x.appendChild(b); }); });
+      b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); const fo=x.closest('.fold'); if(fo) fo.classList.remove('fold'); startEdit(h,x); }); x.appendChild(b); }); });
   /* the film: a pencil over the player opens it for correction right there, with its timeline (the passages of the reel, the pictures taken for the grid) */
   if(pageSlug!=='about') $$('.film',page).forEach(s=>{ if(!s._g||s.dataset.ed||s.querySelector('.pfilm,.jjed')) return; if(FRAMED){ s.dataset.ed=1; const o=new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)){ o.disconnect(); filmEdit(s,true); } },{root:page,rootMargin:'600px 0px'}); o.observe(s); return; }   /* inside the CMS the timeline is there under each player, without a pencil */
     const b=el('button','pn pfilm',PENSVG); b.setAttribute('aria-label','Edit the film'); b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); filmEdit(s); },true); $('.fbox',s).appendChild(b); });
