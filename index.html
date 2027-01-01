@@ -208,34 +208,36 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 /* the play button: a circle and a triangle; the triangle fills under the hand, and fills slowly once clicked, while the film loads.
    When the film is paused, the triangle has become the pause sign. */
 .fbox svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
-/* paused, the pause sign stays. Play: it turns into the triangle, which holds a moment before it goes (JJ, 29/12) */
-.fbox.on>svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .4s .6s}
+/* paused, the triangle: touch it to play. Playing, nothing on the picture (JJ, 1/1/27) */
+.fbox.on>svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .15s}
 .fbox.on.paused>svg.go,.fbox.on.loading>svg.go{transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .3s}
 .fbox:hover>svg.go{transform:scale(1.22)}
 .fbox.loading>svg.go{transform:scale(1.22)}
 .fbox.loading>svg.go{animation:breathe 1.4s ease-in-out infinite}   /* while the film loads, the triangle fades out and back */
 @keyframes breathe{50%{opacity:.08}}
-.go .ps{display:none} .fbox.on.paused>.go .pl{display:none} .fbox.on.paused>.go .ps{display:inline}
+.go .ps{display:none}
 .fbox.loading{cursor:progress}
 .fbox .lb{position:absolute;left:0;bottom:0;height:var(--px);width:0;background:#fff;opacity:0;transition:width .45s ease,opacity .4s;pointer-events:none}
 .fbox .lb{display:none}
 .film{position:relative}
-.ctl{display:flex;align-items:center;gap:18px;font-size:var(--fx);opacity:0;pointer-events:none;transition:opacity .6s;
-  position:absolute;left:0;right:0;bottom:0;padding:40px 22px 16px;color:#fff;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.32))}
+.ctl{display:flex;align-items:center;gap:8px;font-size:var(--fx);opacity:0;pointer-events:none;transition:opacity .6s;
+  position:absolute;left:0;right:0;bottom:0;padding:24px max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));color:#fff;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.32))}
 .page.narrow .sec>.ctl{left:calc(-1*var(--m));right:calc(-1*var(--m));padding-left:var(--m);padding-right:var(--m)}
 .tabs .note{margin-left:auto;opacity:.72}
 .film.spaced>.ctl,.film.spaced>.fbox>svg.go{display:none} .film.spaced>.fbox{cursor:default}
 .film.idle .ctl{opacity:0!important;pointer-events:none} .film.idle .fbox.on:not(.paused){cursor:none}
 .ctl.on{opacity:1;pointer-events:auto}
-.ctl button{width:16px;height:16px;display:block;opacity:.8} .ctl button:hover{opacity:1}
-.ctl svg{width:16px;height:16px;display:block;fill:currentColor}
+.ctl button{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;opacity:.85} .ctl button:hover{opacity:1}   /* large enough for a thumb, and clear of the rounded corners of a phone (JJ, 1/1/27) */
+.ctl svg{width:24px;height:24px;display:block;fill:currentColor}
 .ctl .pp .i-play,.ctl .pp.paused .i-pause{display:none} .ctl .pp.paused .i-play{display:inline}
 .ctl .snd .i-off,.ctl .snd.muted .i-on{display:none} .ctl .snd.muted .i-off{display:inline}
 .ctl .fs svg{fill:none;stroke:currentColor;stroke-width:1}
-.ctl .bar{flex:1;height:14px;position:relative;cursor:pointer}
-.ctl .bar i{position:absolute;left:0;right:0;top:50%;height:var(--px);background:rgba(255,255,255,.3)}
-.ctl .bar b{position:absolute;left:0;top:50%;height:var(--px);background:#fff;width:0}
-.ctl .tc{opacity:.75;min-width:96px;text-align:right}
+.ctl .bar{flex:1;height:48px;position:relative;cursor:pointer;margin:0 6px}
+.ctl .bar i{position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;background:rgba(255,255,255,.3)}
+.ctl .bar b{position:absolute;left:0;top:50%;height:3px;margin-top:-1.5px;background:#fff;width:0}
+.ctl .tc{opacity:.75;min-width:96px;text-align:right;white-space:nowrap}
+.ctl[style*="relative"]{margin-bottom:max(14px,env(safe-area-inset-bottom));padding-left:6px!important;padding-right:6px!important}   /* the bar of the room (In space), which sets its own */
+@media (max-width:520px){ .ctl{gap:2px} .ctl button{width:42px} .ctl .bar{margin:0 4px} .ctl .tc{min-width:0;font-size:13px} }
 .film:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
 .pn{position:absolute;display:inline-block;margin:-.1em 0 0 .3em;padding:6px;line-height:0;opacity:.45;transition:opacity .25s;color:inherit} .pn:hover,.pn:focus-visible{opacity:1} .pn.top,.pk.top{margin:0}   /* the pencils (only where the CMS is open): laid over the page where the field ends, so the page never moves */
 .pn{pointer-events:auto} .pn::after{content:'';position:absolute;inset:-11px} .pn.pimg{top:8px;right:8px;margin:0;opacity:.8;color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.35))}   /* 48 px to touch, the drawing as it was */
@@ -257,7 +259,7 @@ body.portrait .fbox{aspect-ratio:max(var(--fr,1.7778),.5625);aspect-ratio:clamp(
 .film:fullscreen .fbox img{display:none}
 .film:fullscreen .fbox video{object-fit:contain}
 .film:fullscreen .trow .tabs{position:static} .film:fullscreen .trow,.film:fullscreen>.tabs{position:absolute;top:3.5vh;left:4vw;right:4vw;z-index:6;margin:0;color:#fff;mix-blend-mode:difference}   /* full screen keeps the words above the film (On site, 3D, Floor...), at the top, always: they are there to be used */
-.film:fullscreen .ctl{left:0;right:0;padding:60px 4vw 3.5vh}
+.film:fullscreen .ctl{left:0;right:0;padding:60px max(40px,4vw) max(28px,3.5vh)}
 .film:fullscreen.idle{cursor:none}
 .cred{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:2.2em var(--g);font-size:var(--fx);line-height:1.75}
 .cred ul{list-style:none;margin:0;padding:0;opacity:.85} .cred ul.after{margin-top:.9em}
