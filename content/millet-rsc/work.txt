@@ -27,37 +27,22 @@ FR
 Jean-Julien Pous - Réalisation, production, montage, design sonore
 Yves Kohen - Directeur de la photographie
 Alex Huanfa Cheng - Photographie
-Arthur Scotti - Assistant caméra
-Sung Ah Min - Assistante réalisatrice
-Jay Kwan - Maquillage
 Angelo Bonifas - Modèle
 Angélique Hivert - Modèle
-Buffalo Corp - Studio
-Red Epic - Caméras
 
 EN
 Jean-Julien Pous - Direction, production, editing, sound design
 Yves Kohen - Director of photography
 Alex Huanfa Cheng - Photography
-Arthur Scotti - Camera assistant
-Sung Ah Min - Assistant director
-Jay Kwan - Make-up
 Angelo Bonifas - Model
 Angélique Hivert - Model
-Buffalo Corp - Studio
-Red Epic - Cameras
 
 KR
 Jean-Julien Pous - 연출, 제작, 편집, 사운드 디자인
 Yves Kohen - 촬영 감독
 Alex Huanfa Cheng - 사진
-Arthur Scotti - 촬영 보조
-Sung Ah Min - 조감독
-Jay Kwan - 메이크업
 Angelo Bonifas - 모델
 Angélique Hivert - 모델
-Buffalo Corp - 스튜디오
-Red Epic - 카메라
 
 INSTALLATION VIEWS
 files/gimgs/mi1.jpg
