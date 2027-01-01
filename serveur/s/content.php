@@ -251,6 +251,12 @@ function krtime($d) {                     /* 4mn30 -> 4분 30초, 45s -> 45초 *
     return $m[1] . '분' . ($m[2] !== '' ? ' ' . intval($m[2]) . '초' : '');
   }, $d);
 }
+function clock($d) {                      /* on the English and French pages: 4mn38 -> 4:38, 45s -> 0:45; a whole number of minutes stays in words, 4 min (JJ, 1/1/27) */
+  return preg_replace_callback('/(\d+)mn(\d*)|(\d+)s\b/', function ($m) {
+    if (!empty($m[3])) return sprintf('0:%02d', $m[3]);
+    return $m[2] !== '' ? sprintf('%d:%02d', $m[1], $m[2]) : $m[1] . ' min';
+  }, $d);
+}
 /* the poster chosen for a film on Bunny: read once from Bunny's player page, kept a week */
 $POSTERS = @json_decode(@file_get_contents($CACHE . '/posters.json'), true) ?: []; $NEWPOSTERS = 0;
 function poster($g) {
@@ -294,10 +300,10 @@ function work($file) {
   foreach (['EN' => 'en', 'FR' => 'fr', 'KR' => 'kr'] as $L => $l) {
     $w["title-$l"] = implode(' ', pick($s, 'TITLE', $L));
     [$sizes, $tech] = setup_split(implode(' ', pick($s, 'SETUP', $L)));
-    $parts = array_filter([implode(' ', pick($s, 'TYPE', $L)), $sizes, $L === 'KR' ? krtime($dur) : $dur, $year], 'strlen');
+    $parts = array_filter([implode(' ', pick($s, 'TYPE', $L)), $sizes, $L === 'KR' ? krtime($dur) : clock($dur), $year], 'strlen');
     $w["subtitle-$l"] = implode(' · ', $parts);   /* the line under the title: type · sizes · duration · year (JJ, 26/12); the resolution, the screens' names and the sound stay in the file, not on the page */
     $w["tech-$l"] = $tech;                         /* the technique, alone on the next line */
-    $w["subtitle-full-$l"] = implode(' · ', array_filter([implode(' ', pick($s, 'TYPE', $L)), $L === 'KR' ? krtime($dur) : $dur, $fmt, $year, implode(' ', pick($s, 'SETUP', $L))], 'strlen'));   /* everything, as before, to go back easily */
+    $w["subtitle-full-$l"] = implode(' · ', array_filter([implode(' ', pick($s, 'TYPE', $L)), $L === 'KR' ? krtime($dur) : clock($dur), $fmt, $year, implode(' ', pick($s, 'SETUP', $L))], 'strlen'));   /* everything, as before, to go back easily */
     $w["category-$l"] = implode(' ', $s['CATEGORY'][$L] ?? []); $w["place-$l"] = implode(' ', $s['PLACE'][$L] ?? []);   /* the two lines under the title: what it is, where (written in each language, else the clip's name) */
     $w["text-$l"] = implode("\n\n", $s['TEXT'][$L] ?? []);
     $w["credits-$l"] = pick($s, 'CREDITS', $L);

@@ -1509,6 +1509,7 @@ const SPECF=[['TYPE',1,'f_type'],['DURATION',0,'f_dur'],['FORMAT',0,'f_fmt'],['Y
 /* as content.php: the sizes of SETUP alone, the technique apart; the screens' names, their description and the sound are not shown */
 const setupSplit=x=>{ const sz=[], te=[]; String(x).split(' · ').map(p=>p.trim()).filter(Boolean).forEach(p=>{ const m=[...p.matchAll(/(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*m\b/g)]; if(m.length){ m.forEach(x=>sz.push(x[1]+'×'+x[2]+' m')); return; }
   if(/\bsound\b|\bson\b|사운드|음향|curved screen|écran incurvé|곡면|mirror|miroir|거울|black and white|noir et blanc|흑백/i.test(p)) return; te.push(p); }); return [sz.join(' + '), te.join(' · ')]; };
+const clockT=d=>d.replace(/(\d+)mn(\d*)|(\d+)s\b/g,(m,a,b,c)=>c? '0:'+c.padStart(2,'0') : b? a+':'+b.padStart(2,'0') : a+' min');
 const krT=d=>d.replace(/(\d+)mn(\d*)|(\d+)s\b/g,(m,a,b,c)=>c? c+'초' : a+'분'+(b!==''&&b!==undefined? ' '+parseInt(b,10)+'초' : ''));
 /* on a phone, ✓ and × stay just above the keyboard while one writes */
 let dockK=null; const dockAt=()=>{ if(!dockK) return; const v=visualViewport; dockK.style.bottom=Math.max(0,innerHeight-(v.offsetTop+v.height))+'px'; };
@@ -1555,7 +1556,7 @@ function saveEdit(h,sy,ok){ const j=pen._j, slug=pen._slug, K=LKEY(h), w=WK[slug
     if(!n){ stopEdit(true); return; } ok.disabled=true; say(sy,T('saving'));
     fetch(AB+'cms.php?w='+encodeURIComponent(slug),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).then(a=>{
       if(!a.ok){ say(sy,a.msg||T('notsaved')); return; }
-      if(w){ const [sz,te]=setupSplit(val.SETUP||''); w['subtitle-'+lang]=[val.TYPE, sz, lang==='kr'? krT(val.DURATION||'') : val.DURATION, val.YEAR].filter(Boolean).join(' · '); w['tech-'+lang]=te; }
+      if(w){ const [sz,te]=setupSplit(val.SETUP||''); w['subtitle-'+lang]=[val.TYPE, sz, lang==='kr'? krT(val.DURATION||'') : clockT(val.DURATION||''), val.YEAR].filter(Boolean).join(' · '); w['tech-'+lang]=te; }
       const msg=a.same? T('same') : a.todo&&a.todo.length? T('savedwait') : T('saved');
       undock(); edSpec=[]; editing=null; pen._j=null; pen._slug=null; rebuildPage();
       const sp=$('.plan .ttl .sp',page); if(sp){ const m=el('span','say'); m.style.position='absolute'; m.textContent=msg; sp.after(m); later(()=>m.remove(),6000); }
