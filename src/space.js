@@ -533,7 +533,7 @@ export async function open(opt){ const COARSE_=!!opt.deep; const room=ROOMS[opt.
   const tell=t=>{ const f=film(); done.style.width=(f.duration?t/f.duration*100:0)+'%'; clock.textContent=tc(t)+' / '+tc(f.duration); };
   const show=()=>show_();
   function toggle(){ playing=!playing; if(playing) opt.played&&opt.played(); [v,one].forEach(f=>{ if(f&&(f===film()||(f===v&&late))) playing?f.play().catch(()=>{}):f.pause(); }); if(!playing&&film().paused) show(); wake(); }
-  const show_=()=>{ big.classList.toggle('paused',!playing); $1('.pp',ct).classList.toggle('paused',!playing); if(!playing){ wake(); big.style.opacity=''; } };   /* paused, the sign stays; play: it turns into the triangle, which goes a moment later (index.html, .fbox.on svg.go) */
+  const show_=()=>{ big.classList.toggle('paused',!playing); $1('.pp',ct).classList.toggle('paused',!playing); if(!playing){ wake(); big.style.opacity=''; } };   /* paused, the triangle; playing, nothing (index.html, .fbox.on svg.go) */
   function wake(){ box.classList.remove('idle'); foot.style.opacity=1; x.style.opacity=1; big.style.opacity=''; opt.idle&&opt.idle(false,!playing); clearTimeout(idle); idle=setTimeout(()=>{ if((playing||want)&&!grab&&!dead){ box.classList.add('idle'); foot.style.opacity=0; x.style.opacity=0; if(playing) big.style.opacity=0; opt.idle&&opt.idle(true,false); } },2600); }   /* in the room the controls fade out even while paused (not the pause sign); flat, only while it plays */
   function wire(f){ ['play','playing','pause'].forEach(n=>f.addEventListener(n,()=>{ if(f===film()) show(); })); ['timeupdate','durationchange'].forEach(n=>f.addEventListener(n,()=>{ if(f===film()&&!grab) tell(f.currentTime); })); }
   wire(v); $1('.pp',ct).onclick=toggle; let aim=0, sent=0;
