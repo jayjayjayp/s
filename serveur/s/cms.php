@@ -363,7 +363,7 @@ function pic_room($f) { $s = @getimagesize($f); return $s ? ' style="width:min(1
 const ED_WAIT = '<div class="edsk"><i></i><i></i><i></i></div>';
 const HEADS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
                'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF','OFFLINE'];   /* the last ones: in site.txt */
+               'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','ABOUT TITLE','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF','OFFLINE'];   /* the last ones: in site.txt */
 function field($text, $head) {
   $out = []; $in = false;
   foreach (preg_split('/\r\n|\n|\r/', $text) as $l) { $t = trim($l);
@@ -1033,7 +1033,7 @@ if (isset($_GET['edit'])) {
   if (!signed_in() || $TOKEN === '' || $sl === '') { echo '{"ok":false}'; exit; }
   $about = $sl === 'about';   /* the Video artist page: its text and its regular collaborators, in site.txt */
   [$txt, $sha] = read_file($about ? 'content/_site/site.txt' : "content/$sl/work.txt"); if ($txt === null) { echo '{"ok":false}'; exit; }
-  $f = []; foreach ($about ? ['ABOUT', 'COLLABORATORS'] : ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING'] as $h)
+  $f = []; foreach ($about ? ['ABOUT TITLE', 'ABOUT', 'COLLABORATORS'] : ['TITLE', 'CATEGORY', 'PLACE', 'TYPE', 'DURATION', 'FORMAT', 'YEAR', 'SETUP', 'TEXT', 'QUOTE', 'CREDITS', 'AWARDS', 'SCREENINGS', 'BROADCASTING'] as $h)
     foreach (['FR', 'EN', 'KR', ''] as $lg) { $v = part_of($txt, $h, $lg); if ($v !== null) $f[$h][$lg === '' ? '-' : $lg] = $v; }   /* '-': the lines in no language */
   $px = []; if (!$about) {   /* the work's pictures, for the star and the eye on the page, and the hidden ones at its very bottom (only for JJ) */
     $nm = preg_replace('/[^a-z0-9\-]/', '', field($txt, 'IMAGES')[0] ?? '');
@@ -1099,7 +1099,7 @@ if (signed_in() && $TOKEN !== '' && $_SERVER['REQUEST_METHOD'] === 'POST' && !$_
     if ($txt === null) $json(['ok' => false, 'msg' => tr('I cannot find the site settings on GitHub.', 'Je ne trouve pas les réglages du site sur GitHub.', 'GitHub에서 사이트 설정을 찾을 수 없습니다.')]);
     if ($sha !== (string)($_POST['sha'] ?? '')) $json(['ok' => false, 'msg' => tr('The file changed elsewhere in the meantime: reload the page.', 'Le fichier a changé ailleurs entre-temps : recharge la page.', '그사이 다른 곳에서 파일이 바뀌었습니다. 페이지를 새로고침해 주세요.')]);
     $new = $txt; $norm = fn($v) => trim(preg_replace('/\n{2,}/', "\n", preg_replace('/[ \t]+\n/', "\n", str_replace(["\r\n", "\r"], "\n", (string)$v))));
-    foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, ['ABOUT', 'COLLABORATORS'], true) || !is_array($byl)) continue;
+    foreach ((array)($_POST['f'] ?? []) as $h => $byl) { if (!in_array($h, ['ABOUT TITLE', 'ABOUT', 'COLLABORATORS'], true) || !is_array($byl)) continue;
       foreach ($byl as $lg => $v) { $lg = $lg === '-' ? '' : (string)$lg; if (!in_array($lg, ['', 'FR', 'EN', 'KR'], true)) continue;
         if ($norm(part_of($new, $h, $lg) ?? '') !== $norm($v)) $new = set_part($new, $h, $lg, $norm($v)); } }
     if ($new === $txt) $json(['ok' => true, 'same' => true]);

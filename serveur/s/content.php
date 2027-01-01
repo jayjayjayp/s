@@ -219,7 +219,7 @@ if ($CFG['repo']) {
       language or heading, too (in TEXT: one paragraph per line). Empty lines are ignored. */
 const KEYS = ['TITLE','CATEGORY','PLACE','TYPE','DURATION','FORMAT','YEAR','SETUP','TEXT','QUOTE','BUNNY ID','CREDITS','AWARDS','SCREENINGS',
               'BROADCASTING','LINKS','INSTALLATION VIEWS','VIEWS PHOTO','IMAGES','HIDE','STAR','OLD URL','PLAYER',
-              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF','OFFLINE'];
+              'INDEX','COMMISSIONS','IMPORTANCE','ABOUT','ABOUT TITLE','CONTACT','COLLABORATORS','REEL SECONDS','REEL PASSAGES','REEL ONLY','REEL OFF','OFFLINE'];
 function readtxt($file) {
   $s = []; $key = null; $lang = null;
   foreach (preg_split('/\r\n|\n|\r/', file_get_contents($file)) as $l) {
@@ -676,7 +676,7 @@ if (file_exists($src . '/_site/site.txt')) {
   /* REEL SECONDS: how long each passage of the reel plays, the same for all (10 when not set), set in the CMS */
   $data['site']['passlen'] = max(3, min(30, (int)(plain($t, 'REEL SECONDS')[0] ?? 0) ?: 10));
   $data['site']['passoff'] = trim(plain($t, 'REEL PASSAGES')[0] ?? '') === 'clips';   /* REEL PASSAGES clips: the reel plays the old 5-second clips (a switch in the CMS) */
-  foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []);
+  foreach (['FR' => 'fr', 'EN' => 'en', 'KR' => 'kr'] as $L => $l) { $data['site']["about-$l"] = implode("\n\n", $t['ABOUT'][$L] ?? []); $data['site']["abouttitle-$l"] = trim(implode(' ', $t['ABOUT TITLE'][$L] ?? [])); }
   /* COLLABORATORS: one line each, "Name | address"; on the Korean page the name as names.txt writes it in 한글 */
   $data['site']['collab'] = [];
   foreach (plain($t, 'COLLABORATORS') as $l) { [$n, $u] = array_map('trim', explode('|', $l, 2) + [1 => '']);

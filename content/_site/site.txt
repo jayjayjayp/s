@@ -57,6 +57,11 @@ chine-usa-la-bataille-de-l-oms
 le-piege-des-kims
 millet-rsc
 
+ABOUT TITLE
+FR Artiste vidéo
+EN Video artist
+KR 영상 작가
+
 ABOUT
 FR J'ai toujours essayé de m'intégrer dans des endroits auxquels je n'appartiens pas.
 Wuhan, quittée à six ans, m'a laissé des sensations floues : la nature en contrebas d'une route, des éclats de lumière, les sourires de ma nourrice.
